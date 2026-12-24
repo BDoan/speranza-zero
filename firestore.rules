@@ -1,0 +1,119 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection raiders (ID: {raiderId} == Firebase Auth UID):
+//   fields: ownerId (string <= 128, immutable), callsign (string 1..32, ^[a-zA-Z0-9 _-]+$),
+//   credits (number 0..100000000), xp (number 0..100000000), level (number 1..999),
+//   raidsCompleted (number 0..1000000), raidsKia (number 0..1000000),
+//   arcKills (number 0..1000000), rivalEncounters (number 0..1000000),
+//   loadoutJson (string <= 8000), stashJson (string <= 32000),
+//   hideoutJson (string <= 8000), updatedAt (string 1..64).
+// - Collection raid_logs (ID: auto-generated):
+//   fields: ownerId (string <= 128, immutable), mapId (string 1..48, ^[a-z0-9_-]+$),
+//   mode (string in ['pvpve', 'ceasefire']), outcome (string in ['EXTRACTED', 'KIA']),
+//   durationSec (number 0..7200), lootValue (number 0..10000000),
+//   arcKills (number 0..500), rivalKills (number 0..500), trucesFormed (number 0..500),
+//   createdAt (string 1..64).
+//
+// Access Matrix:
+// - raiders/{raiderId}:
+//   get: owner (request.auth.uid == raiderId);
+//   list: owner (resource.data.ownerId == request.auth.uid);
+//   create: owner (raiderId == request.auth.uid && data.ownerId == request.auth.uid && isValidRaiderProfile);
+//   update: owner (ownerId immutable && isValidRaiderProfile);
+//   delete: owner.
+// - raid_logs/{logId}:
+//   get, list: owner (resource.data.ownerId == request.auth.uid);
+//   create: authenticated owner (data.ownerId == request.auth.uid && isValidRaidLog);
+//   update: denied (append-only raid logs);
+//   delete: owner (resource.data.ownerId == request.auth.uid).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidRaiderProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'callsign', 'credits', 'xp', 'level',
+          'raidsCompleted', 'raidsKia', 'arcKills', 'rivalEncounters',
+          'loadoutJson', 'stashJson', 'hideoutJson', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'callsign', 'credits', 'xp', 'level',
+          'raidsCompleted', 'raidsKia', 'arcKills', 'rivalEncounters',
+          'loadoutJson', 'stashJson', 'hideoutJson', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.callsign is string && data.callsign.size() > 0 && data.callsign.size() <= 32
+        && data.callsign.matches("^[a-zA-Z0-9 _-]+$")
+        && data.credits is number && data.credits >= 0 && data.credits <= 100000000
+        && data.xp is number && data.xp >= 0 && data.xp <= 100000000
+        && data.level is number && data.level >= 1 && data.level <= 999
+        && data.raidsCompleted is number && data.raidsCompleted >= 0 && data.raidsCompleted <= 1000000
+        && data.raidsKia is number && data.raidsKia >= 0 && data.raidsKia <= 1000000
+        && data.arcKills is number && data.arcKills >= 0 && data.arcKills <= 1000000
+        && data.rivalEncounters is number && data.rivalEncounters >= 0 && data.rivalEncounters <= 1000000
+        && data.loadoutJson is string && data.loadoutJson.size() <= 8000
+        && data.stashJson is string && data.stashJson.size() <= 32000
+        && data.hideoutJson is string && data.hideoutJson.size() <= 8000
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidRaidLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'mapId', 'mode', 'outcome', 'durationSec',
+          'lootValue', 'arcKills', 'rivalKills', 'trucesFormed', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'mapId', 'mode', 'outcome', 'durationSec',
+          'lootValue', 'arcKills', 'rivalKills', 'trucesFormed', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.mapId is string && data.mapId.size() > 0 && data.mapId.size() <= 48
+        && data.mapId.matches("^[a-z0-9_-]+$")
+        && data.mode is string && data.mode in ['pvpve', 'ceasefire']
+        && data.outcome is string && data.outcome in ['EXTRACTED', 'KIA']
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 7200
+        && data.lootValue is number && data.lootValue >= 0 && data.lootValue <= 10000000
+        && data.arcKills is number && data.arcKills >= 0 && data.arcKills <= 500
+        && data.rivalKills is number && data.rivalKills >= 0 && data.rivalKills <= 500
+        && data.trucesFormed is number && data.trucesFormed >= 0 && data.trucesFormed <= 500
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    match /raiders/{raiderId} {
+      allow get: if isOwner(raiderId);
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(raiderId)
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidRaiderProfile(request.resource.data);
+      allow update: if isOwner(raiderId)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidRaiderProfile(request.resource.data);
+      allow delete: if isOwner(raiderId);
+    }
+
+    match /raid_logs/{logId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidRaidLog(request.resource.data);
+      allow update: if false;
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

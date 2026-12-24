@@ -1,0 +1,27 @@
+{
+  "name": "speranza-zero",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SPERANZA ZERO — Pure-code procedural 3D browser extraction shooter (ARC Raiders x Escape from Tarkov) engineered for Samsung Galaxy Z Fold 7",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "start": "node server.js",
+    "lint:rules": "eslint firestore.rules"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "0.0.2",
+    "@types/express": "^5.0.0",
+    "@types/three": "^0.172.0",
+    "eslint": "^9.0.0",
+    "firebase": "^11.3.1",
+    "three": "^0.172.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}

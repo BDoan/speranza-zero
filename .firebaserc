@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "quick-filament-64flp",
+    "production": "quick-filament-64flp"
+  }
+}
