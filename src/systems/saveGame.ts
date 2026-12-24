@@ -1,0 +1,123 @@
+import { createDefaultProfile, DEFAULT_HIDEOUT, LootItem, LOOT_TEMPLATES, RaiderProfileData, RaidResultSummary } from '../types/game';
+import { add, checkWorn, Gear, gear, gearKey, giveWorn, isGear, loseKit } from './armory';
+import { applyRaidSummaryToContracts } from './hideoutData';
+import { normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from './stashGrid';
+
+const KEY = 'llo_save_v1';
+
+/** A save on this device. `touched` says whether anything was ever done with it. */
+export interface Saved {
+  v: 1;
+  touched: boolean;
+  profile: RaiderProfileData;
+}
+
+const cleanItems = (items: unknown): LootItem[] =>
+  (Array.isArray(items) ? (items as LootItem[]) : [])
+    .filter((i) => i && typeof i.templateId === 'string' && typeof i.value === 'number')
+    .map((i) => {
+      // Older saves hold the old names; the worth stays what it was.
+      const t = LOOT_TEMPLATES.find((x) => x.templateId === i.templateId);
+      return t ? { ...i, name: t.name, description: t.description, category: t.category, rarity: t.rarity, w: t.w, h: t.h } : i;
+    });
+
+/** Fills what older saves do not have yet. */
+export function repair(p: RaiderProfileData): RaiderProfileData {
+  const d = createDefaultProfile(p.ownerId);
+  const out: RaiderProfileData = {
+    ...d,
+    ...p,
+    loadout: { ...d.loadout, ...p.loadout, weapon: { ...d.loadout.weapon, ...p.loadout?.weapon }, meds: { ...d.loadout.meds, ...p.loadout?.meds } },
+    hideout: { ...DEFAULT_HIDEOUT, ...p.hideout, traderRep: { ...DEFAULT_HIDEOUT.traderRep, ...p.hideout?.traderRep }, contracts: [...(p.hideout?.contracts ?? [])] }
+  };
+  if (!out.callsign || out.callsign === 'RAIDER-07') out.callsign = d.callsign;
+  out.stash = normalizeGridItems(cleanItems(p.stash), STASH_COLS, STASH_ROWS);
+  out.securePouch = normalizeGridItems(cleanItems(p.securePouch), POUCH_COLS, POUCH_ROWS);
+  giveWorn(out);
+  checkWorn(out);
+  out.hideout.kit ??= 'free';
+  return out;
+}
+
+export function loadLocal(): Saved | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Saved | null;
+    return s?.profile ? { v: 1, touched: !!s.touched, profile: repair(s.profile) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** False when the browser keeps nothing (private window, storage full). */
+export function storeLocal(profile: RaiderProfileData, touched: boolean): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ v: 1, touched, profile } satisfies Saved));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function forgetLocal(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Nothing was kept anyway.
+  }
+}
+
+export const levelOf = (xp: number): number => Math.max(1, 1 + Math.floor(xp / 1500));
+
+/** What a raid changed at home, for the page after it. */
+export interface Homecoming {
+  summary: RaidResultSummary;
+  won: boolean;
+  own: boolean;
+  loot: LootItem[];
+  gear: Gear[];
+  lost: Gear[];
+  insured: boolean;
+  jobs: string[];
+  xpBefore: number;
+  xpAfter: number;
+}
+
+export function comeHome(p: RaiderProfileData, s: RaidResultSummary): Homecoming {
+  const won = s.outcome === 'EXTRACTED';
+  const own = !s.freeKit;
+  const insured = own && !!p.loadout.insured;
+  const xpBefore = p.xp;
+  p.xp += s.xpEarned;
+  p.level = levelOf(p.xp);
+  p.arcKills += s.arcKills;
+  p.rivalEncounters += s.rivalKills + s.trucesFormed;
+  const loot = s.extractedLoot.filter((i) => !isGear(i));
+  const found: Gear[] = [];
+  const keep = (i: LootItem): boolean => {
+    if (!isGear(i)) return true;
+    const g = gear(gearKey(i));
+    if (g) {
+      add(p, g.key);
+      found.push(g);
+    }
+    return false;
+  };
+  let lost: Gear[] = [];
+  if (won) {
+    p.raidsCompleted += 1;
+    p.credits += s.scrap ?? 0;
+    s.extractedLoot.forEach(keep);
+    p.stash = normalizeGridItems([...p.stash, ...loot.map((i) => ({ ...i, gx: undefined, gy: undefined, rotated: false }))], STASH_COLS, STASH_ROWS);
+    if (own && s.medsLeft) p.loadout.meds = { ...s.medsLeft };
+  } else {
+    p.raidsKia += 1;
+    if (own) lost = loseKit(p);
+  }
+  p.loadout.insured = false;
+  // The inner pocket always comes home. Gear in it goes to the armory.
+  p.securePouch = normalizeGridItems(s.securedLoot.filter(keep).map((i) => ({ ...i, inSecurePouch: true })), POUCH_COLS, POUCH_ROWS);
+  const jobs = applyRaidSummaryToContracts(p, s);
+  checkWorn(p);
+  p.updatedAt = new Date().toISOString();
+  return { summary: s, won, own, loot, gear: found, lost, insured, jobs, xpBefore, xpAfter: p.xp };
+}

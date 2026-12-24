@@ -1,4 +1,5 @@
 // Runs a raid without the menus: npx vite, then /dev/raid.html. Time only moves when test.run() is called.
+import '../src/ui/style.css';
 import * as THREE from 'three';
 import { Nav } from '../src/ai/nav';
 import { Rival } from '../src/ai/rival';
@@ -8,16 +9,22 @@ import { Controls, noControls } from '../src/engine/player';
 import { Raid, RaidSetup } from '../src/engine/raid';
 import { Stage } from '../src/engine/stage';
 import { GunRack } from '../src/entities/guns';
-import { loadPeople } from '../src/entities/people';
+import { loadPeople, outfitFor, Person } from '../src/entities/people';
 import { loadMachines } from '../src/entities/robots';
 import { createDefaultProfile, RaidResultSummary } from '../src/types/game';
-import { loadProps } from '../src/world/props';
+import { loadProps, Prop, PropKind } from '../src/world/props';
+import { newEntityLight } from '../src/world/materials';
 import { Valley } from '../src/world/valley';
+import { Input } from '../src/controls/input';
+import { RaidHud } from '../src/ui/raidHud';
 import { AVERAGE, Bot } from './bot';
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.08, 2600);
-const stage = new Stage(document.body);
+const host = document.getElementById('game')!;
+const stage = new Stage(host);
+const input = new Input(stage.renderer.domElement);
+const hud = new RaidHud(host, input);
 stage.exposure = 1.55;
 const errors: string[] = [];
 const log = console.error;
@@ -31,7 +38,9 @@ let nav: Nav;
 let rack: GunRack;
 
 const test = {
-  THREE, scene, camera, stage, errors, T, options, Rival, Bot, AVERAGE,
+  THREE, scene, camera, stage, errors, T, options, Rival, Bot, AVERAGE, input, hud,
+  /** The raid screen is drawn and kept up to date. */
+  screen: false,
   bot: null as Bot | null,
   raid: null as Raid | null,
   feed: [] as string[],
@@ -54,13 +63,20 @@ const test = {
     test.feed.length = 0;
     test.result = null;
     const p = createDefaultProfile();
+    if (test.screen) {
+      hud.show(true);
+      input.setActive(true);
+    }
     test.raid = new Raid(valley, nav, rack, sound, stage, scene, { loadout: p.loadout, pouch: [], weather: 'clear', mode: 'pvpve', rank: 2, free: false, ...set }, {
       onOpen: (b) => {
         test.opened = b;
         for (const i of [...b.items]) test.raid!.take(b.id, i.id);
       },
-      onFeed: (t) => test.feed.push(`${test.raid ? test.raid.time.toFixed(0) : 0}s ${t}`),
-      onHit: () => {},
+      onFeed: (t, k) => {
+        test.feed.push(`${test.raid ? test.raid.time.toFixed(0) : 0}s ${t}`);
+        if (test.screen) hud.feed(t, k);
+      },
+      onHit: (k) => test.screen && hud.hit(k),
       onFinished: (s) => (test.result = s)
     });
   },
@@ -79,6 +95,10 @@ const test = {
       r.update(step, c, camera);
       // Drawing would do this; without it machines stay where they were built.
       scene.updateMatrixWorld();
+      if (test.screen) {
+        Object.assign(input.controls, c);
+        hud.update(r.hud, step);
+      }
       worst = Math.max(worst, performance.now() - a);
       c.roll = c.reload = c.heal = c.use = c.talk = c.crouch = false;
       c.lookX = c.lookY = 0;
@@ -95,6 +115,17 @@ const test = {
     return { calls: i.calls, triangles: i.triangles };
   },
   valley: () => valley,
+  gunLight: newEntityLight(),
+  makeGun() {
+    return rack.assemble(createDefaultProfile().loadout.weapon, test.gunLight);
+  },
+  makeProp: (k: PropKind) => new Prop(k),
+  makePerson(armor = 3) {
+    const p = new Person(outfitFor(armor), true);
+    p.hold(rack.assemble(createDefaultProfile().loadout.weapon, p.light));
+    scene.add(p.root);
+    return p;
+  },
   /** Sends a body along random ways and tells where it gets caught. */
   walk(n: number, wide = 0.6, body = 0.36) {
     const spots: Record<string, number> = {};

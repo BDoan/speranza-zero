@@ -109,6 +109,14 @@ export interface HideoutState {
   traderRep: Record<TraderId, number>;
   contracts: ContractProgress[];
   craftsCompleted: number;
+  /** Gear at home, worn or not: "optic:holo" -> how many. Kept in here so that saves in the cloud keep their form. */
+  armory?: Record<string, number>;
+  /** Goes down with the free kit or with own gear. */
+  kit?: 'free' | 'own';
+  /** The kit that was lost last, as text, to buy it again in one go. */
+  lastKit?: string;
+  /** Hints that have been shown. */
+  told?: string[];
 }
 
 export interface RaiderProfileData {
@@ -175,6 +183,8 @@ export interface RaidResultSummary {
   scrap?: number;
   /** Went down with the free kit, so nothing of value was at stake. */
   freeKit?: boolean;
+  /** Medicine that was not used. */
+  medsLeft?: MedPouch;
 }
 
 export const ZONE_MAX_HP: Record<BodyZone, number> = {
@@ -188,127 +198,33 @@ export const ZONE_MAX_HP: Record<BodyZone, number> = {
 };
 
 export const LOOT_TEMPLATES: Omit<LootItem, 'id'>[] = [
-  {
-    templateId: 'arc_alloy_cell',
-    name: 'ARC Ceramic Cell',
-    category: 'arc_core',
-    rarity: 'rare',
-    w: 1,
-    h: 1,
-    value: 1450,
-    description: 'Salvaged white-oxide power capacitor from orbital drones.'
-  },
-  {
-    templateId: 'leaper_gyro_core',
-    name: 'Leaper Servo Core',
-    category: 'arc_core',
-    rarity: 'mythic',
-    w: 2,
-    h: 2,
-    value: 6800,
-    description: 'Reinforcement-trained hydraulic balance core. Prized by Speranza engineers.'
-  },
-  {
-    templateId: 'optic_prism',
-    name: 'Valday Prism Assembly',
-    category: 'weapon_part',
-    rarity: 'epic',
-    w: 2,
-    h: 1,
-    value: 3200,
-    description: 'Pre-collapse tactical glass lens for precision optics.'
-  },
-  {
-    templateId: 'suppressor_baffle',
-    name: 'Titanium Baffle Stack',
-    category: 'weapon_part',
-    rarity: 'rare',
-    w: 2,
-    h: 1,
-    value: 2150,
-    description: 'High-heat baffle core used to forge low-signature suppressors.'
-  },
-  {
-    templateId: 'isotope_vial',
-    name: 'Speranza Med-Isotope',
-    category: 'medical',
-    rarity: 'epic',
-    w: 1,
-    h: 1,
-    value: 3400,
-    description: 'Compact trauma coagulant & cellular stabilizer. Ideal for Secure Pouch.'
-  },
-  {
-    templateId: 'orbital_blackbox',
-    name: 'Encrypted Telemetry Tape',
-    category: 'intel',
-    rarity: 'mythic',
-    w: 1,
-    h: 2,
-    value: 5400,
-    description: 'Cassette-encoded ARC drop-pod trajectory log for Terminal decryption.'
-  },
-  {
-    templateId: 'copper_coil',
-    name: 'Dam Turbine Coil',
-    category: 'valuable',
-    rarity: 'common',
-    w: 1,
-    h: 1,
-    value: 650,
-    description: 'Heavy wound copper salvaged from Italian hydroelectric relays.'
-  },
-  {
-    templateId: 'ion_battery',
-    name: 'High-Discharge Ion Pack',
-    category: 'arc_core',
-    rarity: 'rare',
-    w: 1,
-    h: 2,
-    value: 1900,
-    description: 'Powers Raider Energy Shields and EMP munitions.'
-  },
-  {
-    templateId: 'gold_chronograph',
-    name: 'Milano Chronograph',
-    category: 'valuable',
-    rarity: 'epic',
-    w: 1,
-    h: 1,
-    value: 4100,
-    description: 'Pre-Collapse mechanical watch tucked inside bunker lockers.'
-  },
-  {
-    templateId: 'polymer_plates',
-    name: 'Ballistic Aramid Weave',
-    category: 'weapon_part',
-    rarity: 'common',
-    w: 2,
-    h: 2,
-    value: 1100,
-    description: 'Layered armor insert stock for Speranza plate carriers.'
-  },
-  {
-    templateId: 'bastion_reactor',
-    name: 'Bastion Reactor Matrix',
-    category: 'arc_core',
-    rarity: 'mythic',
-    w: 2,
-    h: 2,
-    value: 11500,
-    description: 'Siege-grade hex-walker fusion core ripped from an ARC Bastion.'
-  },
-  {
-    templateId: 'firefly_fuel_cell',
-    name: 'Volatile Incendiary Cell',
-    category: 'arc_core',
-    rarity: 'epic',
-    w: 1,
-    h: 2,
-    value: 3900,
-    description: 'Pressurized thermal plasma canister salvaged from an ARC Firefly.'
-  }
+  { templateId: 'seed_tin', name: 'Seed Tin', category: 'valuable', rarity: 'common', w: 1, h: 1, value: 170, description: "Barley and beans. Worth more in Cresta than any coin." },
+  { templateId: 'radio_valve', name: 'Radio Valves', category: 'intel', rarity: 'common', w: 1, h: 1, value: 230, description: "Two still glow. Odile keeps a radio alive with these." },
+  { templateId: 'cable_clamp', name: 'Cable Clamp', category: 'weapon_part', rarity: 'common', w: 1, h: 1, value: 210, description: "Forged for the old line. The new one needs hundreds." },
+  { templateId: 'copper_coil', name: 'Turbine Coil', category: 'valuable', rarity: 'common', w: 1, h: 1, value: 260, description: "Copper wound by hand for the dam, heavy as a loaf of lead." },
+  { templateId: 'field_dressing', name: 'Field Dressings', category: 'medical', rarity: 'common', w: 1, h: 1, value: 190, description: "Clean, dry and still in their paper." },
+  { templateId: 'lamp_oil', name: 'Lamp Oil', category: 'valuable', rarity: 'common', w: 1, h: 2, value: 320, description: "A winter of light for one house." },
+  { templateId: 'polymer_plates', name: 'Aramid Weave', category: 'weapon_part', rarity: 'common', w: 2, h: 2, value: 560, description: "Layers for vests. Bram stitches them in himself." },
+  { templateId: 'arc_alloy_cell', name: 'Ceramic Cell', category: 'arc_core', rarity: 'rare', w: 1, h: 1, value: 620, description: "White, warm, and it never quite stops humming." },
+  { templateId: 'servo_pair', name: 'Servo Pair', category: 'arc_core', rarity: 'rare', w: 1, h: 1, value: 660, description: "Out of a leg. Twitches when you hold it near a radio." },
+  { templateId: 'antibiotics', name: 'Antibiotics', category: 'medical', rarity: 'rare', w: 1, h: 1, value: 760, description: "Six months past their date. Dr. Seva will take them." },
+  { templateId: 'survey_map', name: 'Survey Map', category: 'intel', rarity: 'rare', w: 2, h: 1, value: 720, description: "The valley before the water, with pencil marks in the margin." },
+  { templateId: 'silver_set', name: 'Silver Cutlery', category: 'valuable', rarity: 'rare', w: 2, h: 1, value: 780, description: "Somebody packed for a wedding." },
+  { templateId: 'ion_battery', name: 'Ion Pack', category: 'arc_core', rarity: 'rare', w: 1, h: 2, value: 840, description: "Runs a shield for a week or a kettle for a year." },
+  { templateId: 'suppressor_baffle', name: 'Titanium Baffles', category: 'weapon_part', rarity: 'rare', w: 2, h: 1, value: 880, description: "What makes a loud gun a quiet one." },
+  { templateId: 'isotope_vial', name: 'Isotope Vial', category: 'medical', rarity: 'epic', w: 1, h: 1, value: 1450, description: "Stops the worst bleeding there is. Small enough for a pocket." },
+  { templateId: 'optic_prism', name: 'Optic Prism', category: 'weapon_part', rarity: 'epic', w: 2, h: 1, value: 1600, description: "Glass ground before everything stopped. No one can make it now." },
+  { templateId: 'firefly_fuel_cell', name: 'Cinder Fuel Cell', category: 'arc_core', rarity: 'epic', w: 1, h: 2, value: 1700, description: "Still under pressure. Do not drop." },
+  { templateId: 'gate_plans', name: 'Sluice Gate Plans', category: 'intel', rarity: 'epic', w: 1, h: 2, value: 1750, description: "Shows a door in the dam that is on no other drawing." },
+  { templateId: 'warden_eye', name: 'Warden Eye', category: 'arc_core', rarity: 'epic', w: 1, h: 1, value: 1850, description: "It keeps looking at the largest thing in the room." },
+  { templateId: 'gold_chronograph', name: 'Gold Chronograph', category: 'valuable', rarity: 'epic', w: 1, h: 1, value: 1950, description: "Runs eleven minutes slow. Nobody has the heart to set it." },
+  { templateId: 'orbital_blackbox', name: 'Telemetry Tape', category: 'intel', rarity: 'mythic', w: 1, h: 2, value: 3600, description: "Where the machines come down, and when." },
+  { templateId: 'line_drawings', name: 'First Line Drawings', category: 'intel', rarity: 'mythic', w: 2, h: 1, value: 4200, description: "How the first cable was hung. Cresta would build a second one." },
+  { templateId: 'leaper_gyro_core', name: 'Mauler Heart', category: 'arc_core', rarity: 'mythic', w: 2, h: 2, value: 5200, description: "Leans into every turn, even on a table." },
+  { templateId: 'bastion_reactor', name: 'Bulwark Reactor', category: 'arc_core', rarity: 'mythic', w: 2, h: 2, value: 9500, description: "Would light Cresta until your grandchildren are old." }
 ];
+
+export const template = (id: string): Omit<LootItem, 'id'> => LOOT_TEMPLATES.find((t) => t.templateId === id) ?? LOOT_TEMPLATES[0];
 
 export const DEFAULT_HIDEOUT: HideoutState = {
   workbenchLevel: 1,
@@ -325,7 +241,7 @@ export const DEFAULT_HIDEOUT: HideoutState = {
 export function createDefaultProfile(ownerId = 'local_session'): RaiderProfileData {
   return {
     ownerId,
-    callsign: 'RAIDER-07',
+    callsign: 'LIFTER-07',
     credits: 14500,
     xp: 0,
     level: 1,
@@ -354,13 +270,13 @@ export function createDefaultProfile(ownerId = 'local_session'): RaiderProfileDa
       insured: false
     },
     stash: [
-      { ...LOOT_TEMPLATES[0], id: 'init_1', gx: 0, gy: 0, rotated: false },
-      { ...LOOT_TEMPLATES[2], id: 'init_2', gx: 1, gy: 0, rotated: false },
-      { ...LOOT_TEMPLATES[6], id: 'init_3', gx: 3, gy: 0, rotated: false },
-      { ...LOOT_TEMPLATES[7], id: 'init_4', gx: 4, gy: 0, rotated: false }
+      { ...template('arc_alloy_cell'), id: 'init_1', gx: 0, gy: 0, rotated: false },
+      { ...template('optic_prism'), id: 'init_2', gx: 1, gy: 0, rotated: false },
+      { ...template('copper_coil'), id: 'init_3', gx: 3, gy: 0, rotated: false },
+      { ...template('ion_battery'), id: 'init_4', gx: 4, gy: 0, rotated: false }
     ],
     securePouch: [
-      { ...LOOT_TEMPLATES[4], id: 'pouch_1', gx: 0, gy: 0, rotated: false, inSecurePouch: true }
+      { ...template('isotope_vial'), id: 'pouch_1', gx: 0, gy: 0, rotated: false, inSecurePouch: true }
     ],
     hideout: { ...DEFAULT_HIDEOUT, traderRep: { ...DEFAULT_HIDEOUT.traderRep }, contracts: [] },
     updatedAt: new Date().toISOString()

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WeaponBuild } from '../types/game';
 import { Sound } from '../audio/sound';
 import { ShotSpec } from '../combat/shots';
 import { Target } from '../combat/targets';
@@ -61,6 +62,6 @@ export interface Arena {
   killed(who: Target, by: Target | null): void;
   salvage(p: THREE.Vector3, n: number, kind: string): void;
   /** Leaves someone's pack on the ground. */
-  bagAt(p: THREE.Vector3, owner: string): void;
+  bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild): void;
   light(x: number, z: number, out: THREE.Color): void;
 }

@@ -11,6 +11,8 @@ export const enum Surface {
 
 export const BLOCKS_SHOTS = 1;
 export const BLOCKS_FEET = 2;
+/** Only holds the camera back: windows and signs of the cabin. */
+export const BLOCKS_EYES = 4;
 
 export interface SolidData {
   boxes: number[][];

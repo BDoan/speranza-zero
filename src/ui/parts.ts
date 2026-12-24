@@ -1,0 +1,103 @@
+import { LootItem } from '../types/game';
+import { el, esc, money } from './dom';
+import { icon, lootIcon } from './icons';
+
+/** Things in a grid, each as wide and tall as it is in the bag. */
+export function grid(items: LootItem[], cols: number, rows: number, opts: { chosen?: string | null; onTap?: (i: LootItem) => void; cls?: string } = {}): HTMLElement {
+  const g = el(`div.grid${opts.cls ?? ''}`, { style: `--cols:${cols};--rows:${rows}` });
+  const over: LootItem[] = [];
+  const used = new Set<string>();
+  for (const i of items) {
+    const w = i.rotated ? i.h : i.w;
+    const h = i.rotated ? i.w : i.h;
+    const at = `${i.gx},${i.gy}`;
+    if (i.gx === undefined || i.gy === undefined || used.has(at)) {
+      over.push(i);
+      continue;
+    }
+    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) used.add(`${i.gx + x},${i.gy + y}`);
+    g.append(tile(i, `grid-column:${i.gx + 1} / span ${w};grid-row:${i.gy + 1} / span ${h}`, opts));
+  }
+  // More than the shelves hold: the rest stands in front.
+  over.forEach((i) => g.append(tile(i, `grid-column:auto / span ${Math.min(cols, i.w)};grid-row:auto / span ${i.h}`, opts)));
+  return g;
+}
+
+function tile(i: LootItem, style: string, opts: { chosen?: string | null; onTap?: (i: LootItem) => void }): HTMLElement {
+  const b = el(`button.tile.${i.rarity}${opts.chosen === i.id ? '.chosen' : ''}`, { style, 'data-item': i.id, 'aria-label': `${i.name}, worth ${i.value}` });
+  b.innerHTML = `${icon(lootIcon(i.templateId))}<small>${money(i.value)}</small>`;
+  if (opts.onTap) b.addEventListener('click', () => opts.onTap!(i));
+  return b;
+}
+
+/** One line with a thing and what it is worth. */
+export function row(i: LootItem, onTap: (i: LootItem) => void): HTMLElement {
+  const b = el(`button.line.${i.rarity}`, { 'data-item': i.id });
+  b.innerHTML = `<i>${icon(lootIcon(i.templateId))}</i><span>${esc(i.name)}</span><b>${money(i.value)}</b>`;
+  b.addEventListener('click', () => onTap(i));
+  return b;
+}
+
+export function button(label: string, onTap: () => void, cls = '', ico?: string): HTMLElement {
+  const b = el(`button.btn${cls}`, { click: onTap });
+  b.innerHTML = `${ico ? icon(ico) : ''}<span>${esc(label)}</span>`;
+  return b;
+}
+
+/** A switch with a name. */
+export function toggle(label: string, get: () => boolean, set: (v: boolean) => void, hint = ''): HTMLElement {
+  const b = el('button.switch', { role: 'switch' });
+  const draw = (): void => {
+    b.setAttribute('aria-checked', String(get()));
+    b.innerHTML = `<span>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span><i></i>`;
+  };
+  b.addEventListener('click', () => {
+    set(!get());
+    draw();
+  });
+  draw();
+  return b;
+}
+
+/** A slider with a name and its number. */
+export function slider(label: string, get: () => number, set: (v: number) => void, min: number, max: number, step: number, show: (v: number) => string = (v) => String(+v.toFixed(3)), start?: number): HTMLElement {
+  const input = el('input', { type: 'range', min, max, step, value: get(), 'aria-label': label }) as HTMLInputElement;
+  const out = el('b');
+  const box = el('label.slide', {}, el('span', {}, label), out, input);
+  const draw = (): void => {
+    out.textContent = show(get());
+    input.style.setProperty('--k', String((get() - min) / (max - min)));
+    if (start !== undefined) out.classList.toggle('changed', Math.abs(get() - start) > 1e-6);
+  };
+  input.addEventListener('input', () => {
+    set(Number(input.value));
+    draw();
+  });
+  draw();
+  return box;
+}
+
+/** A row of choices of which one is on. */
+export function choice<T extends string>(items: { id: T; label: string; icon?: string; sub?: string }[], get: () => T, set: (v: T) => void, cls = ''): HTMLElement {
+  const box = el(`div.choice${cls}`, { role: 'radiogroup' });
+  const draw = (): void => {
+    box.replaceChildren(
+      ...items.map((i) => {
+        const b = el(`button${get() === i.id ? '.on' : ''}`, { role: 'radio', 'aria-checked': String(get() === i.id), 'data-id': i.id });
+        b.innerHTML = `${i.icon ? icon(i.icon) : ''}<span>${esc(i.label)}</span>${i.sub ? `<small>${esc(i.sub)}</small>` : ''}`;
+        b.addEventListener('click', () => {
+          if (get() === i.id) return;
+          set(i.id);
+          draw();
+        });
+        return b;
+      })
+    );
+  };
+  draw();
+  return box;
+}
+
+export function progress(share: number, cls = ''): HTMLElement {
+  return el(`div.bar${cls}`, {}, el('i', { style: `transform:scaleX(${Math.max(0, Math.min(1, share)).toFixed(3)})` }));
+}

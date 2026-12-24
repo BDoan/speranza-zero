@@ -1,0 +1,244 @@
+import { GUN_NAMES } from '../config/names';
+import { LootItem, LootRarity, MedPouch, RaiderLoadout, RaiderProfileData, WeaponBuild } from '../types/game';
+
+export type GearKind = 'gun' | 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo' | 'armor' | 'shield';
+
+/** One piece that can be bought, found, worn and lost. Its key is "kind:id", as in "optic:holo". */
+export interface Gear {
+  key: string;
+  kind: GearKind;
+  id: string;
+  name: string;
+  /** 0 = always there for free. */
+  price: number;
+  line: string;
+}
+
+const g = (kind: GearKind, id: string, name: string, price: number, line: string): Gear => ({ key: `${kind}:${id}`, kind, id, name, price, line });
+
+export const GEAR: Gear[] = [
+  g('gun', 'carbine74', GUN_NAMES.carbine74, 0, 'Steady at every distance.'),
+  g('gun', 'vesper9', GUN_NAMES.vesper9, 3200, 'Fast fire and quick hands, best up close.'),
+  g('gun', 'kestrel12', GUN_NAMES.kestrel12, 4200, 'One shell ends most talks across a room.'),
+  g('gun', 'ferro308', GUN_NAMES.ferro308, 7500, 'Slow, loud and deadly far away.'),
+  g('optic', 'iron', 'Iron sights', 0, 'Light, nothing in the way.'),
+  g('optic', 'holo', 'Red dot', 1200, 'Clear aim, a little closer.'),
+  g('optic', 'scope4x', 'Long scope', 3600, 'Sees across the valley. Slow to raise.'),
+  g('muzzle', 'flash', 'Flash hider', 0, 'Hides the flash, no more.'),
+  g('muzzle', 'comp', 'Muzzle brake', 1400, 'Kicks a quarter less, louder.'),
+  g('muzzle', 'suppressor', 'Suppressor', 3900, 'Few will hear you. Slower to raise.'),
+  g('barrel', 'standard', 'Standard barrel', 0, 'A fair middle.'),
+  g('barrel', 'compact', 'Short barrel', 900, 'Quick to raise, wider shots.'),
+  g('barrel', 'precision', 'Long barrel', 2800, 'Hits harder and tighter, heavy.'),
+  g('mag', 'mag20', 'Short magazine', 0, 'Quick to change.'),
+  g('mag', 'mag30', 'Long magazine', 900, 'Half as many shots again.'),
+  g('mag', 'drum45', 'Drum', 2800, 'Shoots on and on. Slow to change.'),
+  g('ammo', 'fmj', 'Ball rounds', 0, 'Good against everything, best against nothing.'),
+  g('ammo', 'hp_flesh', 'Soft rounds', 600, 'Tear flesh, bounce off plates.'),
+  g('ammo', 'ap_m', 'Hard rounds', 1600, 'Go through plates and machine shells.'),
+  g('ammo', 'emp_ion', 'Spark rounds', 1900, 'Burn shields away and shock machines.'),
+  g('armor', '2', 'Padded vest', 0, 'Takes a tenth of every hit.'),
+  g('armor', '3', 'Plate vest', 2000, 'Takes a fifth of every hit. Shoulder pads.'),
+  g('armor', '4', 'Ceramic vest', 4800, 'Takes a quarter. Pads and helmet.'),
+  g('armor', '5', 'Full plate', 10500, 'Takes a third of every hit.'),
+  g('shield', '1', 'Shield pack I', 0, 'Holds 60.'),
+  g('shield', '2', 'Shield pack II', 2600, 'Holds 90.'),
+  g('shield', '3', 'Shield pack III', 7500, 'Holds 125.')
+];
+
+const byKey = new Map(GEAR.map((x) => [x.key, x]));
+export const gear = (key: string): Gear | undefined => byKey.get(key);
+export const gearOf = (kind: GearKind): Gear[] => GEAR.filter((x) => x.kind === kind);
+
+export const MED_PRICE: Record<keyof MedPouch, number> = { shieldCell: 320, bandage: 110, splint: 140, tourniquet: 180, medkit: 650 };
+export const MED_FULL: MedPouch = { shieldCell: 4, bandage: 4, tourniquet: 2, splint: 2, medkit: 2 };
+export const MED_NAME: Record<keyof MedPouch, string> = { shieldCell: 'Shield cells', bandage: 'Bandages', tourniquet: 'Tourniquets', splint: 'Splints', medkit: 'Medkits' };
+/** What a set of insurance costs against the worth of the gear. */
+const INSURE = 0.3;
+
+const FREE_MEDS: MedPouch = { shieldCell: 2, bandage: 2, tourniquet: 1, splint: 1, medkit: 1 };
+
+/** The kit nobody can lose. */
+export const freeKit = (): RaiderLoadout => ({
+  weapon: { platform: 'carbine74', optic: 'iron', muzzle: 'flash', barrel: 'standard', mag: 'mag20', ammo: 'fmj' },
+  armorClass: 2,
+  shieldTier: 1,
+  meds: { ...FREE_MEDS },
+  insured: false
+});
+
+/** The key that sits in each place of a kit. */
+export function worn(l: RaiderLoadout): Record<GearKind, string> {
+  const w = l.weapon;
+  return {
+    gun: `gun:${w.platform}`,
+    optic: `optic:${w.optic}`,
+    muzzle: `muzzle:${w.muzzle}`,
+    barrel: `barrel:${w.barrel}`,
+    mag: `mag:${w.mag}`,
+    ammo: `ammo:${w.ammo}`,
+    armor: `armor:${l.armorClass}`,
+    shield: `shield:${l.shieldTier}`
+  };
+}
+
+/** Puts a piece in its place, without asking who owns it. */
+export function put(l: RaiderLoadout, key: string): void {
+  const [kind, id] = key.split(':') as [GearKind, string];
+  if (kind === 'armor') l.armorClass = Number(id) as RaiderLoadout['armorClass'];
+  else if (kind === 'shield') l.shieldTier = Number(id) as RaiderLoadout['shieldTier'];
+  else if (kind === 'gun') l.weapon.platform = id as WeaponBuild['platform'];
+  else (l.weapon as unknown as Record<string, string>)[kind] = id;
+}
+
+const FREE_KEY: Record<GearKind, string> = worn(freeKit());
+
+const store = (p: RaiderProfileData): Record<string, number> => (p.hideout.armory ??= {});
+
+/** How many of a piece are at home, worn or not. Free ones never run out. */
+export const owned = (p: RaiderProfileData, key: string): number => (gear(key)?.price === 0 ? Infinity : (store(p)[key] ?? 0));
+
+export function add(p: RaiderProfileData, key: string, n = 1): void {
+  if (!gear(key)?.price) return;
+  const s = store(p);
+  s[key] = Math.max(0, (s[key] ?? 0) + n);
+  if (!s[key]) delete s[key];
+}
+
+/** Buys a piece and puts it on. */
+export function buy(p: RaiderProfileData, key: string): boolean {
+  const it = gear(key);
+  if (!it || p.credits < it.price) return false;
+  p.credits -= it.price;
+  add(p, key);
+  put(p.loadout, key);
+  return true;
+}
+
+export function equip(p: RaiderProfileData, key: string): boolean {
+  if (!owned(p, key)) return false;
+  put(p.loadout, key);
+  return true;
+}
+
+/** Pieces of a kit that cost something. */
+export const pieces = (l: RaiderLoadout): Gear[] => Object.values(worn(l)).map((k) => gear(k)!).filter((x) => x && x.price > 0);
+
+export const medsWorth = (m: MedPouch): number => (Object.keys(MED_PRICE) as (keyof MedPouch)[]).reduce((a, k) => a + m[k] * MED_PRICE[k], 0);
+export const kitWorth = (l: RaiderLoadout): number => pieces(l).reduce((a, x) => a + x.price, 0) + medsWorth(l.meds);
+export const insurePrice = (l: RaiderLoadout): number => Math.round((pieces(l).reduce((a, x) => a + x.price, 0) * INSURE) / 10) * 10;
+
+/** What it costs to fill the medicine pouch up. */
+export function fillPrice(m: MedPouch): number {
+  return (Object.keys(MED_FULL) as (keyof MedPouch)[]).reduce((a, k) => a + Math.max(0, MED_FULL[k] - m[k]) * MED_PRICE[k], 0);
+}
+
+export function fillMeds(p: RaiderProfileData): boolean {
+  const cost = fillPrice(p.loadout.meds);
+  if (!cost || p.credits < cost) return false;
+  p.credits -= cost;
+  for (const k of Object.keys(MED_FULL) as (keyof MedPouch)[]) p.loadout.meds[k] = Math.max(MED_FULL[k], p.loadout.meds[k]);
+  return true;
+}
+
+/**
+ * After dying in one's own gear: every piece worn is gone, unless it was insured. What is gone is
+ * replaced by the next one at home, or by the free piece. Returns the lost pieces.
+ */
+export function loseKit(p: RaiderProfileData): Gear[] {
+  p.hideout.lastKit = JSON.stringify(p.loadout);
+  const gone = p.loadout.insured ? [] : pieces(p.loadout);
+  for (const x of gone) {
+    add(p, x.key, -1);
+    if (!owned(p, x.key)) put(p.loadout, FREE_KEY[x.kind]);
+  }
+  p.loadout.meds = { shieldCell: 0, bandage: 0, tourniquet: 0, splint: 0, medkit: 0 };
+  p.loadout.insured = false;
+  return gone;
+}
+
+function last(p: RaiderProfileData): RaiderLoadout | null {
+  try {
+    return p.hideout.lastKit ? (JSON.parse(p.hideout.lastKit) as RaiderLoadout) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What it costs to stand in the last lost kit again; 0 when there is nothing to buy. */
+export function rebuyPrice(p: RaiderProfileData): number {
+  const l = last(p);
+  if (!l) return 0;
+  const missing = pieces(l).filter((x) => !owned(p, x.key));
+  const meds = (Object.keys(MED_PRICE) as (keyof MedPouch)[]).reduce((a, k) => a + Math.max(0, l.meds[k] - p.loadout.meds[k]) * MED_PRICE[k], 0);
+  return missing.reduce((a, x) => a + x.price, 0) + meds;
+}
+
+export function rebuy(p: RaiderProfileData): boolean {
+  const l = last(p);
+  const cost = rebuyPrice(p);
+  if (!l || p.credits < cost) return false;
+  p.credits -= cost;
+  for (const x of pieces(l)) if (!owned(p, x.key)) add(p, x.key);
+  const meds = { ...p.loadout.meds };
+  for (const k of Object.keys(meds) as (keyof MedPouch)[]) meds[k] = Math.max(meds[k], l.meds[k]);
+  p.loadout = { weapon: { ...l.weapon }, armorClass: l.armorClass, shieldTier: l.shieldTier, meds, insured: false };
+  delete p.hideout.lastKit;
+  return true;
+}
+
+/** Saves from before the armory: what was worn is owned. */
+export function giveWorn(p: RaiderProfileData): void {
+  if (p.hideout.armory) return;
+  p.hideout.armory = {};
+  for (const x of pieces(p.loadout)) add(p, x.key);
+}
+
+/** Every piece worn has to be at home; a save that was changed elsewhere may say otherwise. */
+export function checkWorn(p: RaiderProfileData): void {
+  for (const [kind, key] of Object.entries(worn(p.loadout))) if (!gear(key) || !owned(p, key)) put(p.loadout, FREE_KEY[kind as GearKind]);
+}
+
+// ------------------------------------------------------------------ gear that lies in the valley
+
+const SIZE: Record<GearKind, [number, number]> = { gun: [3, 1], optic: [1, 1], muzzle: [1, 1], barrel: [2, 1], mag: [1, 1], ammo: [1, 1], armor: [2, 2], shield: [1, 2] };
+let serial = 0;
+
+/** A piece of gear as a thing in a bag. Carried home it goes to the armory. */
+export function gearItem(key: string): LootItem {
+  const x = gear(key)!;
+  const rarity: LootRarity = x.price < 1000 ? 'common' : x.price < 2700 ? 'rare' : x.price < 6000 ? 'epic' : 'mythic';
+  const [w, h] = SIZE[x.kind];
+  return { id: `gear_${Date.now().toString(36)}_${serial++}`, templateId: `gear:${x.key}`, name: x.name, category: 'weapon_part', rarity, w, h, value: Math.round((x.price * 0.5) / 10) * 10, description: `${x.line} Yours if you get home.` };
+}
+
+export const isGear = (i: Pick<LootItem, 'templateId'>): boolean => i.templateId.startsWith('gear:');
+export const gearKey = (i: Pick<LootItem, 'templateId'>): string => i.templateId.slice(5);
+
+const FINDS: [string, number][] = [
+  ['optic:holo', 5],
+  ['optic:scope4x', 2],
+  ['muzzle:comp', 4],
+  ['muzzle:suppressor', 2],
+  ['barrel:compact', 4],
+  ['barrel:precision', 2],
+  ['mag:mag30', 5],
+  ['mag:drum45', 2],
+  ['ammo:hp_flesh', 4],
+  ['ammo:ap_m', 3],
+  ['ammo:emp_ion', 3],
+  ['armor:3', 3],
+  ['armor:4', 1],
+  ['shield:2', 2],
+  ['gun:vesper9', 2],
+  ['gun:kestrel12', 1]
+];
+
+export function findGear(): LootItem {
+  let r = Math.random() * FINDS.reduce((a, x) => a + x[1], 0);
+  for (const [k, n] of FINDS) {
+    r -= n;
+    if (r <= 0) return gearItem(k);
+  }
+  return gearItem('mag:mag30');
+}

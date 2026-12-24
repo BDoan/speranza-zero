@@ -13,7 +13,9 @@ import { T } from '../config/tuning';
 import { GunRack } from '../entities/guns';
 import { MachineKind } from '../entities/robots';
 import { Effects } from '../fx/effects';
-import { LootItem, RaiderLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeatherCondition } from '../types/game';
+import { gear, gearItem } from '../systems/armory';
+import { cells, pack, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
+import { LootItem, RaiderLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
 import { heartOf, LootBox, Scrap } from '../world/loot';
 import { Solids, Surface } from '../world/solids';
@@ -23,7 +25,8 @@ import { Controls, MED_INFO, Player } from './player';
 import { Stage } from './stage';
 
 export const RAID_SECONDS = 720;
-export const BAG_SLOTS = 20;
+export const BAG_COLS = 6;
+export const BAG_ROWS = 4;
 /** Seconds of the ride down at the start. */
 const RIDE_IN = 8.2;
 
@@ -175,11 +178,12 @@ export class Raid implements Arena {
     const p = this.player;
     p.car = l.car;
     p.carAt.set(0.1, 0, 0.62);
+    l.update(0);
     l.car.updateMatrixWorld();
-    // Looking out over the valley.
-    p.place(l.car.position, 0);
+    // Looking out over the valley, the way the cabin goes.
+    p.place(l.car.position, l.car.rotation.y + Math.PI);
     p.pitch = -0.16;
-    this.hud.title = { name: GAME.map, sub: { clear: 'A CLEAR MORNING', cold_snap: 'COLD SNAP · STAY WARM', hurricane: 'STORM · THUNDER HIDES YOUR STEPS' }[this.setup.weather], age: 0 };
+    this.hud.title = { name: GAME.map, sub: { clear: 'A CLEAR MORNING', cold_snap: 'HARD FROST · STAY WARM', hurricane: 'STORM · THUNDER HIDES YOUR STEPS' }[this.setup.weather], age: 0 };
   }
 
   private endRideIn(): void {
@@ -228,7 +232,8 @@ export class Raid implements Arena {
       metrics: this.metrics,
       causeOfDeath: won ? undefined : this.player.killer,
       scrap: won ? this.scrap : 0,
-      freeKit: this.setup.free
+      freeKit: this.setup.free,
+      medsLeft: { ...this.player.meds }
     });
   }
 
@@ -359,8 +364,13 @@ export class Raid implements Arena {
     this.dropped.drop(p, n, kind);
   }
 
-  public bagAt(p: THREE.Vector3, owner: string): void {
-    this.boxes.push(new LootBox('bag', `${owner.toUpperCase()}'S PACK`, p, Math.random() * 6, this, 1));
+  public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild): void {
+    const box = new LootBox('bag', `${owner.toUpperCase()}'S PACK`, p, Math.random() * 6, this, 1);
+    // What they carried is there to be taken: the gun, or a part of it.
+    const parts = [`gun:${gun.platform}`, `optic:${gun.optic}`, `muzzle:${gun.muzzle}`, `barrel:${gun.barrel}`, `mag:${gun.mag}`].filter((k) => gear(k)!.price > 0);
+    if (gear(parts[0])?.kind === 'gun' && Math.random() < 0.5) box.items.unshift(gearItem(parts[0]));
+    else if (parts.length && Math.random() < 0.8) box.items.unshift(gearItem(parts[Math.floor(Math.random() * parts.length)]));
+    this.boxes.push(box);
   }
 
   // ------------------------------------------------------------------ who is here
@@ -485,7 +495,7 @@ export class Raid implements Arena {
   // ------------------------------------------------------------------ loot
 
   private takeScrap(kind: string, p: THREE.Vector3): void {
-    const worth = { skitter: 60, shrike: 95, cinder: 110, wrecker: 95, mauler: 170, bulwark: 260 }[kind as MachineKind] ?? 60;
+    const worth = { skitter: 25, shrike: 45, cinder: 55, wrecker: 45, mauler: 80, bulwark: 130 }[kind as MachineKind] ?? 25;
     this.scrap += worth;
     this.xp += 2;
     const pl = this.player;
@@ -500,16 +510,54 @@ export class Raid implements Arena {
     const b = this.boxes.find((x) => x.id === boxId);
     const i = b?.items.findIndex((x) => x.id === itemId) ?? -1;
     if (!b || i < 0) return false;
-    if (toPouch ? this.pouch.length >= 4 : this.bag.length >= BAG_SLOTS) {
-      this.sound.play('deny', null, 0.6);
-      return false;
-    }
+    if (!this.stow(b.items[i], toPouch)) return false;
     const [item] = b.items.splice(i, 1);
-    (toPouch ? this.pouch : this.bag).push(item);
     this.sound.play(item.rarity === 'epic' || item.rarity === 'mythic' ? 'rare' : 'take', null, 0.6);
     this.xp += 6;
     this.hud.gain(item.value);
     return true;
+  }
+
+  /** Finds room for something in the bag or in the inner pocket. */
+  private stow(item: LootItem, toPouch: boolean): boolean {
+    const full = toPouch ? pack([...this.pouch, item], POUCH_COLS, POUCH_ROWS) : pack([...this.bag, item], BAG_COLS, BAG_ROWS);
+    if (!full) {
+      this.sound.play('deny', null, 0.6);
+      return false;
+    }
+    if (toPouch) this.pouch = full;
+    else this.bag = full;
+    return true;
+  }
+
+  /** Between the bag and the inner pocket. What is in the pocket comes home even if the player does not. */
+  public shift(itemId: string): boolean {
+    const inBag = this.bag.some((x) => x.id === itemId);
+    const from = inBag ? this.bag : this.pouch;
+    const item = from.find((x) => x.id === itemId);
+    if (!item || !this.stow(item, inBag)) return false;
+    if (inBag) this.bag = this.bag.filter((x) => x.id !== itemId);
+    else this.pouch = this.pouch.filter((x) => x.id !== itemId);
+    this.sound.play('take', null, 0.5);
+    return true;
+  }
+
+  /** Leaves something on the ground. */
+  public drop(itemId: string): void {
+    const item = [...this.bag, ...this.pouch].find((x) => x.id === itemId);
+    if (!item) return;
+    this.bag = this.bag.filter((x) => x.id !== itemId);
+    this.pouch = this.pouch.filter((x) => x.id !== itemId);
+    const p = this.player.pos;
+    let box = this.boxes.find((b) => b.label === 'LEFT BEHIND' && b.pos.distanceTo(p) < 2.5);
+    if (!box) {
+      box = new LootBox('bag', 'LEFT BEHIND', this.nav.snap(p.clone(), 0.5), Math.random() * 6, this, 1);
+      box.items = [];
+      box.opened = true;
+      this.boxes.push(box);
+    }
+    box.items.push(item);
+    this.sound.play('land', null, 0.3);
   }
 
   public worth(): number {
@@ -879,7 +927,7 @@ export class Raid implements Arena {
     const med = p.nextMed();
     h.med = med ? { id: med, label: MED_INFO[med].label, n: p.meds[med], urgent: p.bleed > 0 || p.hp < 45 } : null;
     h.task = p.task ? { label: p.task.label, share: 1 - p.task.left / p.task.long } : this.closing > 0 ? { label: 'DOORS CLOSING', share: 1 - this.closing / LIFT_SHUT } : null;
-    h.bag = { n: this.bag.length, cap: BAG_SLOTS, worth: this.worth() };
+    h.bag = { n: cells(this.bag), cap: BAG_COLS * BAG_ROWS, worth: this.worth() };
     h.talk = this.began && p.alive && !!this.talker();
     h.frost = this.frost;
     h.shelter = this.shelter;

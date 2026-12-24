@@ -10,7 +10,7 @@ import { GunRack } from '../entities/guns';
 import { outfitFor, Person } from '../entities/people';
 import { Shape } from '../entities/robots';
 import { AmmoId, ComputedWeaponStats, MedPouch, RaiderLoadout } from '../types/game';
-import { Surface } from '../world/solids';
+import { BLOCKS_EYES, BLOCKS_SHOTS, Surface } from '../world/solids';
 
 /** What the thumbs ask for in one frame. */
 export interface Controls {
@@ -58,6 +58,8 @@ const SHIELD = { 1: 60, 2: 90, 3: 125 } as const;
 const PLATE = { 2: 0.1, 3: 0.18, 4: 0.26, 5: 0.34 } as const;
 
 const ROLL = 0.62;
+/** What the camera cannot look through. */
+const SEES = BLOCKS_SHOTS | BLOCKS_EYES;
 
 const v0 = new THREE.Vector3();
 const v1 = new THREE.Vector3();
@@ -748,7 +750,7 @@ export class Player implements Target {
     const sprint = this.person.sprinting ? 1 : 0;
     const wantSide = THREE.MathUtils.lerp(T.camSide.v, 0.46, a) * (1 - dead);
     let side = wantSide;
-    const hs = s.ray(v0.x, v0.y, v0.z, right.x, 0, right.z, wantSide + 0.25);
+    const hs = s.ray(v0.x, v0.y, v0.z, right.x, 0, right.z, wantSide + 0.25, SEES);
     if (hs) side = Math.max(0.05, hs.dist - 0.25);
     this.side += (side - this.side) * (1 - Math.exp(-(side < this.side ? 30 : 8) * dt));
     v1.copy(v0).addScaledVector(right, this.side);
@@ -757,7 +759,7 @@ export class Player implements Target {
     for (const [ox, oy] of [[0, 0], [0.16, 0.1], [-0.16, 0.1], [0, -0.16]]) {
       v2.copy(v1).addScaledVector(right, ox);
       v2.y += oy;
-      const h = s.ray(v2.x, v2.y, v2.z, -fwd.x, -fwd.y, -fwd.z, wantBack + 0.2);
+      const h = s.ray(v2.x, v2.y, v2.z, -fwd.x, -fwd.y, -fwd.z, wantBack + 0.2, SEES);
       if (h) back = Math.min(back, Math.max(0.3, h.dist - 0.2));
     }
     this.back += (back - this.back) * (1 - Math.exp(-(back < this.back ? 40 : 7) * dt));

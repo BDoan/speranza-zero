@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Arena } from '../ai/arena';
 import { Loop } from '../audio/sound';
 import { Prop } from './props';
-import { Surface } from './solids';
+import { BLOCKS_EYES, Surface } from './solids';
 import { StationData } from './valley';
 
 export type LiftState = 'away' | 'coming' | 'open' | 'closing' | 'leaving' | 'gone';
@@ -43,6 +43,7 @@ export class Lift {
   private cum: number[] = [];
   private zero = 0;
   private boxes: number[] = [];
+  private glass: number[] = [];
   private door = -1;
   private speed = 0;
   private hum: Loop | null = null;
@@ -110,11 +111,15 @@ export class Lift {
     }
     this.boxes.push(put(0, 0.53, -1.47, 1.25, 0.53, 0.07));
     this.boxes.push(put(0, 2.32, 0, 1.25, 0.14, 1.5));
+    // The camera stays in the cabin with the player.
+    for (const x of [-1, 1]) this.glass.push(put(x * 1.24, 1.7, 0, 0.09, 0.7, 1.5));
+    this.glass.push(put(0, 1.7, -1.5, 1.25, 0.7, 0.09));
     this.door = put(0, 1.0, 1.52, 0.6, 1.0, 0.05);
   }
 
   private solid(on: boolean): void {
     for (const b of this.boxes) this.arena.solids.setBox(b, on ? 3 : 0);
+    for (const b of this.glass) this.arena.solids.setBox(b, on ? BLOCKS_EYES : 0);
     this.arena.solids.setBox(this.door, on && this.doors < 0.5 ? 3 : 0);
   }
 

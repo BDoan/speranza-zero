@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Arena } from '../ai/arena';
 import { rnd } from '../ai/foe';
 import { MachineKind } from '../entities/robots';
+import { findGear } from '../systems/armory';
 import { LOOT_TEMPLATES, LootItem, LootRarity } from '../types/game';
 import { Prop, PropKind } from './props';
 
@@ -13,15 +14,18 @@ export function makeItem(templateId: string): LootItem {
 }
 
 const CHANCE: Record<'case' | 'pod' | 'bag', Record<LootRarity, number>> = {
-  case: { common: 0.5, rare: 0.34, epic: 0.14, mythic: 0.02 },
-  pod: { common: 0.05, rare: 0.35, epic: 0.42, mythic: 0.18 },
-  bag: { common: 0.42, rare: 0.4, epic: 0.16, mythic: 0.02 }
+  case: { common: 0.54, rare: 0.32, epic: 0.12, mythic: 0.02 },
+  pod: { common: 0.05, rare: 0.4, epic: 0.4, mythic: 0.15 },
+  bag: { common: 0.44, rare: 0.4, epic: 0.14, mythic: 0.02 }
 };
+/** How often a thing is a piece of gear. */
+const GEAR = { case: 0.09, pod: 0.34, bag: 0.06 } as const;
 
 /** Machine hearts only come out of machines. */
-const NOT_IN_BOXES = ['leaper_gyro_core', 'bastion_reactor', 'firefly_fuel_cell'];
+const NOT_IN_BOXES = ['leaper_gyro_core', 'bastion_reactor', 'firefly_fuel_cell', 'warden_eye'];
 
 function draw(kind: 'case' | 'pod' | 'bag'): LootItem {
+  if (Math.random() < GEAR[kind]) return findGear();
   let r = Math.random();
   let rarity: LootRarity = 'common';
   for (const k of ['mythic', 'epic', 'rare', 'common'] as const) {
@@ -60,7 +64,7 @@ export class LootBox {
     this.prop.root.position.copy(p);
     this.prop.root.rotation.y = yaw;
     arena.scene.add(this.prop.root);
-    const n = kind === 'pod' ? 4 : kind === 'bag' ? 2 + Math.round(Math.random()) : 2 + Math.floor(Math.random() * 2.4);
+    const n = kind === 'pod' ? 4 : kind === 'bag' ? 1 + Math.round(Math.random()) : 1 + Math.floor(Math.random() * 2.5);
     for (let i = 0; i < n + (Math.random() < rich - 1 ? 1 : 0); i++) this.items.push(draw(kind));
   }
 
@@ -181,6 +185,6 @@ export function heartOf(kind: MachineKind): LootItem | null {
   if (kind === 'mauler') return makeItem('leaper_gyro_core');
   if (kind === 'bulwark') return makeItem('bastion_reactor');
   if (kind === 'cinder' && Math.random() < 0.6) return makeItem('firefly_fuel_cell');
-  if ((kind === 'shrike' || kind === 'wrecker') && Math.random() < 0.4) return makeItem(Math.random() < 0.5 ? 'arc_alloy_cell' : 'ion_battery');
+  if ((kind === 'shrike' || kind === 'wrecker') && Math.random() < 0.4) return makeItem((['arc_alloy_cell', 'servo_pair', 'ion_battery', 'warden_eye'] as const)[Math.floor(Math.random() * 4)]);
   return null;
 }
