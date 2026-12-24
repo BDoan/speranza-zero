@@ -3,12 +3,12 @@ import { ProceduralMaterials } from '../engine/textures';
 import { buildProceduralWeapon, ProceduralWeaponRig } from './weapons3d';
 import { WeaponBuild } from '../types/game';
 
-export type EnemyKind = 'tick' | 'wasp' | 'leaper' | 'rival';
+export type EnemyKind = 'tick' | 'wasp' | 'leaper' | 'bastion' | 'firefly' | 'comet' | 'rival';
 
 export interface HitMetadata {
   entityId: string;
   kind: EnemyKind;
-  hitZone: 'chassis' | 'rotor' | 'leg' | 'core' | 'head' | 'body';
+  hitZone: 'chassis' | 'rotor' | 'leg' | 'turret' | 'core' | 'head' | 'body';
   partIndex?: number;
 }
 
@@ -44,10 +44,19 @@ export interface EnemyActor {
   patrolAnchor: THREE.Vector3;
   rotorsIntact?: [boolean, boolean];
   rotorMeshes?: [THREE.Group, THREE.Group];
+  turretsIntact?: [boolean, boolean];
+  turretMeshes?: [THREE.Group, THREE.Group];
+  barrelMeshes?: [THREE.Object3D, THREE.Object3D];
+  burstRemaining?: number;
   legsIntact?: boolean[];
   legGroups?: THREE.Group[];
+  rollMesh?: THREE.Object3D;
+  chargeRing?: THREE.Mesh;
+  chargeTimer?: number;
   scanCone?: THREE.Mesh;
   friendly?: boolean;
+  tradedWithPlayer?: boolean;
+  flareCooldown?: number;
   shieldRing?: THREE.Mesh;
   statusLight?: THREE.Mesh;
   creditBounty: number;
@@ -572,8 +581,313 @@ export function spawnRivalRaiderActor(
     stateTimer: 0,
     patrolAnchor: pos.clone(),
     friendly,
+    tradedWithPlayer: false,
+    flareCooldown: 6 + Math.random() * 8,
     shieldRing,
     statusLight,
+    creditBounty: 2400
+  };
+}
+
+/**
+ * ARC BASTION [SIEGE BOSS] — Towering 6-legged heavy hex-walker with 2 independently
+ * destructible shoulder rotary Gatling turrets and an HDR dorsal Fusion Reactor weakpoint!
+ */
+export function spawnBastionActor(id: string, pos: THREE.Vector3, mats: ProceduralMaterials): EnemyActor {
+  const root = new THREE.Group();
+  root.position.copy(pos);
+  const hitMeshes: THREE.Object3D[] = [];
+
+  // Massive Octagonal Aerospace Siege Hull
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.35, 1.45, 8), mats.arcCeramic);
+  hull.position.set(0, 3.25, 0);
+  hull.castShadow = true;
+  root.add(hull);
+  tagHitMesh(hull, { entityId: id, kind: 'bastion', hitZone: 'chassis' }, hitMeshes);
+
+  const chassisUnder = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.45, 0.8, 8), mats.arcDarkFrame);
+  chassisUnder.position.set(0, 2.35, 0);
+  root.add(chassisUnder);
+  tagHitMesh(chassisUnder, { entityId: id, kind: 'bastion', hitZone: 'chassis' }, hitMeshes);
+
+  // Armored Front Visor Bastion Shield + Glowing Crimson Panoramic Eye Slit
+  const browPlate = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.05, 0.55), mats.arcCeramic);
+  browPlate.position.set(0, 3.3, -2.05);
+  browPlate.rotation.x = 0.16;
+  browPlate.castShadow = true;
+  root.add(browPlate);
+  tagHitMesh(browPlate, { entityId: id, kind: 'bastion', hitZone: 'chassis' }, hitMeshes);
+
+  const eyeSlit = new THREE.Mesh(
+    new THREE.BoxGeometry(1.75, 0.24, 0.16),
+    new THREE.MeshBasicMaterial({ color: '#ff2424' })
+  );
+  eyeSlit.position.set(0, 3.38, -2.35);
+  root.add(eyeSlit);
+
+  // Exposed Dorsal Fusion Reactor Core (2.5x Crit Weakpoint + HDR Bloom!)
+  const reactorCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.75, 0.85, 0.95, 12),
+    new THREE.MeshBasicMaterial({ color: '#ff7a1a' })
+  );
+  reactorCore.position.set(0, 4.25, 0.45);
+  root.add(reactorCore);
+  tagHitMesh(reactorCore, { entityId: id, kind: 'bastion', hitZone: 'core' }, hitMeshes);
+
+  const coreCollar = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.11, 8, 16), mats.arcDarkFrame);
+  coreCollar.rotation.x = Math.PI / 2;
+  coreCollar.position.set(0, 4.1, 0.45);
+  root.add(coreCollar);
+
+  // Two Independently Destructible Shoulder Rotary Gatling Turrets!
+  const makeShoulderTurret = (side: -1 | 1, idx: number): [THREE.Group, THREE.Object3D] => {
+    const tGroup = new THREE.Group();
+    tGroup.position.set(side * 2.25, 3.85, -0.35);
+
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.82, 1.35), mats.arcCeramic);
+    housing.castShadow = true;
+    tGroup.add(housing);
+    tagHitMesh(housing, { entityId: id, kind: 'bastion', hitZone: 'turret', partIndex: idx }, hitMeshes);
+
+    const ammoDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.72, 10), mats.arcDarkFrame);
+    ammoDrum.rotation.z = Math.PI / 2;
+    ammoDrum.position.set(side * 0.48, -0.1, 0.2);
+    tGroup.add(ammoDrum);
+    tagHitMesh(ammoDrum, { entityId: id, kind: 'bastion', hitZone: 'turret', partIndex: idx }, hitMeshes);
+
+    const rotaryCluster = new THREE.Group();
+    rotaryCluster.position.set(0, -0.05, -0.95);
+    for (let b = 0; b < 4; b++) {
+      const a = (b / 4) * Math.PI * 2;
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.55, 6), mats.arcDarkFrame);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(Math.cos(a) * 0.14, Math.sin(a) * 0.14, -0.45);
+      rotaryCluster.add(barrel);
+    }
+    const muzzleBeacon = new THREE.Mesh(
+      new THREE.TorusGeometry(0.22, 0.04, 6, 12),
+      new THREE.MeshBasicMaterial({ color: '#ff922b' })
+    );
+    muzzleBeacon.position.set(0, 0, -1.15);
+    rotaryCluster.add(muzzleBeacon);
+    tGroup.add(rotaryCluster);
+    tagHitMesh(muzzleBeacon, { entityId: id, kind: 'bastion', hitZone: 'turret', partIndex: idx }, hitMeshes);
+
+    root.add(tGroup);
+    return [tGroup, rotaryCluster];
+  };
+
+  const [t0, b0] = makeShoulderTurret(-1, 0);
+  const [t1, b1] = makeShoulderTurret(1, 1);
+
+  // 6 Heavy Articulated Hex-Legs
+  const legGroups: THREE.Group[] = [];
+  const hexAngles = [-2.4, -Math.PI / 2, -0.74, 0.74, Math.PI / 2, 2.4];
+  hexAngles.forEach((ang, idx) => {
+    const lg = new THREE.Group();
+    const sx = Math.sin(ang);
+    const sz = Math.cos(ang);
+    lg.position.set(sx * 1.95, 2.45, sz * 1.95);
+
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 1.1, 6, 8), mats.arcCeramic);
+    upper.position.set(sx * 0.55, -0.32, sz * 0.55);
+    upper.rotation.z = -sx * 0.72;
+    upper.rotation.x = sz * 0.72;
+    upper.castShadow = true;
+    lg.add(upper);
+
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.12, 2.1, 8), mats.arcDarkFrame);
+    lower.position.set(sx * 0.92, -1.42, sz * 0.92);
+    lower.castShadow = true;
+    lg.add(lower);
+
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 0.22, 6), mats.arcCeramic);
+    foot.position.set(sx * 0.95, -2.4, sz * 0.95);
+    lg.add(foot);
+
+    root.add(lg);
+    legGroups.push(lg);
+    tagHitMesh(upper, { entityId: id, kind: 'bastion', hitZone: 'leg', partIndex: idx }, hitMeshes);
+  });
+
+  const shieldRing = new THREE.Mesh(
+    new THREE.TorusGeometry(3.2, 0.06, 8, 28),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.45 })
+  );
+  shieldRing.rotation.x = Math.PI / 2;
+  shieldRing.position.set(0, 3.1, 0);
+  root.add(shieldRing);
+
+  return {
+    id,
+    name: 'ARC BASTION [SIEGE BOSS]',
+    kind: 'bastion',
+    root,
+    hitMeshes,
+    position: pos.clone(),
+    velocity: new THREE.Vector3(),
+    yaw: 0,
+    hp: 1150,
+    maxHp: 1150,
+    shield: 220,
+    maxShield: 220,
+    armorClass: 5,
+    alive: true,
+    staggerTimer: 0,
+    fireCooldown: 2.2,
+    stateTimer: 0,
+    patrolAnchor: pos.clone(),
+    turretsIntact: [true, true],
+    turretMeshes: [t0, t1],
+    barrelMeshes: [b0, b1],
+    burstRemaining: 0,
+    legGroups,
+    legsIntact: [true, true, true, true, true, true],
+    shieldRing,
+    creditBounty: 11500
+  };
+}
+
+/**
+ * ARC FIREFLY — Aggressive Incendiary Flamethrower Drone with Volatile Underbelly Fuel Tank!
+ */
+export function spawnFireflyActor(id: string, pos: THREE.Vector3, mats: ProceduralMaterials): EnemyActor {
+  const root = new THREE.Group();
+  root.position.copy(pos);
+  const hitMeshes: THREE.Object3D[] = [];
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 0.85, 8, 12), mats.arcCeramic);
+  body.rotation.x = Math.PI / 2;
+  body.castShadow = true;
+  root.add(body);
+  tagHitMesh(body, { entityId: id, kind: 'firefly', hitZone: 'chassis' }, hitMeshes);
+
+  const crimsonCowling = new THREE.Mesh(
+    new THREE.BoxGeometry(1.18, 0.34, 1.05),
+    new THREE.MeshStandardMaterial({ color: '#a8281c', roughness: 0.38, metalness: 0.45 })
+  );
+  crimsonCowling.position.set(0, 0.34, 0.05);
+  root.add(crimsonCowling);
+  tagHitMesh(crimsonCowling, { entityId: id, kind: 'firefly', hitZone: 'chassis' }, hitMeshes);
+
+  // Twin Jet Thruster Pods
+  [-0.95, 0.95].forEach((sx) => {
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.95, 10), mats.arcDarkFrame);
+    pod.rotation.x = Math.PI / 2 + 0.25;
+    pod.position.set(sx, 0.14, 0.15);
+    root.add(pod);
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 8, 8),
+      new THREE.MeshBasicMaterial({ color: '#ff6a1a' })
+    );
+    glow.position.set(sx, -0.1, 0.58);
+    root.add(glow);
+  });
+
+  // Forward Flamethrower Nozzle + Volatile Underbelly Fuel Tank (2.5x Crit Weakpoint!)
+  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.85, 8), mats.arcDarkFrame);
+  nozzle.rotation.x = Math.PI / 2;
+  nozzle.position.set(0, -0.15, -1.05);
+  root.add(nozzle);
+
+  const fuelTank = new THREE.Mesh(
+    new THREE.SphereGeometry(0.42, 12, 10),
+    new THREE.MeshBasicMaterial({ color: '#ff5e14' })
+  );
+  fuelTank.scale.set(1.0, 0.78, 1.35);
+  fuelTank.position.set(0, -0.52, 0.12);
+  root.add(fuelTank);
+  tagHitMesh(fuelTank, { entityId: id, kind: 'firefly', hitZone: 'core' }, hitMeshes);
+
+  return {
+    id,
+    name: 'ARC FIREFLY',
+    kind: 'firefly',
+    root,
+    hitMeshes,
+    position: pos.clone(),
+    velocity: new THREE.Vector3(),
+    yaw: Math.random() * Math.PI * 2,
+    hp: 195,
+    maxHp: 195,
+    shield: 65,
+    maxShield: 65,
+    armorClass: 3,
+    alive: true,
+    staggerTimer: 0,
+    fireCooldown: 1.6,
+    stateTimer: Math.random() * 4,
+    patrolAnchor: pos.clone(),
+    creditBounty: 2600
+  };
+}
+
+/**
+ * ARC COMET — Rolling Geodesic Seismic Patrol Sphere with Expanding Shockwave Telegraph!
+ */
+export function spawnCometActor(id: string, pos: THREE.Vector3, mats: ProceduralMaterials): EnemyActor {
+  const root = new THREE.Group();
+  root.position.copy(pos);
+  const hitMeshes: THREE.Object3D[] = [];
+
+  const rollMesh = new THREE.Group();
+  rollMesh.position.y = 0.98;
+  root.add(rollMesh);
+
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95, 1), mats.arcCeramic);
+  orb.castShadow = true;
+  rollMesh.add(orb);
+  tagHitMesh(orb, { entityId: id, kind: 'comet', hitZone: 'chassis' }, hitMeshes);
+
+  const gyroBand = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.11, 8, 20), mats.arcDarkFrame);
+  rollMesh.add(gyroBand);
+
+  const seismicCore = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.42, 0),
+    new THREE.MeshBasicMaterial({ color: '#ff8811' })
+  );
+  seismicCore.position.set(0, 0, -0.78);
+  rollMesh.add(seismicCore);
+  tagHitMesh(seismicCore, { entityId: id, kind: 'comet', hitZone: 'core' }, hitMeshes);
+
+  // Expanding Ground Shockwave Telegraph Ring (hidden until seismic charge!)
+  const chargeRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.8, 1.15, 32),
+    new THREE.MeshBasicMaterial({
+      color: '#ff4818',
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  chargeRing.rotation.x = -Math.PI / 2;
+  chargeRing.position.y = 0.14;
+  chargeRing.visible = false;
+  root.add(chargeRing);
+
+  return {
+    id,
+    name: 'ARC COMET',
+    kind: 'comet',
+    root,
+    hitMeshes,
+    position: pos.clone(),
+    velocity: new THREE.Vector3(),
+    yaw: Math.random() * Math.PI * 2,
+    hp: 210,
+    maxHp: 210,
+    shield: 40,
+    maxShield: 40,
+    armorClass: 3,
+    alive: true,
+    staggerTimer: 0,
+    fireCooldown: 2.0,
+    stateTimer: 0,
+    patrolAnchor: pos.clone(),
+    rollMesh,
+    chargeRing,
+    chargeTimer: 0,
     creditBounty: 2400
   };
 }

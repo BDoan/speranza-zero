@@ -1,6 +1,6 @@
 # SPERANZA ZERO — Master Game Development Bible
 
-> **Version:** 2.5 (Milestone 2.5 — Rust Belt Visual Overhaul & Custom HUD Layout) | **Genre:** Procedural 3D Third-Person / ADS Extraction Shooter | **Constraint:** 100% Pure Code (Zero External Art/Audio Assets)
+> **Version:** 3.0 (Milestone 3 — Living Rust Belt) | **Genre:** Procedural 3D Third-Person / ADS Extraction Shooter | **Constraint:** 100% Pure Code (Zero External Art/Audio Assets)
 
 ---
 
@@ -109,14 +109,14 @@ Weapons are assembled in real time from modular procedural 3D sub-meshes (receiv
 1. **TICK (Swarm Crawler):** Fast 4-legged spider bot; leaps toward Raiders; fragile chassis (`45 HP`), dangerous in packs, triggers sound alarms.
 2. **WASP (Recon / Assault Drone):** Quad-rotor hovering hunter with sweeping crimson scanner cone. **Breakable Rotors:** Shooting a rotor tilts its flight physics into an erratic wobble and drops altitude!
 3. **LEAPER (Apex Quadruped Hunter):** Towering 4-legged procedural IK walker with armored head plate and glowing **Rear Power Core** weakpoint (`2.5×` crit). Shooting off a leg forces it to limp/hop aggressively; leaps onto cover to flush out campers.
-4. **BASTION (Heavy Siege Boss — M3):** Armored hex-walker with Gatling barrage, destructible shoulder turrets, and high-tier alloy core drops.
-5. **FIREFLY & COMET (Escalation — M3):** Flamethrower drone and seismic-detonating patrol sphere.
+4. **BASTION (Heavy Siege Boss — Shipped in M3):** 6-legged hex-walker boss (`1,150 HP + 220 Shield`, Armor Class 5) firing 4-round rotary Gatling barrages with **2 destructible shoulder turrets**, a dorsal HDR reactor weakpoint (`2.5×` crit), live top-of-screen Boss Health Bar, and mythic **Bastion Reactor Matrix** (`11,500 CR`) drops.
+5. **FIREFLY & COMET (Escalation — Shipped in M3):** Incendiary flamethrower hunter-drone with volatile underbelly fuel tank (`2.4×` crit, drops *Volatile Incendiary Cell*) and rolling geodesic patrol sphere charging an expanding ground seismic shockwave ring (cleared via dodge-roll i-frames).
 
 ### Autonomous Rival AI Raiders (Simulated PvPvE)
-In Standard PvPvE raids, 2–4 autonomous AI Raiders spawn across the map with real gear, shields, and finite goals:
+In Standard PvPvE raids, 3 autonomous AI Raiders spawn across the map with real gear, shields, sky flares, and finite goals:
 - **State Machine:** `LOOT → PATROL → ENGAGE_ARC → ENGAGE_RAIDER → HEAL_COVER → EXTRACT`.
-- **Emergent Third-Party Chaos:** Rival Raiders dynamically fight ARC machines (drawing noise and loot!).
-- **Truce Comms (M1–M3):** Using the **"Hold Fire / Truce"** radial ping near a non-aggroed Rival Raider rolls a diplomacy check based on nearby ARC threat—allowing temporary alliances against a *Leaper* (or a ruthless betrayal!).
+- **Emergent Third-Party Chaos:** Rival Raiders dynamically fight ARC machines (launching vertical combat sky flares and drawing noise/loot!).
+- **4-Option Rival Comms Diplomacy Wheel (Shipped in M3):** Triggering **COMMS (`G` / `COMMS` pill)** opens a 4-command radial wheel: **Don't Shoot! (Truce)** (green flare ceasefire), **Focus ARC Boss!** (cyan rally flare directing allied & nearby Rivals onto the Bastion/Leaper), **Trade Med for Salvage** (swap 1 Bandage/Shield Cell with an allied Rival within 26m for a rare salvage drop cache), and **Warning: ARC Inbound** (amber flare pulling allied Rivals to cover your flank).
 - **Ceasefire Mode Toggle:** Switches Rival Raiders to allied/friendly scavengers while ramping up ARC density for pure PvE looting runs.
 
 ---
@@ -169,8 +169,13 @@ Zero audio files—100% real-time procedural synthesis:
    - Subterranean **Speranza Bunker Armory Bay** backdrop behind the 360° Orbital 3D Gunsmith (concrete walls, floor grates, overhead conduit pipes, tungsten key light, amber diagnostic CRT).
    - 1-tap **`ULTRA (HDR Bloom)` / `FAST (120Hz Battery)`** toggle in Hideout and mid-raid to tune pixel ratio (`2.0` vs `1.5`) and post-processing for Galaxy Z Fold 7's 120Hz display.
 
-### Phase 2 — Weather, Decals & Biome Art Upgrades (Planned for M3–M4)
-- **Dynamic Weather Shaders (M3):** *Cold Snap* procedural frost accumulation, drifting snow particles, and warm indoor bunker heat pockets; *Shrouded Sky Hurricane* directional wind streaks, volumetric storm darkening, and lightning sheet flashes.
-- **Tactical Combat Readability (M3):** Persistent ground blast scorch decals, shell-casing ejections, dynamic bullet impact dust puffs, and overheating barrel heat-glow on sustained fire.
-- **Multi-Biome Palettes (M4):** Distinct procedural material & sky-shader suites for **Buried Plaza** (dense vertical sun-baked terracotta courtyard ruins) and **Pendola Pass** (high-altitude alpine snowfields & crashed Orbital Frigate hull).
+### Phase 2 — Weather, Decals & Combat Readability (Shipped in M3)
+- **Dynamic Weather Shaders & Survival Loops (Shipped in M3):**
+  - *Cold Snap (`+35% Loot`):* Procedural snow-dusted terrain palette, 780 falling snow particles, frostbite edge vignette, hypothermia attrition, and 3 flickering fire-barrel **Warming Shelters**.
+  - *Shrouded Sky Hurricane (`+50% Loot`):* Darkened storm GLSL sky shader with sheet lightning uniform (`uLightning`) + rolling Web Audio thunder, 780 angled rain streaks, physical crosswind drag, and peak-gust shield debris interference outside shelters.
+- **Tactical Combat Readability & Environmental Props (Shipped in M3):** Persistent pooled ground blast scorch decals (up to 28), bouncing brass/12-gauge shell-casing ejections, dynamic pooled muzzle & explosion point lights, sustained-fire glowing overheating gun barrels, camera recoil/blast shake, strung overhead utility power cables (`CatmullRomCurve3` + `TubeGeometry`), and an abandoned rusted utility rover.
+
+### Phase 3 — Multi-Biome Palette Suites (Planned for M4)
+- Distinct procedural material & sky-shader suites for **Buried Plaza** (dense vertical sun-baked terracotta courtyard ruins) and **Pendola Pass** (high-altitude alpine snowfields & crashed Orbital Frigate hull).
+
 

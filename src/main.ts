@@ -12,7 +12,7 @@ import {
 } from './cloud/firebase';
 import { applyRaidSummaryToContracts } from './systems/hideoutData';
 import { normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from './systems/stashGrid';
-import { createDefaultProfile, RaiderProfileData, RaidMode, RaidResultSummary } from './types/game';
+import { createDefaultProfile, RaiderProfileData, RaidMode, RaidResultSummary, WeatherCondition } from './types/game';
 
 ensureLocalhostRedirect();
 
@@ -30,6 +30,7 @@ const engine = new SperanzaEngine(canvas, {
   onHitMarker: (kind) => ui?.flashHitMarker(kind),
   onDamageFlash: (color) => ui?.flashDamage(color),
   onOpenLootContainer: (container) => ui?.openLootSheet(container),
+  onOpenCommsWheel: () => ui?.toggleCommsWheel(),
   onRaidFinished: (summary) => {
     lastSummary = summary;
     const newlyCompleted = applySummaryToProfile(summary);
@@ -66,9 +67,9 @@ function applySummaryToProfile(summary: RaidResultSummary): string[] {
 }
 
 ui = new SperanzaUiController(uiRoot, engine, profile, {
-  onDeploy: (mode: RaidMode) => {
+  onDeploy: (mode: RaidMode, weather: WeatherCondition) => {
     ui.showRaidHud();
-    engine.startRaid(profile.loadout, profile.securePouch, mode);
+    engine.startRaid(profile.loadout, profile.securePouch, mode, weather);
   },
   onProfileChanged: (updated) => {
     profile = updated;

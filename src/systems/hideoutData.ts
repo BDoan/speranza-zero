@@ -29,6 +29,9 @@ export interface ContractDef {
     | 'arc_kills'
     | 'wasp_rotors'
     | 'leaper_kill'
+    | 'bastion_turrets'
+    | 'bastion_kill'
+    | 'storm_extract'
     | 'extractions'
     | 'suppressed_kills'
     | 'truces'
@@ -101,6 +104,17 @@ export const CONTRACTS: ContractDef[] = [
     metric: 'leaper_kill'
   },
   {
+    id: 'shani_siege_breaker',
+    trader: 'shani',
+    title: 'Siege Breaker',
+    objective: 'Shoot off 2 shoulder Gatling turrets from the ARC Bastion',
+    goal: 2,
+    rewardCredits: 9500,
+    rewardXp: 1450,
+    rewardRep: 35,
+    metric: 'bastion_turrets'
+  },
+  {
     id: 'shani_arc_cull',
     trader: 'shani',
     title: 'Rust Belt Attrition',
@@ -110,6 +124,17 @@ export const CONTRACTS: ContractDef[] = [
     rewardXp: 800,
     rewardRep: 20,
     metric: 'arc_kills'
+  },
+  {
+    id: 'vittore_titan_slayer',
+    trader: 'vittore',
+    title: 'Titan Slayer: Bastion Down',
+    objective: 'Destroy the heavy ARC Bastion Hex-Walker Boss',
+    goal: 1,
+    rewardCredits: 14000,
+    rewardXp: 2100,
+    rewardRep: 45,
+    metric: 'bastion_kill'
   },
   {
     id: 'vittore_silent_work',
@@ -143,6 +168,17 @@ export const CONTRACTS: ContractDef[] = [
     rewardXp: 600,
     rewardRep: 18,
     metric: 'crafts'
+  },
+  {
+    id: 'dottore_storm_runner',
+    trader: 'dottore',
+    title: 'Storm Runner',
+    objective: 'Extract alive during a Cold Snap or Hurricane raid',
+    goal: 1,
+    rewardCredits: 7500,
+    rewardXp: 1300,
+    rewardRep: 30,
+    metric: 'storm_extract'
   },
   {
     id: 'dottore_peacekeeper',
@@ -318,11 +354,16 @@ export function applyRaidSummaryToContracts(profile: RaiderProfileData, summary:
   done.push(...incrementContractMetric(profile, 'arc_kills', summary.metrics.arcKills));
   done.push(...incrementContractMetric(profile, 'wasp_rotors', summary.metrics.waspRotorsBroken));
   if (summary.metrics.leaperKilled) done.push(...incrementContractMetric(profile, 'leaper_kill', 1));
+  done.push(...incrementContractMetric(profile, 'bastion_turrets', summary.metrics.bastionTurretsBroken || 0));
+  if (summary.metrics.bastionKilled) done.push(...incrementContractMetric(profile, 'bastion_kill', 1));
   done.push(...incrementContractMetric(profile, 'suppressed_kills', summary.metrics.suppressedKills));
   done.push(...incrementContractMetric(profile, 'truces', summary.metrics.trucesFormed));
   done.push(...incrementContractMetric(profile, 'crates_searched', summary.metrics.cratesSearched));
   if (summary.outcome === 'EXTRACTED') {
     done.push(...incrementContractMetric(profile, 'extractions', 1));
+    if (summary.weather && summary.weather !== 'clear') {
+      done.push(...incrementContractMetric(profile, 'storm_extract', 1));
+    }
   }
   return done;
 }

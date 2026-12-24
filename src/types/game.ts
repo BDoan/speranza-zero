@@ -6,6 +6,8 @@ export type MagId = 'mag20' | 'mag30' | 'drum45';
 export type AmmoId = 'hp_flesh' | 'fmj' | 'ap_m' | 'emp_ion';
 
 export type RaidMode = 'pvpve' | 'ceasefire';
+export type WeatherCondition = 'clear' | 'cold_snap' | 'hurricane';
+export type CommsCommand = 'truce' | 'rally_boss' | 'trade_med' | 'warn_arc';
 export type BodyZone = 'head' | 'thorax' | 'stomach' | 'leftArm' | 'rightArm' | 'leftLeg' | 'rightLeg';
 export type LootRarity = 'common' | 'rare' | 'epic' | 'mythic';
 export type LootCategory = 'arc_core' | 'weapon_part' | 'medical' | 'intel' | 'valuable';
@@ -144,16 +146,20 @@ export interface RaidEventMetrics {
   arcKills: number;
   waspRotorsBroken: number;
   leaperKilled: boolean;
+  bastionKilled: boolean;
+  bastionTurretsBroken: number;
   rivalKills: number;
   suppressedKills: number;
   trucesFormed: number;
   cratesSearched: number;
+  weather: WeatherCondition;
 }
 
 export interface RaidResultSummary {
   outcome: 'EXTRACTED' | 'KIA';
   mapId: string;
   mode: RaidMode;
+  weather: WeatherCondition;
   durationSec: number;
   extractedLoot: LootItem[];
   securedLoot: LootItem[];
@@ -277,6 +283,26 @@ export const LOOT_TEMPLATES: Omit<LootItem, 'id'>[] = [
     h: 2,
     value: 1100,
     description: 'Layered armor insert stock for Speranza plate carriers.'
+  },
+  {
+    templateId: 'bastion_reactor',
+    name: 'Bastion Reactor Matrix',
+    category: 'arc_core',
+    rarity: 'mythic',
+    w: 2,
+    h: 2,
+    value: 11500,
+    description: 'Siege-grade hex-walker fusion core ripped from an ARC Bastion.'
+  },
+  {
+    templateId: 'firefly_fuel_cell',
+    name: 'Volatile Incendiary Cell',
+    category: 'arc_core',
+    rarity: 'epic',
+    w: 1,
+    h: 2,
+    value: 3900,
+    description: 'Pressurized thermal plasma canister salvaged from an ARC Firefly.'
   }
 ];
 

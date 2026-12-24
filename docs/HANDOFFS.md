@@ -98,3 +98,35 @@ This document tracks every development checkpoint, live URL, architectural miles
   2. Add **Dynamic Map Conditions & Phase 2 Weather Shaders**: *Cold Snap* (frostbite meter + indoor shelter warming + snow/frost shader) and *Shrouded Sky Hurricane* (directional wind drag, storm darkening, lightning flashes, shield-degrading flying debris).
   3. Upgrade Rival Raider AI into multi-raider squads with a full **Comms Diplomacy Wheel** (*Hold Fire / Team Up on Bastion / Warn ARC*) and emergent flares.
 
+---
+
+## Handoff #004 — Milestone 3 Live Playable Checkpoint (*Living Rust Belt* + Fold 7 Chest-Opening Fix)
+- **Date:** 2026-12-24
+- **Milestone:** M3 — Living Rust Belt (Apex Bosses, Dynamic Weather Survival, Rival Comms Wheel, Phase 2 Combat FX & Fold 7 Chest-Looting Fix)
+- **Live Playable URL:** `https://speranza-zero-152217429270.us-east1.run.app`
+- **Cloud Run Revision:** `speranza-zero-00004-744` (`us-east1`, 100% traffic, `Ready: True`, `RoutesReady: True`)
+- **GitHub Repository:** `https://github.com/BDoan/speranza-zero` (`main`)
+- **Delivered in M3 (100% Pure Code):**
+  - **Galaxy Z Fold 7 Multi-Touch Chest-Opening Fix (`src/ui/appUi.ts`, `src/styles/main.css`, `src/engine/raidEngine.ts`):** Fixed 5 compounding mobile web issues preventing chest looting on Android Chrome—high-contrast safety-orange `#hud-interact-btn` (`z-index: 23` above `.touch-layer` & movable HUD buttons), dirty-checked DOM text updates so child nodes aren't rebuilt mid-tap, instant `pointerdown` handlers across interact & all 4 quick-action pills (working even while holding the left thumbstick), `4.6m` 2D horizontal reach, clean `InputManager.setActive(false/true)` modal pausing, and a 1-tap **Take All** button.
+  - **3 New Apex ARC Bosses & Threats (`src/entities/actors.ts`, `src/engine/raidEngine.ts`, `src/types/game.ts`):**
+    - ***ARC Bastion*** (`1,150 HP + 220 Shield`, AC 5, 6-legged siege hex-walker, 4-round Gatling barrage, **2 destructible shoulder turrets**, HDR dorsal reactor core, live Boss Health Bar, mythic *Bastion Reactor Matrix* `11,500 CR` loot).
+    - ***ARC Firefly*** (incendiary flamethrower hunter-drone with volatile underbelly fuel tank weakpoint, *Volatile Incendiary Cell* `3,900 CR` loot).
+    - ***ARC Comet*** (rolling geodesic patrol orb charging an expanding ground seismic shockwave ring dodgable with roll i-frames).
+  - **Dynamic Map Conditions & Phase 2 Weather Shaders (`src/world/damOverlook.ts`, `src/audio/synth.ts`, `src/ui/appUi.ts`):**
+    - ***Cold Snap* (`+35% Loot`):** Snow-dusted terrain palette, 780 falling snow particles, frostbite edge vignette & hypothermia damage, plus 3 marked **Warming Shelters** with flickering fire-barrel braziers.
+    - ***Shrouded Sky Hurricane* (`+50% Loot`):** Storm GLSL sky with `uLightning` sheet lightning + Web Audio rolling thunder, 780 angled rain streaks, physical crosswind drag, and peak-gust shield debris outside shelters.
+  - **Rival Raider Squads & 4-Option Diplomacy Comms Wheel (`src/ui/appUi.ts`, `src/engine/raidEngine.ts`):** 3 autonomous Rival Raiders launching combat sky flares + **COMMS (`G`)** 4-command wheel (*Don't Shoot Truce*, *Focus ARC Boss Rally*, *Trade Med for Salvage*, *Warning: ARC Inbound Flank Cover*).
+  - **Phase 2 Visual FX, Props & Contracts (`src/entities/weapons3d.ts`, `src/systems/hideoutData.ts`):** Ejecting bouncing shell casings, sustained-fire glowing overheating barrels, dynamic muzzle & blast point lights, pooled persistent ground scorch decals, camera recoil/blast shake, strung overhead power cables, abandoned rusted utility rover, and 3 new M3 Trader Contracts (*Siege Breaker*, *Titan Slayer*, *Storm Runner*).
+  - **Living Studio Docs Updated:** Updated `README.md`, `docs/ROADMAP.md`, `docs/GAME_DEV_BIBLE.md` (v3.0), and added **ADR-012** in `docs/DECISIONS.md`.
+- **Verification Passed:**
+  - `tsc --noEmit && vite build` zero errors (`47 modules`, `309.35 kB` gzipped client bundle)
+  - `node --check server.js` passed (`/healthz` reports `milestone: "M3"`)
+  - Pruned production deploy size: `6.2M` (`1.2M dist` + `5.0M node_modules`)
+  - Cloud Run revision `speranza-zero-00004-744` deployed and verified `Ready: True`, `BaseImageValidated: True`, `ConfigurationsReady: True`, `RoutesReady: True`
+- **Next Milestone Entry Checklist (M4 — Endgame, Multi-Map & 120Hz Fold 7 Mastery):**
+  1. Build 2 additional full procedural maps selectable at Deploy: **Buried Plaza** (tight vertical terracotta urban courtyard ruins) and **Pendola Pass** (alpine snowfields + crashed Orbital Frigate hull).
+  2. Implement **Caravan Expedition Prestige** (voluntary ARC-style wipe reset unlocking permanent carry-over perks & cosmetic Raider poncho palettes).
+  3. Implement the **4 Irreversible Story Endings (*Terminal* Arc):** *Savior, Survivor, Debtor, and Fallen*.
+  4. Add Fold 7 **PWA manifest** ("Add to Home Screen" native full-screen app experience), 120Hz adaptive DPR scaler, and final 6.5" Cover-Screen Hideout Companion polish.
+
+

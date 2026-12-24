@@ -36,7 +36,7 @@ export const HUD_BUTTON_SPECS: HudButtonSpec[] = [
   { id: 'crouch', label: 'CRCH', domId: 't-btn-crouch', kind: 'circle', baseSizePx: 58 },
   { id: 'med', label: 'MED [H]', domId: 't-btn-med', kind: 'pill', baseSizePx: 92 },
   { id: 'ammo', label: 'AMMO [Q]', domId: 't-btn-ammo', kind: 'pill', baseSizePx: 92 },
-  { id: 'truce', label: 'TRUCE [G]', domId: 't-btn-truce', kind: 'pill', baseSizePx: 92 },
+  { id: 'truce', label: 'COMMS [G]', domId: 't-btn-truce', kind: 'pill', baseSizePx: 92 },
   { id: 'mag', label: 'MAG CHK', domId: 't-btn-mag', kind: 'pill', baseSizePx: 92 }
 ];
 

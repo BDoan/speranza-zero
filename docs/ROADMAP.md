@@ -51,11 +51,21 @@
 ---
 
 ## Milestone 3 — Living Rust Belt: *Bosses, Dynamic Weather & Diplomacy*
-- **Status:** 📋 Planned
+- **Status:** ✅ Complete & Live (Dec 24, 2026) — `https://speranza-zero-152217429270.us-east1.run.app`
 - **Deliverables:**
-  - **New Apex ARCs:** *Bastion* (heavy siege hex-walker boss with destructible turrets), *Firefly* (flamethrower drone), and *Comet* (seismic patrol sphere)
-  - **Dynamic Map Conditions & Phase 2 Weather Shaders:** *Cold Snap* (frostbite bar + heated shelter zones + snow/frost shader), *Shrouded Sky Hurricane* (wind drag, reduced visibility, shield-degrading debris, lightning flashes), and rotating *Ceasefire* PvE bonus loot events
-  - **Enhanced Rival Raider Squads:** Multi-raider duos/trios, dynamic flares, proximity-wheel diplomacy (*Hold Fire / Team Up on Boss / Trade / Betray*), and reputation memory
+  - **New Apex ARCs (`src/entities/actors.ts`, `src/engine/raidEngine.ts`):**
+    - ***ARC Bastion*** — Heavy 6-legged siege hex-walker boss (`1,150 HP + 220 Shield`, Armor Class 5) with 4-round rotary Gatling barrages, **2 destructible shoulder turrets** (breaking both neuters its primary DPS), HDR dorsal reactor core (`2.5×` crit), live top-of-screen Boss Health Bar, and mythic **Bastion Reactor Matrix** (`11,500 CR`) drop
+    - ***ARC Firefly*** — Incendiary flamethrower hunter-drone with volatile glowing underbelly fuel tank weakpoint (`2.4×` crit) dropping **Volatile Incendiary Cell** (`3,900 CR`)
+    - ***ARC Comet*** — Rolling geodesic patrol sphere that charges an expanding ground seismic shockwave ring (dodge-roll i-frames clear the blast!)
+  - **Dynamic Map Conditions & Phase 2 Weather Shaders (`src/world/damOverlook.ts`, `src/audio/synth.ts`):**
+    - ***Cold Snap* (`+35% Loot`):** Snow-dusted terrain palette, 780 falling snow particles, procedural frostbite edge vignette & hypothermia damage, plus 3 marked heated **Warming Shelters** with flickering fire-barrel braziers
+    - ***Shrouded Sky Hurricane* (`+50% Loot`):** Darkened storm GLSL sky shader with sheet lightning flashes + rolling Web Audio thunder, 780 angled rain streaks, physical crosswind drag, and peak-gust shield debris interference outside shelters
+  - **Rival Raider Squads & 4-Option Diplomacy Comms Wheel (`src/ui/appUi.ts`, `src/engine/raidEngine.ts`):**
+    - 3 autonomous Rival Raiders launching dynamic colored sky flares + 4-option **Rival Comms Wheel** (`COMMS [G]`): *Don't Shoot (Truce)*, *Focus ARC Boss (Cyan Rally Flare)*, *Trade Med for Salvage*, and *Warning: ARC Inbound (Amber Flank Cover)*
+  - **Phase 2 Visual FX & Environmental Storytelling (`src/entities/weapons3d.ts`, `src/world/damOverlook.ts`):**
+    - Ejected bouncing brass/12-gauge shell casings, sustained-fire glowing overheating gun barrels, pooled dynamic muzzle & explosion point lights, persistent ground blast scorch decals, camera recoil/explosion shake, strung overhead utility power cables, and a rusted abandoned utility rover
+  - **3 New M3 Trader Contracts (`src/systems/hideoutData.ts`):** *Siege Breaker* (Shani), *Titan Slayer* (Vittore), and *Storm Runner* (Dottore)
+  - **Galaxy Z Fold 7 Multi-Touch Chest-Opening Fix:** High-contrast orange `OPEN` prompt raised to `z-index: 23`, dirty-checked DOM updates, instant `pointerdown` handling across interact & quick pills (eliminating Android Chrome multi-touch click suppression while holding the thumbstick), `4.6m` 2D horizontal crate reach, modal combat-input lock/resume, and 1-tap **Take All** looting
 
 ---
 

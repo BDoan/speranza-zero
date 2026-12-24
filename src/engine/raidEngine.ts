@@ -20,6 +20,9 @@ import {
   EnemyActor,
   HitMetadata,
   PlayerAvatarRig,
+  spawnBastionActor,
+  spawnCometActor,
+  spawnFireflyActor,
   spawnLeaperActor,
   spawnRivalRaiderActor,
   spawnTickActor,
@@ -31,6 +34,7 @@ import { findFreePlacement, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid'
 import {
   AmmoId,
   BodyHealthState,
+  CommsCommand,
   ComputedWeaponStats,
   LOOT_TEMPLATES,
   LootItem,
@@ -40,7 +44,8 @@ import {
   RaidMode,
   RaidResultSummary,
   ShieldState,
-  WeaponBuild
+  WeaponBuild,
+  WeatherCondition
 } from '../types/game';
 
 interface TracerVisual {
@@ -51,6 +56,16 @@ interface TracerVisual {
 interface ParticleBurst {
   mesh: THREE.Mesh;
   vel: THREE.Vector3;
+  life: number;
+  spin?: number;
+  floorBounce?: boolean;
+}
+
+interface SkyFlare {
+  mesh: THREE.Mesh;
+  light: THREE.PointLight;
+  pos: THREE.Vector3;
+  velY: number;
   life: number;
 }
 
@@ -63,6 +78,7 @@ interface EnemyProjectile {
   shieldMult: number;
   sourceName: string;
   fromFriendly: boolean;
+  incendiary?: boolean;
   life: number;
 }
 
@@ -73,9 +89,24 @@ export interface ExtractionBearingInfo {
   cardinal: string;
 }
 
+export interface BossHudInfo {
+  name: string;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  maxShield: number;
+  turretsLeft?: number;
+}
+
 export interface HudTelemetry {
   inRaid: boolean;
   mode: RaidMode;
+  weather: WeatherCondition;
+  frostbite: number; // 0..100
+  sheltered: boolean;
+  shelterName: string | null;
+  windGust: number; // 0..1
+  activeBoss: BossHudInfo | null;
   timeRemainingSec: number;
   compassDeg: number;
   extractionsInfo: ExtractionBearingInfo[];
@@ -111,6 +142,7 @@ export interface RaidCallbacks {
   onHitMarker: (kind: 'normal' | 'crit' | 'shield') => void;
   onDamageFlash: (color: string) => void;
   onOpenLootContainer: (container: LootContainer) => void;
+  onOpenCommsWheel?: () => void;
   onRaidFinished: (summary: RaidResultSummary) => void;
 }
 
@@ -131,6 +163,10 @@ export class SperanzaEngine {
   private bloomPass: UnrealBloomPass;
   private envMap: THREE.Texture;
   private mats: ProceduralMaterials;
+  private hemiLight!: THREE.HemisphereLight;
+  private sunLight!: THREE.DirectionalLight;
+  private muzzleLight!: THREE.PointLight;
+  private fxLight!: THREE.PointLight;
   public ultraGraphics = true;
   public audio: SpatialAudioSynth;
   public input: InputManager;
@@ -150,6 +186,17 @@ export class SperanzaEngine {
   // Active Raid state
   private inRaid = false;
   private raidMode: RaidMode = 'pvpve';
+  private raidWeather: WeatherCondition = 'clear';
+  private frostbite = 0;
+  private sheltered = false;
+  private shelterName: string | null = null;
+  private windGust = 0;
+  private lightningTimer = 9;
+  private lightningFlash = 0;
+  private thunderPending = -1;
+  private cameraShake = 0;
+  private barrelHeat = 0;
+
   private world: DamOverlookWorld | null = null;
   private playerRig: PlayerAvatarRig | null = null;
   private playerPos = new THREE.Vector3();
@@ -179,6 +226,15 @@ export class SperanzaEngine {
   private tracers: TracerVisual[] = [];
   private particles: ParticleBurst[] = [];
   private projectiles: EnemyProjectile[] = [];
+  private flares: SkyFlare[] = [];
+  private scorchDecals: THREE.Mesh[] = [];
+  private scorchGeo = new THREE.CircleGeometry(1.0, 18);
+  private scorchMat = new THREE.MeshBasicMaterial({
+    color: '#1b1613',
+    transparent: true,
+    opacity: 0.68,
+    depthWrite: false
+  });
   private raycaster = new THREE.Raycaster();
 
   private raidElapsed = 0;
@@ -187,10 +243,13 @@ export class SperanzaEngine {
     arcKills: 0,
     waspRotorsBroken: 0,
     leaperKilled: false,
+    bastionKilled: false,
+    bastionTurretsBroken: 0,
     rivalKills: 0,
     suppressedKills: 0,
     trucesFormed: 0,
-    cratesSearched: 0
+    cratesSearched: 0,
+    weather: 'clear'
   };
   private extractZoneId: string | null = null;
   private extractTimer = 0;
@@ -270,22 +329,28 @@ export class SperanzaEngine {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight('#96bee0', '#a67d57', 0.96);
-    this.scene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight('#96bee0', '#a67d57', 0.96);
+    this.scene.add(this.hemiLight);
 
-    const sun = new THREE.DirectionalLight('#ffe5bc', 2.45);
-    sun.position.set(78, 48, -108);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.near = 10;
-    sun.shadow.camera.far = 250;
+    this.sunLight = new THREE.DirectionalLight('#ffe5bc', 2.45);
+    this.sunLight.position.set(78, 48, -108);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.camera.near = 10;
+    this.sunLight.shadow.camera.far = 250;
     const d = 88;
-    sun.shadow.camera.left = -d;
-    sun.shadow.camera.right = d;
-    sun.shadow.camera.top = d;
-    sun.shadow.camera.bottom = -d;
-    sun.shadow.bias = -0.00045;
-    this.scene.add(sun);
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.bias = -0.00045;
+    this.scene.add(this.sunLight);
+
+    // Pooled dynamic combat point lights (muzzle flashes & explosions!)
+    this.muzzleLight = new THREE.PointLight('#ffaa44', 0, 14);
+    this.scene.add(this.muzzleLight);
+    this.fxLight = new THREE.PointLight('#ff6a18', 0, 26);
+    this.scene.add(this.fxLight);
   }
 
   private setupShowcaseStage(): void {
@@ -393,14 +458,20 @@ export class SperanzaEngine {
     this.showcaseKick = 0.14;
     this.showcaseFlashTimer = 0.075;
     this.showcaseRig.flashMesh.visible = true;
+    this.showcaseRig.barrelMat.emissiveIntensity = Math.min(1.8, this.showcaseRig.barrelMat.emissiveIntensity + 0.45);
   }
 
   public enterHideoutMode(build: WeaponBuild): void {
     this.inRaid = false;
     this.input.setActive(false);
     this.clearRaidScene();
+    this.audio.setWeatherAmbience('clear', true);
     this.scene.background = new THREE.Color('#12161b');
     this.scene.fog = new THREE.FogExp2('#12161b', 0.095);
+    this.sunLight.color.set('#ffe5bc');
+    this.sunLight.intensity = 2.2;
+    this.hemiLight.color.set('#96bee0');
+    this.hemiLight.groundColor.set('#a67d57');
     this.showcaseGroup.visible = true;
     this.updateShowcaseWeapon(build);
   }
@@ -422,19 +493,65 @@ export class SperanzaEngine {
     this.particles = [];
     this.projectiles.forEach((p) => this.scene.remove(p.mesh));
     this.projectiles = [];
+    this.flares.forEach((f) => {
+      this.scene.remove(f.mesh);
+      this.scene.remove(f.light);
+    });
+    this.flares = [];
+    this.scorchDecals.forEach((d) => this.scene.remove(d));
+    this.scorchDecals = [];
+    this.muzzleLight.intensity = 0;
+    this.fxLight.intensity = 0;
     this.channelAction = null;
     this.extractZoneId = null;
     this.extractTimer = 0;
   }
 
-  public startRaid(loadout: RaiderLoadout, initialSecurePouch: LootItem[], mode: RaidMode): void {
+  public startRaid(
+    loadout: RaiderLoadout,
+    initialSecurePouch: LootItem[],
+    mode: RaidMode,
+    weather: WeatherCondition = 'clear'
+  ): void {
     this.audio.unlock();
     this.clearRaidScene();
     this.showcaseGroup.visible = false;
     this.scene.background = null;
-    this.scene.fog = new THREE.FogExp2('#d5b795', 0.0056);
 
     this.raidMode = mode;
+    this.raidWeather = weather;
+    this.frostbite = 0;
+    this.sheltered = false;
+    this.shelterName = null;
+    this.windGust = 0;
+    this.lightningTimer = 6 + Math.random() * 6;
+    this.lightningFlash = 0;
+    this.thunderPending = -1;
+    this.cameraShake = 0;
+    this.barrelHeat = 0;
+
+    // Weather-adaptive atmosphere, sun color & fog
+    if (weather === 'cold_snap') {
+      this.scene.fog = new THREE.FogExp2('#bed2e0', 0.0088);
+      this.sunLight.color.set('#dceeff');
+      this.sunLight.intensity = 1.95;
+      this.hemiLight.color.set('#b2d4ec');
+      this.hemiLight.groundColor.set('#7c91a3');
+    } else if (weather === 'hurricane') {
+      this.scene.fog = new THREE.FogExp2('#4b5a68', 0.0145);
+      this.sunLight.color.set('#96adc2');
+      this.sunLight.intensity = 1.25;
+      this.hemiLight.color.set('#556a80');
+      this.hemiLight.groundColor.set('#3d3f3c');
+    } else {
+      this.scene.fog = new THREE.FogExp2('#d5b795', 0.0056);
+      this.sunLight.color.set('#ffe5bc');
+      this.sunLight.intensity = 2.45;
+      this.hemiLight.color.set('#96bee0');
+      this.hemiLight.groundColor.set('#a67d57');
+    }
+    this.audio.setWeatherAmbience(weather, false);
+
     this.loadout = JSON.parse(JSON.stringify(loadout));
     this.weaponStats = computeWeaponStats(this.loadout.weapon);
     this.magAmmo = this.weaponStats.magCapacity;
@@ -456,13 +573,16 @@ export class SperanzaEngine {
       arcKills: 0,
       waspRotorsBroken: 0,
       leaperKilled: false,
+      bastionKilled: false,
+      bastionTurretsBroken: 0,
       rivalKills: 0,
       suppressedKills: 0,
       trucesFormed: 0,
-      cratesSearched: 0
+      cratesSearched: 0,
+      weather
     };
 
-    this.world = buildDamOverlookWorld(this.mats);
+    this.world = buildDamOverlookWorld(this.mats, weather);
     this.scene.add(this.world.group);
 
     this.playerRig = createPlayerAvatar(this.loadout.weapon);
@@ -487,6 +607,20 @@ export class SperanzaEngine {
       this.enemies.push(e);
       this.scene.add(e.root);
     });
+    this.world.spawnPoints.fireflies.forEach((p, i) => {
+      const sp = p.clone();
+      sp.y = this.world!.getHeightAt(sp.x, sp.z) + 5.2;
+      const e = spawnFireflyActor(`firefly_${i}`, sp, this.mats);
+      this.enemies.push(e);
+      this.scene.add(e.root);
+    });
+    this.world.spawnPoints.comets.forEach((p, i) => {
+      const sp = p.clone();
+      sp.y = this.world!.getHeightAt(sp.x, sp.z);
+      const e = spawnCometActor(`comet_${i}`, sp, this.mats);
+      this.enemies.push(e);
+      this.scene.add(e.root);
+    });
     if (mode === 'ceasefire') {
       const bonusWasp = spawnWaspActor(
         'wasp_ceasefire',
@@ -503,7 +637,14 @@ export class SperanzaEngine {
     this.enemies.push(leaper);
     this.scene.add(leaper.root);
 
-    const rivalNames = ['STRIDER-04', 'VALKYRIE-7'];
+    const bastionPos = this.world.spawnPoints.bastion.clone();
+    bastionPos.y = this.world.getHeightAt(bastionPos.x, bastionPos.z);
+    const bastion = spawnBastionActor('bastion_boss', bastionPos, this.mats);
+    bastion.root.userData.turretHp = [125, 125];
+    this.enemies.push(bastion);
+    this.scene.add(bastion.root);
+
+    const rivalNames = ['STRIDER-04', 'VALKYRIE-7', 'KESTREL-09'];
     this.world.spawnPoints.rivals.forEach((p, i) => {
       const rp = p.clone();
       rp.y = this.world!.getHeightAt(rp.x, rp.z);
@@ -514,10 +655,16 @@ export class SperanzaEngine {
 
     this.inRaid = true;
     this.input.setActive(true);
+    const weatherTag =
+      weather === 'cold_snap'
+        ? 'COLD SNAP (+35% LOOT — USE HEATED SHELTERS!)'
+        : weather === 'hurricane'
+          ? 'SHROUDED SKY HURRICANE (+50% LOOT — HIGH WIND!)'
+          : 'CLEAR GOLDEN SKY';
     this.callbacks.onToast(
       mode === 'ceasefire'
-        ? 'CEASEFIRE PvE ACTIVE — Rival Raiders allied. Elevated ARC presence!'
-        : `DEPLOYED TOPSIDE: DAM OVERLOOK${this.loadout.insured ? ' (VITTORE INSURED)' : ''}`
+        ? `CEASEFIRE PvE · ${weatherTag}`
+        : `DEPLOYED TOPSIDE: ${weatherTag}`
     );
     this.emitHud();
   }
@@ -677,27 +824,155 @@ export class SperanzaEngine {
   }
 
   public triggerTruceSignal(): void {
-    if (!this.inRaid) return;
-    this.audio.playUiCue('truce');
-    let formed = false;
-    for (const e of this.enemies) {
-      if (e.alive && e.kind === 'rival' && !e.friendly) {
-        const dist = e.position.distanceTo(this.playerPos);
-        if (dist < 38) {
-          e.friendly = true;
-          this.metrics.trucesFormed += 1;
-          formed = true;
-          if (e.statusLight) {
-            (e.statusLight.material as THREE.MeshBasicMaterial).color.set('#4ade80');
+    this.triggerCommsCommand('truce');
+  }
+
+  public triggerCommsCommand(cmd: CommsCommand): void {
+    if (!this.inRaid || !this.world) return;
+
+    if (cmd === 'truce') {
+      this.audio.playUiCue('truce');
+      this.spawnSkyFlare(this.playerPos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0x4ade80);
+      let formed = 0;
+      const bossAlive = this.enemies.some((x) => x.alive && (x.kind === 'bastion' || x.kind === 'leaper'));
+      for (const e of this.enemies) {
+        if (e.alive && e.kind === 'rival' && !e.friendly) {
+          const dist = e.position.distanceTo(this.playerPos);
+          if (dist < (bossAlive || this.raidWeather !== 'clear' ? 52 : 42)) {
+            e.friendly = true;
+            this.metrics.trucesFormed += 1;
+            formed += 1;
+            if (e.statusLight) {
+              (e.statusLight.material as THREE.MeshBasicMaterial).color.set('#4ade80');
+            }
           }
-          this.callbacks.onToast(`TRUCE ACCEPTED BY ${e.name}! Fighting ARCs together.`);
         }
       }
+      if (formed > 0) {
+        this.callbacks.onToast(`GREEN FLARE UP — ${formed} RIVAL RAIDER${formed > 1 ? 'S' : ''} ACCEPTED TRUCE!`);
+      } else {
+        this.callbacks.onToast('BROADCAST: "HOLD FIRE! FRIENDLY RAIDER!" (No hostile Rival in range)');
+      }
+    } else if (cmd === 'rally_boss') {
+      this.audio.playUiCue('truce');
+      this.spawnSkyFlare(this.playerPos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0x38bdf8);
+      const boss =
+        this.enemies.find((x) => x.alive && x.kind === 'bastion') ||
+        this.enemies.find((x) => x.alive && x.kind === 'leaper');
+      if (!boss) {
+        this.callbacks.onToast('RALLY FLARE SENT — No active Bastion/Leaper boss remaining!');
+      } else {
+        let rallied = 0;
+        for (const e of this.enemies) {
+          if (e.alive && e.kind === 'rival') {
+            if (!e.friendly && e.position.distanceTo(this.playerPos) < 38) {
+              e.friendly = true;
+              this.metrics.trucesFormed += 1;
+              if (e.statusLight) (e.statusLight.material as THREE.MeshBasicMaterial).color.set('#4ade80');
+            }
+            if (e.friendly) {
+              e.patrolAnchor.copy(boss.position);
+              rallied += 1;
+            }
+          }
+        }
+        this.callbacks.onToast(
+          rallied > 0
+            ? `BOSS RALLY: ${rallied} Allied Raider${rallied > 1 ? 's' : ''} converging on ${boss.name}!`
+            : `BOSS RALLY FLARE LAUNCHED — Form a Truce with a Rival to coordinate!`
+        );
+      }
+    } else if (cmd === 'trade_med') {
+      const ally = this.enemies.find(
+        (e) => e.alive && e.kind === 'rival' && e.friendly && !e.tradedWithPlayer && e.position.distanceTo(this.playerPos) < 26
+      );
+      if (!ally) {
+        this.callbacks.onToast('TRADE: Move within 26m of an allied Rival Raider who has not traded yet.');
+      } else if (this.meds.bandage <= 0 && this.meds.shieldCell <= 0) {
+        this.callbacks.onToast('TRADE FAILED: Need at least 1 Bandage or Shield Cell to offer.');
+      } else {
+        if (this.meds.bandage > 0) this.meds.bandage -= 1;
+        else this.meds.shieldCell -= 1;
+        ally.tradedWithPlayer = true;
+        this.audio.playUiCue('shieldUp');
+        const gift = LOOT_TEMPLATES[Math.random() > 0.45 ? 2 : 0];
+        this.dropLootCrateAt(
+          ally.position.clone().lerp(this.playerPos, 0.5),
+          `${ally.name} Trade Cache`,
+          [{ ...gift, id: `trade_${Date.now()}` }],
+          '#4ade80'
+        );
+        this.callbacks.onToast(`${ally.name}: "Appreciate the meds — dropped salvage at your feet!"`);
+      }
+    } else if (cmd === 'warn_arc') {
+      this.audio.playUiCue('magCheck');
+      this.spawnSkyFlare(this.playerPos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xf59e0b);
+      let alerted = 0;
+      for (const e of this.enemies) {
+        if (e.alive && e.kind === 'rival' && e.friendly) {
+          e.fireCooldown = Math.min(e.fireCooldown, 0.2);
+          e.patrolAnchor.copy(this.playerPos);
+          alerted += 1;
+        }
+      }
+      this.callbacks.onToast(
+        alerted > 0
+          ? `AMBER WARNING FLARE — ${alerted} Allied Raider${alerted > 1 ? 's' : ''} moving to cover your flank!`
+          : 'AMBER WARNING FLARE LAUNCHED — Scanning sector for ARC threats!'
+      );
     }
-    if (!formed) {
-      this.callbacks.onToast('BROADCAST: "HOLD FIRE! FRIENDLY RAIDER!" (No hostile Rival in range)');
-    }
+
     this.emitHud();
+  }
+
+  private spawnSkyFlare(origin: THREE.Vector3, colorHex: number): void {
+    this.audio.playFlareLaunch(origin);
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 10, 8),
+      new THREE.MeshBasicMaterial({ color: colorHex })
+    );
+    mesh.position.copy(origin);
+    this.scene.add(mesh);
+
+    const light = new THREE.PointLight(colorHex, 24, 34);
+    light.position.copy(origin);
+    this.scene.add(light);
+
+    this.flares.push({
+      mesh,
+      light,
+      pos: origin.clone(),
+      velY: 16.5,
+      life: 6.2
+    });
+  }
+
+  private dropLootCrateAt(pos: THREE.Vector3, label: string, items: LootItem[], beaconColor: string): void {
+    if (!this.world) return;
+    const gy = this.world.getHeightAt(pos.x, pos.z);
+    const dropPos = new THREE.Vector3(pos.x, gy + 0.35, pos.z);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.9), this.mats.crateMilitary);
+    box.position.copy(dropPos);
+    this.world.group.add(box);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.1, 0.92), this.mats.crateMilitary);
+    lid.position.set(dropPos.x, gy + 0.68, dropPos.z);
+    this.world.group.add(lid);
+    const beacon = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.18, 0),
+      new THREE.MeshBasicMaterial({ color: beaconColor })
+    );
+    beacon.position.set(dropPos.x, gy + 1.4, dropPos.z);
+    this.world.group.add(beacon);
+
+    this.world.containers.push({
+      id: `drop_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
+      label,
+      position: dropPos,
+      opened: false,
+      lidMesh: lid,
+      beaconMesh: beacon,
+      items
+    });
   }
 
   public triggerInteract(): void {
@@ -723,6 +998,7 @@ export class SperanzaEngine {
         this.extractZoneId = nearby.id;
         this.extractTimer = 0;
         this.audio.playUiCue('extractHorn');
+        this.spawnSkyFlare(this.playerPos.clone().add(new THREE.Vector3(0, 2, 0)), 0xff7b29);
         this.callbacks.onToast('ASCENDER TUBE SUMMONED! HOLD PAD FOR 12s — ARCs ALERTED!');
         this.enemies.forEach((e) => {
           if (e.alive && e.kind !== 'rival' && e.position.distanceTo(this.playerPos) < 62) {
@@ -731,7 +1007,8 @@ export class SperanzaEngine {
         });
       }
     } else if (nearby.kind === 'truce') {
-      this.triggerTruceSignal();
+      if (this.callbacks.onOpenCommsWheel) this.callbacks.onOpenCommsWheel();
+      else this.triggerTruceSignal();
     }
   }
 
@@ -743,7 +1020,8 @@ export class SperanzaEngine {
   private findNearbyInteractable(): HudTelemetry['nearbyPrompt'] {
     if (!this.world) return null;
     for (const ext of this.world.extractions) {
-      if (ext.position.distanceTo(this.playerPos) <= ext.radius + 1.4) {
+      const horizDist = Math.hypot(ext.position.x - this.playerPos.x, ext.position.z - this.playerPos.z);
+      if (horizDist <= ext.radius + 1.6) {
         return {
           kind: 'extract',
           id: ext.id,
@@ -752,20 +1030,20 @@ export class SperanzaEngine {
       }
     }
     let bestCrate: LootContainer | null = null;
-    let bestDist = 3.4;
+    let bestDist = 4.6;
     for (const c of this.world.containers) {
-      const d = c.position.distanceTo(this.playerPos);
+      const d = Math.hypot(c.position.x - this.playerPos.x, c.position.z - this.playerPos.z);
       if (d < bestDist && (c.items.length > 0 || !c.opened)) {
         bestDist = d;
         bestCrate = c;
       }
     }
     if (bestCrate) {
-      return { kind: 'crate', id: bestCrate.id, label: `SEARCH ${bestCrate.label}` };
+      return { kind: 'crate', id: bestCrate.id, label: `OPEN ${bestCrate.label}` };
     }
     for (const e of this.enemies) {
       if (e.alive && e.kind === 'rival' && !e.friendly && e.position.distanceTo(this.playerPos) < 28) {
-        return { kind: 'truce', id: e.id, label: `SIGNAL TRUCE TO ${e.name}` };
+        return { kind: 'truce', id: e.id, label: `COMMS / TRUCE (${e.name})` };
       }
     }
     return null;
@@ -816,6 +1094,10 @@ export class SperanzaEngine {
       this.showcaseRig.root.rotation.x = this.showcasePitch + this.showcaseKick * 0.65;
       this.showcaseRig.root.position.y = 0.08 + Math.sin(this.showcaseYaw * 2) * 0.03;
       this.showcaseRig.root.position.z = this.showcaseKick;
+      this.showcaseRig.barrelMat.emissiveIntensity = Math.max(
+        0,
+        this.showcaseRig.barrelMat.emissiveIntensity - dt * 0.65
+      );
     }
     this.camera.fov = 46;
     this.camera.updateProjectionMatrix();
@@ -833,6 +1115,72 @@ export class SperanzaEngine {
     if (this.raidElapsed >= this.raidDuration) {
       this.finishRaid('KIA', 'MIA — Raid Timer Expired');
       return;
+    }
+
+    // Shelter Zone Detection (Substation, Relay Outpost, Thermal Drop-Pod Crater)
+    let activeShelter: string | null = null;
+    for (const s of this.world.shelterZones) {
+      if (
+        this.playerPos.x >= s.minX &&
+        this.playerPos.x <= s.maxX &&
+        this.playerPos.z >= s.minZ &&
+        this.playerPos.z <= s.maxZ
+      ) {
+        activeShelter = s.name;
+        break;
+      }
+    }
+    const nextSheltered = activeShelter !== null;
+    if (nextSheltered !== this.sheltered) {
+      this.sheltered = nextSheltered;
+      this.shelterName = activeShelter;
+      this.audio.setWeatherAmbience(this.raidWeather, this.sheltered);
+      if (this.raidWeather === 'cold_snap' && this.sheltered) {
+        this.callbacks.onToast(`WARMING SHELTER: ${activeShelter}`);
+      }
+    }
+
+    // Dynamic Weather Simulation: Cold Snap Frostbite vs Shrouded Sky Hurricane Gusts & Lightning
+    if (this.raidWeather === 'cold_snap') {
+      if (this.sheltered) {
+        this.frostbite = Math.max(0, this.frostbite - 17 * dt);
+      } else {
+        this.frostbite = Math.min(100, this.frostbite + 4.2 * dt);
+        if (this.frostbite >= 75) {
+          this.health.zones.thorax = Math.max(0, this.health.zones.thorax - 2.4 * dt);
+          if (this.health.zones.thorax <= 0) {
+            this.finishRaid('KIA', 'Hypothermia — Frozen during Cold Snap');
+            return;
+          }
+        }
+      }
+    } else if (this.raidWeather === 'hurricane') {
+      this.windGust = 0.5 + 0.5 * Math.sin(now * 0.00055);
+      if (!this.sheltered && this.windGust > 0.72 && this.shield.current > 0) {
+        this.shield.current = Math.max(0, this.shield.current - 2.6 * dt);
+        this.shield.timeSinceHit = Math.min(this.shield.timeSinceHit, 2.5);
+      }
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningTimer = 7.5 + Math.random() * 7.5;
+        this.lightningFlash = 1.0;
+        this.thunderPending = 0.25 + Math.random() * 0.35;
+      }
+      if (this.lightningFlash > 0) {
+        this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.6);
+        this.world.skyUniforms.uLightning.value = this.lightningFlash;
+        this.sunLight.intensity = 1.25 + this.lightningFlash * 4.2;
+      } else {
+        this.world.skyUniforms.uLightning.value = 0;
+        this.sunLight.intensity = 1.25;
+      }
+      if (this.thunderPending > 0) {
+        this.thunderPending -= dt;
+        if (this.thunderPending <= 0) {
+          this.audio.playThunder();
+          this.cameraShake = Math.max(this.cameraShake, 0.09);
+        }
+      }
     }
 
     if (this.health.lightBleed || this.health.heavyBleed) {
@@ -861,12 +1209,18 @@ export class SperanzaEngine {
     this.playerYaw -= st.lookDeltaX;
     this.playerPitch = Math.max(-0.85, Math.min(0.88, this.playerPitch - st.lookDeltaY));
     this.recoilOffset = THREE.MathUtils.lerp(this.recoilOffset, 0, Math.min(1, dt * 11));
+    this.cameraShake = Math.max(0, this.cameraShake - dt * 1.4);
+    this.barrelHeat = Math.max(0, this.barrelHeat - dt * 0.45);
+    this.playerRig.weaponRig.barrelMat.emissiveIntensity = this.barrelHeat * 1.65;
 
     if (st.interactPressed) this.triggerInteract();
     if (st.medPressed) this.triggerQuickMed();
     if (st.magCheckPressed) this.triggerMagCheck();
     if (st.cycleAmmoPressed) this.cycleAmmo();
-    if (st.trucePressed) this.triggerTruceSignal();
+    if (st.trucePressed) {
+      if (this.callbacks.onOpenCommsWheel) this.callbacks.onOpenCommsWheel();
+      else this.triggerTruceSignal();
+    }
 
     if (st.reloadPressed && this.reloadTimer <= 0 && this.magAmmo < this.weaponStats.magCapacity && this.reserveAmmo > 0) {
       this.reloadTimer = this.weaponStats.reloadSec * (this.health.fractureArm ? 1.35 : 1.0);
@@ -906,15 +1260,23 @@ export class SperanzaEngine {
       let speed = canSprint ? 9.4 : st.crouch ? 3.5 : st.ads ? 4.1 : 6.1;
       if (this.health.fractureLeg) speed *= 0.55;
       if (this.channelAction) speed *= 0.48;
+      if (this.frostbite > 70) speed *= 0.85;
 
       moveVec.addScaledVector(forward, st.moveZ).addScaledVector(right, st.moveX);
+      const stamRegenMult = this.frostbite > 60 ? 0.5 : 1.0;
       if (moveVec.lengthSq() > 0.001) {
         moveVec.normalize().multiplyScalar(speed * dt);
         if (canSprint) this.stamina = Math.max(0, this.stamina - 18 * dt);
       } else {
-        this.stamina = Math.min(100, this.stamina + 20 * dt);
+        this.stamina = Math.min(100, this.stamina + 20 * stamRegenMult * dt);
       }
-      if (!canSprint) this.stamina = Math.min(100, this.stamina + 14 * dt);
+      if (!canSprint) this.stamina = Math.min(100, this.stamina + 14 * stamRegenMult * dt);
+    }
+
+    // Hurricane crosswind push when outdoors
+    if (this.raidWeather === 'hurricane' && !this.sheltered && this.dodgeTimer <= 0) {
+      moveVec.x += this.windGust * 1.65 * dt;
+      moveVec.z += this.windGust * 0.65 * dt;
     }
 
     this.playerPos.add(moveVec);
@@ -930,7 +1292,7 @@ export class SperanzaEngine {
     this.playerRig.bodyPivot.position.y = st.crouch ? -0.35 : 0;
     this.playerRig.antenna.rotation.x = THREE.MathUtils.lerp(
       this.playerRig.antenna.rotation.x,
-      moveSpeedNorm * 0.38 + Math.sin(now * 0.013) * 0.055,
+      moveSpeedNorm * 0.38 + (this.raidWeather === 'hurricane' && !this.sheltered ? 0.42 : 0) + Math.sin(now * 0.013) * 0.055,
       Math.min(1, dt * 10)
     );
 
@@ -949,10 +1311,18 @@ export class SperanzaEngine {
       Math.sin(pitch),
       -Math.cos(this.playerYaw) * Math.cos(pitch)
     ).normalize();
+    const shakeOff =
+      this.cameraShake > 0.005
+        ? new THREE.Vector3(
+            (Math.random() - 0.5) * this.cameraShake,
+            (Math.random() - 0.5) * this.cameraShake,
+            (Math.random() - 0.5) * this.cameraShake
+          )
+        : new THREE.Vector3();
 
     if (st.ads) {
       this.playerRig.root.visible = false;
-      this.camera.position.set(this.playerPos.x, this.playerPos.y + eyeH, this.playerPos.z);
+      this.camera.position.set(this.playerPos.x, this.playerPos.y + eyeH, this.playerPos.z).add(shakeOff);
       this.camera.lookAt(this.camera.position.clone().add(lookDir.clone().multiplyScalar(20)));
     } else {
       this.playerRig.root.visible = true;
@@ -970,6 +1340,7 @@ export class SperanzaEngine {
         desiredCam.copy(pivot).addScaledVector(camBack.clone().normalize(), Math.max(0.6, camHits[0].distance - 0.35));
       }
       this.camera.position.lerp(desiredCam, Math.min(1, dt * 18));
+      this.camera.position.add(shakeOff);
       this.camera.lookAt(pivot.clone().add(lookDir.clone().multiplyScalar(32)));
     }
 
@@ -990,7 +1361,10 @@ export class SperanzaEngine {
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     if (this.flashTimer > 0) {
       this.flashTimer -= dt;
-      if (this.flashTimer <= 0) this.playerRig.weaponRig.flashMesh.visible = false;
+      if (this.flashTimer <= 0) {
+        this.playerRig.weaponRig.flashMesh.visible = false;
+        this.muzzleLight.intensity = 0;
+      }
     }
 
     if (st.firing && this.fireCooldown <= 0 && this.reloadTimer <= 0 && this.dodgeTimer <= 0) {
@@ -1010,7 +1384,8 @@ export class SperanzaEngine {
 
     if (this.extractZoneId) {
       const ext = this.world.extractions.find((x) => x.id === this.extractZoneId);
-      if (ext && ext.position.distanceTo(this.playerPos) <= ext.radius + 1.2) {
+      const extDist = ext ? Math.hypot(ext.position.x - this.playerPos.x, ext.position.z - this.playerPos.z) : 999;
+      if (ext && extDist <= ext.radius + 1.6) {
         this.extractTimer += dt;
         (ext.beamMesh.material as THREE.MeshBasicMaterial).opacity = 0.28 + Math.sin(now * 0.015) * 0.12;
         if (this.extractTimer >= this.extractDuration) {
@@ -1037,6 +1412,7 @@ export class SperanzaEngine {
     this.magAmmo -= 1;
     this.fireCooldown = this.weaponStats.fireInterval;
     this.recoilOffset += this.weaponStats.recoilKick * (ads ? 0.024 : 0.036) * (this.health.fractureArm ? 1.45 : 1.0);
+    this.barrelHeat = Math.min(1.0, this.barrelHeat + (this.weaponStats.pellets > 1 ? 0.24 : 0.085));
     this.flashTimer = 0.045;
     this.playerRig.weaponRig.flashMesh.visible = true;
 
@@ -1063,6 +1439,18 @@ export class SperanzaEngine {
       this.playerRig.weaponRig.muzzlePoint.getWorldPosition(startPos);
     }
 
+    // Dynamic Muzzle Flash Point Light illuminating surrounding walls & cover!
+    this.muzzleLight.position.copy(startPos);
+    this.muzzleLight.color.setHex(this.loadout.weapon.ammo === 'emp_ion' ? 0x38bdf8 : 0xffaa44);
+    this.muzzleLight.intensity = this.weaponStats.suppressed ? 4.5 : 14;
+
+    // Eject spinning brass / 12-gauge shell casing out the right ejection port!
+    if (!ads) {
+      const ejectWorld = new THREE.Vector3();
+      this.playerRig.weaponRig.ejectPoint.getWorldPosition(ejectWorld);
+      this.spawnShellCasing(ejectWorld, this.loadout.weapon.platform === 'kestrel12');
+    }
+
     const pelletCount = Math.max(1, this.weaponStats.pellets);
     for (let p = 0; p < pelletCount; p++) {
       const sx = (Math.random() - 0.5) * spread * 2;
@@ -1080,7 +1468,7 @@ export class SperanzaEngine {
         if (meta) {
           this.resolvePlayerHitOnActor(meta, hit.point, p === 0);
         } else if (p < 3) {
-          this.spawnSparkBurst(hit.point, 0xd8c9b0, 3);
+          this.spawnSparkBurst(hit.point, 0xd8c9b0, 4);
         }
       }
 
@@ -1119,10 +1507,29 @@ export class SperanzaEngine {
     }
 
     if (meta.hitZone === 'core' || meta.hitZone === 'head') {
-      dmg *= 2.45;
+      dmg *= target.kind === 'firefly' ? 2.6 : 2.45;
       marker = 'crit';
       if (playAudio) this.audio.playImpact('crit', point);
       this.spawnSparkBurst(point, 0xf97316, 8);
+    } else if (meta.hitZone === 'turret' && target.turretsIntact && target.turretMeshes && meta.partIndex !== undefined) {
+      dmg *= 1.45 * st.arcArmorMult;
+      marker = 'crit';
+      if (target.turretsIntact[meta.partIndex]) {
+        const thp = (target.root.userData.turretHp as number[] | undefined) || [125, 125];
+        thp[meta.partIndex] -= dmg;
+        target.root.userData.turretHp = thp;
+        if (playAudio) this.audio.playImpact('crit', point);
+        this.spawnSparkBurst(point, 0xffaa33, 6);
+        if (thp[meta.partIndex] <= 0) {
+          target.turretsIntact[meta.partIndex] = false;
+          target.turretMeshes[meta.partIndex].visible = false;
+          target.staggerTimer = 1.6;
+          this.metrics.bastionTurretsBroken += 1;
+          this.audio.playArcChirp('explode', point);
+          this.triggerExplosionFx(point, 0xff7a1a, 18, 1.5);
+          this.callbacks.onToast('BASTION SHOULDER GATLING TURRET DESTROYED — FIREPOWER REDUCED!');
+        }
+      }
     } else if (meta.hitZone === 'rotor' && target.rotorsIntact && target.rotorMeshes && meta.partIndex !== undefined) {
       dmg *= 1.55 * st.arcArmorMult;
       marker = 'crit';
@@ -1135,13 +1542,13 @@ export class SperanzaEngine {
         this.spawnSparkBurst(point, 0xffaa33, 12);
         this.callbacks.onToast(`${target.name} ROTOR DESTROYED — FLIGHT UNSTABLE!`);
       }
-    } else if (meta.hitZone === 'leg' && target.kind === 'leaper' && target.legsIntact && meta.partIndex !== undefined) {
+    } else if (meta.hitZone === 'leg' && (target.kind === 'leaper' || target.kind === 'bastion') && target.legsIntact && meta.partIndex !== undefined) {
       dmg *= 1.2 * st.arcArmorMult;
       if (target.legsIntact[meta.partIndex] && Math.random() < 0.35) {
         target.legsIntact[meta.partIndex] = false;
         target.staggerTimer = 1.1;
         this.audio.playImpact('partBreak', point);
-        this.callbacks.onToast(`LEAPER LEG CRIPPLED — MOVEMENT IMPAIRED!`);
+        this.callbacks.onToast(`${target.name} LEG CRIPPLED — MOVEMENT IMPAIRED!`);
       }
     } else {
       const threshold = target.armorClass * 10;
@@ -1157,7 +1564,7 @@ export class SperanzaEngine {
     }
 
     if (this.loadout.weapon.ammo === 'emp_ion' && target.kind !== 'rival') {
-      target.staggerTimer = Math.max(target.staggerTimer, 0.9);
+      target.staggerTimer = Math.max(target.staggerTimer, target.kind === 'bastion' ? 0.55 : 0.9);
     }
 
     target.hp -= dmg;
@@ -1172,7 +1579,13 @@ export class SperanzaEngine {
     target.alive = false;
     this.scene.remove(target.root);
     this.audio.playArcChirp('explode', target.position);
-    this.spawnSparkBurst(target.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xf97316, 20);
+    const blastScale = target.kind === 'bastion' ? 3.8 : target.kind === 'leaper' || target.kind === 'firefly' ? 2.6 : 1.6;
+    this.triggerExplosionFx(
+      target.position.clone().add(new THREE.Vector3(0, target.kind === 'bastion' ? 2.5 : 1.1, 0)),
+      target.kind === 'firefly' ? 0xff4514 : 0xf97316,
+      target.kind === 'bastion' ? 34 : 22,
+      blastScale
+    );
 
     if (byPlayer && this.weaponStats.suppressed) {
       this.metrics.suppressedKills += 1;
@@ -1184,47 +1597,39 @@ export class SperanzaEngine {
     } else {
       this.metrics.arcKills += 1;
       if (target.kind === 'leaper') this.metrics.leaperKilled = true;
-      this.callbacks.onToast(`DESTROYED ${target.name} (+${target.creditBounty} CR SALVAGE)`);
+      if (target.kind === 'bastion') this.metrics.bastionKilled = true;
+      this.callbacks.onToast(`DESTROYED ${target.name} (+${target.creditBounty.toLocaleString()} CR SALVAGE)`);
     }
 
     if (this.world) {
-      const gy = this.world.getHeightAt(target.position.x, target.position.z);
-      const dropPos = new THREE.Vector3(target.position.x, gy + 0.35, target.position.z);
-      const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.9), this.mats.crateMilitary);
-      box.position.copy(dropPos);
-      this.world.group.add(box);
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.1, 0.92), this.mats.crateMilitary);
-      lid.position.set(dropPos.x, gy + 0.68, dropPos.z);
-      this.world.group.add(lid);
-      const beacon = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.18, 0),
-        new THREE.MeshBasicMaterial({ color: target.kind === 'leaper' ? '#f97316' : '#38bdf8' })
-      );
-      beacon.position.set(dropPos.x, gy + 1.4, dropPos.z);
-      this.world.group.add(beacon);
+      const bonusMult = this.raidWeather === 'hurricane' ? 1.5 : this.raidWeather === 'cold_snap' ? 1.35 : 1.0;
+      const scaleVal = (tpl: Omit<LootItem, 'id'>, suffix: string): LootItem => ({
+        ...tpl,
+        value: Math.round(tpl.value * bonusMult),
+        id: `drop_${Date.now()}_${suffix}`
+      });
+      const bastionCore = LOOT_TEMPLATES.find((t) => t.templateId === 'bastion_reactor') || LOOT_TEMPLATES[1];
+      const fireflyCell = LOOT_TEMPLATES.find((t) => t.templateId === 'firefly_fuel_cell') || LOOT_TEMPLATES[7];
 
       const lootItems: LootItem[] =
-        target.kind === 'leaper'
-          ? [
-              { ...LOOT_TEMPLATES[1], id: `drop_${Date.now()}_a` },
-              { ...LOOT_TEMPLATES[5], id: `drop_${Date.now()}_b` }
-            ]
-          : target.kind === 'rival'
-            ? [
-                { ...LOOT_TEMPLATES[2], id: `drop_${Date.now()}_c` },
-                { ...LOOT_TEMPLATES[8], id: `drop_${Date.now()}_d` }
-              ]
-            : [{ ...LOOT_TEMPLATES[0], id: `drop_${Date.now()}_e` }];
+        target.kind === 'bastion'
+          ? [scaleVal(bastionCore, 'b1'), scaleVal(LOOT_TEMPLATES[5], 'b2'), scaleVal(LOOT_TEMPLATES[4], 'b3')]
+          : target.kind === 'leaper'
+            ? [scaleVal(LOOT_TEMPLATES[1], 'l1'), scaleVal(LOOT_TEMPLATES[5], 'l2')]
+            : target.kind === 'firefly'
+              ? [scaleVal(fireflyCell, 'f1'), scaleVal(LOOT_TEMPLATES[0], 'f2')]
+              : target.kind === 'comet'
+                ? [scaleVal(LOOT_TEMPLATES[7], 'c1'), scaleVal(LOOT_TEMPLATES[0], 'c2')]
+                : target.kind === 'rival'
+                  ? [scaleVal(LOOT_TEMPLATES[2], 'r1'), scaleVal(LOOT_TEMPLATES[8], 'r2')]
+                  : [scaleVal(LOOT_TEMPLATES[0], 'a1')];
 
-      this.world.containers.push({
-        id: `wreck_${target.id}_${Date.now()}`,
-        label: `${target.name} Salvage`,
-        position: dropPos,
-        opened: false,
-        lidMesh: lid,
-        beaconMesh: beacon,
-        items: lootItems
-      });
+      this.dropLootCrateAt(
+        target.position,
+        `${target.name} Salvage`,
+        lootItems,
+        target.kind === 'bastion' || target.kind === 'leaper' ? '#ff6a18' : '#38bdf8'
+      );
     }
   }
 
@@ -1238,13 +1643,13 @@ export class SperanzaEngine {
 
       if (e.staggerTimer > 0) {
         e.staggerTimer -= dt;
-        e.root.rotation.z = Math.sin(now * 0.04) * 0.32;
+        e.root.rotation.z = Math.sin(now * 0.04) * 0.28;
         continue;
       }
 
       let targetPos: THREE.Vector3 | null = null;
       let targetActor: EnemyActor | 'player' | null = null;
-      let bestDist = 52;
+      let bestDist = e.kind === 'bastion' ? 62 : 52;
 
       if (e.kind === 'rival') {
         if (!e.friendly) {
@@ -1258,8 +1663,10 @@ export class SperanzaEngine {
         for (const other of this.enemies) {
           if (other.alive && other.kind !== 'rival') {
             const d = e.position.distanceTo(other.position);
-            if (d < bestDist) {
-              bestDist = d;
+            // Friendly rallied raiders prioritize Bastion/Leaper!
+            const priorityDist = e.friendly && (other.kind === 'bastion' || other.kind === 'leaper') ? d * 0.55 : d;
+            if (priorityDist < bestDist) {
+              bestDist = priorityDist;
               targetPos = other.position;
               targetActor = other;
             }
@@ -1318,6 +1725,119 @@ export class SperanzaEngine {
           e.position.z = THREE.MathUtils.lerp(e.position.z, orbitZ, dt * 0.9);
           e.yaw = Math.atan2(-(orbitX - e.position.x), -(orbitZ - e.position.z));
         }
+      } else if (e.kind === 'firefly') {
+        const groundY = this.world.getHeightAt(e.position.x, e.position.z);
+        const hoverY = groundY + 4.3 + Math.sin(e.stateTimer * 3.1) * 0.45;
+        e.position.y = THREE.MathUtils.lerp(e.position.y, hoverY, dt * 3.5);
+        e.root.rotation.z = Math.sin(e.stateTimer * 2.5) * 0.14;
+
+        if (targetPos) {
+          const horiz = new THREE.Vector3(targetPos.x - e.position.x, 0, targetPos.z - e.position.z);
+          const dist = horiz.length();
+          e.yaw = Math.atan2(-horiz.x, -horiz.z);
+          const dir = dist > 13 ? horiz.normalize() : new THREE.Vector3(-horiz.z, 0, horiz.x).normalize();
+          e.position.addScaledVector(dir, 6.2 * dt);
+
+          if (e.fireCooldown <= 0 && dist < 24) {
+            e.fireCooldown = 1.45;
+            this.audio.playBossWeapon('flame', e.position);
+            for (let f = 0; f < 3; f++) {
+              this.spawnEnemyProjectile(
+                e,
+                targetPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4, 0.9, (Math.random() - 0.5) * 1.4)),
+                15,
+                28,
+                1.25,
+                false,
+                true
+              );
+            }
+          }
+        } else {
+          const ox = e.patrolAnchor.x + Math.sin(e.stateTimer * 0.6) * 12;
+          const oz = e.patrolAnchor.z + Math.cos(e.stateTimer * 0.6) * 12;
+          e.position.x = THREE.MathUtils.lerp(e.position.x, ox, dt * 1.1);
+          e.position.z = THREE.MathUtils.lerp(e.position.z, oz, dt * 1.1);
+          e.yaw = Math.atan2(-(ox - e.position.x), -(oz - e.position.z));
+        }
+      } else if (e.kind === 'comet') {
+        if (e.chargeTimer && e.chargeTimer > 0) {
+          e.chargeTimer -= dt;
+          if (e.chargeRing) {
+            e.chargeRing.visible = true;
+            const prog = 1 - Math.max(0, e.chargeTimer) / 1.35;
+            e.chargeRing.scale.setScalar(1 + prog * 5.6);
+          }
+          if (e.chargeTimer <= 0) {
+            if (e.chargeRing) e.chargeRing.visible = false;
+            e.fireCooldown = 3.2;
+            this.audio.playBossWeapon('seismic', e.position);
+            this.triggerExplosionFx(e.position.clone().add(new THREE.Vector3(0, 0.8, 0)), 0xff5a18, 22, 3.2);
+            const distToPlayer = Math.hypot(this.playerPos.x - e.position.x, this.playerPos.z - e.position.z);
+            if (distToPlayer < 7.6 && this.dodgeTimer <= 0.12) {
+              this.damagePlayer(34, 34, 1.45, 'ARC COMET SEISMIC BLAST');
+            }
+          }
+        } else if (targetPos) {
+          const horiz = new THREE.Vector3(targetPos.x - e.position.x, 0, targetPos.z - e.position.z);
+          const dist = horiz.length();
+          e.yaw = Math.atan2(-horiz.x, -horiz.z);
+          if (dist > 6.5) {
+            const spd = 7.4;
+            e.position.addScaledVector(horiz.normalize(), spd * dt);
+            if (e.rollMesh) e.rollMesh.rotation.x -= spd * dt * 1.15;
+          } else if (e.fireCooldown <= 0) {
+            e.chargeTimer = 1.35;
+            this.audio.playArcChirp('lock', e.position);
+          }
+        }
+        resolveCircleWorldCollision(e.position, 0.98, this.world.colliders, this.world.bounds);
+        e.position.y = this.world.getHeightAt(e.position.x, e.position.z);
+      } else if (e.kind === 'bastion') {
+        const turretsAlive = (e.turretsIntact?.[0] ? 1 : 0) + (e.turretsIntact?.[1] ? 1 : 0);
+        const brokenLegs = e.legsIntact ? e.legsIntact.filter((x) => !x).length : 0;
+        const speed = Math.max(1.1, 2.4 - brokenLegs * 0.25);
+
+        e.legGroups?.forEach((lg, idx) => {
+          const intact = e.legsIntact?.[idx] ?? true;
+          lg.rotation.x = intact ? Math.sin(now * 0.006 + idx * 1.05) * 0.28 : 0.65;
+        });
+        e.barrelMeshes?.forEach((bm, idx) => {
+          if (e.turretsIntact?.[idx]) {
+            bm.rotation.z += dt * ((e.burstRemaining || 0) > 0 ? 22 : 4.5);
+          }
+        });
+        e.root.rotation.z = brokenLegs > 0 ? 0.06 * brokenLegs : 0;
+
+        if (targetPos) {
+          const horiz = new THREE.Vector3(targetPos.x - e.position.x, 0, targetPos.z - e.position.z);
+          const dist = horiz.length();
+          e.yaw = Math.atan2(-horiz.x, -horiz.z);
+          if (dist > 20) {
+            e.position.addScaledVector(horiz.normalize(), speed * dt);
+          }
+          if (e.fireCooldown <= 0 && dist < 56) {
+            if ((e.burstRemaining || 0) > 0) {
+              e.burstRemaining = (e.burstRemaining || 1) - 1;
+              e.fireCooldown = e.burstRemaining > 0 ? 0.16 : turretsAlive === 2 ? 2.1 : turretsAlive === 1 ? 3.2 : 4.2;
+              this.audio.playBossWeapon('gatling', e.position);
+              this.spawnEnemyProjectile(
+                e,
+                targetPos.clone().add(new THREE.Vector3(0, 1.15, 0)),
+                turretsAlive > 0 ? 17 : 22,
+                42,
+                1.2,
+                false
+              );
+            } else {
+              e.burstRemaining = turretsAlive === 2 ? 4 : turretsAlive === 1 ? 2 : 1;
+              this.audio.playArcChirp('lock', e.position);
+              e.fireCooldown = 0.25;
+            }
+          }
+        }
+        resolveCircleWorldCollision(e.position, 2.3, this.world.colliders, this.world.bounds);
+        e.position.y = this.world.getHeightAt(e.position.x, e.position.z);
       } else if (e.kind === 'tick') {
         e.legGroups?.forEach((lg, idx) => {
           lg.rotation.x = Math.sin(now * 0.022 + idx * 1.6) * 0.45;
@@ -1365,6 +1885,8 @@ export class SperanzaEngine {
           e.shield = Math.min(e.maxShield, e.shield + 4 * dt);
           if (e.shieldRing) e.shieldRing.visible = e.shield > 0;
         }
+        e.flareCooldown = Math.max(0, (e.flareCooldown ?? 10) - dt);
+
         if (targetPos && targetActor) {
           const horiz = new THREE.Vector3(targetPos.x - e.position.x, 0, targetPos.z - e.position.z);
           const dist = horiz.length();
@@ -1373,15 +1895,28 @@ export class SperanzaEngine {
           const moveDir = dist > 24 ? horiz.normalize() : strafe.multiplyScalar(Math.sin(e.stateTimer * 1.4));
           e.position.addScaledVector(moveDir, 4.4 * dt);
 
-          if (e.fireCooldown <= 0 && dist < 46) {
+          // Autonomous emergent combat sky flares!
+          if ((e.flareCooldown ?? 1) <= 0 && dist < 42) {
+            e.flareCooldown = 26 + Math.random() * 14;
+            this.spawnSkyFlare(e.position.clone().add(new THREE.Vector3(0, 2, 0)), e.friendly ? 0x4ade80 : 0xff3b30);
+          }
+
+          if (e.fireCooldown <= 0 && dist < 48) {
             e.fireCooldown = 0.72 + Math.random() * 0.45;
             this.audio.playGunshot({ suppressed: false, caliberWeight: 1.0, worldPos: e.position });
-            const aimY = targetActor === 'player' ? 1.15 : targetActor.kind === 'wasp' ? 0 : 1.2;
+            const aimY =
+              targetActor === 'player'
+                ? 1.15
+                : targetActor.kind === 'wasp' || targetActor.kind === 'firefly'
+                  ? 0
+                  : targetActor.kind === 'bastion'
+                    ? 3.1
+                    : 1.2;
             this.spawnEnemyProjectile(
               e,
               targetPos.clone().add(new THREE.Vector3(0, aimY, 0)),
-              19,
-              32,
+              21,
+              34,
               1.05,
               Boolean(e.friendly)
             );
@@ -1407,18 +1942,35 @@ export class SperanzaEngine {
     damage: number,
     pen: number,
     shieldMult: number,
-    fromFriendly: boolean
+    fromFriendly: boolean,
+    incendiary = false
   ): void {
-    const start = shooter.position.clone().add(new THREE.Vector3(0, shooter.kind === 'leaper' ? 2.6 : shooter.kind === 'wasp' ? 0 : 1.35, 0));
+    const startY =
+      shooter.kind === 'bastion'
+        ? 3.7
+        : shooter.kind === 'leaper'
+          ? 2.6
+          : shooter.kind === 'wasp' || shooter.kind === 'firefly'
+            ? 0
+            : 1.35;
+    const start = shooter.position.clone().add(new THREE.Vector3(0, startY, 0));
     const dir = aimPoint.clone().sub(start).normalize();
     dir.x += (Math.random() - 0.5) * 0.075;
     dir.y += (Math.random() - 0.5) * 0.045;
     dir.z += (Math.random() - 0.5) * 0.075;
     dir.normalize();
 
-    const color = fromFriendly ? 0x4ade80 : shooter.kind === 'rival' ? 0xffd166 : 0xff4d4d;
+    const color = incendiary
+      ? 0xff5a14
+      : fromFriendly
+        ? 0x4ade80
+        : shooter.kind === 'bastion'
+          ? 0xff922b
+          : shooter.kind === 'rival'
+            ? 0xffd166
+            : 0xff4d4d;
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(shooter.kind === 'leaper' ? 0.2 : 0.11, 6, 6),
+      new THREE.SphereGeometry(incendiary ? 0.24 : shooter.kind === 'leaper' || shooter.kind === 'bastion' ? 0.2 : 0.11, 6, 6),
       new THREE.MeshBasicMaterial({ color })
     );
     mesh.position.copy(start);
@@ -1427,13 +1979,14 @@ export class SperanzaEngine {
     this.projectiles.push({
       mesh,
       pos: start,
-      vel: dir.multiplyScalar(shooter.kind === 'rival' ? 46 : 34),
+      vel: dir.multiplyScalar(incendiary ? 26 : shooter.kind === 'rival' ? 46 : shooter.kind === 'bastion' ? 42 : 34),
       damage,
       pen,
       shieldMult,
       sourceName: shooter.name,
       fromFriendly,
-      life: 2.4
+      incendiary,
+      life: incendiary ? 1.15 : 2.4
     });
   }
 
@@ -1453,12 +2006,17 @@ export class SperanzaEngine {
           next.z >= b.minZ && next.z <= b.maxZ
         ) {
           hitWall = true;
-          this.spawnSparkBurst(next, 0xfbbf24, 4);
+          this.spawnSparkBurst(next, p.incendiary ? 0xff5514 : 0xfbbf24, p.incendiary ? 8 : 4);
+          if (p.incendiary) this.stampScorchDecal(next.x, next.z, 1.3);
           break;
         }
       }
 
       if (hitWall || p.life <= 0) {
+        if (p.incendiary && p.life <= 0) {
+          this.stampScorchDecal(next.x, next.z, 1.4);
+          this.spawnSparkBurst(next, 0xff5514, 6);
+        }
         this.scene.remove(p.mesh);
         this.projectiles.splice(i, 1);
         continue;
@@ -1466,8 +2024,9 @@ export class SperanzaEngine {
 
       if (!p.fromFriendly && this.dodgeTimer <= 0.12) {
         const playerCenter = this.playerPos.clone().add(new THREE.Vector3(0, 1.05, 0));
-        if (next.distanceTo(playerCenter) < 0.78) {
+        if (next.distanceTo(playerCenter) < (p.incendiary ? 1.05 : 0.78)) {
           this.damagePlayer(p.damage, p.pen, p.shieldMult, p.sourceName);
+          if (p.incendiary) this.spawnSparkBurst(next, 0xff5514, 8);
           this.scene.remove(p.mesh);
           this.projectiles.splice(i, 1);
           continue;
@@ -1478,9 +2037,16 @@ export class SperanzaEngine {
         let hitArc = false;
         for (const e of this.enemies) {
           if (e.alive && e.kind !== 'rival') {
-            const center = e.position.clone().add(new THREE.Vector3(0, e.kind === 'leaper' ? 2.4 : e.kind === 'wasp' ? 0 : 0.6, 0));
-            if (next.distanceTo(center) < (e.kind === 'leaper' ? 1.8 : 1.05)) {
-              e.hp -= p.damage;
+            const cy = e.kind === 'bastion' ? 3.0 : e.kind === 'leaper' ? 2.4 : e.kind === 'wasp' || e.kind === 'firefly' ? 0 : 0.7;
+            const rad = e.kind === 'bastion' ? 2.4 : e.kind === 'leaper' ? 1.8 : 1.05;
+            const center = e.position.clone().add(new THREE.Vector3(0, cy, 0));
+            if (next.distanceTo(center) < rad) {
+              if (e.shield > 0) {
+                e.shield = Math.max(0, e.shield - p.damage);
+                if (e.shield <= 0 && e.shieldRing) e.shieldRing.visible = false;
+              } else {
+                e.hp -= p.damage;
+              }
               this.spawnSparkBurst(next, 0x4ade80, 5);
               if (e.hp <= 0) this.killEnemy(e, false);
               hitArc = true;
@@ -1502,6 +2068,7 @@ export class SperanzaEngine {
 
   private damagePlayer(rawDmg: number, pen: number, shieldMult: number, source: string): void {
     const res = applyIncomingRaiderHit(this.shield, this.health, this.loadout.armorClass, rawDmg, pen, shieldMult);
+    this.cameraShake = Math.max(this.cameraShake, res.absorbedByShield ? 0.06 : 0.14);
     if (res.absorbedByShield) {
       this.audio.playImpact('shield');
       this.callbacks.onDamageFlash('rgba(56, 189, 248, 0.34)');
@@ -1543,7 +2110,59 @@ export class SperanzaEngine {
     }
   }
 
+  private spawnShellCasing(pos: THREE.Vector3, isShotgunShell: boolean): void {
+    const geo = new THREE.CylinderGeometry(0.012, 0.012, isShotgunShell ? 0.068 : 0.044, 5);
+    const mat = new THREE.MeshStandardMaterial({
+      color: isShotgunShell ? '#b91c1c' : '#d4a648',
+      roughness: 0.3,
+      metalness: isShotgunShell ? 0.25 : 0.88
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.copy(pos);
+    this.scene.add(m);
+    const right = new THREE.Vector3(Math.cos(this.playerYaw), 0, -Math.sin(this.playerYaw));
+    const vel = right
+      .multiplyScalar(1.8 + Math.random() * 0.9)
+      .add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 1.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.6));
+    this.particles.push({
+      mesh: m,
+      vel,
+      life: 1.1,
+      spin: 18,
+      floorBounce: true
+    });
+  }
+
+  private triggerExplosionFx(pos: THREE.Vector3, color: number, sparks: number, scorchRadius: number): void {
+    this.spawnSparkBurst(pos, color, sparks);
+    this.fxLight.position.copy(pos);
+    this.fxLight.color.setHex(color);
+    this.fxLight.intensity = 38;
+    this.stampScorchDecal(pos.x, pos.z, scorchRadius);
+    const dist = pos.distanceTo(this.playerPos);
+    if (dist < 38) {
+      this.cameraShake = Math.max(this.cameraShake, Math.min(0.28, (1 - dist / 38) * 0.28));
+    }
+  }
+
+  private stampScorchDecal(x: number, z: number, radius: number): void {
+    if (!this.world) return;
+    const gy = this.world.getHeightAt(x, z);
+    const decal = new THREE.Mesh(this.scorchGeo, this.scorchMat);
+    decal.rotation.x = -Math.PI / 2;
+    decal.position.set(x, gy + 0.08, z);
+    decal.scale.setScalar(radius);
+    this.scene.add(decal);
+    this.scorchDecals.push(decal);
+    if (this.scorchDecals.length > 28) {
+      const oldest = this.scorchDecals.shift();
+      if (oldest) this.scene.remove(oldest);
+    }
+  }
+
   private updateEffects(dt: number, now: number): void {
+    this.fxLight.intensity = Math.max(0, this.fxLight.intensity - dt * 95);
+
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       this.tracers[i].life -= dt;
       if (this.tracers[i].life <= 0) {
@@ -1557,16 +2176,73 @@ export class SperanzaEngine {
       p.life -= dt;
       p.vel.y -= 18 * dt;
       p.mesh.position.addScaledVector(p.vel, dt);
+      if (p.spin) {
+        p.mesh.rotation.x += p.spin * dt;
+        p.mesh.rotation.z += p.spin * 0.7 * dt;
+      }
+      if (p.floorBounce && this.world) {
+        const floorY = this.world.getHeightAt(p.mesh.position.x, p.mesh.position.z) + 0.05;
+        if (p.mesh.position.y < floorY) {
+          p.mesh.position.y = floorY;
+          p.vel.y = Math.abs(p.vel.y) * 0.35;
+          p.vel.x *= 0.55;
+          p.vel.z *= 0.55;
+        }
+      }
       if (p.life <= 0) {
         this.scene.remove(p.mesh);
         this.particles.splice(i, 1);
       }
     }
+
+    // Rising glowing sky flares
+    for (let i = this.flares.length - 1; i >= 0; i--) {
+      const f = this.flares[i];
+      f.life -= dt;
+      f.velY = Math.max(-1.2, f.velY - 4.2 * dt);
+      f.pos.y += f.velY * dt;
+      f.mesh.position.copy(f.pos);
+      f.light.position.copy(f.pos);
+      f.light.intensity = Math.max(0, Math.min(24, f.life * 8));
+      if (f.life <= 0) {
+        this.scene.remove(f.mesh);
+        this.scene.remove(f.light);
+        this.flares.splice(i, 1);
+      }
+    }
+
     if (this.world) {
       const tSec = now * 0.001;
       this.world.skyUniforms.uTime.value = tSec;
-      this.world.grassUniforms.uTime.value = tSec;
+      this.world.grassUniforms.uTime.value = tSec * (this.raidWeather === 'hurricane' ? 2.6 : 1.0);
       this.world.dustPoints.rotation.y += dt * 0.012;
+
+      // Animate Cold Snap snow & Hurricane driving rain/debris around the player!
+      if (this.world.weatherPoints) {
+        const attr = this.world.weatherPoints.geometry.attributes.position as THREE.BufferAttribute;
+        const arr = attr.array as Float32Array;
+        const isHurricane = this.raidWeather === 'hurricane';
+        const fallSpeed = isHurricane ? 26 : 4.2;
+        const driftX = isHurricane ? 18 : 2.1;
+        const driftZ = isHurricane ? 7 : 1.1;
+        for (let i = 0; i < arr.length; i += 3) {
+          arr[i] += driftX * dt;
+          arr[i + 1] -= fallSpeed * dt;
+          arr[i + 2] += driftZ * dt;
+          if (arr[i + 1] < -2) {
+            arr[i] = this.playerPos.x + (Math.random() - 0.5) * 95;
+            arr[i + 1] = 24 + Math.random() * 6;
+            arr[i + 2] = this.playerPos.z + (Math.random() - 0.5) * 95;
+          }
+        }
+        attr.needsUpdate = true;
+      }
+
+      // Flicker shelter warming fire-barrel lights
+      this.world.brazierLights.forEach((bl, idx) => {
+        const base = this.raidWeather === 'cold_snap' ? 20 : 12;
+        bl.intensity = base + Math.sin(tSec * 11 + idx * 2.1) * 3.5;
+      });
 
       const podBaseY = this.world.getHeightAt(10, -30) + 1.8;
       this.world.smokePuffs.forEach((puff, idx) => {
@@ -1597,17 +2273,22 @@ export class SperanzaEngine {
     const lootValue =
       extractedLoot.reduce((s, i) => s + i.value, 0) +
       securedLoot.reduce((s, i) => s + i.value, 0);
-    const xpEarned =
-      (outcome === 'EXTRACTED' ? 650 : 180) +
-      this.metrics.arcKills * 220 +
-      this.metrics.rivalKills * 350 +
-      this.metrics.trucesFormed * 280;
+    const weatherXpMult = this.raidWeather === 'hurricane' ? 1.4 : this.raidWeather === 'cold_snap' ? 1.25 : 1.0;
+    const xpEarned = Math.round(
+      ((outcome === 'EXTRACTED' ? 650 : 180) +
+        this.metrics.arcKills * 220 +
+        (this.metrics.bastionKilled ? 950 : 0) +
+        this.metrics.rivalKills * 350 +
+        this.metrics.trucesFormed * 280) *
+        weatherXpMult
+    );
     const insurancePayout = outcome === 'KIA' && this.loadout.insured ? 3200 : 0;
 
     const summary: RaidResultSummary = {
       outcome,
       mapId: 'dam_overlook',
       mode: this.raidMode,
+      weather: this.raidWeather,
       durationSec: Math.round(this.raidElapsed),
       extractedLoot,
       securedLoot,
@@ -1635,9 +2316,38 @@ export class SperanzaEngine {
       cardinal: bearingCardinal(ext.position.x - this.playerPos.x, ext.position.z - this.playerPos.z)
     }));
 
+    // Detect nearest active Apex Boss (Bastion or Leaper) within 56m for live Boss Bar!
+    let activeBoss: BossHudInfo | null = null;
+    let bestBossDist = 56;
+    for (const e of this.enemies) {
+      if (e.alive && (e.kind === 'bastion' || e.kind === 'leaper')) {
+        const d = e.position.distanceTo(this.playerPos);
+        if (d < bestBossDist) {
+          bestBossDist = d;
+          activeBoss = {
+            name: e.name,
+            hp: Math.max(0, Math.round(e.hp)),
+            maxHp: e.maxHp,
+            shield: Math.max(0, Math.round(e.shield)),
+            maxShield: e.maxShield,
+            turretsLeft:
+              e.kind === 'bastion' && e.turretsIntact
+                ? (e.turretsIntact[0] ? 1 : 0) + (e.turretsIntact[1] ? 1 : 0)
+                : undefined
+          };
+        }
+      }
+    }
+
     this.callbacks.onHudUpdate({
       inRaid: this.inRaid,
       mode: this.raidMode,
+      weather: this.raidWeather,
+      frostbite: Math.round(this.frostbite),
+      sheltered: this.sheltered,
+      shelterName: this.shelterName,
+      windGust: this.windGust,
+      activeBoss,
       timeRemainingSec: Math.max(0, Math.round(this.raidDuration - this.raidElapsed)),
       compassDeg,
       extractionsInfo,

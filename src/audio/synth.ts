@@ -6,6 +6,8 @@ export class SpatialAudioSynth {
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
   private windNode: AudioBufferSourceNode | null = null;
+  private windFilter: BiquadFilterNode | null = null;
+  private windGain: GainNode | null = null;
 
   public unlock(): void {
     if (!this.ctx) {
@@ -57,6 +59,22 @@ export class SpatialAudioSynth {
     src.connect(filter).connect(gain).connect(this.masterGain);
     src.start();
     this.windNode = src;
+    this.windFilter = filter;
+    this.windGain = gain;
+  }
+
+  public setWeatherAmbience(weather: 'clear' | 'cold_snap' | 'hurricane', sheltered = false): void {
+    if (!this.ctx || !this.windFilter || !this.windGain) return;
+    const t = this.ctx.currentTime;
+    const freq = weather === 'hurricane' ? 540 : weather === 'cold_snap' ? 680 : 310;
+    const vol =
+      weather === 'hurricane'
+        ? sheltered ? 0.048 : 0.145
+        : weather === 'cold_snap'
+          ? sheltered ? 0.025 : 0.088
+          : 0.032;
+    this.windFilter.frequency.setTargetAtTime(sheltered ? freq * 0.55 : freq, t, 0.25);
+    this.windGain.gain.setTargetAtTime(vol, t, 0.25);
   }
 
   public updateListener(pos: THREE.Vector3, forward: THREE.Vector3, up: THREE.Vector3): void {
@@ -274,5 +292,83 @@ export class SpatialAudioSynth {
       osc.start(t);
       osc.stop(t + 0.11);
     }
+  }
+
+  public playThunder(): void {
+    if (!this.ctx || !this.noiseBuffer || !this.masterGain || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const n = this.ctx.createBufferSource();
+    n.buffer = this.noiseBuffer;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(280, t);
+    lp.frequency.exponentialRampToValueAtTime(42, t + 1.8);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.55, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.9);
+    n.connect(lp).connect(g).connect(this.masterGain);
+    n.start(t);
+    n.stop(t + 1.95);
+  }
+
+  public playBossWeapon(kind: 'gatling' | 'flame' | 'seismic', worldPos?: THREE.Vector3): void {
+    if (!this.ctx || !this.noiseBuffer || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const dest = this.createSpatialOut(worldPos);
+
+    if (kind === 'gatling') {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(115, t);
+      osc.frequency.exponentialRampToValueAtTime(38, t + 0.08);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.38, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      osc.connect(g).connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    } else if (kind === 'flame') {
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(640, t);
+      bp.Q.value = 0.8;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.32, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+      n.connect(bp).connect(g).connect(dest);
+      n.start(t);
+      n.stop(t + 0.44);
+    } else {
+      // Comet seismic bass shockwave
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(140, t);
+      osc.frequency.exponentialRampToValueAtTime(24, t + 0.65);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.68, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+      osc.connect(g).connect(dest);
+      osc.start(t);
+      osc.stop(t + 0.72);
+    }
+  }
+
+  public playFlareLaunch(worldPos?: THREE.Vector3): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const dest = this.createSpatialOut(worldPos);
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(480, t);
+    osc.frequency.exponentialRampToValueAtTime(1650, t + 0.55);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.22, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    osc.connect(g).connect(dest);
+    osc.start(t);
+    osc.stop(t + 0.62);
   }
 }

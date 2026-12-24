@@ -47,6 +47,7 @@ import {
   AmmoId,
   BarrelId,
   BodyHealthState,
+  CommsCommand,
   LootItem,
   MagId,
   MuzzleId,
@@ -56,11 +57,12 @@ import {
   RaidMode,
   RaidResultSummary,
   TraderId,
-  WeaponPlatformId
+  WeaponPlatformId,
+  WeatherCondition
 } from '../types/game';
 
 export interface UiActions {
-  onDeploy: (mode: RaidMode) => void;
+  onDeploy: (mode: RaidMode, weather: WeatherCondition) => void;
   onProfileChanged: (profile: RaiderProfileData) => void;
   onSaveToCloud: () => Promise<void>;
   onSignIn: () => Promise<void>;
@@ -116,6 +118,7 @@ export class SperanzaUiController {
   private selectedStashItemId: string | null = null;
   private selectedStashZone: 'stash' | 'pouch' = 'stash';
   private selectedMode: RaidMode = 'pvpve';
+  private selectedWeather: WeatherCondition = 'clear';
   private viewMode: 'hideout' | 'raid' | 'debrief' = 'hideout';
   private cloudMessage: string | null = null;
   private popupFallbackUrl: string | null = null;
@@ -129,6 +132,7 @@ export class SperanzaUiController {
 
   private openContainer: LootContainer | null = null;
   private raidBagOpen = false;
+  private commsOpen = false;
   private raidSummary: RaidResultSummary | null = null;
   private completedContractsLastRaid: string[] = [];
   private lastHud: HudTelemetry | null = null;
@@ -147,11 +151,19 @@ export class SperanzaUiController {
     this.profile.securePouch = normalizeGridItems(this.profile.securePouch, POUCH_COLS, POUCH_ROWS);
     this.actions = actions;
 
-    // Tab key opens mid-raid Tactical Bag & 2×2 Secure Pouch!
+    // Tab key opens mid-raid Tactical Bag & 2×2 Secure Pouch; Escape closes any open raid modal!
     window.addEventListener('keydown', (e) => {
       if (this.viewMode === 'raid' && !this.hudEditOpen && e.code === 'Tab') {
         e.preventDefault();
         this.toggleRaidBagModal();
+      } else if (
+        this.viewMode === 'raid' &&
+        !this.hudEditOpen &&
+        e.code === 'Escape' &&
+        (this.openContainer || this.raidBagOpen || this.commsOpen)
+      ) {
+        e.preventDefault();
+        this.closeAllRaidModals();
       }
     });
 
@@ -199,6 +211,7 @@ export class SperanzaUiController {
     this.viewMode = 'raid';
     this.openContainer = null;
     this.raidBagOpen = false;
+    this.commsOpen = false;
     this.hudEditOpen = false;
     this.raidHudMounted = false;
     this.render();
@@ -208,6 +221,7 @@ export class SperanzaUiController {
     this.viewMode = 'hideout';
     this.openContainer = null;
     this.raidBagOpen = false;
+    this.commsOpen = false;
     this.hudEditOpen = false;
     this.raidSummary = null;
     this.raidHudMounted = false;
@@ -221,23 +235,53 @@ export class SperanzaUiController {
     this.completedContractsLastRaid = newlyCompletedContracts;
     this.openContainer = null;
     this.raidBagOpen = false;
+    this.commsOpen = false;
     this.hudEditOpen = false;
     this.raidHudMounted = false;
     this.render();
   }
 
+  private closeAllRaidModals(): void {
+    this.openContainer = null;
+    this.raidBagOpen = false;
+    this.commsOpen = false;
+    this.renderRaidOverlayModal();
+    if (this.viewMode === 'raid' && !this.hudEditOpen) {
+      this.engine.input.setActive(true);
+    }
+  }
+
   public openLootSheet(container: LootContainer): void {
     this.openContainer = container;
     this.raidBagOpen = false;
-    if (document.pointerLockElement) document.exitPointerLock();
+    this.commsOpen = false;
+    this.engine.input.setActive(false);
     this.renderRaidOverlayModal();
   }
 
   public toggleRaidBagModal(): void {
     if (this.viewMode !== 'raid') return;
-    this.raidBagOpen = !this.raidBagOpen;
+    if (this.raidBagOpen) {
+      this.closeAllRaidModals();
+      return;
+    }
+    this.raidBagOpen = true;
     this.openContainer = null;
-    if (this.raidBagOpen && document.pointerLockElement) document.exitPointerLock();
+    this.commsOpen = false;
+    this.engine.input.setActive(false);
+    this.renderRaidOverlayModal();
+  }
+
+  public toggleCommsWheel(): void {
+    if (this.viewMode !== 'raid') return;
+    if (this.commsOpen) {
+      this.closeAllRaidModals();
+      return;
+    }
+    this.commsOpen = true;
+    this.openContainer = null;
+    this.raidBagOpen = false;
+    this.engine.input.setActive(false);
     this.renderRaidOverlayModal();
   }
 
@@ -295,6 +339,57 @@ export class SperanzaUiController {
     if (this.hudEls.fps) {
       this.hudEls.fps.textContent = `${hud.fps} FPS`;
     }
+
+    // Weather / Shelter Pill & Frostbite Vignette
+    if (this.hudEls.weatherPill) {
+      if (hud.weather === 'cold_snap') {
+        this.hudEls.weatherPill.style.display = 'inline-block';
+        if (hud.sheltered) {
+          this.hudEls.weatherPill.className = 'weather-pill warm';
+          this.hudEls.weatherPill.textContent = `SHELTERED (WARMING) · FROST ${hud.frostbite}%`;
+        } else {
+          this.hudEls.weatherPill.className = 'weather-pill cold';
+          this.hudEls.weatherPill.textContent = `COLD SNAP · FROSTBITE ${hud.frostbite}%${hud.frostbite >= 75 ? ' (CRITICAL!)' : ''}`;
+        }
+      } else if (hud.weather === 'hurricane') {
+        this.hudEls.weatherPill.style.display = 'inline-block';
+        this.hudEls.weatherPill.className = hud.sheltered ? 'weather-pill warm' : 'weather-pill storm';
+        this.hudEls.weatherPill.textContent = hud.sheltered
+          ? `SHELTERED — STORM BLOCKED`
+          : hud.windGust > 0.72
+            ? `HURRICANE PEAK GUST — SHIELD DEBRIS!`
+            : `SHROUDED SKY HURRICANE (+50% LOOT)`;
+      } else {
+        this.hudEls.weatherPill.style.display = 'none';
+      }
+    }
+    if (this.hudEls.frostVignette) {
+      this.hudEls.frostVignette.style.opacity =
+        hud.weather === 'cold_snap' ? `${Math.min(0.95, hud.frostbite / 100)}` : '0';
+    }
+
+    // Live Apex Boss Bar (ARC Bastion / ARC Leaper within 56m!)
+    if (this.hudEls.bossBar) {
+      if (hud.activeBoss) {
+        const b = hud.activeBoss;
+        const hpPct = Math.round((b.hp / Math.max(1, b.maxHp)) * 100);
+        const shPct = Math.round((b.shield / Math.max(1, b.maxShield)) * 100);
+        this.hudEls.bossBar.style.display = 'flex';
+        this.hudEls.bossBar.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-display);font-size:11px;font-weight:700;letter-spacing:0.06em;">
+            <span style="color:#ff7b54;">${b.name}</span>
+            <span style="font-family:var(--font-mono);font-size:10px;color:var(--accent-amber);">
+              ${b.turretsLeft !== undefined ? `TURRETS ${b.turretsLeft}/2 · ` : ''}${b.hp}/${b.maxHp} HP
+            </span>
+          </div>
+          ${b.maxShield > 0 && b.shield > 0 ? `<div class="stat-track" style="height:4px;"><div class="stat-fill shield" style="width:${shPct}%"></div></div>` : ''}
+          <div class="stat-track" style="height:6px;"><div class="stat-fill" style="width:${hpPct}%;background:var(--accent-crimson);"></div></div>
+        `;
+      } else {
+        this.hudEls.bossBar.style.display = 'none';
+      }
+    }
+
     if (this.hudEls.doll) {
       this.hudEls.doll.innerHTML = renderBodyDollSvg(hud.health);
     }
@@ -368,9 +463,14 @@ export class SperanzaUiController {
 
     if (this.hudEls.interactBtn) {
       if (hud.nearbyPrompt) {
-        this.hudEls.interactBtn.style.display = 'block';
-        this.hudEls.interactBtn.textContent = `[F / TAP] ${hud.nearbyPrompt.label}`;
-      } else {
+        const nextText = `TAP / [F] ${hud.nearbyPrompt.label}`;
+        if (this.hudEls.interactBtn.style.display !== 'block') {
+          this.hudEls.interactBtn.style.display = 'block';
+        }
+        if (this.hudEls.interactBtn.textContent !== nextText) {
+          this.hudEls.interactBtn.textContent = nextText;
+        }
+      } else if (this.hudEls.interactBtn.style.display !== 'none') {
         this.hudEls.interactBtn.style.display = 'none';
       }
     }
@@ -487,20 +587,42 @@ export class SperanzaUiController {
               .join('')
           : `<div style="font-size:12px;color:var(--text-muted);">No cloud raid logs yet. Deploy Topside and extract to record your first run.</div>`;
 
+      const weatherTag =
+        this.selectedWeather === 'cold_snap'
+          ? ' · COLD SNAP'
+          : this.selectedWeather === 'hurricane'
+            ? ' · HURRICANE'
+            : '';
+
       leftContent = `
         <div class="card-block">
           <div class="section-heading"><span>Sector 01 — Dam Overlook</span><span style="color:var(--accent-amber)">12:00 RAID</span></div>
           <p style="margin:0;font-size:12px;color:var(--text-muted);line-height:1.45;">
-            Sun-bleached Italian hydroelectric ruins patrolled by procedural ARC <strong>Ticks</strong>, rotor-breakable <strong>Wasps</strong>, an apex <strong>Leaper</strong>, and autonomous <strong>Rival Raiders</strong>.
+            Sun-bleached Italian hydroelectric ruins patrolled by ARC <strong>Ticks</strong>, rotor-breakable <strong>Wasps</strong>, incendiary <strong>Fireflies</strong>, seismic <strong>Comets</strong>, an apex <strong>Leaper</strong>, a 6-legged <strong>ARC Bastion</strong> siege walker, and 3 autonomous <strong>Rival Raiders</strong>.
           </p>
           <div class="option-grid" style="margin-top:4px;">
             <button class="opt-btn ${this.selectedMode === 'pvpve' ? 'selected' : ''}" data-mode="pvpve">
               <span class="opt-name">Standard PvPvE</span>
-              <span class="opt-meta">Hostile Rivals · Truce Enabled</span>
+              <span class="opt-meta">Hostile Rivals · Comms Wheel</span>
             </button>
             <button class="opt-btn ${this.selectedMode === 'ceasefire' ? 'selected' : ''}" data-mode="ceasefire">
               <span class="opt-name">Ceasefire PvE</span>
               <span class="opt-meta">Allied Raiders · Heavy ARCs</span>
+            </button>
+          </div>
+          <div class="section-heading" style="margin-top:6px;"><span>Topside Weather Condition</span><span style="color:var(--accent-orange);">${this.selectedWeather === 'clear' ? '1.0× LOOT' : this.selectedWeather === 'cold_snap' ? '1.35× LOOT' : '1.50× LOOT'}</span></div>
+          <div class="option-grid" style="grid-template-columns:repeat(3,1fr);">
+            <button class="opt-btn ${this.selectedWeather === 'clear' ? 'selected' : ''}" data-weather="clear">
+              <span class="opt-name">Golden Belt</span>
+              <span class="opt-meta">1.0× · Clear Sky</span>
+            </button>
+            <button class="opt-btn ${this.selectedWeather === 'cold_snap' ? 'selected' : ''}" data-weather="cold_snap">
+              <span class="opt-name">Cold Snap</span>
+              <span class="opt-meta">+35% · Frostbite</span>
+            </button>
+            <button class="opt-btn ${this.selectedWeather === 'hurricane' ? 'selected' : ''}" data-weather="hurricane">
+              <span class="opt-name">Hurricane</span>
+              <span class="opt-meta">+50% · High Wind</span>
             </button>
           </div>
           <button id="btn-toggle-insure" class="opt-btn ${this.profile.loadout.insured ? 'selected' : ''}" style="margin-top:2px;">
@@ -508,7 +630,7 @@ export class SperanzaUiController {
             <span class="opt-meta">Recovers 3,200 CR salvage payout automatically if KIA Topside</span>
           </button>
           <button id="btn-deploy" class="btn btn-primary" style="width:100%;padding:13px;font-size:15px;margin-top:4px;">
-            DEPLOY TOPSIDE — ${this.selectedMode === 'ceasefire' ? 'CEASEFIRE PvE' : 'STANDARD PvPvE'}
+            DEPLOY TOPSIDE — ${this.selectedMode === 'ceasefire' ? 'CEASEFIRE PvE' : 'STANDARD PvPvE'}${weatherTag}
           </button>
         </div>
 
@@ -826,10 +948,11 @@ export class SperanzaUiController {
         <div class="card-block">
           <div class="section-heading"><span>Galaxy Z Fold 7 &amp; Cross-Control Guide</span><span>${formLabel}</span></div>
           <div style="font-size:12px;color:var(--text-muted);line-height:1.55;display:flex;flex-direction:column;gap:8px;">
-            <div><strong style="color:var(--text-bone);">Unfolded 8.0" Touch:</strong> Left floating thumbstick (push outer ring to sprint), right touch-drag to look, drag-to-aim Fire trigger, ADS Optic Zoom, Dodge Roll, Reload, Quick Med, Ammo Swap, Truce Signal, and mid-raid <strong>BAG</strong> Secure Pouch swap! Tap <strong>HUD</strong> in-raid anytime to move or resize buttons live.</div>
+            <div><strong style="color:var(--text-bone);">Unfolded 8.0" Touch:</strong> Left floating thumbstick (push outer ring to sprint), right touch-drag to look, drag-to-aim Fire trigger, ADS Optic Zoom, Dodge Roll, Reload, Quick Med, Ammo Swap, <strong>COMMS</strong> Diplomacy Wheel, and mid-raid <strong>BAG</strong> Secure Pouch swap! Walk near any glowing crate and tap the bright orange <strong>OPEN</strong> prompt to loot. Tap <strong>HUD</strong> in-raid anytime to move or resize buttons live.</div>
+            <div><strong style="color:var(--text-bone);">Weather Survival:</strong> In <strong>Cold Snap</strong>, warm up near fire-barrel shelters to thaw Frostbite. In <strong>Hurricane</strong>, duck into shelters during peak crosswind gusts to protect your shield.</div>
             <div><strong style="color:var(--text-bone);">3D Orbital Gunsmith:</strong> Drag anywhere on the right-hand 3D weapon bay to orbit 360°, adjust zoom, or tap <strong>TEST FIRE</strong> to audition suppressed vs. unsuppressed audio.</div>
             <div><strong style="color:var(--text-bone);">Bluetooth / USB-C Gamepad:</strong> Auto-detected (Backbone, GameSir, Xbox, PS5).</div>
-            <div><strong style="color:var(--text-bone);">Desktop KBM:</strong> <code>WASD</code> Move, <code>Shift</code> Sprint, <code>Space</code> Roll, <code>C</code> Crouch, <code>LMB</code> Fire, <code>RMB</code> ADS, <code>R</code> Reload, <code>T</code> Mag Check, <code>H</code> Smart Med, <code>Q</code> Ammo, <code>F</code> Loot/Extract, <code>G</code> Truce, <code>Tab</code> Mid-Raid Secure Pouch Bag.</div>
+            <div><strong style="color:var(--text-bone);">Desktop KBM:</strong> <code>WASD</code> Move, <code>Shift</code> Sprint, <code>Space</code> Roll, <code>C</code> Crouch, <code>LMB</code> Fire, <code>RMB</code> ADS, <code>R</code> Reload, <code>T</code> Mag Check, <code>H</code> Smart Med, <code>Q</code> Ammo, <code>F</code> Loot/Extract, <code>G</code> Comms Wheel, <code>Tab</code> Mid-Raid Secure Pouch Bag.</div>
           </div>
         </div>
       `;
@@ -842,7 +965,7 @@ export class SperanzaUiController {
             <div class="brand-mark">SZ</div>
             <div>
               <h1 class="brand-title">SPERANZA ZERO</h1>
-              <div class="brand-sub">Bunker Hideout · M2.5 · ${formLabel}</div>
+              <div class="brand-sub">Bunker Hideout · M3 · ${formLabel}</div>
             </div>
           </div>
           <div class="topbar-meta">
@@ -921,6 +1044,13 @@ export class SperanzaUiController {
       });
     });
 
+    this.root.querySelectorAll<HTMLElement>('[data-weather]').forEach((el) => {
+      el.addEventListener('click', () => {
+        this.selectedWeather = el.dataset.weather as WeatherCondition;
+        this.render();
+      });
+    });
+
     this.root.querySelector('#btn-toggle-insure')?.addEventListener('click', () => {
       if (this.profile.loadout.insured) {
         this.profile.loadout.insured = false;
@@ -937,7 +1067,7 @@ export class SperanzaUiController {
 
     this.root.querySelector('#btn-deploy')?.addEventListener('click', () => {
       this.hudEditOpen = false;
-      this.actions.onDeploy(this.selectedMode);
+      this.actions.onDeploy(this.selectedMode, this.selectedWeather);
     });
 
     const toggleGfx = () => {
@@ -1473,6 +1603,7 @@ export class SperanzaUiController {
     }).join('');
 
     this.root.innerHTML = `
+      <div id="frost-vignette" class="frost-vignette"></div>
       <div id="damage-vignette" class="damage-vignette"></div>
       <div id="scope-overlay" class="scope4x-overlay" style="display:none;"><div class="scope4x-ring"></div></div>
 
@@ -1514,6 +1645,8 @@ export class SperanzaUiController {
             <div class="compass-bar" style="padding:3px 10px;">
               <span id="hud-extract-bearings" class="extract-bearings">ALPHA · BRAVO</span>
             </div>
+            <span id="hud-weather-pill" class="weather-pill" style="display:none;"></span>
+            <div id="hud-boss-bar" class="boss-bar-panel" style="display:none;"></div>
           </div>
 
           <div class="interactive" style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1544,7 +1677,7 @@ export class SperanzaUiController {
           ${
             !showTouch
               ? `<div style="border-left:1px solid var(--border-steel);padding-left:12px;font-size:10px;color:var(--text-muted);">
-                  WASD · RMB ADS · SPACE ROLL · H MED · Q AMMO · G TRUCE · F LOOT · TAB POUCH
+                  WASD · RMB ADS · SPACE ROLL · H MED · Q AMMO · G COMMS · F LOOT · TAB POUCH
                 </div>`
               : ''
           }
@@ -1568,6 +1701,7 @@ export class SperanzaUiController {
     `;
 
     this.hudEls = {
+      frostVignette: this.root.querySelector('#frost-vignette'),
       damageVignette: this.root.querySelector('#damage-vignette'),
       scopeOverlay: this.root.querySelector('#scope-overlay'),
       hipReticle: this.root.querySelector('#hip-reticle'),
@@ -1582,6 +1716,8 @@ export class SperanzaUiController {
       statusPills: this.root.querySelector('#hud-status-pills'),
       compass: this.root.querySelector('#hud-compass'),
       extractBearings: this.root.querySelector('#hud-extract-bearings'),
+      weatherPill: this.root.querySelector('#hud-weather-pill'),
+      bossBar: this.root.querySelector('#hud-boss-bar'),
       timer: this.root.querySelector('#hud-timer'),
       kills: this.root.querySelector('#hud-kills'),
       fps: this.root.querySelector('#hud-fps'),
@@ -1617,7 +1753,13 @@ export class SperanzaUiController {
       else void document.exitFullscreen?.();
     });
     this.root.querySelector('#btn-raid-abort')?.addEventListener('click', () => this.engine.abortToHideout());
-    this.hudEls.interactBtn?.addEventListener('click', () => this.engine.triggerInteract());
+
+    // Multi-touch safe pointerdown handler so Fold 7 players can tap OPEN while holding the thumbstick!
+    this.hudEls.interactBtn?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.engine.triggerInteract();
+    });
 
     if (showTouch) {
       this.applyHudLayoutToDom();
@@ -1675,10 +1817,26 @@ export class SperanzaUiController {
         this.engine.input.state.crouch = !this.engine.input.state.crouch;
         crouchBtn.classList.toggle('active', this.engine.input.state.crouch);
       });
-      this.root.querySelector('#t-btn-med')?.addEventListener('click', () => this.engine.triggerQuickMed());
-      this.root.querySelector('#t-btn-ammo')?.addEventListener('click', () => this.engine.cycleAmmo());
-      this.root.querySelector('#t-btn-truce')?.addEventListener('click', () => this.engine.triggerTruceSignal());
-      this.root.querySelector('#t-btn-mag')?.addEventListener('click', () => this.engine.triggerMagCheck());
+      this.root.querySelector('#t-btn-med')?.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.engine.triggerQuickMed();
+      });
+      this.root.querySelector('#t-btn-ammo')?.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.engine.cycleAmmo();
+      });
+      this.root.querySelector('#t-btn-truce')?.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.toggleCommsWheel();
+      });
+      this.root.querySelector('#t-btn-mag')?.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.engine.triggerMagCheck();
+      });
     }
 
     this.raidHudMounted = true;
@@ -1688,6 +1846,52 @@ export class SperanzaUiController {
   private renderRaidOverlayModal(): void {
     const slot = this.root.querySelector('#loot-modal-slot');
     if (!slot) return;
+
+    if (this.commsOpen) {
+      slot.innerHTML = `
+        <div class="modal-backdrop" id="loot-backdrop">
+          <div class="modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-family:var(--font-display);font-size:16px;font-weight:700;text-transform:uppercase;">Rival Comms Diplomacy Wheel</div>
+                <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">Broadcast flares &amp; radio calls to autonomous Topside Rival Raiders</div>
+              </div>
+              <button id="btn-close-loot" class="btn btn-sm">Resume</button>
+            </div>
+            <div class="comms-grid">
+              <button class="comms-opt" data-comms="truce">
+                <strong style="font-family:var(--font-display);font-size:14px;color:#4ade80;">DON'T SHOOT! (TRUCE)</strong>
+                <span style="font-size:11px;color:var(--text-muted);">Fire a green sky flare. Nearby Rival Raiders accept ceasefire and fight ARCs beside you.</span>
+              </button>
+              <button class="comms-opt" data-comms="rally_boss">
+                <strong style="font-family:var(--font-display);font-size:14px;color:#38bdf8;">FOCUS ARC BOSS!</strong>
+                <span style="font-size:11px;color:var(--text-muted);">Launch a cyan rally flare. Allied &amp; nearby Rivals converge on the ARC Bastion or Leaper.</span>
+              </button>
+              <button class="comms-opt" data-comms="trade_med">
+                <strong style="font-family:var(--font-display);font-size:14px;color:var(--accent-amber);">TRADE MED FOR SALVAGE</strong>
+                <span style="font-size:11px;color:var(--text-muted);">Offer 1 Bandage or Shield Cell to an allied Rival (&lt;26m) for a rare salvage drop cache.</span>
+              </button>
+              <button class="comms-opt" data-comms="warn_arc">
+                <strong style="font-family:var(--font-display);font-size:14px;color:var(--accent-orange);">WARNING: ARC INBOUND</strong>
+                <span style="font-size:11px;color:var(--text-muted);">Fire an amber warning flare. Allied Rivals rally to your position to cover your flank.</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      slot.querySelector('#btn-close-loot')?.addEventListener('click', () => this.closeAllRaidModals());
+      slot.querySelector('#loot-backdrop')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) this.closeAllRaidModals();
+      });
+      slot.querySelectorAll<HTMLElement>('[data-comms]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const cmd = b.dataset.comms as CommsCommand;
+          this.closeAllRaidModals();
+          this.engine.triggerCommsCommand(cmd);
+        });
+      });
+      return;
+    }
 
     if (this.raidBagOpen && this.lastHud) {
       const bag = this.lastHud.raidBackpack;
@@ -1743,15 +1947,9 @@ export class SperanzaUiController {
           </div>
         </div>
       `;
-      slot.querySelector('#btn-close-loot')?.addEventListener('click', () => {
-        this.raidBagOpen = false;
-        this.renderRaidOverlayModal();
-      });
+      slot.querySelector('#btn-close-loot')?.addEventListener('click', () => this.closeAllRaidModals());
       slot.querySelector('#loot-backdrop')?.addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) {
-          this.raidBagOpen = false;
-          this.renderRaidOverlayModal();
-        }
+        if (e.target === e.currentTarget) this.closeAllRaidModals();
       });
       slot.querySelectorAll<HTMLElement>('[data-raid-bag-to-pouch]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -1777,12 +1975,15 @@ export class SperanzaUiController {
     slot.innerHTML = `
       <div class="modal-backdrop" id="loot-backdrop">
         <div class="modal-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <div>
               <div style="font-family:var(--font-display);font-size:16px;font-weight:700;text-transform:uppercase;">${c.label}</div>
-              <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">Tap Take (Backpack) or Secure (2×2 Death-Proof Pouch)</div>
+              <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">Tap Take (Backpack) or Pouch (2×2 Death-Proof Secure Pouch)</div>
             </div>
-            <button id="btn-close-loot" class="btn btn-sm">Close</button>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              ${c.items.length > 0 ? `<button id="btn-take-all-loot" class="btn btn-primary btn-sm">Take All</button>` : ''}
+              <button id="btn-close-loot" class="btn btn-sm">Close</button>
+            </div>
           </div>
           <div class="stash-grid-wrap">
             ${
@@ -1811,26 +2012,32 @@ export class SperanzaUiController {
       </div>
     `;
 
-    slot.querySelector('#btn-close-loot')?.addEventListener('click', () => {
-      this.openContainer = null;
-      this.renderRaidOverlayModal();
-    });
-    slot.querySelector('#loot-backdrop')?.addEventListener('click', (e) => {
-      if (e.target === e.currentTarget) {
-        this.openContainer = null;
+    slot.querySelector('#btn-take-all-loot')?.addEventListener('click', () => {
+      for (const item of [...c.items]) {
+        this.engine.grabItemFromContainer(c.id, item.id, false);
+      }
+      if (c.items.length === 0) {
+        this.closeAllRaidModals();
+      } else {
         this.renderRaidOverlayModal();
       }
+    });
+    slot.querySelector('#btn-close-loot')?.addEventListener('click', () => this.closeAllRaidModals());
+    slot.querySelector('#loot-backdrop')?.addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) this.closeAllRaidModals();
     });
     slot.querySelectorAll<HTMLElement>('[data-grab-bag]').forEach((b) => {
       b.addEventListener('click', () => {
         this.engine.grabItemFromContainer(c.id, b.dataset.grabBag!, false);
-        this.renderRaidOverlayModal();
+        if (c.items.length === 0) this.closeAllRaidModals();
+        else this.renderRaidOverlayModal();
       });
     });
     slot.querySelectorAll<HTMLElement>('[data-grab-pouch]').forEach((b) => {
       b.addEventListener('click', () => {
         this.engine.grabItemFromContainer(c.id, b.dataset.grabPouch!, true);
-        this.renderRaidOverlayModal();
+        if (c.items.length === 0) this.closeAllRaidModals();
+        else this.renderRaidOverlayModal();
       });
     });
   }
@@ -1839,6 +2046,12 @@ export class SperanzaUiController {
     const s = this.raidSummary;
     if (!s) return;
     const isExt = s.outcome === 'EXTRACTED';
+    const weatherLabel =
+      s.weather === 'cold_snap'
+        ? 'COLD SNAP'
+        : s.weather === 'hurricane'
+          ? 'HURRICANE'
+          : 'GOLDEN RUST BELT';
     const alertHtml = this.cloudMessage
       ? `<div class="alert-banner" role="alert">
           ${this.cloudMessage}
@@ -1851,7 +2064,7 @@ export class SperanzaUiController {
         <div class="modal-card">
           <div style="border-bottom:1px solid var(--border-steel);padding-bottom:10px;">
             <div style="font-family:var(--font-mono);font-size:11px;color:${isExt ? 'var(--accent-olive)' : 'var(--accent-crimson)'};letter-spacing:0.12em;">
-              TOPSIDE AFTER-ACTION REPORT · ${s.mode.toUpperCase()}
+              TOPSIDE AFTER-ACTION REPORT · ${s.mode.toUpperCase()} · ${weatherLabel}
             </div>
             <h2 style="margin:4px 0 0 0;font-family:var(--font-display);font-size:24px;letter-spacing:0.08em;">
               ${isExt ? 'ASCENDER EXTRACTION COMPLETE' : 'KILLED IN ACTION'}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ProceduralMaterials } from '../engine/textures';
-import { LOOT_TEMPLATES, LootItem } from '../types/game';
+import { LOOT_TEMPLATES, LootItem, WeatherCondition } from '../types/game';
 
 export interface WorldBox {
   minX: number;
@@ -10,6 +10,14 @@ export interface WorldBox {
   minZ: number;
   maxZ: number;
   mesh?: THREE.Mesh;
+}
+
+export interface ShelterZone {
+  name: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
 }
 
 export interface LootContainer {
@@ -33,21 +41,28 @@ export interface ExtractionZone {
 
 export interface DamOverlookWorld {
   group: THREE.Group;
+  weather: WeatherCondition;
   colliders: WorldBox[];
   obstacleMeshes: THREE.Object3D[];
   containers: LootContainer[];
   extractions: ExtractionZone[];
+  shelterZones: ShelterZone[];
+  brazierLights: THREE.PointLight[];
   dustPoints: THREE.Points;
+  weatherPoints: THREE.Points | null;
   smokePuffs: THREE.Mesh[];
   dropPodStrobe: THREE.PointLight;
-  skyUniforms: { uTime: { value: number } };
+  skyUniforms: { uTime: { value: number }; uLightning: { value: number } };
   grassUniforms: { uTime: { value: number } };
   getHeightAt: (x: number, z: number) => number;
   spawnPoints: {
     player: THREE.Vector3;
     wasps: THREE.Vector3[];
     ticks: THREE.Vector3[];
+    fireflies: THREE.Vector3[];
+    comets: THREE.Vector3[];
     leaper: THREE.Vector3;
+    bastion: THREE.Vector3;
     rivals: THREE.Vector3[];
   };
   bounds: number;
@@ -93,7 +108,8 @@ export function sampleDamTerrainHeight(x: number, z: number): number {
   return undulation * (1 - flatMask * 0.92) + crater * (1 - nearPod * 0.1) + mountainRim;
 }
 
-function rollCrateLoot(tier: 'standard' | 'high', seedIdx: number): LootItem[] {
+function rollCrateLoot(tier: 'standard' | 'high', seedIdx: number, weather: WeatherCondition): LootItem[] {
+  const bonusMult = weather === 'hurricane' ? 1.5 : weather === 'cold_snap' ? 1.35 : 1.0;
   const count = tier === 'high' ? 3 : 2;
   const result: LootItem[] = [];
   for (let i = 0; i < count; i++) {
@@ -104,6 +120,7 @@ function rollCrateLoot(tier: 'standard' | 'high', seedIdx: number): LootItem[] {
     const pick = pool[Math.floor(Math.random() * pool.length)];
     result.push({
       ...pick,
+      value: Math.round(pick.value * bonusMult),
       id: `loot_${Date.now()}_${seedIdx}_${i}_${Math.floor(Math.random() * 9999)}`
     });
   }
@@ -149,14 +166,24 @@ function createCurvedArchMesh(
   return mesh;
 }
 
-export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWorld {
+export function buildDamOverlookWorld(
+  mats: ProceduralMaterials,
+  weather: WeatherCondition = 'clear'
+): DamOverlookWorld {
   const group = new THREE.Group();
   const colliders: WorldBox[] = [];
   const obstacleMeshes: THREE.Object3D[] = [];
   const containers: LootContainer[] = [];
   const extractions: ExtractionZone[] = [];
+  const brazierLights: THREE.PointLight[] = [];
   const smokePuffs: THREE.Mesh[] = [];
   const bounds = 74;
+
+  const shelterZones: ShelterZone[] = [
+    { name: 'Substation Ruin Shelter', minX: -35.5, maxX: -16.5, minZ: -20.5, maxZ: -1.5 },
+    { name: 'Relay Outpost Shelter', minX: 21.5, maxX: 34.5, minZ: -26.5, maxZ: -13.5 },
+    { name: 'Drop-Pod Thermal Crater', minX: 4.5, maxX: 15.5, minZ: -35.5, maxZ: -24.5 }
+  ];
 
   const addSolidBox = (
     w: number,
@@ -188,19 +215,29 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
     return mesh;
   };
 
-  // 1. Custom GLSL Golden-Hour Mediterranean Sky Dome with Sun Disc & Procedural Drifting Clouds!
-  const skyUniforms = { uTime: { value: 0 } };
+  // 1. Weather-Adaptive GLSL Sky Dome (Clear Sunset / Cold Snap Alpine / Shrouded Sky Hurricane + Lightning!)
+  const skyUniforms = { uTime: { value: 0 }, uLightning: { value: 0 } };
+  const skyPalette =
+    weather === 'cold_snap'
+      ? { zenith: '#233b52', mid: '#6e8ba3', horizon: '#cfe1ee', sunGlow: '#e8f4ff', cloudSpeed: 0.015, cloudDense: 0.62 }
+      : weather === 'hurricane'
+        ? { zenith: '#0d1522', mid: '#263447', horizon: '#526273', sunGlow: '#9cb0c4', cloudSpeed: 0.048, cloudDense: 0.85 }
+        : { zenith: '#1f4268', mid: '#6f96b3', horizon: '#e6b888', sunGlow: '#fff2cc', cloudSpeed: 0.008, cloudDense: 0.55 };
+
   const skyGeo = new THREE.SphereGeometry(285, 32, 20);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
       uTime: skyUniforms.uTime,
+      uLightning: skyUniforms.uLightning,
+      uCloudSpeed: { value: skyPalette.cloudSpeed },
+      uCloudDense: { value: skyPalette.cloudDense },
       sunDir: { value: new THREE.Vector3(0.55, 0.34, -0.76).normalize() },
-      zenithColor: { value: new THREE.Color('#1f4268') },
-      midSkyColor: { value: new THREE.Color('#6f96b3') },
-      horizonColor: { value: new THREE.Color('#e6b888') },
-      sunGlowColor: { value: new THREE.Color('#fff2cc') }
+      zenithColor: { value: new THREE.Color(skyPalette.zenith) },
+      midSkyColor: { value: new THREE.Color(skyPalette.mid) },
+      horizonColor: { value: new THREE.Color(skyPalette.horizon) },
+      sunGlowColor: { value: new THREE.Color(skyPalette.sunGlow) }
     },
     vertexShader: `
       varying vec3 vDir;
@@ -212,6 +249,9 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
     `,
     fragmentShader: `
       uniform float uTime;
+      uniform float uLightning;
+      uniform float uCloudSpeed;
+      uniform float uCloudDense;
       uniform vec3 sunDir;
       uniform vec3 zenithColor;
       uniform vec3 midSkyColor;
@@ -249,19 +289,20 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
         vec3 col = mix(horizonColor, midSkyColor, smoothstep(0.0, 0.28, h));
         col = mix(col, zenithColor, smoothstep(0.24, 0.85, h));
 
-        // Mie atmospheric sun glow + crisp HDR sun disc
         float sunDot = max(dot(d, normalize(sunDir)), 0.0);
         col += sunGlowColor * pow(sunDot, 12.0) * 0.42;
-        col += vec3(1.8, 1.45, 1.0) * smoothstep(0.9965, 0.9992, sunDot);
+        col += sunGlowColor * 1.4 * smoothstep(0.9965, 0.9992, sunDot);
 
-        // Soft stratified Mediterranean high-altitude clouds
-        if (d.y > 0.04) {
-          vec2 uv = d.xz / (d.y + 0.22) * 1.45 + vec2(uTime * 0.008, -uTime * 0.004);
+        if (d.y > 0.03) {
+          vec2 uv = d.xz / (d.y + 0.22) * 1.45 + vec2(uTime * uCloudSpeed, -uTime * uCloudSpeed * 0.5);
           float cl = fbm(uv);
-          float mask = smoothstep(0.46, 0.78, cl) * smoothstep(0.04, 0.22, d.y);
-          vec3 cloudCol = mix(vec3(0.95, 0.82, 0.68), vec3(1.05, 0.96, 0.86), pow(sunDot, 2.0));
-          col = mix(col, cloudCol, mask * 0.55);
+          float mask = smoothstep(0.38, 0.78, cl) * smoothstep(0.03, 0.22, d.y);
+          vec3 cloudCol = mix(horizonColor * 0.95, sunGlowColor * 1.02, pow(sunDot, 2.0));
+          col = mix(col, cloudCol, mask * uCloudDense);
         }
+
+        // Dynamic Hurricane Sheet Lightning Flash across storm cloud bank!
+        col += vec3(0.75, 0.86, 1.0) * uLightning * (0.45 + 0.55 * smoothstep(0.0, 0.6, h));
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -271,7 +312,7 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
 
   // Distant Colossal Orbital Ring / Ruined Spaceport Megastructure on the Northern Horizon!
   const distantMat = new THREE.MeshStandardMaterial({
-    color: '#4e5d6c',
+    color: weather === 'cold_snap' ? '#5e7080' : '#4e5d6c',
     roughness: 0.7,
     metalness: 0.4,
     fog: true
@@ -285,7 +326,7 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
   megaSpire.rotation.z = 0.14;
   group.add(megaSpire);
 
-  // 2. Sculpted 3D Vertex-Displaced Mediterranean Terrain Mesh (with Biome Vertex Colors!)
+  // 2. Sculpted 3D Vertex-Displaced Mediterranean Terrain Mesh (with Weather Biome Vertex Colors!)
   const terrainSize = 310;
   const segs = 92;
   const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
@@ -293,9 +334,9 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
 
   const posAttr = terrainGeo.attributes.position;
   const colors = new Float32Array(posAttr.count * 3);
-  const cSand = new THREE.Color('#c5b293');
-  const cOlive = new THREE.Color('#7f8061');
-  const cRock = new THREE.Color('#7c7165');
+  const cSand = new THREE.Color(weather === 'cold_snap' ? '#d4e2ec' : weather === 'hurricane' ? '#7a7265' : '#c5b293');
+  const cOlive = new THREE.Color(weather === 'cold_snap' ? '#95adb9' : weather === 'hurricane' ? '#565c4b' : '#7f8061');
+  const cRock = new THREE.Color(weather === 'cold_snap' ? '#c8d6e0' : '#7c7165');
   const cScorch = new THREE.Color('#302c28');
   const tmpColor = new THREE.Color();
 
@@ -659,9 +700,106 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
       opened: false,
       lidMesh: lid,
       beaconMesh: beacon,
-      items: rollCrateLoot(spot.tier, idx)
+      items: rollCrateLoot(spot.tier, idx, weather)
     });
   });
+
+  // 10b. Phase 2 Environmental Storytelling: Warming Shelter Braziers, Strung Power Lines & Abandoned Rover!
+  const brazierSpots: Array<[number, number]> = [
+    [-29, -11],
+    [26, -18]
+  ];
+  brazierSpots.forEach(([bx, bz]) => {
+    const by = sampleDamTerrainHeight(bx, bz);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.95, 10), mats.rustSteel);
+    drum.position.set(bx, by + 0.48, bz);
+    drum.castShadow = true;
+    group.add(drum);
+    const embers = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.36, 0.14, 10),
+      new THREE.MeshBasicMaterial({ color: '#ff6a18' })
+    );
+    embers.position.set(bx, by + 0.94, bz);
+    group.add(embers);
+    const bLight = new THREE.PointLight('#ff7b24', weather === 'cold_snap' ? 22 : 13, 18);
+    bLight.position.set(bx, by + 1.55, bz);
+    group.add(bLight);
+    brazierLights.push(bLight);
+  });
+
+  // Sagging Concrete Utility Poles & Overhead Power Cables along Dam Approach Road
+  const poleCoords: Array<[number, number]> = [
+    [-9.5, 42],
+    [-9.5, 22],
+    [-9.5, -2],
+    [-9.5, -28],
+    [9.5, 34],
+    [9.5, 2]
+  ];
+  const cableMat = new THREE.MeshBasicMaterial({ color: '#1b1f24' });
+  poleCoords.forEach(([px, pz]) => {
+    const py = sampleDamTerrainHeight(px, pz);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 9.4, 8), mats.concrete);
+    pole.position.set(px, py + 4.7, pz);
+    pole.castShadow = true;
+    group.add(pole);
+    const crossBar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 0.18), mats.arcDarkFrame);
+    crossBar.position.set(px, py + 8.8, pz);
+    group.add(crossBar);
+  });
+  const cablePairs: Array<[[number, number], [number, number]]> = [
+    [[-9.5, 42], [-9.5, 22]],
+    [[-9.5, 22], [-9.5, -2]],
+    [[-9.5, -2], [-9.5, -28]],
+    [[9.5, 34], [9.5, 2]],
+    [[-9.5, -2], [9.5, 2]]
+  ];
+  cablePairs.forEach(([a, b]) => {
+    const ya = sampleDamTerrainHeight(a[0], a[1]) + 8.8;
+    const yb = sampleDamTerrainHeight(b[0], b[1]) + 8.8;
+    const mid = new THREE.Vector3((a[0] + b[0]) * 0.5, Math.min(ya, yb) - 1.35, (a[1] + b[1]) * 0.5);
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(a[0], ya, a[1]), mid, new THREE.Vector3(b[0], yb, b[1])]);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.045, 5, false), cableMat);
+    group.add(tube);
+  });
+
+  // Abandoned Rusted Retro-Futurist Utility Rover along the Highway (tactical cover + environmental storytelling!)
+  const roverX = -5.4;
+  const roverZ = 21;
+  const roverY = sampleDamTerrainHeight(roverX, roverZ);
+  const roverGroup = new THREE.Group();
+  roverGroup.position.set(roverX, roverY, roverZ);
+  roverGroup.rotation.y = 0.28;
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 5.2), mats.rustSteel);
+  chassis.position.y = 0.9;
+  chassis.castShadow = true;
+  chassis.receiveShadow = true;
+  roverGroup.add(chassis);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.0, 2.05), mats.terracotta);
+  cab.position.set(0, 1.75, -0.95);
+  cab.castShadow = true;
+  roverGroup.add(cab);
+  const windShield = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.65, 0.14), mats.solarGlass);
+  windShield.position.set(0, 1.78, -1.96);
+  windShield.rotation.x = 0.22;
+  roverGroup.add(windShield);
+  [[-1.15, -1.6], [1.15, -1.6], [-1.15, 1.6], [1.15, 1.6]].forEach(([wx, wz]) => {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.38, 12), mats.arcDarkFrame);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(wx, 0.55, wz);
+    roverGroup.add(wheel);
+  });
+  group.add(roverGroup);
+  colliders.push({
+    minX: roverX - 1.5,
+    maxX: roverX + 1.5,
+    minY: roverY,
+    maxY: roverY + 2.4,
+    minZ: roverZ - 2.7,
+    maxZ: roverZ + 2.7,
+    mesh: chassis
+  });
+  obstacleMeshes.push(chassis, cab);
 
   // 11. Two HDR-Blooming Ascender Extraction Pads (ALPHA NW & BRAVO NE)
   const extractDefs: Array<{ id: string; name: string; pos: [number, number] }> = [
@@ -713,7 +851,7 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
     });
   });
 
-  // 12. Floating Golden Mediterranean Pollen / Dust Motes
+  // 12. Floating Golden Mediterranean Pollen / Dust Motes + Dynamic Storm/Snow Volume!
   const dustCount = 260;
   const dustGeo = new THREE.BufferGeometry();
   const dustPos = new Float32Array(dustCount * 3);
@@ -724,7 +862,7 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
   }
   dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
   const dustMat = new THREE.PointsMaterial({
-    color: '#ffe3bd',
+    color: weather === 'cold_snap' ? '#e8f5ff' : weather === 'hurricane' ? '#95a5b5' : '#ffe3bd',
     size: 0.22,
     transparent: true,
     opacity: 0.62
@@ -732,13 +870,38 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   group.add(dustPoints);
 
+  let weatherPoints: THREE.Points | null = null;
+  if (weather !== 'clear') {
+    const wCount = 780;
+    const wGeo = new THREE.BufferGeometry();
+    const wPos = new Float32Array(wCount * 3);
+    for (let i = 0; i < wCount; i++) {
+      wPos[i * 3] = (Math.random() - 0.5) * 130;
+      wPos[i * 3 + 1] = Math.random() * 28;
+      wPos[i * 3 + 2] = (Math.random() - 0.5) * 130;
+    }
+    wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+    const wMat = new THREE.PointsMaterial({
+      color: weather === 'cold_snap' ? '#f0f8ff' : '#cbd5e1',
+      size: weather === 'cold_snap' ? 0.34 : 0.26,
+      transparent: true,
+      opacity: weather === 'cold_snap' ? 0.85 : 0.68
+    });
+    weatherPoints = new THREE.Points(wGeo, wMat);
+    group.add(weatherPoints);
+  }
+
   return {
     group,
+    weather,
     colliders,
     obstacleMeshes,
     containers,
     extractions,
+    shelterZones,
+    brazierLights,
     dustPoints,
+    weatherPoints,
     smokePuffs,
     dropPodStrobe,
     skyUniforms,
@@ -758,10 +921,20 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
         new THREE.Vector3(-28, sampleDamTerrainHeight(-28, 4), 4),
         new THREE.Vector3(22, sampleDamTerrainHeight(22, -4), -4)
       ],
-      leaper: new THREE.Vector3(0, sampleDamTerrainHeight(0, -32), -32),
+      fireflies: [
+        new THREE.Vector3(-32, 7.2, -32),
+        new THREE.Vector3(34, 6.8, -6)
+      ],
+      comets: [
+        new THREE.Vector3(-16, sampleDamTerrainHeight(-16, -24), -24),
+        new THREE.Vector3(18, sampleDamTerrainHeight(18, 6), 6)
+      ],
+      leaper: new THREE.Vector3(14, sampleDamTerrainHeight(14, -36), -36),
+      bastion: new THREE.Vector3(-8, sampleDamTerrainHeight(-8, -50), -50),
       rivals: [
         new THREE.Vector3(-34, sampleDamTerrainHeight(-34, -28), -28),
-        new THREE.Vector3(34, sampleDamTerrainHeight(34, 4), 4)
+        new THREE.Vector3(34, sampleDamTerrainHeight(34, 4), 4),
+        new THREE.Vector3(-18, sampleDamTerrainHeight(-18, 34), 34)
       ]
     }
   };
