@@ -171,6 +171,10 @@ export interface RaidResultSummary {
   insurancePayout: number;
   metrics: RaidEventMetrics;
   causeOfDeath?: string;
+  /** Credits from scrap that was carried out. */
+  scrap?: number;
+  /** Went down with the free kit, so nothing of value was at stake. */
+  freeKit?: boolean;
 }
 
 export const ZONE_MAX_HP: Record<BodyZone, number> = {

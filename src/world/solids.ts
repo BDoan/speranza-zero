@@ -129,6 +129,20 @@ export class Solids {
     return i;
   }
 
+  /** Remembers what is solid now, so that a raid can take its own things away again. */
+  public mark(): { boxes: number; cyls: number } {
+    return { boxes: this.boxes.length, cyls: this.cyls.length };
+  }
+
+  public release(m: { boxes: number; cyls: number }): void {
+    this.boxes.length = Math.min(this.boxes.length, m.boxes);
+    this.cyls.length = Math.min(this.cyls.length, m.cyls);
+    for (let i = 0; i < this.boxCells.length; i++) {
+      this.boxCells[i] = this.boxCells[i].filter((b) => b < m.boxes);
+      this.cylCells[i] = this.cylCells[i].filter((b) => b < m.cyls);
+    }
+  }
+
   /** Opens or closes a box: a door, a cabin that arrives. */
   public setBox(index: number, block: number): void {
     if (this.boxes[index]) this.boxes[index].block = block;

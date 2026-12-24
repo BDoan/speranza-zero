@@ -61,6 +61,6 @@ export interface Arena {
   killed(who: Target, by: Target | null): void;
   salvage(p: THREE.Vector3, n: number, kind: string): void;
   /** Leaves someone's pack on the ground. */
-  bag(p: THREE.Vector3, owner: string): void;
+  bagAt(p: THREE.Vector3, owner: string): void;
   light(x: number, z: number, out: THREE.Color): void;
 }

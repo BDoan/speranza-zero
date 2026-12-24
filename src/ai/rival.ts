@@ -474,7 +474,7 @@ export class Rival extends Foe {
     const A = this.arena;
     this.person.act_('death', undefined, true);
     A.sound.play('fallen', this.pos, 0.8);
-    A.bag(this.pos.clone(), this.call);
+    A.bagAt(this.pos.clone(), this.call);
     const mate = this.squad.alive()[0];
     if (mate) mate.say(pick([`${this.call} is down!`, `They got ${this.call}!`]), true);
     void by;

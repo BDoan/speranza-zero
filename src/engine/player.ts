@@ -1,0 +1,782 @@
+import * as THREE from 'three';
+import { Arena } from '../ai/arena';
+import { angleBetween, rnd, turnTo } from '../ai/foe';
+import { AMMO_SPECS, computeWeaponStats } from '../combat/ballistics';
+import { AimAssist } from '../combat/aimAssist';
+import { Damage, HitResult, Target, Team } from '../combat/targets';
+import { buzz, options, T } from '../config/tuning';
+import { GunRack } from '../entities/guns';
+import { outfitFor, Person } from '../entities/people';
+import { Shape } from '../entities/robots';
+import { AmmoId, ComputedWeaponStats, MedPouch, RaiderLoadout } from '../types/game';
+import { Surface } from '../world/solids';
+
+/** What the thumbs ask for in one frame. */
+export interface Controls {
+  /** -1..1, right and forward. */
+  moveX: number;
+  moveY: number;
+  /** Radians, right and up. */
+  lookX: number;
+  lookY: number;
+  fire: boolean;
+  aim: boolean;
+  sprint: boolean;
+  crouch: boolean;
+  roll: boolean;
+  reload: boolean;
+  heal: boolean;
+  use: boolean;
+  talk: boolean;
+}
+
+export const noControls = (): Controls => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, fire: false, aim: false, sprint: false, crouch: false, roll: false, reload: false, heal: false, use: false, talk: false });
+
+/** Something that takes a moment and shows a bar: healing, pulling a lever. */
+export interface Task {
+  label: string;
+  left: number;
+  long: number;
+  done: () => void;
+  /** Moving further than this ends it. */
+  leash?: number;
+  from: THREE.Vector3;
+}
+
+export type MedId = keyof MedPouch;
+export const MED_INFO: Record<MedId, { label: string; long: number }> = {
+  tourniquet: { label: 'Tourniquet', long: 1.5 },
+  bandage: { label: 'Bandage', long: 1.4 },
+  splint: { label: 'Splint', long: 1.8 },
+  shieldCell: { label: 'Shield cell', long: 1.6 },
+  medkit: { label: 'Medkit', long: 2.3 }
+};
+
+const SHIELD = { 1: 60, 2: 90, 3: 125 } as const;
+/** Share of a hit that the vest takes. */
+const PLATE = { 2: 0.1, 3: 0.18, 4: 0.26, 5: 0.34 } as const;
+
+const ROLL = 0.62;
+
+const v0 = new THREE.Vector3();
+const v1 = new THREE.Vector3();
+const v2 = new THREE.Vector3();
+const v3 = new THREE.Vector3();
+const eye = new THREE.Vector3();
+const fwd = new THREE.Vector3();
+const right = new THREE.Vector3();
+const nudge = new THREE.Vector2();
+
+/** The player: moves, looks, shoots, gets hurt. The camera belongs to it too. */
+export class Player implements Target {
+  public readonly id = 1;
+  public readonly team: Team = 'player';
+  public readonly name = 'You';
+  public alive = true;
+  public readonly pos = new THREE.Vector3();
+  public readonly vel = new THREE.Vector3();
+  public readonly reach = 1.25;
+  public readonly person: Person;
+  public stats: ComputedWeaponStats;
+  public readonly assist: AimAssist;
+
+  public hp = 100;
+  public readonly maxHp = 100;
+  public shield: number;
+  public readonly maxShield: number;
+  /** 0 none, 1 light, 2 heavy. */
+  public bleed = 0;
+  public leg = false;
+  public burn = 0;
+  public meds: MedPouch;
+  public stamina = 100;
+  public mag: number;
+  public reserve: number;
+
+  public yaw = 0;
+  public pitch = -0.04;
+  /** 0 = from the hip, 1 = aiming. */
+  public aimK = 0;
+  public crouched = false;
+  public task: Task | null = null;
+  /** Makes it harder to see: smaller is better hidden. */
+  public cover = 1;
+  public hidden = false;
+  /** Seconds since the last hit, the last shot. */
+  public calm = 99;
+  public quiet = 99;
+  public deadFor = 0;
+  public killer = '';
+  public spread = 0;
+  public scoped = false;
+  public frozen = false;
+  /** Set while standing in the lift: the cabin carries the player. */
+  public car: THREE.Object3D | null = null;
+  public readonly carAt = new THREE.Vector3(0, 0, 0.55);
+  /** Where hits came from: angle on the screen and age. */
+  public hits: { from: THREE.Vector3; age: number; hard: number }[] = [];
+
+  /** Told by the raid. */
+  public onShot: ((dir: THREE.Vector3, from: THREE.Vector3, muzzle: THREE.Vector3) => void) | null = null;
+  public onHurt: ((d: Damage, dealt: number, shield: boolean) => void) | null = null;
+  public onDeath: ((by: Target | null, how: string) => void) | null = null;
+  public onEmpty: (() => void) | null = null;
+
+  private body = 0;
+  private crouch = 0;
+  private roll = 0;
+  private rollDir = new THREE.Vector3();
+  private rollWait = 0;
+  private breath = 0;
+  private fireWait = 0;
+  private bloom = 0;
+  private wasAim = false;
+  private aimedFor = 0;
+  private reloading = 0;
+  private reloadStep = 0;
+  private kick = new THREE.Vector2();
+  private kickSpeed = new THREE.Vector2();
+  private climb = 0;
+  private back = 2.7;
+  private side = 0.6;
+  private eyeY = 0;
+  private steps = 0;
+  private shakeTime = 0;
+  private heart = 0;
+  private fast = 0;
+  private flash = 0;
+  private lightWait = 0;
+  private triggered = false;
+
+  constructor(
+    private arena: Arena,
+    rack: GunRack,
+    public readonly loadout: RaiderLoadout,
+    dyes: Parameters<typeof outfitFor>[1] = {}
+  ) {
+    this.person = new Person(outfitFor(loadout.armorClass, dyes), true);
+    this.stats = computeWeaponStats(loadout.weapon);
+    this.person.hold(rack.assemble(loadout.weapon, this.person.light));
+    this.maxShield = this.shield = SHIELD[loadout.shieldTier];
+    this.meds = { ...loadout.meds };
+    this.mag = this.stats.magCapacity;
+    this.reserve = this.stats.magCapacity * 5;
+    this.assist = new AimAssist(arena);
+    arena.scene.add(this.person.root);
+  }
+
+  // ------------------------------------------------------------------ being a target
+
+  public center(out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(this.pos).setY(this.pos.y + 1.1 - 0.42 * this.crouch - (this.roll > 0 ? 0.4 : 0));
+  }
+
+  public aimAt(out: THREE.Vector3): THREE.Vector3 {
+    return this.center(out);
+  }
+
+  public shapes(): Shape[] {
+    return this.person.shapes();
+  }
+
+  /** Enemies push forward while this is true. */
+  public get busy(): boolean {
+    return this.reloading > 0 || this.task !== null;
+  }
+
+  public get armor(): number {
+    return PLATE[this.loadout.armorClass];
+  }
+
+  public get isReloading(): boolean {
+    return this.reloading > 0;
+  }
+
+  public get reloadShare(): number {
+    return this.reloading > 0 ? 1 - this.reloading / this.stats.reloadSec : 0;
+  }
+
+  public hurt(d: Damage): HitResult {
+    if (!this.alive || this.car || this.frozen) return { dealt: 0, feel: 'none', killed: false };
+    let a = d.amount;
+    if (this.roll > 0) {
+      const t = 1 - this.roll / ROLL;
+      if (t > 0.08 && t < 0.7) a *= 0.2;
+    }
+    this.calm = 0;
+    let dealt = 0;
+    let feel: HitResult['feel'] = 'flesh';
+    if (this.shield > 0 && d.kind !== 'fire') {
+      const s = Math.min(this.shield, a * d.shield);
+      this.shield -= s;
+      dealt += s;
+      a -= s / d.shield;
+      feel = 'shield';
+      if (this.shield <= 0) {
+        this.arena.sound.play('shieldbreak', null, 0.9);
+        buzz([30, 30, 60]);
+        // The shield still softens the hit that breaks it.
+        a *= 0.3;
+      } else this.arena.sound.play('shieldhurt', null, 0.55);
+    }
+    if (a > 0.05) {
+      const plate = PLATE[this.loadout.armorClass] * (d.pen >= 45 ? 0.5 : 1);
+      a *= 1 - plate;
+      const before = this.hp;
+      this.hp -= a;
+      // One hit alone never kills somebody in good health.
+      if (this.hp <= 0 && before > 45) this.hp = 4;
+      dealt += a;
+      feel = 'flesh';
+      if (d.kind === 'fire') this.burn = Math.max(this.burn, 1.6);
+      else {
+        this.arena.sound.play('hurt', null, Math.min(1, 0.4 + a * 0.02));
+        if (a > 7 && Math.random() < 0.17) this.bleed = Math.max(this.bleed, a > 24 && Math.random() < 0.4 ? 2 : 1);
+        if ((d.zone === 'leg' && a > 9 && Math.random() < 0.3) || (a > 26 && Math.random() < 0.22)) this.leg = true;
+      }
+    }
+    this.person.hit(d.dir, Math.min(1.1, 0.25 + dealt * 0.018));
+    if (d.kind !== 'fire') {
+      const push = Math.min(1, dealt / 30);
+      this.kickSpeed.x += rnd(-1, 1) * push * 1.6;
+      this.kickSpeed.y += push * 1.3;
+      this.hits.push({ from: d.from ? d.from.pos.clone() : d.point.clone().sub(d.dir), age: 0, hard: Math.min(1, 0.35 + dealt / 40) });
+      if (this.hits.length > 6) this.hits.shift();
+      buzz(Math.round(18 + 40 * push));
+    }
+    // Pain breaks off what the hands are doing, a scratch does not.
+    if (this.task && dealt > 14) this.stopTask();
+    this.onHurt?.(d, dealt, feel === 'shield');
+    if (this.hp <= 0) {
+      this.die(d.from, d.from?.name ?? 'the valley');
+      return { dealt, feel, killed: true };
+    }
+    return { dealt, feel, killed: false };
+  }
+
+  public die(by: Target | null, how: string): void {
+    if (!this.alive) return;
+    this.alive = false;
+    this.hp = 0;
+    this.killer = how;
+    this.stopTask();
+    this.reloading = 0;
+    this.person.reload = -1;
+    this.person.act_('death', undefined, true);
+    this.person.aiming = false;
+    buzz([80, 40, 160]);
+    this.onDeath?.(by, how);
+  }
+
+  // ------------------------------------------------------------------ medicine
+
+  /** What would help most right now. */
+  public nextMed(): MedId | null {
+    const m = this.meds;
+    if (this.bleed === 2 && m.tourniquet) return 'tourniquet';
+    if (this.bleed && m.bandage) return 'bandage';
+    if (this.hp < 50 && m.medkit) return 'medkit';
+    if (this.shield < this.maxShield * 0.4 && m.shieldCell) return 'shieldCell';
+    if (this.leg && m.splint) return 'splint';
+    if (this.bleed && m.tourniquet) return 'tourniquet';
+    if ((this.bleed || this.hp < 72) && m.medkit) return 'medkit';
+    if (this.hp < 82 && m.bandage) return 'bandage';
+    if (this.shield < this.maxShield - 25 && m.shieldCell) return 'shieldCell';
+    return null;
+  }
+
+  private heal(): void {
+    if (this.task) {
+      this.stopTask();
+      return;
+    }
+    const id = this.nextMed();
+    if (!id) return;
+    const info = MED_INFO[id];
+    this.cancelReload();
+    this.arena.sound.play('heal', null, 0.7);
+    this.start(info.label, info.long, () => {
+      this.meds[id]--;
+      if (id === 'tourniquet') this.bleed = 0;
+      else if (id === 'bandage') {
+        this.bleed = this.bleed === 2 ? 1 : 0;
+        this.hp = Math.min(this.maxHp, this.hp + 14);
+      } else if (id === 'splint') this.leg = false;
+      else if (id === 'shieldCell') this.shield = Math.min(this.maxShield, this.shield + 60);
+      else {
+        this.hp = Math.min(this.maxHp, this.hp + 60);
+        this.bleed = 0;
+      }
+      this.arena.sound.play(id === 'shieldCell' ? 'shieldup' : 'healed', null, 0.8);
+      buzz(20);
+    });
+    this.person.gesture('heal', info.long);
+  }
+
+  public start(label: string, long: number, done: () => void, leash?: number): void {
+    this.task = { label, left: long, long, done, leash, from: this.pos.clone() };
+  }
+
+  public stopTask(): void {
+    if (!this.task) return;
+    this.task = null;
+    this.person.endGesture();
+  }
+
+  // ------------------------------------------------------------------ gun
+
+  public reload(): void {
+    if (this.reloading > 0 || this.reserve <= 0 || this.mag >= this.stats.magCapacity || !this.alive || this.roll > 0) return;
+    this.stopTask();
+    this.reloading = this.stats.reloadSec;
+    this.reloadStep = 0;
+  }
+
+  private cancelReload(): void {
+    this.reloading = 0;
+    this.person.reload = -1;
+  }
+
+  public setAmmo(id: AmmoId): void {
+    this.loadout.weapon.ammo = id;
+    this.stats = computeWeaponStats(this.loadout.weapon);
+  }
+
+  private tickReload(dt: number): void {
+    if (this.reloading <= 0) return;
+    const S = this.arena.sound;
+    this.reloading -= dt;
+    const t = 1 - this.reloading / this.stats.reloadSec;
+    this.person.reload = t;
+    if (this.reloadStep === 0 && t > 0.14) {
+      this.reloadStep = 1;
+      S.play('magout', null, 0.6);
+    } else if (this.reloadStep === 1 && t > 0.55) {
+      this.reloadStep = 2;
+      S.play('magin', null, 0.7);
+      buzz(12);
+    } else if (this.reloadStep === 2 && t > 0.84) {
+      this.reloadStep = 3;
+      S.play('rack', null, 0.65);
+    }
+    if (this.reloading <= 0) {
+      const need = Math.min(this.stats.magCapacity - this.mag, this.reserve);
+      this.mag += need;
+      this.reserve -= need;
+      this.cancelReload();
+    }
+  }
+
+  private shoot(dt: number, c: Controls): boolean {
+    this.fireWait -= dt;
+    this.bloom = Math.max(0, this.bloom - dt * (1.6 + this.bloom * 2.4));
+    const auto = options.autoFire && this.assist.auto();
+    const want = (c.fire || auto) && !this.task && this.roll <= 0;
+    if (!want) {
+      this.triggered = false;
+      if (this.fireWait < 0) this.fireWait = 0;
+      return false;
+    }
+    if (this.reloading > 0) return false;
+    if (this.mag <= 0) {
+      if (!this.triggered) {
+        this.triggered = true;
+        this.arena.sound.play('empty', null, 0.8);
+        if (this.reserve > 0) this.reload();
+        else this.onEmpty?.();
+      }
+      return false;
+    }
+    // Raise the gun first when the body looks elsewhere.
+    this.quiet = 0;
+    if (Math.abs(angleBetween(this.body, this.yaw + Math.PI)) > 0.7) return true;
+    const st = this.stats;
+    let shots = 0;
+    while (this.fireWait <= 0 && this.mag > 0 && shots < 3) {
+      this.fireWait += st.fireInterval;
+      this.mag--;
+      shots++;
+      this.oneShot();
+    }
+    this.triggered = true;
+    return true;
+  }
+
+  private oneShot(): void {
+    const A = this.arena;
+    const st = this.stats;
+    this.person.muzzle(v2);
+    this.aimRay(eye, fwd);
+    for (let i = 0; i < st.pellets; i++) {
+      v1.copy(fwd);
+      const s = this.spread;
+      const r = s * Math.sqrt(Math.random());
+      const a = Math.random() * 6.283;
+      right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+      v0.crossVectors(right, fwd);
+      if (st.pellets === 1) this.assist.bend(eye, v1, this.aimK > 0.5);
+      v1.addScaledVector(right, Math.cos(a) * r).addScaledVector(v0, Math.sin(a) * r).normalize();
+      this.onShot?.(v1, eye, v2);
+    }
+    const k = st.recoilKick * T.recoil.v * (this.crouched ? 0.82 : 1);
+    this.kickSpeed.y += k * (2.1 - 0.5 * this.aimK);
+    this.kickSpeed.x += rnd(-1, 1) * k * 0.75;
+    this.climb = Math.min(0.09, this.climb + k * 0.0042);
+    this.pitch = Math.min(1.35, this.pitch + k * 0.0042);
+    this.yaw += rnd(-1, 1) * k * 0.0016;
+    this.bloom = Math.min(1.6, this.bloom + 0.2 * Math.sqrt(k));
+    this.flash = 1;
+    this.person.recoil(0.6 + 0.4 * k);
+    A.fx.muzzle(v2, fwd, st.suppressed ? 0.6 : 0.85 + st.recoilKick * 0.2, st.suppressed);
+    A.fx.shell(this.person.ejector(v0), v1.set(Math.cos(this.yaw) * rnd(1.8, 2.6) + this.vel.x, rnd(1.4, 2.2), -Math.sin(this.yaw) * rnd(1.8, 2.6) + this.vel.z), st.pellets > 1);
+    A.sound.shot(this.loadout.weapon.platform, st.suppressed);
+    A.noise(this.pos, st.noiseRadius, this, st.suppressed ? 'quiet' : 'shot');
+    buzz(st.fireInterval < 0.12 ? 7 : 16);
+  }
+
+  /** Where shots start and go: from the camera through the middle of the screen, past the player's own back. */
+  public aimRay(from: THREE.Vector3, dir: THREE.Vector3): void {
+    const cp = Math.cos(this.pitch);
+    dir.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
+    from.copy(this.camAt);
+    this.person.head(v3);
+    const ahead = Math.max(0, v3.sub(from).dot(dir));
+    from.addScaledVector(dir, ahead);
+  }
+  private camAt = new THREE.Vector3();
+
+  // ------------------------------------------------------------------ every frame
+
+  public update(dt: number, c: Controls, camera: THREE.PerspectiveCamera): void {
+    const p = this.person;
+    this.calm += dt;
+    this.quiet += dt;
+    this.flash = Math.max(0, this.flash - dt * 18);
+    p.light.uFlash.value.setRGB(1, 0.66, 0.34).multiplyScalar(this.flash * (this.stats.suppressed ? 0.1 : 0.42));
+    for (const h of this.hits) h.age += dt;
+    this.hits = this.hits.filter((h) => h.age < 1.4);
+    if (this.alive && !this.car && !this.frozen) this.live(dt, c);
+    else if (!this.alive) {
+      this.deadFor += dt;
+      this.vel.multiplyScalar(Math.exp(-6 * dt));
+      this.aimK += (0 - this.aimK) * (1 - Math.exp(-10 * dt));
+      p.speed = 0;
+      p.aiming = false;
+    } else {
+      this.vel.set(0, 0, 0);
+      p.speed = 0;
+      this.aimK = Math.max(0, this.aimK - dt * 5);
+      p.aiming = false;
+      this.quiet = Math.max(this.quiet, 2);
+      if (c.lookX || c.lookY) {
+        this.yaw -= c.lookX * T.look.v;
+        this.pitch = THREE.MathUtils.clamp(this.pitch + c.lookY * T.look.v, -0.9, 0.7);
+      }
+    }
+    if (this.car) {
+      this.car.updateWorldMatrix(true, false);
+      this.pos.copy(this.carAt).applyMatrix4(this.car.matrixWorld);
+      this.body = turnTo(this.body, this.yaw + Math.PI, 5 * dt);
+    }
+    // The figure.
+    p.root.position.copy(this.pos);
+    p.root.rotation.y = this.body;
+    p.crouch = this.crouch;
+    p.pitch = this.pitch + this.kick.y * 0.5;
+    p.update(dt);
+    this.lightWait -= dt;
+    if (this.lightWait <= 0) {
+      this.lightWait = 0.1;
+      this.arena.light(this.pos.x, this.pos.z, p.light.uAmb.value);
+    }
+    this.camera(dt, camera);
+  }
+
+  private live(dt: number, c: Controls): void {
+    const A = this.arena;
+    const st = this.stats;
+    // ---- hands
+    if (c.heal) this.heal();
+    if (c.reload) this.reload();
+    if (c.crouch) this.crouched = !this.crouched;
+    if (this.task) {
+      const t = this.task;
+      t.left -= dt;
+      if (t.leash !== undefined && this.pos.distanceTo(t.from) > t.leash) this.stopTask();
+      else if (t.left <= 0) {
+        this.task = null;
+        t.done();
+      }
+    }
+    this.tickReload(dt);
+
+    // ---- looking
+    const range = st.adsZoom > 3 ? 120 : 62;
+    const wantAim = c.aim && this.roll <= 0 && !this.task;
+    const slow = this.assist.slow(range);
+    const speed = T.look.v * THREE.MathUtils.lerp(1, T.lookAim.v * (this.scoped ? 0.55 : 1), this.aimK);
+    this.yaw -= c.lookX * speed * slow;
+    this.pitch = THREE.MathUtils.clamp(this.pitch + c.lookY * speed * slow, -1.25, 1.3);
+    this.assist.update(dt, this.camAt, this.yaw, this.pitch, range);
+    if (wantAim && !this.wasAim) this.assist.startAim(this.yaw, this.pitch);
+    this.wasAim = wantAim;
+    const moving = Math.hypot(c.moveX, c.moveY) > 0.15;
+    const active = moving || c.lookX !== 0 || c.lookY !== 0 || c.fire || this.quiet < 0.25;
+    this.assist.pull(dt, this.yaw, this.pitch, active, this.aimK > 0.4, c.fire || this.quiet < 0.2, c.lookX, range, nudge);
+    this.yaw += nudge.x;
+    this.pitch = THREE.MathUtils.clamp(this.pitch + nudge.y, -1.25, 1.3);
+    // Most of the climb comes back by itself.
+    if (this.quiet > 0.12 && this.climb > 0) {
+      const b = Math.min(this.climb, this.climb * 9 * dt + 0.0006);
+      this.climb -= b;
+      this.pitch -= b * 0.75;
+    }
+    const quickAim = 7 + st.ergonomics * 0.075;
+    this.aimK += ((wantAim ? 1 : 0) - this.aimK) * (1 - Math.exp(-quickAim * dt));
+    if (wantAim) this.aimedFor += dt;
+    else this.aimedFor = 0;
+    this.scoped = this.loadout.weapon.optic === 'scope4x' && this.aimK > 0.86;
+
+    // ---- legs
+    const fx = -Math.sin(this.yaw);
+    const fz = -Math.cos(this.yaw);
+    const rx = -fz;
+    const rz = fx;
+    let mx = rx * c.moveX + fx * c.moveY;
+    let mz = rz * c.moveX + fz * c.moveY;
+    const push = Math.min(1, Math.hypot(mx, mz));
+    if (push > 0.01) {
+      const n = Math.hypot(mx, mz);
+      mx /= n;
+      mz /= n;
+    }
+    const firing = this.quiet < 0.35;
+    const wantSprint = (c.sprint || (options.autoSprint && c.moveY > 0.9)) && push > 0.85 && c.moveY > 0.25;
+    this.fast = wantSprint && !wantAim && !firing && !this.task && !this.leg && this.stamina > 4 ? this.fast + dt : 0;
+    const sprint = this.fast > (c.sprint ? 0 : 0.35);
+    if (sprint && this.crouched) this.crouched = false;
+    this.crouch += ((this.crouched ? 1 : 0) - this.crouch) * (1 - Math.exp(-11 * dt));
+    let top = this.crouched ? T.crouch.v : wantAim ? T.aimWalk.v : sprint ? T.sprint.v : T.jog.v * (firing ? 0.86 : 1);
+    if (this.leg) top *= 0.66;
+    if (this.task) top *= 0.55;
+    if (this.reloading > 0 && !sprint) top *= 0.9;
+    // Slower to the back.
+    if (!sprint && c.moveY < 0) top *= 1 + c.moveY * 0.18;
+    // A little stick is a slow walk.
+    const share = push < 0.12 ? 0 : push > 0.8 ? 1 : 0.3 + (push - 0.12) * 1.03;
+    if (c.roll && this.rollWait <= 0 && this.stamina >= 18 && !this.leg) {
+      this.roll = ROLL;
+      this.rollWait = ROLL + 0.12;
+      this.stamina -= 24;
+      this.breath = 0.7;
+      this.stopTask();
+      this.cancelReload();
+      if (push > 0.15) this.rollDir.set(mx, 0, mz);
+      else this.rollDir.set(fx, 0, fz);
+      this.person.act_('roll', ROLL + 0.08);
+      A.sound.play('roll', null, 0.6);
+      A.noise(this.pos, 7, this, 'steps');
+      A.fx.dust(this.pos, 0.7, 4);
+      buzz(14);
+    }
+    this.rollWait -= dt;
+    if (this.roll > 0) {
+      this.roll -= dt;
+      const t = 1 - Math.max(0, this.roll) / ROLL;
+      const v = (T.rollDist.v / ROLL) * 1.6 * (1 - 0.75 * t);
+      this.vel.set(this.rollDir.x * v, 0, this.rollDir.z * v);
+    } else {
+      const want = top * share;
+      const k = 1 - Math.exp(-T.accel.v * (push > 0.12 ? 1 : 1.15) * dt);
+      this.vel.x += (mx * want - this.vel.x) * k;
+      this.vel.z += (mz * want - this.vel.z) * k;
+    }
+    this.pos.x += this.vel.x * dt;
+    this.pos.z += this.vel.z * dt;
+    const s = A.solids;
+    s.push(this.pos, 0.34, this.crouched || this.roll > 0 ? 1.1 : 1.75);
+    for (const o of A.targets) {
+      if (o === this || !o.alive) continue;
+      const r = ((o as { spec?: { radius: number } }).spec?.radius ?? 0.36) + 0.34;
+      const dx = this.pos.x - o.pos.x;
+      const dz = this.pos.z - o.pos.z;
+      const q = dx * dx + dz * dz;
+      if (q > r * r || q < 1e-6 || Math.abs(o.pos.y - this.pos.y) > 1.9) continue;
+      const d = Math.sqrt(q);
+      this.pos.x += (dx / d) * (r - d) * 0.5;
+      this.pos.z += (dz / d) * (r - d) * 0.5;
+    }
+    const y = s.height(this.pos.x, this.pos.z);
+    this.pos.y += (y - this.pos.y) * (1 - Math.exp(-18 * dt));
+    if (Math.abs(y - this.pos.y) > 1.2) this.pos.y = y;
+
+    // ---- breath
+    this.breath -= dt;
+    if (sprint) {
+      this.stamina = Math.max(0, this.stamina - 9.5 * dt);
+      this.breath = 0.6;
+    } else if (this.breath <= 0) this.stamina = Math.min(100, this.stamina + 24 * dt);
+
+    // ---- gun
+    const shooting = this.shoot(dt, c);
+    const wide = THREE.MathUtils.lerp(st.spreadHip, st.spreadAds, this.aimK);
+    const v = Math.hypot(this.vel.x, this.vel.z);
+    this.spread = wide * (1 + this.bloom * 0.9) * (1 + Math.min(1, v / 5.4) * (this.aimK > 0.5 ? 0.25 : 0.45)) * (this.crouched ? 0.8 : 1);
+
+    // ---- which way the body looks
+    const ready = wantAim || shooting || this.quiet < 1.1;
+    const p = this.person;
+    if (this.roll > 0) this.body = turnTo(this.body, Math.atan2(this.rollDir.x, this.rollDir.z), 22 * dt);
+    else if (ready) this.body = turnTo(this.body, this.yaw + Math.PI, 17 * dt);
+    else if (v > 0.5) this.body = turnTo(this.body, Math.atan2(this.vel.x, this.vel.z), 9 * dt);
+    else if (Math.abs(angleBetween(this.body, this.yaw + Math.PI)) > 1.25) this.body = turnTo(this.body, this.yaw + Math.PI, 6 * dt);
+    p.speed = v;
+    p.moveAngle = v > 0.2 ? angleBetween(this.body, Math.atan2(this.vel.x, this.vel.z)) : 0;
+    p.aiming = (wantAim || this.quiet < 0.7) && this.reloading <= 0;
+    p.sprinting = sprint;
+
+    // ---- footsteps
+    if (v > 0.8 && this.roll <= 0) {
+      this.steps -= v * dt;
+      if (this.steps <= 0) {
+        this.steps = this.crouched ? 0.85 : sprint ? 2.1 : v > 3 ? 1.55 : 0.95;
+        const floor = y > s.ground(this.pos.x, this.pos.z) + 0.06;
+        A.sound.foot(floor ? Surface.Concrete : Surface.Ground, this.crouched ? 0.07 : sprint ? 0.34 : 0.2);
+        A.noise(this.pos, this.crouched ? 1.6 : sprint ? 15 : v > 3.4 ? 9 : 5, this, 'steps');
+        if (sprint) A.fx.dust(this.pos, 0.35, 1);
+      }
+    }
+    this.cover = (this.crouched ? 0.58 : sprint ? 1.2 : 1) * (this.hidden ? 0.42 : 1) * (this.quiet < 1.5 && !st.suppressed ? 1.5 : 1);
+
+    // ---- wounds
+    if (this.bleed) this.wound((this.bleed === 2 ? 3 : 1.1) * dt, 'blood loss');
+    if (this.burn > 0) {
+      this.burn -= dt;
+      this.wound(5 * dt, 'the fire');
+    }
+    if (this.calm > 5.5 && this.shield < this.maxShield) this.shield = Math.min(this.maxShield, this.shield + 13 * dt);
+    // The last bit of strength comes back alone, so that one can always limp on.
+    if (this.calm > 8 && !this.bleed && this.hp < 30) this.hp = Math.min(30, this.hp + 2 * dt);
+    if (this.hp < 32 && this.alive) {
+      this.heart -= dt;
+      if (this.heart <= 0) {
+        this.heart = 0.7 + this.hp * 0.012;
+        A.sound.play('heart', null, 0.7 - this.hp * 0.012);
+      }
+    }
+  }
+
+  /** Damage that comes from inside: blood, fire, cold. */
+  public wound(n: number, how: string): void {
+    if (!this.alive) return;
+    this.hp -= n;
+    if (this.hp <= 0) this.die(null, how);
+  }
+
+  // ------------------------------------------------------------------ camera
+
+  private camera(dt: number, cam: THREE.PerspectiveCamera): void {
+    const s = this.arena.solids;
+    // Kick and shake sit on top of where the player looks.
+    this.kickSpeed.x += (-this.kick.x * 260 - this.kickSpeed.x * 24) * dt;
+    this.kickSpeed.y += (-this.kick.y * 260 - this.kickSpeed.y * 24) * dt;
+    this.kick.x += this.kickSpeed.x * dt;
+    this.kick.y += this.kickSpeed.y * dt;
+    const fx = this.arena.fx;
+    fx.shake = Math.max(0, Math.min(1.3, fx.shake) - dt * 1.7);
+    this.shakeTime += dt;
+    const q = options.shakeOff ? 0 : fx.shake * fx.shake * 0.05 * T.shake.v;
+    const t = this.shakeTime;
+    const sx = q * (Math.sin(t * 47) + Math.sin(t * 71 + 1)) * 0.6;
+    const sy = q * (Math.sin(t * 53 + 2) + Math.sin(t * 83)) * 0.6;
+    const k = options.shakeOff ? 0.35 : 1;
+    const yaw = this.yaw + this.kick.x * 0.05 * k + sx;
+    let pitch = this.pitch + this.kick.y * 0.05 * k + sy;
+    const roll = options.shakeOff ? 0 : this.kick.x * 0.02 + sx * 0.5;
+
+    if (this.car) {
+      // In the cabin: from the bench, over the shoulder, through the door.
+      v0.set(-0.62, 1.78, -1.02).applyMatrix4(this.car.matrixWorld);
+      this.camAt.copy(v0);
+      cam.position.copy(v0);
+      cam.rotation.set(pitch, yaw, roll, 'YXZ');
+      this.lens(cam, 1, dt);
+      this.person.root.visible = true;
+      this.eyeY = this.pos.y;
+      return;
+    }
+
+    const a = this.aimK;
+    const cp = Math.cos(pitch);
+    fwd.set(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
+    right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    const dead = this.alive ? 0 : Math.min(1, this.deadFor / 1.6);
+    // Steps and slopes reach the camera softened.
+    this.eyeY += (this.pos.y - this.eyeY) * (1 - Math.exp(-12 * dt));
+    if (Math.abs(this.eyeY - this.pos.y) > 1.5) this.eyeY = this.pos.y;
+    const low = 0.52 * this.crouch + (this.roll > 0 ? 0.35 * Math.sin((1 - this.roll / ROLL) * Math.PI) : 0);
+    const up = T.camUp.v - low * 0.85 + 0.02 * a - dead * 0.7;
+    v0.set(this.pos.x, this.eyeY + up, this.pos.z);
+    const sprint = this.person.sprinting ? 1 : 0;
+    const wantSide = THREE.MathUtils.lerp(T.camSide.v, 0.46, a) * (1 - dead);
+    let side = wantSide;
+    const hs = s.ray(v0.x, v0.y, v0.z, right.x, 0, right.z, wantSide + 0.25);
+    if (hs) side = Math.max(0.05, hs.dist - 0.25);
+    this.side += (side - this.side) * (1 - Math.exp(-(side < this.side ? 30 : 8) * dt));
+    v1.copy(v0).addScaledVector(right, this.side);
+    const wantBack = THREE.MathUtils.lerp(T.camBack.v + 0.35 * sprint, T.aimBack.v, a) + dead * 1.6;
+    let back = wantBack;
+    for (const [ox, oy] of [[0, 0], [0.16, 0.1], [-0.16, 0.1], [0, -0.16]]) {
+      v2.copy(v1).addScaledVector(right, ox);
+      v2.y += oy;
+      const h = s.ray(v2.x, v2.y, v2.z, -fwd.x, -fwd.y, -fwd.z, wantBack + 0.2);
+      if (h) back = Math.min(back, Math.max(0.3, h.dist - 0.2));
+    }
+    this.back += (back - this.back) * (1 - Math.exp(-(back < this.back ? 40 : 7) * dt));
+    if (this.scoped) {
+      // Eye to the glass.
+      this.person.head(v2);
+      v1.copy(v2);
+      this.back = 0.05;
+    }
+    if (dead > 0) pitch = THREE.MathUtils.lerp(pitch, -0.55, dead);
+    this.camAt.copy(v1).addScaledVector(fwd, -this.back);
+    if (dead > 0) this.camAt.y += dead * 1.4;
+    cam.position.copy(this.camAt);
+    cam.rotation.set(pitch, yaw, roll, 'YXZ');
+    // Too close to the camera, the figure would fill the screen.
+    this.person.root.visible = !this.scoped && this.back > 0.42;
+    this.lens(cam, THREE.MathUtils.lerp(1, this.scoped ? this.stats.adsZoom : Math.min(1.5, this.stats.adsZoom), a) / (1 + 0.06 * sprint), dt);
+  }
+
+  /** Width of view: kept between narrow and wide on every screen shape. */
+  private lens(cam: THREE.PerspectiveCamera, zoom: number, dt: number): void {
+    const tan = Math.tan(THREE.MathUtils.degToRad(T.fov.v) / 2);
+    // On long screens the sides may not run away.
+    const base = Math.min(tan, 0.95 / Math.max(0.6, cam.aspect) + 0.12 * tan);
+    const f = THREE.MathUtils.radToDeg(2 * Math.atan(base / zoom));
+    const next = cam.fov + (f - cam.fov) * (1 - Math.exp(-16 * dt));
+    if (Math.abs(next - cam.fov) > 0.001) {
+      cam.fov = next;
+      cam.updateProjectionMatrix();
+    }
+  }
+
+  /** Puts the player somewhere, looking along `yaw`. */
+  public place(p: THREE.Vector3, yaw: number): void {
+    this.pos.copy(p);
+    this.vel.set(0, 0, 0);
+    this.yaw = yaw;
+    this.body = yaw + Math.PI;
+    this.eyeY = p.y;
+    this.pitch = -0.04;
+  }
+
+  public ammoInfo(): (typeof AMMO_SPECS)[AmmoId] {
+    return AMMO_SPECS[this.loadout.weapon.ammo];
+  }
+
+  public dispose(): void {
+    this.person.dispose();
+  }
+}

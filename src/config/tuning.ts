@@ -86,12 +86,13 @@ export interface Options {
   gyro: boolean;
   shakeOff: boolean;
   leftHanded: boolean;
+  haptics: boolean;
   detail: 'auto' | 'low' | 'medium' | 'high';
   volume: number;
   music: number;
 }
 
-export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, detail: 'auto', volume: 0.9, music: 0.6 };
+export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, haptics: true, detail: 'auto', volume: 0.9, music: 0.6 };
 
 const OPT = 'sz_options_v1';
 
@@ -108,5 +109,15 @@ export function saveOptions(): void {
     localStorage.setItem(OPT, JSON.stringify(options));
   } catch {
     // Lasts until the page is reloaded.
+  }
+}
+
+/** A short buzz of the phone, where the browser allows it. */
+export function buzz(pattern: number | number[]): void {
+  if (!options.haptics) return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // Not on this device.
   }
 }
