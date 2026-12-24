@@ -208,7 +208,9 @@ export abstract class Foe implements Target {
     }
     if (!this.path.length) return false;
     let next = this.path[0];
-    while (this.path.length > 1 && Math.hypot(next.x - this.pos.x, next.z - this.pos.z) < 0.75) {
+    while (this.path.length > 1) {
+      const near = Math.hypot(next.x - this.pos.x, next.z - this.pos.z);
+      if (near > 0.8 || (near > 0.3 && !A.nav.reach(this.pos, this.path[1]))) break;
       this.path.shift();
       next = this.path[0];
     }

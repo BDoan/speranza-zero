@@ -333,18 +333,21 @@ def shapes(work, game):
     np.round(h * 100).astype('<i2').tofile(f'{game}/ground.bin')
     w = ground.layers(1024)
     Image.fromarray((w[..., :3] * 255 + .5).astype(np.uint8)).save(f'{game}/splat.webp', quality=88, method=5)
+    mountains(game)
+
+
+def mountains(game):
+    """The land beyond the valley floor: rings of points, with sun and openness for each."""
     p, _ = ground.backdrop()
-    n = int(round(len(p) ** .5))
-    a = p[:n, 0]
-    sun = ground.sunlit(p)
-    open_ = openness(p)
+    around = 232
+    sun, open_ = ground.sunlit(p), openness(p)
     with open(f'{game}/far.bin', 'wb') as f:
-        np.array([n], '<u4').tofile(f)
-        a.astype('<f4').tofile(f)
+        np.array([len(p) // around, around], '<u4').tofile(f)
+        (p[:, :2] * 20).round().astype('<i2').tofile(f)
         np.round(p[:, 2] * 20).astype('<i2').tofile(f)
         (np.clip(sun, 0, 1) * 255).astype(np.uint8).tofile(f)
         (np.clip(open_, 0, 1) * 255).astype(np.uint8).tofile(f)
-    log('far', n, 'x', n)
+    log('far', len(p))
 
 
 def geometry(tex, work, game):

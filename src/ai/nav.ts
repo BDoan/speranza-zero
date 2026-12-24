@@ -6,6 +6,11 @@ const Z0 = -60;
 const W = 144;
 const H = 132;
 const DIRS = 16;
+/** The eight neighbours of a square: four beside it, then four across the corners. */
+const DX = [1, -1, 0, 0, 1, 1, -1, -1];
+const DZ = [0, 0, 1, -1, 1, -1, 1, -1];
+/** Bit of the neighbour at (dx, dz), looked up by (dz + 1) * 3 + dx + 1. */
+const LINK = [7, 3, 5, 1, 8, 0, 6, 2, 4].map((d) => (d < 8 ? 1 << d : 255));
 
 interface Cover {
   /** One bit per direction: something chest-high, or taller than a person, stands there. */
@@ -28,6 +33,8 @@ export class Nav {
   private run = 0;
   private heap: number[] = [];
   private key = new Float32Array(W * H);
+  /** One bit for each of the eight neighbours that can really be walked to: thin walls fall between squares. */
+  private links = new Uint8Array(W * H);
 
   constructor(private solids: Solids) {
     this.build();
@@ -56,6 +63,55 @@ export class Nav {
         if (lone) this.room[k] = 0;
       }
     }
+    // Can a body walk from square to square?
+    const body = 0.36;
+    for (let j = 1; j < H - 1; j++) {
+      for (let i = 1; i < W - 1; i++) {
+        const k = j * W + i;
+        if (!this.room[k]) continue;
+        const x = X0 + i + 0.5;
+        const z = Z0 + j + 0.5;
+        const wideOpen = s.free(x, z, 1.75);
+        for (let d = 0; d < 8; d++) {
+          const o = k + DX[d] + DZ[d] * W;
+          if (!this.room[o]) continue;
+          let ok = Math.abs(this.high[o] - this.high[k]) < (d > 3 ? 0.95 : 0.7);
+          if (ok && !wideOpen) {
+            let y = this.high[k];
+            for (let n = 1; ok && n <= 4; n++) {
+              const px = x + (DX[d] * n) / 4;
+              const pz = z + (DZ[d] * n) / 4;
+              ok = s.free(px, pz, body, y);
+              const h = s.height(px, pz);
+              if (h > y + 0.42) ok = false;
+              y = h;
+            }
+          }
+          if (ok) this.links[k] |= 1 << d;
+        }
+      }
+    }
+    for (let j = 1; j < H - 1; j++) {
+      for (let i = 1; i < W - 1; i++) {
+        const k = j * W + i;
+        // Beside a thin wall there is room for a person, not for a big machine.
+        if (this.room[k]) for (let d = 0; d < 4; d++) if (!(this.links[k] & (1 << d)) && this.room[k + DX[d] + DZ[d] * W]) this.room[k] = Math.min(this.room[k], 0.75);
+      }
+    }
+    // Places nobody can walk to are no places at all.
+    const seen = new Uint8Array(W * H);
+    const todo = [this.index(0, 50)];
+    seen[todo[0]] = 1;
+    while (todo.length) {
+      const k = todo.pop()!;
+      for (let d = 0; d < 8; d++) {
+        const o = k + DX[d] + DZ[d] * W;
+        if (!(this.links[k] & (1 << d)) || seen[o]) continue;
+        seen[o] = 1;
+        todo.push(o);
+      }
+    }
+    for (let k = 0; k < W * H; k++) if (!seen[k]) this.room[k] = 0;
     // Distance to the nearest wall, in two sweeps.
     const r = this.room;
     const q = Math.SQRT2;
@@ -194,14 +250,15 @@ export class Nav {
         bestLeft = left;
         best = k;
       }
-      const h = this.high[k];
+      const links = this.links[k];
       for (let d = 0; d < 8; d++) {
-        const di = d === 0 || d === 4 || d === 5 ? 1 : d === 1 || d === 6 || d === 7 ? -1 : 0;
-        const dj = d === 2 || d === 4 || d === 6 ? 1 : d === 3 || d === 5 || d === 7 ? -1 : 0;
+        if (!(links & (1 << d))) continue;
+        const di = DX[d];
+        const dj = DZ[d];
         const o = k + di + dj * W;
-        if (o < 0 || o >= W * H || this.done[o] === run) continue;
+        if (this.done[o] === run) continue;
         const room = this.room[o];
-        if (room < wide || Math.abs(this.high[o] - h) > (di && dj ? 0.85 : 0.6)) continue;
+        if (room < wide) continue;
         // No cutting across corners.
         if (di && dj && (this.room[k + di] < wide * 0.7 || this.room[k + dj * W] < wide * 0.7)) continue;
         let cost = di && dj ? 1.414 : 1;
@@ -227,12 +284,14 @@ export class Nav {
     let i = 0;
     while (i < cells.length - 1) {
       let j = Math.min(cells.length - 1, i + 24);
-      while (j > i + 1 && !this.straight(cells[i], cells[j], wide)) j--;
+      while (j > i + 1 && !(this.straight(cells[i], cells[j], wide) && this.sweep(cells[i], cells[j]))) j--;
       out.push(this.place(cells[j], new THREE.Vector3()));
       i = j;
     }
     if (best === goal && out.length && this.space(b.x, b.z) >= wide * 0.8) out[out.length - 1].set(b.x, this.solids.height(b.x, b.z), b.z);
     if (!out.length) out.push(this.place(best, new THREE.Vector3()));
+    // Whoever stands beside the first square steps into it before turning a corner.
+    if (cells.length > 1 && !this.reach(a, out[0])) out.unshift(this.place(cells[0], new THREE.Vector3()));
     return best === goal;
   }
 
@@ -242,12 +301,35 @@ export class Nav {
     const bx = b % W;
     const bz = Math.floor(b / W);
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) * 1.6);
-    let h = this.high[a];
+    let x = ax;
+    let z = az;
+    for (let i = 1; i <= n; i++) {
+      const nx = Math.round(ax + ((bx - ax) * i) / n);
+      const nz = Math.round(az + ((bz - az) * i) / n);
+      if (nx === x && nz === z) continue;
+      if (this.room[nz * W + nx] < wide || !(this.links[z * W + x] & LINK[(nz - z + 1) * 3 + nx - x + 1])) return false;
+      x = nx;
+      z = nz;
+    }
+    return true;
+  }
+
+  /** The same, measured exactly with a body. */
+  private sweep(a: number, b: number): boolean {
+    return this.reach(this.place(a, Nav.p), this.place(b, Nav.q));
+  }
+
+  /** Does a body get from p to q without touching anything? */
+  public reach(p: THREE.Vector3, q: THREE.Vector3): boolean {
+    const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) * 2.5);
+    let y = p.y;
     for (let i = 1; i < n; i++) {
-      const t = i / n;
-      const k = Math.round(az + (bz - az) * t) * W + Math.round(ax + (bx - ax) * t);
-      if (this.room[k] < wide || Math.abs(this.high[k] - h) > 0.6) return false;
-      h = this.high[k];
+      const x = p.x + ((q.x - p.x) * i) / n;
+      const z = p.z + ((q.z - p.z) * i) / n;
+      if (!this.solids.free(x, z, 0.36, y)) return false;
+      const h = this.solids.height(x, z);
+      if (h > y + 0.45) return false;
+      y = h;
     }
     return true;
   }

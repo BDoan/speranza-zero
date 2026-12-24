@@ -14,8 +14,8 @@ export interface Plants {
 
 /** Sky light on leaves that face up, and what the ground throws back on those that face down. */
 export const leafLight = {
-  uSky: { value: new THREE.Color(0.62, 0.74, 0.92) },
-  uEarth: { value: new THREE.Color(0.3, 0.27, 0.2) }
+  uSky: { value: new THREE.Color(0.8, 0.9, 1.02) },
+  uEarth: { value: new THREE.Color(0.46, 0.41, 0.3) }
 };
 
 const NEAR = 40;
@@ -80,13 +80,13 @@ function leafMaterial(map: THREE.Texture, wood: boolean): THREE.MeshLambertMater
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n#define SHELTER vLeaf.r\nvarying vec4 vLight; varying vec3 vLeaf; uniform vec3 uSky, uEarth;${SHARED}`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal; float metalnessFactor = 0.0, roughnessFactor = 1.0;')
-      .replace('#include <color_fragment>', `diffuseColor.rgb *= ${wood ? 'vec3( 1.0 )' : '.62 + .62 * vnoise( vWPos.xz * .23 + vLeaf.b * 3.0 )'};`)
+      .replace('#include <color_fragment>', `diffuseColor.rgb *= ${wood ? 'vec3( 1.0 )' : '( .92 + .62 * vnoise( vWPos.xz * .23 + vLeaf.b * 3.0 ) ) * vec3( 1.06, 1.04, .86 )'};`)
       .replace('#include <normal_fragment_maps>', WEATHER)
       .replace(
         '#include <lights_fragment_maps>',
         `vec3 wn = inverseTransformDirection( normal, viewMatrix );
          vec3 amb = mix( uEarth, uSky, smoothstep( -1.0, .9, wn.y ) ) * uBaked * vLight.rgb;
-         totalEmissiveRadiance += diffuseColor.rgb * amb * vLeaf.r;`
+         totalEmissiveRadiance += diffuseColor.rgb * amb * mix( .34, 1.0, vLeaf.r );`
       );
     if (!wood) throughLight(shader, 'vLeaf.r');
     // Where the sun does not reach this tree at all.
@@ -378,7 +378,7 @@ function makeGrass(map: THREE.Texture, near: Record<string, THREE.IUniform>): TH
         float eye = distance( at, cameraPosition.xz );
         float edge = 1.0 - smoothstep( .74, .98, max( abs( at.x - uEye.x ), abs( at.y - uEye.y ) ) / ${(GRASS_BOX / 2).toFixed(1)} );
         float patchy = sin( at.x * .7 + sin( at.y * .43 ) * 2.0 ) * sin( at.y * .61 + 1.3 ) * .5 + .5;
-        float grow = smoothstep( .18, .62, cover + ( aSpot.z - .5 ) * .35 ) * edge;
+        float grow = smoothstep( .12, .78, cover + ( aSpot.z - .5 ) * .62 ) * edge;
         float ang = aSpot.z * 43.0;
         float kind = aSpot.w < .16 ? 3.0 : ( aSpot.w < .34 + .3 * ( 1.0 - patchy ) ? 2.0 : ( aSpot.w < .60 ? 1.0 : 0.0 ) );
         float tall = ( kind == 2.0 ? .74 : kind == 3.0 ? .36 : .46 ) * mix( .62, 1.25, fract( aSpot.z * 7.7 ) ) * ( .72 + .5 * patchy );
@@ -392,7 +392,7 @@ function makeGrass(map: THREE.Texture, near: Record<string, THREE.IUniform>): TH
         vWPos = transformed;
         vGrass = vec4( position.y, aSpot.z, texture2D( uGroundSun, guv ).r, grow );
         vec3 lt = texture2D( uGroundLight, guv ).rgb;
-        vAmb = lt * ${LIGHT_TOP.toFixed(2)};
+        vAmb = max( lt * ${LIGHT_TOP.toFixed(2)} * 1.35, vec3( .16, .18, .20 ) );
         `
       )
       .replace(
@@ -410,7 +410,7 @@ function makeGrass(map: THREE.Texture, near: Record<string, THREE.IUniform>): TH
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n#define SHELTER 1.0\nvarying vec4 vGrass; varying vec3 vAmb;${SHARED}`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal; float metalnessFactor = 0.0, roughnessFactor = 1.0;')
-      .replace('#include <color_fragment>', 'float foot = mix( .42, 1.0, smoothstep( 0.0, .55, vGrass.x ) ); diffuseColor.rgb *= ( .80 + .4 * vGrass.y );')
+      .replace('#include <color_fragment>', 'float foot = mix( .55, 1.0, smoothstep( 0.0, .5, vGrass.x ) ); diffuseColor.rgb *= ( .96 + .42 * vGrass.y );')
       .replace('#include <normal_fragment_maps>', `${WEATHER}`)
       .replace('#include <lights_fragment_maps>', 'totalEmissiveRadiance += diffuseColor.rgb * vAmb * uBaked * foot;');
     throughLight(shader, 'foot');

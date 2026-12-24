@@ -162,23 +162,32 @@ def layers(n=1024):
     return np.clip(w, 0, 1)
 
 
-def backdrop(cells=92, far=1500):
-    """A coarse grid from the edge of the close ground to the horizon: vertices, quads."""
-    t = np.linspace(0, 1, cells // 2 + 1)
-    out = 79 + (far - 79) * (np.exp(t * 3.9) - 1) / (np.exp(3.9) - 1)
-    inner = np.linspace(-79, 79, 41)[1:-1]
-    a = np.concatenate([-out[::-1], inner, out])
-    x, y = np.meshgrid(a, a)
-    z = heights(x, y)
-    lip = np.maximum(np.abs(x), np.abs(y)) < 79.5
-    z = z - .35 * lip
-    n = len(a)
+def backdrop(rings=76, around=232, far=1500):
+    """Rings from the edge of the close ground to the horizon, square at first and round further out:
+    vertices (ring by ring), quads. The mountains in the north get more of the points."""
+    t = np.linspace(0, 1, rings)
+    r = 79 * (far / 79) ** t
+    # Same step round the edge, a little closer together towards the north.
+    a = np.linspace(0, 2 * np.pi, around, endpoint=False)
+    a = a - .42 * np.sin(a - np.pi / 2)
+    c, s = np.cos(a), np.sin(a)
+    box = 1 / np.maximum(np.abs(c), np.abs(s))
+    k = step(r, 90, 330)[:, None]
+    rad = r[:, None] * (box * (1 - k) + k)
+    x, y = rad * c, rad * s
+    # What is finer than the grid would turn into streaks: average over the size of a cell.
+    size = np.maximum(r * 2 * np.pi / around, np.gradient(r))[:, None] * np.ones(around)
+    z = np.zeros_like(x)
+    for dx, dy in ((0, 0), (.2, .12), (-.2, -.12), (.12, -.2), (-.12, .2)):
+        z += heights(x + dx * size, y + dy * size) / 5
+    near = step(r, 79, 100)[:, None]
+    z = heights(x, y) * (1 - near) + z * near
+    z[0] -= .35
     q = []
-    for j in range(n - 1):
-        for i in range(n - 1):
-            if max(abs(a[i]), abs(a[i + 1])) <= 79.01 and max(abs(a[j]), abs(a[j + 1])) <= 79.01:
-                continue
-            q.append((j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i))
+    for j in range(rings - 1):
+        for i in range(around):
+            n = (i + 1) % around
+            q.append((j * around + i, (j + 1) * around + i, (j + 1) * around + n, j * around + n))
     return np.stack([x.ravel(), y.ravel(), z.ravel()], 1), np.array(q)
 
 

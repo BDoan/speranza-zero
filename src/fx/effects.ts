@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { weatherUniforms } from '../world/materials';
 import { Surface } from '../world/solids';
 
 const enum Tile {
@@ -410,8 +411,21 @@ export class Effects {
     this.warnings.show(at, radius, seconds, color);
   }
 
+  /** Lights the surroundings for a moment. The strongest light wins. */
+  public blink(at: THREE.Vector3, color: THREE.ColorRepresentation, power: number, seconds: number): void {
+    if (this.lit.power * Math.max(0, this.lit.left / this.lit.long) > power) return;
+    Object.assign(this.lit, { power, left: seconds, long: seconds });
+    this.lit.color.set(color);
+    weatherUniforms.uBlinkAt.value.copy(at);
+  }
+  private lit = { power: 0, left: 0, long: 1, color: new THREE.Color() };
+
   public update(dt: number): void {
     this.warnings.update(dt);
+    const b = this.lit;
+    const k = b.left > 0 ? b.power * (b.left / b.long) ** 1.5 : 0;
+    weatherUniforms.uBlinkCol.value.copy(b.color).multiplyScalar(k);
+    b.left -= dt;
     const { p, v, life, max, size, look, move, rot, rgb } = this;
     for (let i = 0; i < this.n; ) {
       life[i] -= dt;
@@ -520,6 +534,8 @@ export class Effects {
 
   public clear(): void {
     this.warnings.clear();
+    this.lit.left = 0;
+    weatherUniforms.uBlinkCol.value.setRGB(0, 0, 0);
     this.n = 0;
     this.mark = 0;
     this.marks.count = 0;
@@ -579,6 +595,7 @@ export class Effects {
 
   public muzzle(at: THREE.Vector3, dir: THREE.Vector3, power: number, quiet: boolean): void {
     if (!quiet) {
+      this.blink(at, '#ffa860', 4.2 * power, 0.07);
       this.add(at.x + dir.x * 0.1, at.y + dir.y * 0.1, at.z + dir.z * 0.1, 0, 0, 0, { life: 0.05, size: 0.42 * power, color: '#ffcf86', bright: 5, light: 1, tile: Tile.Flash });
       this.add(at.x + dir.x * 0.24, at.y + dir.y * 0.24, at.z + dir.z * 0.24, dir.x * 3, dir.y * 3, dir.z * 3, { life: 0.045, size: 0.13 * power, color: '#ffb35c', bright: 7, light: 1, tile: Tile.Flame, stretch: 3.4 });
       for (let i = 0; i < 3; i++) this.add(at.x, at.y, at.z, dir.x * rnd(5, 12) + rnd(-1.4, 1.4), dir.y * 8 + rnd(-1.4, 1.4), dir.z * rnd(5, 12) + rnd(-1.4, 1.4), { life: rnd(0.05, 0.13), size: 0.014, color: '#ffc070', bright: 6, light: 1, tile: Tile.Streak, stretch: 8 });
@@ -643,6 +660,7 @@ export class Effects {
   }
 
   public explosion(at: THREE.Vector3, size: number): void {
+    this.blink(t2.set(at.x, at.y + 0.4, at.z), '#ff9a50', 14 * Math.sqrt(size), 0.4);
     this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.12, size: 3.4 * size, color: '#ffd9a0', bright: 6, light: 1, tile: Tile.Flash });
     this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.28, size: 5 * size, color: '#ff9a4a', bright: 1.6, light: 1, tile: Tile.Dot });
     this.ring(at, 2.6 * size, '#ffcf9a', 0.32, 1.4);

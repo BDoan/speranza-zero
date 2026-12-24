@@ -74,7 +74,9 @@ export class Senses {
         continue;
       }
       const hide = (t as Target & { cover?: number }).cover ?? 1;
-      const sight = this.spec.sight * this.arena.sight * T.foeSight.v * (fighting ? 1.25 : hide);
+      let sight = this.spec.sight * this.arena.sight * T.foeSight.v * (fighting ? 1.25 : hide);
+      // Machines and lifters mind their own business until they meet: the valley must not fight itself empty.
+      if (t !== this.arena.player && !(this.tracks.get(t.id)?.grudge ?? 0)) sight = Math.min(sight, 21);
       const dx = t.pos.x - eye.x;
       const dz = t.pos.z - eye.z;
       const d = Math.hypot(dx, dz);
@@ -118,15 +120,23 @@ export class Senses {
     if (r.level <= 0) this.tracks.delete(r.target.id);
   }
 
-  /** Something made a noise. Loud and close means more certain, but never completely sure. */
-  public hear(p: THREE.Vector3, loud: number, from: Target | null): boolean {
+  /** Could it hear this, and would it mind? */
+  public hears(p: THREE.Vector3, loud: number, from: Target | null): boolean {
     const o = this.owner;
     if (!from || from === o || !from.alive || !enemies(o.team, from.team)) return false;
-    const d = o.pos.distanceTo(p);
-    if (d > loud * this.spec.ears) return false;
+    return o.pos.distanceTo(p) < loud * this.spec.ears;
+  }
+
+  /**
+   * Something made a noise. Loud and close means more certain, but never completely sure.
+   * The curious go and see; the others only lift their heads.
+   */
+  public hear(p: THREE.Vector3, loud: number, from: Target | null, curious = true): boolean {
+    if (!from || !this.hears(p, loud, from)) return false;
+    const d = this.owner.pos.distanceTo(p);
     const r = this.track(from);
     const clear = 1 - d / (loud * this.spec.ears);
-    if (r.level < 1) r.level = Math.max(r.level, Math.min(0.92, 0.42 + clear * 0.5));
+    if (r.level < 1) r.level = Math.max(r.level, curious ? Math.min(0.92, 0.42 + clear * 0.5) : 0.4);
     if (!r.visible) {
       const miss = Math.min(7, d * 0.14);
       r.last.set(p.x + (Math.random() - 0.5) * miss, p.y, p.z + (Math.random() - 0.5) * miss);

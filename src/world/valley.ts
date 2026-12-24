@@ -141,6 +141,8 @@ export class Valley {
     for (const [kind, x, y, z, s] of data.trees) {
       if (Math.abs(x) < 78 && z > -62 && z < 78) v.solids.addCylinder(x, y, z, (kind === 'pine' ? 0.24 : 0.34) * s, 6 * s, Surface.Wood);
     }
+    // Nothing grows inside containers and under roofs.
+    data.bushes = data.bushes.filter((b) => !v.solids.ray(b[0], b[1] + 0.3, b[2], 0, 1, 0, 3.2) && v.solids.free(b[0], b[2], 0.12, b[1]));
     v.plants = await buildPlants(data, v.solids, { splat: splatPixels, light: groundLight, sun: groundSun }, aniso);
     v.group.add(v.plants.group);
     v.setWeather('clear', new THREE.Scene());
@@ -257,27 +259,25 @@ export class Valley {
   }
 
   private addBackdrop(buf: ArrayBuffer, mat: THREE.Material): void {
-    const n = new Uint32Array(buf, 0, 1)[0];
-    const axis = new Float32Array(buf, 4, n);
-    const h = new Int16Array(buf, 4 + n * 4, n * n);
-    const sun = new Uint8Array(buf, 4 + n * 4 + n * n * 2, n * n);
-    const open = new Uint8Array(buf, 4 + n * 4 + n * n * 3, n * n);
-    const pos = new Float32Array(n * n * 3);
-    const col = new Uint8Array(n * n * 3);
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        const o = j * n + i;
-        pos.set([axis[i], h[o] / 20, -axis[j]], o * 3);
-        col.set([sun[o], open[o], 0], o * 3);
-      }
-    }
+    const [rings, around] = new Uint32Array(buf, 0, 2);
+    const n = rings * around;
+    const xy = new Int16Array(buf, 8, n * 2);
+    const h = new Int16Array(buf, 8 + n * 4, n);
+    const sun = new Uint8Array(buf, 8 + n * 6, n);
+    const open = new Uint8Array(buf, 8 + n * 7, n);
+    const pos = new Float32Array(n * 3);
+    const col = new Uint8Array(n * 3);
     const idx: number[] = [];
-    const inside = (v: number) => Math.abs(v) <= 79.01;
-    for (let j = 0; j < n - 1; j++) {
-      for (let i = 0; i < n - 1; i++) {
-        if (inside(axis[i]) && inside(axis[i + 1]) && inside(axis[j]) && inside(axis[j + 1])) continue;
-        const a = j * n + i;
-        idx.push(a, a + 1, a + n + 1, a, a + n + 1, a + n);
+    for (let j = 0; j < rings; j++) {
+      for (let i = 0; i < around; i++) {
+        const o = j * around + i;
+        pos.set([xy[o * 2] / 20, h[o] / 20, -xy[o * 2 + 1] / 20], o * 3);
+        col.set([sun[o], open[o], 0], o * 3);
+        if (j === rings - 1) continue;
+        const r = j * around + ((i + 1) % around);
+        // Split along the shorter diagonal, so that ridges stay sharp.
+        if (Math.abs(h[o] - h[r + around]) < Math.abs(h[r] - h[o + around])) idx.push(o, o + around, r + around, o, r + around, r);
+        else idx.push(o, o + around, r, r, o + around, r + around);
       }
     }
     const g = new THREE.BufferGeometry();

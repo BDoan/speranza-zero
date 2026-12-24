@@ -14,7 +14,14 @@ export const weatherUniforms = {
   uBaked: { value: new THREE.Color(1, 1, 1) },
   uSunShare: { value: 1 },
   uTime: { value: 0 },
-  uWind: { value: new THREE.Vector2(0.12, 0.05) }
+  uWind: { value: new THREE.Vector2(0.12, 0.05) },
+  /** The lamp on the player's strap: a cone that lights dark rooms. */
+  uLampAt: { value: new THREE.Vector3() },
+  uLampDir: { value: new THREE.Vector3(0, 0, -1) },
+  uLampCol: { value: new THREE.Color(0, 0, 0) },
+  /** The last shot or explosion, lighting everything round it for a moment. */
+  uBlinkAt: { value: new THREE.Vector3() },
+  uBlinkCol: { value: new THREE.Color(0, 0, 0) }
 };
 
 let fogReady = false;
@@ -54,13 +61,35 @@ export const SHARED = /* glsl */ `
 uniform float uSnow;
 uniform float uWet;
 uniform vec3 uBaked;
+uniform vec3 uLampAt, uLampDir, uLampCol, uBlinkAt, uBlinkCol;
 varying vec3 vWPos;
+vec3 handLight( vec3 n ) {
+  vec3 sum = vec3( 0.0 );
+  if ( uLampCol.r > .003 ) {
+    vec3 v = uLampAt - vWPos;
+    float d2 = dot( v, v );
+    v *= inversesqrt( d2 );
+    float cone = smoothstep( .60, .96, - dot( v, uLampDir ) );
+    sum += uLampCol * ( .10 + .90 * cone * cone ) * saturate( dot( n, v ) * .88 + .12 ) / ( 1.0 + d2 * .10 );
+  }
+  if ( uBlinkCol.r > .003 ) {
+    vec3 v = uBlinkAt - vWPos;
+    float d2 = dot( v, v );
+    sum += uBlinkCol * saturate( dot( n, v * inversesqrt( d2 ) ) * .8 + .2 ) / ( 1.0 + d2 * .35 );
+  }
+  return sum;
+}
 float hash12( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float vnoise( vec2 p ) {
   vec2 i = floor( p ), f = fract( p );
   f = f * f * ( 3.0 - 2.0 * f );
   return mix( mix( hash12( i ), hash12( i + vec2( 1, 0 ) ), f.x ), mix( hash12( i + vec2( 0, 1 ) ), hash12( i + vec2( 1, 1 ) ), f.x ), f.y );
 }
+`;
+
+/** Adds the light of the lamp and of shots to a lit surface. */
+export const HAND_LIGHT = /* glsl */ `
+  if ( uLampCol.r + uBlinkCol.r > .003 ) reflectedLight.directDiffuse += handLight( inverseTransformDirection( normal, viewMatrix ) ) * RECIPROCAL_PI * diffuseColor.rgb * ( 1.0 - .6 * metalnessFactor );
 `;
 
 /** Snow on what faces up, rain on everything. Uses the final normal. */
@@ -96,12 +125,13 @@ export function bakedLight(shader: Shader, sunMask: THREE.Texture, maskUv = 'vLi
     .replace(
       '#include <lights_fragment_maps>',
       THREE.ShaderChunk.lights_fragment_maps
-        .replace('irradiance += lightMapIrradiance;', 'lightMapIrradiance *= uBaked; bakedGrey = dot( lightMapTexel.rgb, vec3( .333 ) ); irradiance += lightMapIrradiance;')
+        // Even the darkest corner keeps a little light: the screen is small and often in the sun.
+        .replace('irradiance += lightMapIrradiance;', 'lightMapIrradiance = max( lightMapIrradiance, vec3( .15, .19, .24 ) ) * uBaked; bakedGrey = dot( lightMapTexel.rgb, vec3( .333 ) ); irradiance += lightMapIrradiance;')
         .replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '')
         .replace(
           'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
           'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * smoothstep( .015, .17, bakedGrey );'
-        )
+        ) + HAND_LIGHT
     );
 }
 
@@ -307,18 +337,24 @@ export function backdropMaterial(grass: THREE.Texture, cliff: THREE.Texture, cli
         float s = mix( .085, .021, far );
         vec2 side = abs( n0.x ) > abs( n0.z ) ? vWPos.zy : vWPos.xy;
         vec3 rockA = texture2D( uCliff, side * s ).rgb, rockB = texture2D( uCliff, side * s * .23 + .4 ).rgb;
+        vec3 rockD = texture2D( uCliff, side * .0031 + .17 ).rgb;
         vec3 rockC = rockA * ( .55 + rockB * 1.1 ) * vec3( 1.02, 1.0, .97 );
-        float layers = vnoise( vec2( vWPos.y * .16 + vnoise( vWPos.xz * .02 ) * 5.0, 3.0 ) );
-        rockC *= .80 + .42 * layers;
+        // Ledges run almost level across the face, gullies run down it.
+        float bend = vnoise( vWPos.xz * .02 ) * 5.0 + vWPos.x * .006;
+        float layers = vnoise( vec2( vWPos.y * .16 + bend, 3.0 ) ) * .6 + vnoise( vec2( vWPos.y * .045 + bend * .5, 9.0 ) ) * .4;
+        rockC *= ( .62 + .72 * layers ) * mix( 1.0, .45 + 1.25 * rockD.g, far );
+        rockC = mix( rockC, rockC * vec3( .86, .95, 1.10 ), far * smoothstep( .35, .65, rockD.r ) );
         vec3 lawn = texture2D( uGrass, vWPos.xz * s * 1.2 ).rgb * vec3( .92, 1.0, .74 );
         float wood = vnoise( vWPos.xz * .035 ) * .6 + vnoise( vWPos.xz * .11 ) * .4;
         lawn *= mix( vec3( 1.0 ), vec3( .52, .62, .46 ), smoothstep( .42, .62, wood ) );
         float steep = 1.0 - n0.y;
         float k = smoothstep( .17, .34, steep + ( rockB.g - .45 ) * .30 + smoothstep( 150.0, 420.0, vWPos.y ) * .22 );
         diffuseColor.rgb = mix( lawn, rockC, k );
-        float cap = smoothstep( 250.0, 380.0, vWPos.y + ( rockB.g - .5 ) * 260.0 ) * smoothstep( .62, .34, steep );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .74, .79, .86 ), cap );
-        vec2 nn = ( texture2D( uCliffN, side * s ).xy * 2.0 - 1.0 ) * k * ( 1.0 - cap );
+        // Snow lies on the ledges and in the gullies, not on the walls between them.
+        float ledge = steep + ( rockB.g - .45 ) * .85 + ( rockD.g - .45 ) * .8 + ( layers - .5 ) * .5;
+        float cap = smoothstep( 270.0, 400.0, vWPos.y + ( rockD.g - .5 ) * 190.0 ) * smoothstep( .47, .33, ledge );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .70, .76, .84 ), cap );
+        vec2 nn = ( ( texture2D( uCliffN, side * s ).xy * 2.0 - 1.0 ) * .8 + ( texture2D( uCliffN, side * s * .23 + .4 ).xy * 2.0 - 1.0 ) * 1.1 + ( texture2D( uCliffN, side * .0031 + .17 ).xy * 2.0 - 1.0 ) * 1.3 * far ) * k * ( 1.0 - cap * .6 );
         gN = normalize( n0 + ( abs( n0.x ) > abs( n0.z ) ? vec3( 0.0, nn.y, nn.x ) : vec3( nn.x, nn.y, 0.0 ) ) * .9 );`
       )
       .replace('#include <normal_fragment_maps>', `normal = normalize( ( viewMatrix * vec4( gN, 0.0 ) ).xyz );\n${WEATHER}`)
@@ -370,7 +406,8 @@ export function entityShading(shader: Shader, light: EntityLight): void {
       '#include <lights_fragment_maps>',
       THREE.ShaderChunk.lights_fragment_maps
         .replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += getIBLIrradiance( geometryNormal ) * uAmb * uBaked;')
-        .replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * uAmb * uBaked;')
+        .replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * uAmb * uBaked;') +
+        HAND_LIGHT
     )
     .replace(
       '#include <opaque_fragment>',

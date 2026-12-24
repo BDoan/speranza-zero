@@ -48,6 +48,8 @@ export interface RaidEvents {
 
 /** How far each gun keeps its full force. */
 const REACH = { vesper9: 20, carbine74: 40, ferro308: 95, kestrel12: 9 } as const;
+/** How far each kind of noise carries, against the radius it is made with. */
+const NOISE: Record<NoiseKind, number> = { shot: 0.55, quiet: 0.7, steps: 1, blast: 0.6, lift: 0.7, thing: 1 };
 const XP: Record<MachineKind, number> = { skitter: 35, shrike: 120, cinder: 160, wrecker: 140, mauler: 520, bulwark: 1300 };
 
 const v0 = new THREE.Vector3();
@@ -247,12 +249,19 @@ export class Raid implements Arena {
   }
 
   public noise(p: THREE.Vector3, radius: number, from: Target | null, kind: NoiseKind): void {
-    // Rain and wind swallow sound.
-    const loud = radius * (this.setup.weather === 'hurricane' ? 0.62 : 1);
-    for (const f of this.foes) {
-      if (!f.alive || f === from) continue;
-      if (f.senses.hear(p, loud, from) && kind === 'shot' && from && f.pos.distanceTo(p) < 16) f.senses.know(from, p);
-    }
+    // Rain and wind swallow sound; fights between others carry less far.
+    const loud = radius * (this.setup.weather === 'hurricane' ? 0.62 : 1) * (from === this.player ? 1 : 0.6) * NOISE[kind];
+    const who = this.foes.filter((f) => f.alive && f !== from && f.pos.distanceToSquared(this.player.pos) < 76 * 76 && f.senses.hears(p, loud, from));
+    if (!who.length) return;
+    // Only the closest few come and look, the rest listen.
+    who.sort((a, b) => a.pos.distanceToSquared(p) - b.pos.distanceToSquared(p));
+    let busy = 0;
+    for (const f of who) if (f.mode === 'fight' || f.mode === 'search') busy++;
+    who.forEach((f, i) => {
+      const curious = f.mode === 'fight' || f.mode === 'search' || i + busy < 4;
+      f.senses.hear(p, loud, from, curious);
+      if (kind === 'shot' && from && curious && f.pos.distanceTo(p) < 15) f.senses.know(from, p);
+    });
   }
 
   public shoot(s: ShotSpec): void {

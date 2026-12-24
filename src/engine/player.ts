@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Arena } from '../ai/arena';
+import { weatherUniforms } from '../world/materials';
 import { angleBetween, rnd, turnTo } from '../ai/foe';
 import { AMMO_SPECS, computeWeaponStats } from '../combat/ballistics';
 import { AimAssist } from '../combat/aimAssist';
@@ -86,6 +87,7 @@ export class Player implements Target {
   public readonly maxShield: number;
   /** 0 none, 1 light, 2 heavy. */
   public bleed = 0;
+  private bleedFor = 0;
   public leg = false;
   public burn = 0;
   public meds: MedPouch;
@@ -487,10 +489,28 @@ export class Player implements Target {
     this.lightWait -= dt;
     if (this.lightWait <= 0) {
       this.lightWait = 0.1;
-      this.arena.light(this.pos.x, this.pos.z, p.light.uAmb.value);
+      const l = p.light.uAmb.value;
+      this.arena.light(this.pos.x, this.pos.z, l);
+      const roof = !!this.arena.solids.ray(this.pos.x, this.pos.y + 1.7, this.pos.z, 0, 1, 0, 7);
+      this.dark = roof && l.g < (this.dark ? 0.52 : 0.42);
     }
+    this.strapLamp(dt);
     this.camera(dt, camera);
   }
+
+  /** The lamp on the strap comes on by itself in dark rooms. */
+  private strapLamp(dt: number): void {
+    this.lamp += ((this.dark && this.alive && !this.car ? 1 : 0) - this.lamp) * (1 - Math.exp(-5 * dt));
+    const u = weatherUniforms;
+    u.uLampCol.value.setRGB(1, 0.84, 0.62).multiplyScalar(this.lamp < 0.02 ? 0 : 5.4 * this.lamp);
+    if (this.lamp < 0.02) return;
+    const cp = Math.cos(this.pitch);
+    u.uLampDir.value.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch) - 0.08, -Math.cos(this.yaw) * cp).normalize();
+    // Beside the shoulder, so that the player's own back is not lit.
+    u.uLampAt.value.set(this.pos.x + Math.cos(this.yaw) * 0.16 - Math.sin(this.yaw) * 0.34, this.pos.y + (this.crouched ? 0.95 : 1.42), this.pos.z - Math.sin(this.yaw) * 0.16 - Math.cos(this.yaw) * 0.34);
+  }
+  private dark = false;
+  private lamp = 0;
 
   private live(dt: number, c: Controls): void {
     const A = this.arena;
@@ -649,7 +669,15 @@ export class Player implements Target {
     this.cover = (this.crouched ? 0.58 : sprint ? 1.2 : 1) * (this.hidden ? 0.42 : 1) * (this.quiet < 1.5 && !st.suppressed ? 1.5 : 1);
 
     // ---- wounds
-    if (this.bleed) this.wound((this.bleed === 2 ? 3 : 1.1) * dt, 'blood loss');
+    if (this.bleed) {
+      // Weakens, but only a deep wound that nobody looks after can kill.
+      this.bleedFor += dt;
+      if (this.bleed === 2 || this.hp > 18) this.wound((this.bleed === 2 ? 2.2 : 0.9) * dt, 'blood loss');
+      if (this.bleedFor > 16) {
+        this.bleed--;
+        this.bleedFor = 0;
+      }
+    } else this.bleedFor = 0;
     if (this.burn > 0) {
       this.burn -= dt;
       this.wound(5 * dt, 'the fire');
