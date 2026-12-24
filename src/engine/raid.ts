@@ -15,7 +15,7 @@ import { MachineKind } from '../entities/robots';
 import { Effects } from '../fx/effects';
 import { gear, gearItem } from '../systems/armory';
 import { cells, pack, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
-import { LootItem, RaiderLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
+import { LootItem, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
 import { heartOf, LootBox, Scrap } from '../world/loot';
 import { Solids, Surface } from '../world/solids';
@@ -31,7 +31,7 @@ export const BAG_ROWS = 4;
 const RIDE_IN = 8.2;
 
 export interface RaidSetup {
-  loadout: RaiderLoadout;
+  loadout: LifterLoadout;
   pouch: LootItem[];
   weather: WeatherCondition;
   mode: RaidMode;

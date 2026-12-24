@@ -1,3 +1,8 @@
+/**
+ * The shapes of everything that is saved or handed around. Several ids and field names come from the first
+ * version of the game and stay as they are, so that old saves still load; the player never sees them. The names
+ * on the screen are in `config/names.ts`, `systems/armory.ts` and in the item list below.
+ */
 export type WeaponPlatformId = 'carbine74' | 'vesper9' | 'ferro308' | 'kestrel12';
 export type OpticId = 'iron' | 'holo' | 'scope4x';
 export type MuzzleId = 'flash' | 'comp' | 'suppressor';
@@ -7,8 +12,6 @@ export type AmmoId = 'hp_flesh' | 'fmj' | 'ap_m' | 'emp_ion';
 
 export type RaidMode = 'pvpve' | 'ceasefire';
 export type WeatherCondition = 'clear' | 'cold_snap' | 'hurricane';
-export type CommsCommand = 'truce' | 'rally_boss' | 'trade_med' | 'warn_arc';
-export type BodyZone = 'head' | 'thorax' | 'stomach' | 'leftArm' | 'rightArm' | 'leftLeg' | 'rightLeg';
 export type LootRarity = 'common' | 'rare' | 'epic' | 'mythic';
 export type LootCategory = 'arc_core' | 'weapon_part' | 'medical' | 'intel' | 'valuable';
 export type TraderId = 'shani' | 'vittore' | 'dottore';
@@ -24,7 +27,6 @@ export interface WeaponBuild {
 
 export interface ComputedWeaponStats {
   name: string;
-  caliber: string;
   rpm: number;
   fireInterval: number;
   pellets: number;
@@ -69,23 +71,7 @@ export interface MedPouch {
   medkit: number;
 }
 
-export interface BodyHealthState {
-  zones: Record<BodyZone, number>;
-  maxZones: Record<BodyZone, number>;
-  lightBleed: boolean;
-  heavyBleed: boolean;
-  fractureLeg: boolean;
-  fractureArm: boolean;
-}
-
-export interface ShieldState {
-  current: number;
-  max: number;
-  tier: 1 | 2 | 3;
-  timeSinceHit: number;
-}
-
-export interface RaiderLoadout {
+export interface LifterLoadout {
   weapon: WeaponBuild;
   armorClass: 2 | 3 | 4 | 5;
   shieldTier: 1 | 2 | 3;
@@ -119,7 +105,7 @@ export interface HideoutState {
   told?: string[];
 }
 
-export interface RaiderProfileData {
+export interface LifterProfile {
   ownerId: string;
   callsign: string;
   credits: number;
@@ -129,7 +115,7 @@ export interface RaiderProfileData {
   raidsKia: number;
   arcKills: number;
   rivalEncounters: number;
-  loadout: RaiderLoadout;
+  loadout: LifterLoadout;
   stash: LootItem[];
   securePouch: LootItem[];
   hideout: HideoutState;
@@ -187,16 +173,6 @@ export interface RaidResultSummary {
   medsLeft?: MedPouch;
 }
 
-export const ZONE_MAX_HP: Record<BodyZone, number> = {
-  head: 35,
-  thorax: 85,
-  stomach: 70,
-  leftArm: 60,
-  rightArm: 60,
-  leftLeg: 65,
-  rightLeg: 65
-};
-
 export const LOOT_TEMPLATES: Omit<LootItem, 'id'>[] = [
   { templateId: 'seed_tin', name: 'Seed Tin', category: 'valuable', rarity: 'common', w: 1, h: 1, value: 170, description: "Barley and beans. Worth more in Cresta than any coin." },
   { templateId: 'radio_valve', name: 'Radio Valves', category: 'intel', rarity: 'common', w: 1, h: 1, value: 230, description: "Two still glow. Odile keeps a radio alive with these." },
@@ -238,7 +214,7 @@ export const DEFAULT_HIDEOUT: HideoutState = {
   craftsCompleted: 0
 };
 
-export function createDefaultProfile(ownerId = 'local_session'): RaiderProfileData {
+export function createDefaultProfile(ownerId = 'local_session'): LifterProfile {
   return {
     ownerId,
     callsign: 'LIFTER-07',

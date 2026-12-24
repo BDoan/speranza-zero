@@ -1,4 +1,4 @@
-import { createDefaultProfile, DEFAULT_HIDEOUT, LootItem, LOOT_TEMPLATES, RaiderProfileData, RaidResultSummary } from '../types/game';
+import { createDefaultProfile, DEFAULT_HIDEOUT, LootItem, LOOT_TEMPLATES, LifterProfile, RaidResultSummary } from '../types/game';
 import { add, checkWorn, Gear, gear, gearKey, giveWorn, isGear, loseKit } from './armory';
 import { applyRaidSummaryToContracts } from './hideoutData';
 import { normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from './stashGrid';
@@ -9,7 +9,7 @@ const KEY = 'llo_save_v1';
 export interface Saved {
   v: 1;
   touched: boolean;
-  profile: RaiderProfileData;
+  profile: LifterProfile;
 }
 
 const cleanItems = (items: unknown): LootItem[] =>
@@ -22,9 +22,9 @@ const cleanItems = (items: unknown): LootItem[] =>
     });
 
 /** Fills what older saves do not have yet. */
-export function repair(p: RaiderProfileData): RaiderProfileData {
+export function repair(p: LifterProfile): LifterProfile {
   const d = createDefaultProfile(p.ownerId);
-  const out: RaiderProfileData = {
+  const out: LifterProfile = {
     ...d,
     ...p,
     loadout: { ...d.loadout, ...p.loadout, weapon: { ...d.loadout.weapon, ...p.loadout?.weapon }, meds: { ...d.loadout.meds, ...p.loadout?.meds } },
@@ -50,7 +50,7 @@ export function loadLocal(): Saved | null {
 }
 
 /** False when the browser keeps nothing (private window, storage full). */
-export function storeLocal(profile: RaiderProfileData, touched: boolean): boolean {
+export function storeLocal(profile: LifterProfile, touched: boolean): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify({ v: 1, touched, profile } satisfies Saved));
     return true;
@@ -96,7 +96,7 @@ export interface Homecoming {
   xpAfter: number;
 }
 
-export function comeHome(p: RaiderProfileData, s: RaidResultSummary): Homecoming {
+export function comeHome(p: LifterProfile, s: RaidResultSummary): Homecoming {
   const won = s.outcome === 'EXTRACTED';
   const own = !s.freeKit;
   const insured = own && !!p.loadout.insured;

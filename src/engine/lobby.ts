@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { outfitFor, Outfit, Person, Piece } from '../entities/people';
 import { Gun, GunRack } from '../entities/guns';
-import { RaiderLoadout, TraderId, WeatherCondition } from '../types/game';
+import { LifterLoadout, TraderId, WeatherCondition } from '../types/game';
 import { newEntityLight } from '../world/materials';
 import { Prop } from '../world/props';
 import { Valley } from '../world/valley';
@@ -70,7 +70,7 @@ export class Lobby {
   }
 
   /** Shows this kit on the figure and its gun on the case. */
-  public dress(l: RaiderLoadout): void {
+  public dress(l: LifterLoadout): void {
     const key = JSON.stringify([l.weapon, l.armorClass]);
     if (key === this.worn) return;
     const gunKey = JSON.stringify(l.weapon);

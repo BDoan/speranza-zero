@@ -1,0 +1,54 @@
+# Art: how it is made, and whose it is
+
+Every model and picture in `public/assets` comes out of the scripts in `tools/art`. They run in Blender as a Python module,
+without a window and without a graphics card. Nothing was drawn by hand and nothing was bought.
+
+## Sources
+
+| What | From | Licence |
+| :--- | :--- | :--- |
+| Bodies, faces, eyes, clothes | MakeHuman assets (Data Collection AB, Joel Palmius, Jonas Hauquier), npm package `ara3d-data` | CC0 1.0 |
+| Movements of people | Universal Animation Library 1 and 2, Quaternius | CC0 1.0 |
+| Surfaces: concrete, rust, stone, soil, grass, bark | Poly Haven and ambientCG, npm package `aframe-enviropacks` | CC0 1.0 |
+| Sky and its light | "Table Mountain 1 (Pure Sky)", Greg Zaal and Jarod Guest, Poly Haven | CC0 1.0 |
+| Letters | Barlow and Barlow Condensed, The Barlow Project Authors, npm `@fontsource` | SIL OFL 1.1 |
+| Wardens, guns, lift cabins, cases, buildings, terrain, plants, icons, title picture | made for this game | as this repository |
+| Sounds and music | computed by `src/audio` | as this repository |
+
+Full texts: [`public/licences.txt`](../public/licences.txt).
+
+Rules for new art: this repository is public, so only CC0 or work of our own goes in, with its source in the table above.
+No files from asset stores. Quaternius' kits released since August 2026 use a licence of his own and may not be committed.
+Pictures or models made with an AI service: write the prompt down here.
+
+## Prompts used with AI services
+
+None so far.
+
+## Building it
+
+```bash
+python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
+```
+
+| Script | Makes |
+| :--- | :--- |
+| `body.py`, `makehuman.py`, `people.py`, `rig.py` | People: one body, outfits in pieces, 65 bones, movements moved onto them |
+| `guns.py` | Four guns with every sight, barrel, muzzle and magazine as separate parts |
+| `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
+| `terrain.py`, `ground.py`, `level.py`, `kit.py`, `bl.py`, `decals.py`, `plants.py`, `props.py` | The valley, its buildings, plants, cabin and cases, and the simple solids for walking and shooting |
+| `light.py` | Light and shade of the valley, computed once with path tracing and cleaned with a denoiser |
+| `textures.py`, `sky.py` | Surfaces (packed: colour, bumps, roughness), sky and reflections |
+| `gltf_out.py`, `pack.mjs` | Files for the game: rounded numbers, meshopt compression, a light version for the distance |
+
+Axes: the tools use x = east, y = north, z = up. The game uses x = east, y = up, z = south. Machines and people face +z when
+not turned.
+
+## Limits
+
+| | Now | Goal for the Fold 7 |
+| :--- | ---: | ---: |
+| Draw calls, calm raid / big fight | about 100 / 185 | 200 to 300 |
+| Triangles, calm raid / big fight | about 435,000 / 920,000 | 1,000,000 |
+| Download | about 20 MB | 25 MB |
+| Biggest picture | 2048² | 2048² |

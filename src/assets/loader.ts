@@ -4,6 +4,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 
 const BASE = `${import.meta.env.BASE_URL}assets/`;
 
+/** Set by `vite.config.ts`: changes with the files. */
+declare const __ASSETS__: string;
+
 /** Rough sizes in KB, so the loading bar moves evenly. */
 const WEIGHT: Record<string, number> = { glb: 900, webp: 220, png: 40, bin: 60, json: 40 };
 
@@ -14,7 +17,7 @@ export interface LoadProgress {
 }
 
 /**
- * Loads the game's files once and keeps them. The web server answers a missing file with the start
+ * Loads the game's files once and keeps them. Some web servers answer a missing file with the start
  * page and "200 OK", so every answer is checked before it is used.
  */
 class AssetStore {
@@ -48,7 +51,7 @@ class AssetStore {
     let last: unknown = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const r = await fetch(BASE + path);
+        const r = await fetch(`${BASE}${path}?v=${__ASSETS__}`);
         const type = r.headers.get('content-type') || '';
         if (!r.ok || type.includes('text/html')) throw new Error(`${path}: ${r.status} ${type}`);
         return await r.arrayBuffer();

@@ -1,6 +1,6 @@
-# Comparative Research Archive: *Escape from Tarkov*, *ARC Raiders* & Samsung Galaxy Z Fold 7
+# Research
 
-> **Captured:** December 23, 2026 | **Purpose:** Empirical design and hardware foundation for *SPERANZA ZERO*.
+Sections 1 to 3 were written on 23 December 2026 for the first version of the game ("Speranza Zero"). Section 4 is newer.
 
 ---
 
@@ -47,3 +47,36 @@ Within 16 days in autumn 2025, two releases crystallized the twin extremes of th
 | **SoC & GPU** | **Snapdragon 8 Elite for Galaxy** (2×4.47GHz + 6×3.53GHz Oryon V2) + **Adreno 830 GPU** | Easily sustains **60–120fps** procedural WebGL2 3D with instanced geometry, dynamic directional shadows, PBR-style procedural canvas textures, and bloom/fog atmosphere—keep draw calls < 150 and cap `devicePixelRatio` at `min(dpr, 2.0)` for thermal stability. |
 | **Memory & OS** | 12–16 GB LPDDR5X RAM · Android 16 / 17 (One UI 8 / 9) | Chrome & Samsung Internet support WebGL2, Web Audio API, `DeviceOrientationEvent` (gyro fine-aim), Vibration API (tactile shot/hit haptics), Fullscreen API, and **Gamepad API**. |
 | **Input Constraints** | **No S Pen support** on Z Fold 7; **Flex Mode** hinge supported | Prioritize multi-touch dual-thumb ergonomics (`touch-action: none`, pointer ID tracking), optional gyro fine-aim toggle, Bluetooth/USB-C controller auto-switch, and clean portrait/landscape resize handling across fold/unfold transitions. |
+
+---
+
+## 4. Second round (24 December 2026): what the new version is built on
+
+Notes from looking at the first version in an emulated Fold 7 and from reading how others solve the same problems.
+
+**What was missing in the first version**
+- Enemies measured only distance. A player who stood still for 30 simulated minutes was hit once.
+- Machines and rivals could not hurt each other, so the valley felt empty.
+- Dying cost nothing, coming home changed little.
+- Up to 575 draw calls for simple shapes. Drawing fewer, richer things is cheaper and looks better.
+
+**What makes a fight good on a phone**
+- Enemies must be read from their pose and their sound before they shoot. Thumbs react slower than a mouse, so warnings
+  are longer and shots are avoided by moving, not by aiming first.
+- Aim help is normal on touch screens. It should act on the thumb (slower over a target), not take over the view.
+- Five or six fixed buttons are the most two thumbs can find without looking. Targets of at least 44 by 44 points.
+- Extraction works when the way out is a decision: loud, slow, and visible to others.
+
+**The Fold 7 in Chrome** (CSS pixels, pixel ratio 3 before our own limit of 2)
+
+| Screen | Full screen | With Chrome's bars |
+| :--- | :--- | :--- |
+| Inner, opened | 728 × 656 or 656 × 728 | about 728 × 536 / 656 × 608 |
+| Cover, upright | 360 to 384 wide | about 384 × 780 |
+| Cover, wide | about 840 × 384 | about 840 × 330 |
+
+**Browser limits that shaped the code**
+- Sound may only start after a touch; full screen too.
+- Chrome drops `click` while another finger is down, so everything listens to `pointerdown`.
+- A tab in the background can be thrown away at any time, so the game saves after every change.
+- 120 Hz screens call the page 120 times a second. Drawing every second time keeps the phone cool.

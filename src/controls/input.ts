@@ -1,4 +1,4 @@
-import { options, T } from '../config/tuning';
+import { options } from '../config/tuning';
 import { Controls, noControls } from '../engine/player';
 
 export type FormFactor = 'inner' | 'cover' | 'desktop';
@@ -327,5 +327,3 @@ export class Input {
     c.lookX = c.lookY = 0;
   }
 }
-
-void T;

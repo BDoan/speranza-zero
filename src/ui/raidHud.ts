@@ -1,7 +1,7 @@
 import { buzz, options } from '../config/tuning';
 import { Input, STICK } from '../controls/input';
 import { HudState, Marker } from '../engine/hud';
-import { RaiderProfileData } from '../types/game';
+import { LifterProfile } from '../types/game';
 import { clock, el, Live, money } from './dom';
 import { icon, stamp } from './icons';
 import { forgetPads, loadPads, PADS, PadId, Pads, PAD_NAME, Preset, savePads, Shape, shapeOf, SIZE, standard } from './layout';
@@ -249,7 +249,7 @@ export class RaidHud {
   }
 
   /** Shows a new player what the thumbs do, one line after the other, while the lift goes down. */
-  public tips(p: RaiderProfileData): void {
+  public tips(p: LifterProfile): void {
     const touch = window.matchMedia('(pointer: coarse)').matches || this.input.usingTouch;
     const side = options.leftHanded ? ['RIGHT', 'LEFT'] : ['LEFT', 'RIGHT'];
     const first = p.raidsCompleted + p.raidsKia === 0;

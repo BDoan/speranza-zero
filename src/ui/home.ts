@@ -5,7 +5,7 @@ import { buy, equip, fillMeds, fillPrice, freeKit, Gear, gear, GearKind, gearOf,
 import { bestOffer, claim, CATEGORY_NAME, CONTRACTS, CRAFT_RECIPES, getContractState, giveLinePart, incrementContractMetric, LINE, offerFor, sell, stationPrice, STATION_TOP, takeFor, TRADERS } from '../systems/hideoutData';
 import { Homecoming, levelOf, levelShare } from '../systems/saveGame';
 import { cells, normalizeGridItems, pack, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from '../systems/stashGrid';
-import { LootItem, MedPouch, RaiderLoadout, RaiderProfileData, RaidMode, TraderId, WeatherCondition } from '../types/game';
+import { LootItem, MedPouch, LifterLoadout, LifterProfile, RaidMode, TraderId, WeatherCondition } from '../types/game';
 import { clock, el, esc, money } from './dom';
 import { icon, lootIcon } from './icons';
 import { button, choice, fades, grid, progress, row, toggle } from './parts';
@@ -22,13 +22,13 @@ export interface CloudState {
 }
 
 export interface HomeActions extends SettingsActions {
-  profile(): RaiderProfileData;
+  profile(): LifterProfile;
   /** Something about the save changed. */
   changed(): void;
   deploy(weather: WeatherCondition, mode: RaidMode): void;
   view(v: LobbyView): void;
   weather(w: WeatherCondition): void;
-  dress(l: RaiderLoadout): void;
+  dress(l: LifterLoadout): void;
   drag(dx: number): void;
   portraits(): Record<TraderId, string>;
   cloud(): CloudState;
@@ -204,7 +204,7 @@ export class Home {
     fades(s ?? this.main.querySelector<HTMLElement>('.rows'));
   }
 
-  private shownKit(): RaiderLoadout {
+  private shownKit(): LifterLoadout {
     const p = this.a.profile();
     if (this.tab === 'gear') {
       const l = { ...p.loadout, weapon: { ...p.loadout.weapon } };
@@ -389,7 +389,7 @@ export class Home {
     );
   }
 
-  private stats(l: RaiderLoadout, next: RaiderLoadout | null): HTMLElement {
+  private stats(l: LifterLoadout, next: LifterLoadout | null): HTMLElement {
     const a = computeWeaponStats(l.weapon);
     const b = next ? computeWeaponStats(next.weapon) : a;
     const rows: [string, (s: typeof a) => number][] = [
@@ -594,7 +594,7 @@ export class Home {
     );
   }
 
-  private people(p: RaiderProfileData): HTMLElement {
+  private people(p: LifterProfile): HTMLElement {
     this.faces ??= this.a.portraits();
     const cards = Object.values(TRADERS).map((t) => {
       const jobs = CONTRACTS.filter((c) => c.trader === t.id)
@@ -622,7 +622,7 @@ export class Home {
     return el('div.scroll.folk', {}, ...cards);
   }
 
-  private bench(p: RaiderProfileData): HTMLElement {
+  private bench(p: LifterProfile): HTMLElement {
     const box = el('div.scroll.stack');
     for (const st of ['workbench', 'medstation'] as const) {
       const lvl = st === 'workbench' ? p.hideout.workbenchLevel : p.hideout.medStationLevel;
@@ -659,7 +659,7 @@ export class Home {
     return box;
   }
 
-  private line(p: RaiderProfileData): HTMLElement {
+  private line(p: LifterProfile): HTMLElement {
     const h = p.hideout;
     const part = takeFor(p, LINE.needs, 1);
     const box = el('div.scroll.stack.newline');
@@ -731,7 +731,8 @@ export class Home {
       about: () => [
         el('p.hint', {}, `${GAME.short} is made for one phone and one player.`),
         el('p.hint', {}, 'People: MakeHuman (Data Collection AB, Joel Palmius, Jonas Hauquier), CC0. Movements: Universal Animation Library by Quaternius, CC0. Surfaces and sky: Poly Haven (Greg Zaal, Jarod Guest and others) and ambientCG, CC0. Letters: Barlow by Jeremy Tribby, Open Font License. Built with three.js, MIT.'),
-        el('p.hint', {}, 'Machines, guns, buildings, the valley, icons, sounds and music were made for this game.')
+        el('p.hint', {}, 'Machines, guns, buildings, the valley, icons, sounds and music were made for this game.'),
+        el('a.hint', { href: `${import.meta.env.BASE_URL}licences.txt`, target: '_blank', rel: 'noopener' }, 'All licences')
       ]
     };
     return el(
@@ -758,6 +759,10 @@ export class Home {
 
   private afterPage(h: Homecoming): HTMLElement {
     const p = this.a.profile();
+    const names = (list: Gear[]): string[] => [...new Set(list.map((g) => g.name))].map((n) => {
+      const many = list.filter((g) => g.name === n).length;
+      return many > 1 ? `${n} ×${many}` : n;
+    });
     const s = h.summary;
     const worth = offerFor(p, h.loot.filter((i) => p.stash.some((x) => x.id === i.id)));
     const up = levelOf(h.xpAfter) - levelOf(h.xpBefore);
@@ -782,12 +787,12 @@ export class Home {
         up > 0 ? el('p.news', {}, `You reached level ${levelOf(h.xpAfter)}. The valley will send more after you.`) : null,
         ...h.jobs.map((j) => el('p.news', {}, `Job done: ${j}. The pay waits in ${GAME.town}.`)),
         h.gear.length ? el('h3', {}, 'NEW IN YOUR ARMORY') : null,
-        ...h.gear.map((g) => el('p.found', {}, g.name)),
-        h.won && h.loot.length ? el('h3', {}, 'CARRIED HOME') : null,
+        h.gear.length ? el('div.chips', {}, ...names(h.gear).map((n) => el('p.found', {}, n))) : null,
+        h.won && h.loot.length ? el('h3', {}, worth > 0 ? 'CARRIED HOME' : 'CARRIED HOME, ALL SOLD') : null,
         h.won && h.loot.length ? el('div.haul', {}, ...[...h.loot].sort((x, y) => y.value - x.value).map((i) => row(i, () => this.a.click()))) : null,
         h.won && !h.loot.length && !h.gear.length ? el('p.hint', {}, 'An empty bag, but you are alive.') : null,
         !h.won && h.lost.length ? el('h3', {}, 'LEFT BEHIND') : null,
-        ...(h.won ? [] : h.lost.map((g) => el('p.gone', {}, g.name))),
+        !h.won && h.lost.length ? el('div.chips', {}, ...names(h.lost).map((n) => el('p.gone', {}, n))) : null,
         !h.won && !h.own ? el('p.hint', {}, 'You went down with the free kit: nothing lost but the loot.') : null,
         !h.won && h.insured ? el('p.news', {}, 'Your gear was insured. It is back in your armory.') : null
       ),

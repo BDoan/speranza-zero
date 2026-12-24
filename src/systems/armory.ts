@@ -1,5 +1,5 @@
 import { GUN_NAMES } from '../config/names';
-import { LootItem, LootRarity, MedPouch, RaiderLoadout, RaiderProfileData, WeaponBuild } from '../types/game';
+import { LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, WeaponBuild } from '../types/game';
 
 export type GearKind = 'gun' | 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo' | 'armor' | 'shield';
 
@@ -59,7 +59,7 @@ const INSURE = 0.3;
 const FREE_MEDS: MedPouch = { shieldCell: 2, bandage: 2, tourniquet: 1, splint: 1, medkit: 1 };
 
 /** The kit nobody can lose. */
-export const freeKit = (): RaiderLoadout => ({
+export const freeKit = (): LifterLoadout => ({
   weapon: { platform: 'carbine74', optic: 'iron', muzzle: 'flash', barrel: 'standard', mag: 'mag20', ammo: 'fmj' },
   armorClass: 2,
   shieldTier: 1,
@@ -68,7 +68,7 @@ export const freeKit = (): RaiderLoadout => ({
 });
 
 /** The key that sits in each place of a kit. */
-export function worn(l: RaiderLoadout): Record<GearKind, string> {
+export function worn(l: LifterLoadout): Record<GearKind, string> {
   const w = l.weapon;
   return {
     gun: `gun:${w.platform}`,
@@ -83,22 +83,22 @@ export function worn(l: RaiderLoadout): Record<GearKind, string> {
 }
 
 /** Puts a piece in its place, without asking who owns it. */
-export function put(l: RaiderLoadout, key: string): void {
+export function put(l: LifterLoadout, key: string): void {
   const [kind, id] = key.split(':') as [GearKind, string];
-  if (kind === 'armor') l.armorClass = Number(id) as RaiderLoadout['armorClass'];
-  else if (kind === 'shield') l.shieldTier = Number(id) as RaiderLoadout['shieldTier'];
+  if (kind === 'armor') l.armorClass = Number(id) as LifterLoadout['armorClass'];
+  else if (kind === 'shield') l.shieldTier = Number(id) as LifterLoadout['shieldTier'];
   else if (kind === 'gun') l.weapon.platform = id as WeaponBuild['platform'];
   else (l.weapon as unknown as Record<string, string>)[kind] = id;
 }
 
 const FREE_KEY: Record<GearKind, string> = worn(freeKit());
 
-const store = (p: RaiderProfileData): Record<string, number> => (p.hideout.armory ??= {});
+const store = (p: LifterProfile): Record<string, number> => (p.hideout.armory ??= {});
 
 /** How many of a piece are at home, worn or not. Free ones never run out. */
-export const owned = (p: RaiderProfileData, key: string): number => (gear(key)?.price === 0 ? Infinity : (store(p)[key] ?? 0));
+export const owned = (p: LifterProfile, key: string): number => (gear(key)?.price === 0 ? Infinity : (store(p)[key] ?? 0));
 
-export function add(p: RaiderProfileData, key: string, n = 1): void {
+export function add(p: LifterProfile, key: string, n = 1): void {
   if (!gear(key)?.price) return;
   const s = store(p);
   s[key] = Math.max(0, (s[key] ?? 0) + n);
@@ -106,7 +106,7 @@ export function add(p: RaiderProfileData, key: string, n = 1): void {
 }
 
 /** Buys a piece and puts it on. */
-export function buy(p: RaiderProfileData, key: string): boolean {
+export function buy(p: LifterProfile, key: string): boolean {
   const it = gear(key);
   if (!it || p.credits < it.price) return false;
   p.credits -= it.price;
@@ -115,25 +115,25 @@ export function buy(p: RaiderProfileData, key: string): boolean {
   return true;
 }
 
-export function equip(p: RaiderProfileData, key: string): boolean {
+export function equip(p: LifterProfile, key: string): boolean {
   if (!owned(p, key)) return false;
   put(p.loadout, key);
   return true;
 }
 
 /** Pieces of a kit that cost something. */
-export const pieces = (l: RaiderLoadout): Gear[] => Object.values(worn(l)).map((k) => gear(k)!).filter((x) => x && x.price > 0);
+export const pieces = (l: LifterLoadout): Gear[] => Object.values(worn(l)).map((k) => gear(k)!).filter((x) => x && x.price > 0);
 
 export const medsWorth = (m: MedPouch): number => (Object.keys(MED_PRICE) as (keyof MedPouch)[]).reduce((a, k) => a + m[k] * MED_PRICE[k], 0);
-export const kitWorth = (l: RaiderLoadout): number => pieces(l).reduce((a, x) => a + x.price, 0) + medsWorth(l.meds);
-export const insurePrice = (l: RaiderLoadout): number => Math.round((pieces(l).reduce((a, x) => a + x.price, 0) * INSURE) / 10) * 10;
+export const kitWorth = (l: LifterLoadout): number => pieces(l).reduce((a, x) => a + x.price, 0) + medsWorth(l.meds);
+export const insurePrice = (l: LifterLoadout): number => Math.round((pieces(l).reduce((a, x) => a + x.price, 0) * INSURE) / 10) * 10;
 
 /** What it costs to fill the medicine pouch up. */
 export function fillPrice(m: MedPouch): number {
   return (Object.keys(MED_FULL) as (keyof MedPouch)[]).reduce((a, k) => a + Math.max(0, MED_FULL[k] - m[k]) * MED_PRICE[k], 0);
 }
 
-export function fillMeds(p: RaiderProfileData): boolean {
+export function fillMeds(p: LifterProfile): boolean {
   const cost = fillPrice(p.loadout.meds);
   if (!cost || p.credits < cost) return false;
   p.credits -= cost;
@@ -145,7 +145,7 @@ export function fillMeds(p: RaiderProfileData): boolean {
  * After dying in one's own gear: every piece worn is gone, unless it was insured. What is gone is
  * replaced by the next one at home, or by the free piece. Returns the lost pieces.
  */
-export function loseKit(p: RaiderProfileData): Gear[] {
+export function loseKit(p: LifterProfile): Gear[] {
   p.hideout.lastKit = JSON.stringify(p.loadout);
   const gone = p.loadout.insured ? [] : pieces(p.loadout);
   for (const x of gone) {
@@ -157,16 +157,16 @@ export function loseKit(p: RaiderProfileData): Gear[] {
   return gone;
 }
 
-function last(p: RaiderProfileData): RaiderLoadout | null {
+function last(p: LifterProfile): LifterLoadout | null {
   try {
-    return p.hideout.lastKit ? (JSON.parse(p.hideout.lastKit) as RaiderLoadout) : null;
+    return p.hideout.lastKit ? (JSON.parse(p.hideout.lastKit) as LifterLoadout) : null;
   } catch {
     return null;
   }
 }
 
 /** What it costs to stand in the last lost kit again; 0 when there is nothing to buy. */
-export function rebuyPrice(p: RaiderProfileData): number {
+export function rebuyPrice(p: LifterProfile): number {
   const l = last(p);
   if (!l) return 0;
   const missing = pieces(l).filter((x) => !owned(p, x.key));
@@ -174,7 +174,7 @@ export function rebuyPrice(p: RaiderProfileData): number {
   return missing.reduce((a, x) => a + x.price, 0) + meds;
 }
 
-export function rebuy(p: RaiderProfileData): boolean {
+export function rebuy(p: LifterProfile): boolean {
   const l = last(p);
   const cost = rebuyPrice(p);
   if (!l || p.credits < cost) return false;
@@ -188,14 +188,14 @@ export function rebuy(p: RaiderProfileData): boolean {
 }
 
 /** Saves from before the armory: what was worn is owned. */
-export function giveWorn(p: RaiderProfileData): void {
+export function giveWorn(p: LifterProfile): void {
   if (p.hideout.armory) return;
   p.hideout.armory = {};
   for (const x of pieces(p.loadout)) add(p, x.key);
 }
 
 /** Every piece worn has to be at home; a save that was changed elsewhere may say otherwise. */
-export function checkWorn(p: RaiderProfileData): void {
+export function checkWorn(p: LifterProfile): void {
   for (const [kind, key] of Object.entries(worn(p.loadout))) if (!gear(key) || !owned(p, key)) put(p.loadout, FREE_KEY[kind as GearKind]);
 }
 

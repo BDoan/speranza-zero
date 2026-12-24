@@ -1004,3 +1004,8 @@
   opacity: 0.25;
   pointer-events: none;
 }
+
+a.hint {
+  color: var(--yellow);
+  text-underline-offset: 3px;
+}

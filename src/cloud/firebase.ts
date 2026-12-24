@@ -22,7 +22,7 @@ import {
   where
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
-import { createDefaultProfile, DEFAULT_HIDEOUT, RaiderProfileData, RaidLogEntry } from '../types/game';
+import { createDefaultProfile, DEFAULT_HIDEOUT, LifterProfile, LootItem, RaidLogEntry } from '../types/game';
 import { normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from '../systems/stashGrid';
 
 const app = initializeApp(firebaseConfig);
@@ -120,25 +120,35 @@ export async function signInWithGoogle(): Promise<AuthAttemptResult> {
         standaloneUrl,
         errorMessage:
           code === 'auth/unauthorized-domain'
-            ? 'Authorization propagating (wait ~60s and reload) or open directly in browser.'
-            : 'Sign-in popup blocked or closed. Open directly in your browser to sign in.'
+            ? 'Google does not know this address yet. Open the game at its usual address to sign in.'
+            : 'The sign-in window was closed or blocked. Allow pop-ups for this page and try again.'
       };
     }
     return {
       user: null,
-      errorMessage: err instanceof Error ? err.message : 'Sign-in failed.'
+      errorMessage: 'Signing in did not work. Try again in a moment.'
     };
   }
 }
 
-export async function signOutRaider(): Promise<void> {
+export async function signOutLifter(): Promise<void> {
   await signOut(auth);
 }
 
-function serializeProfileDoc(profile: RaiderProfileData, uid: string) {
-  const sanitizedCallsign = (profile.callsign || 'RAIDER-07')
+/** The database takes 32,000 characters. Descriptions come back from the item list, and a flood of loot loses its cheapest pieces. */
+function packItems(profile: LifterProfile): string {
+  const light = (items: LootItem[]): Omit<LootItem, 'description'>[] => items.map(({ description: _, ...rest }) => rest);
+  const stash = light(profile.stash).sort((a, b) => b.value - a.value);
+  const securePouch = light(profile.securePouch);
+  let text = JSON.stringify({ stash, securePouch });
+  while (text.length > 32000 && stash.pop()) text = JSON.stringify({ stash, securePouch });
+  return text;
+}
+
+function serializeProfileDoc(profile: LifterProfile, uid: string) {
+  const sanitizedCallsign = (profile.callsign || 'LIFTER-07')
     .replace(/[^a-zA-Z0-9 _-]/g, '')
-    .slice(0, 32) || 'RAIDER-07';
+    .slice(0, 32) || 'LIFTER-07';
 
   return {
     ownerId: uid,
@@ -150,14 +160,14 @@ function serializeProfileDoc(profile: RaiderProfileData, uid: string) {
     raidsKia: Math.max(0, Math.round(profile.raidsKia)),
     arcKills: Math.max(0, Math.round(profile.arcKills)),
     rivalEncounters: Math.max(0, Math.round(profile.rivalEncounters)),
-    loadoutJson: JSON.stringify(profile.loadout).slice(0, 8000),
-    stashJson: JSON.stringify({ stash: profile.stash, securePouch: profile.securePouch }).slice(0, 32000),
-    hideoutJson: JSON.stringify(profile.hideout).slice(0, 8000),
+    loadoutJson: JSON.stringify(profile.loadout),
+    stashJson: packItems(profile),
+    hideoutJson: JSON.stringify(profile.hideout),
     updatedAt: new Date().toISOString()
   };
 }
 
-function deserializeProfileDoc(data: Record<string, unknown>, uid: string): RaiderProfileData {
+function deserializeProfileDoc(data: Record<string, unknown>, uid: string): LifterProfile {
   const fallback = createDefaultProfile(uid);
   try {
     const loadout = typeof data.loadoutJson === 'string' ? JSON.parse(data.loadoutJson) : fallback.loadout;
@@ -191,7 +201,7 @@ function deserializeProfileDoc(data: Record<string, unknown>, uid: string): Raid
   }
 }
 
-export async function saveProfileToCloud(profile: RaiderProfileData): Promise<AuthAttemptResult & { saved: boolean }> {
+export async function saveProfileToCloud(profile: LifterProfile): Promise<AuthAttemptResult & { saved: boolean }> {
   let user = auth.currentUser;
   if (!user) {
     const authRes = await signInWithGoogle();
@@ -239,7 +249,7 @@ export async function recordRaidLogToCloud(entry: Omit<RaidLogEntry, 'ownerId' |
 
 export function subscribeToCloudState(callbacks: {
   onAuthChange: (user: User | null) => void;
-  onProfileLoaded: (profile: RaiderProfileData) => void;
+  onProfileLoaded: (profile: LifterProfile) => void;
   onLogsLoaded: (logs: RaidLogEntry[]) => void;
   onError: (msg: string) => void;
 }): () => void {
@@ -251,7 +261,7 @@ export function subscribeToCloudState(callbacks: {
     callbacks.onAuthChange(user);
     if (!user) return;
 
-    // Fetch existing Raider profile (if present)
+    // Fetch the player's save, if there is one
     const profilePath = `raiders/${user.uid}`;
     try {
       const snap = await getDoc(doc(db, 'raiders', user.uid));
@@ -261,7 +271,7 @@ export function subscribeToCloudState(callbacks: {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('the client is offline')) {
-        callbacks.onError('Cloud Vault offline — check connection.');
+        callbacks.onError('The cloud save cannot be reached.');
       } else {
         try {
           handleFirestoreError(err, OperationType.GET, profilePath);

@@ -1,4 +1,4 @@
-import { LootCategory, LootItem, RaiderProfileData, RaidResultSummary, template, TraderId } from '../types/game';
+import { LootCategory, LootItem, LifterProfile, RaidResultSummary, template, TraderId } from '../types/game';
 import { add, MED_FULL } from './armory';
 import { cells } from './stashGrid';
 
@@ -92,7 +92,7 @@ export interface CraftRecipe {
   costCredits: number;
   /** Things from the stash that go into it. */
   needs: { category: LootCategory; n: number } | null;
-  make: (p: RaiderProfileData) => string;
+  make: (p: LifterProfile) => string;
 }
 
 export const CRAFT_RECIPES: CraftRecipe[] = [
@@ -173,7 +173,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
 export const LINE = { partCredits: 900, needs: 'weapon_part' as LootCategory, reward: 9000, xp: 450 };
 
 /** Puts one part into the new line. True when that was the last one. */
-export function giveLinePart(p: RaiderProfileData): boolean {
+export function giveLinePart(p: LifterProfile): boolean {
   p.hideout.caravanParts += 1;
   p.xp += LINE.xp;
   if (p.hideout.caravanParts < p.hideout.caravanGoal) return false;
@@ -189,16 +189,16 @@ export const STATION_TOP = 3;
 const pays = (item: LootItem, t: TraderSpec, rep: number): number => Math.round(item.value * (t.likes.includes(item.category) ? t.bonus : 0.92) * (1 + Math.min(0.25, rep / 200)));
 
 /** Who pays the most for something, and how much. */
-export function bestOffer(p: RaiderProfileData, item: LootItem): { trader: TraderSpec; price: number } {
+export function bestOffer(p: LifterProfile, item: LootItem): { trader: TraderSpec; price: number } {
   return Object.values(TRADERS)
     .map((trader) => ({ trader, price: pays(item, trader, p.hideout.traderRep[trader.id] ?? 0) }))
     .sort((a, b) => b.price - a.price)[0];
 }
 
-export const offerFor = (p: RaiderProfileData, items: LootItem[]): number => items.reduce((a, i) => a + bestOffer(p, i).price, 0);
+export const offerFor = (p: LifterProfile, items: LootItem[]): number => items.reduce((a, i) => a + bestOffer(p, i).price, 0);
 
 /** Sells things out of the stash or the pocket. */
-export function sell(p: RaiderProfileData, ids: string[]): number {
+export function sell(p: LifterProfile, ids: string[]): number {
   let sum = 0;
   const go = (list: LootItem[]): LootItem[] =>
     list.filter((i) => {
@@ -213,17 +213,17 @@ export function sell(p: RaiderProfileData, ids: string[]): number {
 }
 
 /** The cheapest things in the stash that a recipe would take, or null. */
-export function takeFor(p: RaiderProfileData, category: LootCategory, n: number): LootItem[] | null {
+export function takeFor(p: LifterProfile, category: LootCategory, n: number): LootItem[] | null {
   const fit = p.stash.filter((i) => i.category === category).sort((a, b) => a.value - b.value || cells([b]) - cells([a]));
   return fit.length >= n ? fit.slice(0, n) : null;
 }
 
-export function getContractState(profile: RaiderProfileData, contractId: string): { progress: number; claimed: boolean } {
+export function getContractState(profile: LifterProfile, contractId: string): { progress: number; claimed: boolean } {
   const existing = profile.hideout.contracts?.find((c) => c.id === contractId);
   return existing ? { progress: existing.progress, claimed: existing.claimed } : { progress: 0, claimed: false };
 }
 
-export function claim(p: RaiderProfileData, def: ContractDef): boolean {
+export function claim(p: LifterProfile, def: ContractDef): boolean {
   const c = p.hideout.contracts.find((x) => x.id === def.id);
   if (!c || c.claimed || c.progress < def.goal) return false;
   c.claimed = true;
@@ -233,7 +233,7 @@ export function claim(p: RaiderProfileData, def: ContractDef): boolean {
   return true;
 }
 
-export function incrementContractMetric(profile: RaiderProfileData, metric: ContractDef['metric'], delta: number): string[] {
+export function incrementContractMetric(profile: LifterProfile, metric: ContractDef['metric'], delta: number): string[] {
   if (delta <= 0) return [];
   const done: string[] = [];
   for (const def of CONTRACTS) {
@@ -251,7 +251,7 @@ export function incrementContractMetric(profile: RaiderProfileData, metric: Cont
   return done;
 }
 
-export function applyRaidSummaryToContracts(profile: RaiderProfileData, summary: RaidResultSummary): string[] {
+export function applyRaidSummaryToContracts(profile: LifterProfile, summary: RaidResultSummary): string[] {
   const m = summary.metrics;
   const home = summary.outcome === 'EXTRACTED';
   const up = (metric: ContractDef['metric'], n: number): string[] => incrementContractMetric(profile, metric, n);

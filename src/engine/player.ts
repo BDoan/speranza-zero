@@ -9,7 +9,7 @@ import { buzz, options, T } from '../config/tuning';
 import { GunRack } from '../entities/guns';
 import { outfitFor, Person } from '../entities/people';
 import { Shape } from '../entities/robots';
-import { AmmoId, ComputedWeaponStats, MedPouch, RaiderLoadout } from '../types/game';
+import { AmmoId, ComputedWeaponStats, MedPouch, LifterLoadout } from '../types/game';
 import { BLOCKS_EYES, BLOCKS_SHOTS, Surface } from '../world/solids';
 
 /** What the thumbs ask for in one frame. */
@@ -155,7 +155,7 @@ export class Player implements Target {
   constructor(
     private arena: Arena,
     rack: GunRack,
-    public readonly loadout: RaiderLoadout,
+    public readonly loadout: LifterLoadout,
     dyes: Parameters<typeof outfitFor>[1] = {}
   ) {
     this.person = new Person(outfitFor(loadout.armorClass, dyes), true);

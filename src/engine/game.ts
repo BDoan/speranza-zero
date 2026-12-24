@@ -9,7 +9,7 @@ import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
 import { freeKit, insurePrice } from '../systems/armory';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
-import { createDefaultProfile, RaiderProfileData, RaidMode, RaidResultSummary, WeatherCondition } from '../types/game';
+import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, WeatherCondition } from '../types/game';
 import { el, money } from '../ui/dom';
 import { CloudState, Home } from '../ui/home';
 import { RaidHud } from '../ui/raidHud';
@@ -42,7 +42,7 @@ export class Game {
   public readonly meter = new Meter();
   public mode: Mode = 'loading';
   public raid: Raid | null = null;
-  public profile: RaiderProfileData;
+  public profile: LifterProfile;
   /** Test pages step the clock themselves. */
   public manual = false;
   private touched = false;
@@ -58,12 +58,12 @@ export class Game {
   private saveWait = 0;
   private cloudWait = 0;
   private cloud: Cloud | null = null;
-  private cloudState: CloudState = { name: null, text: '', busy: false, off: import.meta.env.VITE_NO_CLOUD === '1' };
+  private cloudState: CloudState = { name: null, text: '', busy: false, off: import.meta.env.MODE === 'page' || import.meta.env.VITE_NO_CLOUD === '1' };
   private lock: { release(): Promise<void> } | null = null;
   private finished: { s: RaidResultSummary; wait: number } | null = null;
   private speed = el('div.speed', { hidden: true });
   /** A cloud save that came in during a raid. */
-  private arrived: RaiderProfileData | null = null;
+  private arrived: LifterProfile | null = null;
   private choosing = false;
 
   constructor(private host: HTMLElement) {
@@ -198,10 +198,16 @@ export class Game {
     this.mode = 'home';
     this.goHome();
     this.last = performance.now();
+    let shown = this.last;
+    let gap = 1000 / 60;
     const frame = (t: number): void => {
       requestAnimationFrame(frame);
-      // 60 pictures a second keep the phone cool: a 120 Hz screen shows every second one.
-      if (!options.fast && t - this.last < 1000 / 60 - 3) return;
+      // Time between two pictures of this screen. One late picture does not make it a slower screen.
+      const wait = t - shown;
+      shown = t;
+      gap = wait < gap ? wait : gap + (Math.min(wait, 40) - gap) * 0.02;
+      // About 60 pictures a second keep the phone cool: a 120 Hz screen shows every second one.
+      if (!options.fast && gap < 9.6 && t - this.last < 1000 / 60 - 3) return;
       const dt = Math.min(0.25, Math.max(0, (t - this.last) / 1000));
       this.last = t;
       if (this.manual) return;
@@ -426,6 +432,7 @@ export class Game {
 
   private changed(): void {
     this.touched = true;
+    this.profile.level = levelOf(this.profile.xp);
     this.profile.updatedAt = new Date().toISOString();
     this.saveWait = 0.4;
     if (this.cloudState.name) this.cloudWait = 4;
@@ -446,7 +453,7 @@ export class Game {
   }
 
   private async module(): Promise<Cloud | null> {
-    if (this.cloudState.off) return null;
+    if (import.meta.env.MODE === 'page' || this.cloudState.off) return null;
     try {
       this.cloud ??= await import('../cloud/firebase');
       return this.cloud;
@@ -474,13 +481,13 @@ export class Game {
   }
 
   /** The cloud holds a save too. Two games of one player: the newer one. Two different games: the player says which. */
-  private merge(p: RaiderProfileData): void {
+  private merge(p: LifterProfile): void {
     if (this.mode !== 'home') {
       this.arrived = p;
       return;
     }
     const mine = this.profile;
-    const begun = (x: RaiderProfileData): boolean => x.xp > 0 || x.raidsCompleted + x.raidsKia > 0;
+    const begun = (x: LifterProfile): boolean => x.xp > 0 || x.raidsCompleted + x.raidsKia > 0;
     const keepMine = (): void => {
       mine.ownerId = p.ownerId;
       this.changed();
@@ -496,7 +503,7 @@ export class Game {
     if (!begun(mine)) return takeCloud();
     if (!begun(p)) return keepMine();
     this.choosing = true;
-    const line = (x: RaiderProfileData): string => `Level ${levelOf(x.xp)}, ${money(x.credits)} tokens, ${x.raidsCompleted} raids survived`;
+    const line = (x: LifterProfile): string => `Level ${levelOf(x.xp)}, ${money(x.credits)} tokens, ${x.raidsCompleted} raids survived`;
     this.home.ask('TWO SAVED GAMES', 'This phone and the cloud each hold a game of yours. Which one do you want to go on with? The other one is replaced.', [
       { label: 'THE ONE ON THIS PHONE', sub: line(mine) },
       { label: 'THE ONE FROM THE CLOUD', sub: line(p) }
@@ -541,7 +548,7 @@ export class Game {
   }
 
   private async signOut(): Promise<void> {
-    await (await this.module())?.signOutRaider();
+    await (await this.module())?.signOutLifter();
     this.cloudState.name = null;
     this.say('');
   }

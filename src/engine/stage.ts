@@ -45,7 +45,9 @@ export class Stage {
   private wait = 3;
   /** Smooth seconds before a richer picture is tried. Grows when that did not last. */
   private patience = 12;
-  private raised = 0;
+  /** Seconds since the picture last became richer by itself. */
+  private raised = Infinity;
+  private mean = 1 / 60;
   /** The picture became simpler or richer by itself. */
   public onDetail: ((d: Detail) => void) | null = null;
 
@@ -236,12 +238,14 @@ export class Stage {
     this.raised += dt;
     this.slow = this.slow * 0.97 + (dt > goal ? 0.03 : 0);
     this.quick = dt <= goal ? this.quick + dt : Math.max(0, this.quick - dt * 6);
+    this.mean += (dt - this.mean) * 0.06;
     if (this.wait > 0) return;
     const order: Detail[] = ['low', 'medium', 'high'];
     const at = order.indexOf(this.detail);
     if (this.slow > 0.4) {
       if (this.raised < 20) this.patience = Math.min(240, this.patience * 2.5);
-      if (this.scale > 0.71) this.setScale(this.scale - 0.1);
+      this.raised = Infinity;
+      if (this.scale > 0.71) this.setScale(Math.max(0.7, this.scale - (this.mean > goal * 1.4 ? 0.2 : 0.1)));
       else if (at > 0) this.change(order[at - 1], 1);
       else if (this.scale > 0.56) this.setScale(this.scale - 0.1);
       this.wait = 2;

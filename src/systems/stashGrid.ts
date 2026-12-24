@@ -116,7 +116,7 @@ export function normalizeGridItems(items: LootItem[], cols: number, rows: number
 }
 
 /**
- * Tarkov-style Auto-Sort Tetris Packer (largest area first, then highest credit value).
+ * Sorts a bag: the largest things first, then the most valuable.
  */
 export function autoSortGrid(items: LootItem[], cols: number, rows: number): LootItem[] {
   const sorted = [...items].sort((a, b) => {

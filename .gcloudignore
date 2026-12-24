@@ -13,3 +13,6 @@ coverage/
 *.map
 *.d.ts
 *.tsbuildinfo
+dist-page/
+tools/
+dev/
