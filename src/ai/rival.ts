@@ -1,0 +1,525 @@
+import * as THREE from 'three';
+import { computeWeaponStats } from '../combat/ballistics';
+import { T } from '../config/tuning';
+import { callName } from '../config/names';
+import { Damage, HitResult, Target, Team } from '../combat/targets';
+import { GunRack } from '../entities/guns';
+import { outfitFor, Person } from '../entities/people';
+import { Shape } from '../entities/robots';
+import { ComputedWeaponStats, WeaponBuild } from '../types/game';
+import { EntityLight } from '../world/materials';
+import { Arena } from './arena';
+import { angleBetween, Foe, Mode, rnd, turnTo } from './foe';
+import { Track } from './senses';
+
+const v0 = new THREE.Vector3();
+const v1 = new THREE.Vector3();
+const v2 = new THREE.Vector3();
+const v3 = new THREE.Vector3();
+const dir = new THREE.Vector3();
+
+const pick = <X>(a: readonly X[]): X => a[Math.floor(Math.random() * a.length)];
+
+const HIT: Record<WeaponBuild['platform'], number> = { carbine74: 11, vesper9: 8, ferro308: 25, kestrel12: 6 };
+
+const LOOKS: Record<'hostile' | 'neutral', { jacket: string; pack: string; head: string }[]> = {
+  hostile: [
+    { jacket: '#8e3a34', pack: '#4a4a48', head: '#b9a98c' },
+    { jacket: '#4f4a52', pack: '#a8402f', head: '#8e8a80' },
+    { jacket: '#6b3b2f', pack: '#3f4644', head: '#c9b48e' }
+  ],
+  neutral: [
+    { jacket: '#c49a4a', pack: '#66724e', head: '#e8dcc4' },
+    { jacket: '#7f8f5a', pack: '#c9a24e', head: '#d8cdb4' }
+  ]
+};
+
+/** Rivals who hunt together. They share what they see and split up to come from two sides. */
+export class Squad {
+  public members: Rival[] = [];
+  public truce = false;
+  public betrayed = false;
+  constructor(public team: Team) {}
+
+  public alive(): Rival[] {
+    return this.members.filter((m) => m.alive);
+  }
+
+  public turn(team: Team): void {
+    this.team = team;
+    for (const m of this.members) {
+      m.team = team;
+      m.senses.tracks.clear();
+    }
+  }
+}
+
+function randomGun(): WeaponBuild {
+  const platform = pick(['carbine74', 'carbine74', 'vesper9', 'vesper9', 'ferro308', 'kestrel12'] as const);
+  return {
+    platform,
+    optic: platform === 'ferro308' ? 'scope4x' : pick(['iron', 'holo', 'holo'] as const),
+    muzzle: pick(['flash', 'comp', 'suppressor'] as const),
+    barrel: pick(['compact', 'standard', 'precision'] as const),
+    mag: pick(['mag20', 'mag30', 'drum45'] as const),
+    ammo: 'fmj'
+  };
+}
+
+type Act = 'none' | 'cover' | 'hide' | 'peek' | 'flank' | 'push' | 'retreat' | 'heal' | 'throw';
+
+/** Another lifter with a gun, a pack and a plan. */
+export class Rival extends Foe {
+  public readonly person: Person;
+  public readonly reach = 1.25;
+  public readonly call = callName();
+  private stats: ComputedWeaponStats;
+  private act: Act = 'none';
+  private actTime = 0;
+  private spot = new THREE.Vector3();
+  private stand = new THREE.Vector3();
+  private high = false;
+  private mag: number;
+  private reloading = 0;
+  private shotWait = 0;
+  private burst = 0;
+  private pause = 0;
+  private crouch = 0;
+  private aim = false;
+  private healed = 0;
+  private grenadeWait = rnd(5, 11);
+  private scared = 0;
+  private aimPitch = 0;
+  private steps = 0;
+  private spoke = -9;
+  private goalSpot: THREE.Vector3 | null = null;
+  private skill = rnd(0.85, 1.2);
+
+  constructor(
+    arena: Arena,
+    rack: GunRack,
+    public readonly squad: Squad
+  ) {
+    super(
+      { name: 'Lifter', hp: 170, shield: 90, radius: 0.36, tall: 1.75, wide: 0.6, senses: { sight: 48, cone: 1.0, near: 3.5, quick: 0.5, ears: 1 } },
+      squad.team,
+      arena
+    );
+    squad.members.push(this);
+    const armor = 2 + Math.floor(Math.random() * 4);
+    this.person = new Person(outfitFor(armor, pick(LOOKS[squad.team === 'neutral' ? 'neutral' : 'hostile'])), false);
+    const build = randomGun();
+    this.stats = computeWeaponStats(build);
+    this.mag = this.stats.magCapacity;
+    this.person.hold(rack.assemble(build, this.person.light));
+    this.roam = 40;
+    arena.scene.add(this.person.root);
+  }
+
+  public get name(): string {
+    return this.call ?? 'Lifter';
+  }
+
+  protected entityLight(): EntityLight {
+    return this.person.light;
+  }
+
+  public center(out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(this.pos).setY(this.pos.y + 1.15 - 0.4 * this.crouch);
+  }
+
+  public aimAt(out: THREE.Vector3): THREE.Vector3 {
+    return this.center(out);
+  }
+
+  public eye(out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(this.pos).setY(this.pos.y + 1.62 - 0.55 * this.crouch);
+  }
+
+  public shapes(): Shape[] {
+    return this.person.shapes();
+  }
+
+  protected pace(): number {
+    return 4.4;
+  }
+
+  protected accel(): number {
+    return 11;
+  }
+
+  private setAct(a: Act): void {
+    this.act = a;
+    this.actTime = 0;
+    this.stop();
+  }
+
+  private say(text: string, always = false): void {
+    if (!always && this.arena.time - this.spoke < 4) return;
+    this.spoke = this.arena.time;
+    this.arena.say(this, text);
+  }
+
+  protected onMode(to: Mode, from: Mode): void {
+    this.setAct('none');
+    this.aim = to === 'fight';
+    if (to === 'fight' && from !== 'search') {
+      const warden = this.track?.target.team === 'wardens';
+      this.say(warden ? pick(['Warden!', 'Machine, over there!', 'Light it up!']) : pick(['Contact!', 'Someone is here!', 'There! Get them!']), true);
+    } else if (to === 'look') this.say(pick(['You hear that?', 'What was that?', 'Hold on...']));
+    else if (to === 'search') this.say(pick(['Where did they go?', 'Lost them.', 'Spread out.']));
+    else if (to === 'patrol' && from !== 'look') this.say(pick(['Nothing. Keep moving.', 'All clear.']));
+    if (to !== 'fight') {
+      this.crouch = 0;
+      this.arena.tokens.drop(this.id);
+    }
+  }
+
+  /** Walks from place to place, looks into cases, waits for the others. */
+  protected patrol(dt: number): void {
+    this.aim = false;
+    const lead = this.squad.alive()[0];
+    if (lead && lead !== this) {
+      const side = this.id % 2 ? 1 : -1;
+      v0.set(lead.pos.x - Math.sin(lead.yaw) * 2.6 + Math.cos(lead.yaw) * 1.8 * side, 0, lead.pos.z - Math.cos(lead.yaw) * 2.6 - Math.sin(lead.yaw) * 1.8 * side);
+      const d = Math.hypot(v0.x - this.pos.x, v0.z - this.pos.z);
+      if (d > 2.2) this.walkTo(dt, v0, d > 7 ? 4.6 : 2.4);
+      else this.yaw = turnTo(this.yaw, lead.yaw + side * 0.8 * Math.sin(this.modeTime * 0.5), 1.4 * dt);
+    } else {
+      if (!this.goalSpot) {
+        this.timer -= dt;
+        this.yaw += Math.sin(this.modeTime * 0.8 + this.id) * 0.7 * dt;
+        if (this.timer <= 0) {
+          this.goalSpot = this.arena.nav.somewhere(this.pos, 14, this.roam, 0.8);
+          this.timer = rnd(2, 6);
+        }
+      } else if (this.walkTo(dt, this.goalSpot, 2.3)) this.goalSpot = null;
+    }
+    // Patches up in quiet moments.
+    if (this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + 4 * dt);
+    this.shield = Math.min(this.maxShield, this.shield + 9 * dt);
+    if (this.mag < this.stats.magCapacity && this.reloading <= 0) this.startReload();
+  }
+
+  private startReload(): void {
+    if (this.reloading > 0) return;
+    this.reloading = this.stats.reloadSec * 1.15;
+    this.arena.sound.play('reload', this.pos, 0.5);
+    if (this.mode === 'fight') this.say(pick(['Reloading!', 'Changing mags!', 'Cover me!']));
+  }
+
+  private decide(t: Track): void {
+    const A = this.arena;
+    const nav = A.nav;
+    const mates = this.squad.alive().filter((m) => m !== this);
+    const health = (this.hp + this.shield) / (this.maxHp + this.maxShield);
+    const d = this.pos.distanceTo(t.last);
+    const taken = mates.map((m) => m.spot);
+    if (health < 0.42 && this.healed < 2) {
+      const c = nav.findCover(this.pos, t.last, 20, Math.min(26, d + 3), taken);
+      if (c) {
+        this.spot.copy(c);
+        this.say(pick(['I am hit!', 'Falling back!', 'Patching up!']));
+        this.setAct('retreat');
+        return;
+      }
+    }
+    if (this.grenadeWait <= 0 && !t.visible && t.unseen > 0.8 && t.unseen < 7 && d > 8 && d < 26 && (t.target !== A.player || A.tokens.take('grenade', this.id, 6, A.time))) {
+      this.setAct('throw');
+      this.say(pick(['Grenade out!', 'Flush them out!']), true);
+      return;
+    }
+    const holding = mates.some((m) => m.act === 'peek' || m.act === 'hide');
+    const weak = t.target === A.player && (A.player as Target & { busy?: boolean }).busy;
+    if ((weak && d < 24 && Math.random() < 0.7) || (t.unseen > 2.4 && Math.random() < 0.6)) {
+      this.say(pick(['Pushing!', 'Moving in!']));
+      this.setAct('push');
+      return;
+    }
+    if (holding && Math.random() < 0.65 && t.target.team !== 'wardens') {
+      const a = Math.atan2(this.pos.x - t.last.x, this.pos.z - t.last.z) + (this.id % 2 ? 1 : -1) * rnd(1.2, 1.9);
+      const r = Math.min(15, Math.max(8, d));
+      this.spot.set(t.last.x + Math.sin(a) * r, 0, t.last.z + Math.cos(a) * r);
+      nav.snap(this.spot, 0.7);
+      this.say(pick(['Going round!', 'Flanking!', 'On their side!']));
+      this.setAct('flank');
+      return;
+    }
+    const like = this.stats.pellets > 1 ? 7 : this.stats.fleshDamage > 60 ? 26 : 16;
+    const c = nav.findCover(this.pos, t.last, 13, 5, taken, (p) => Math.abs(Math.hypot(p.x - t.last.x, p.z - t.last.z) - like) * 0.45);
+    if (c) {
+      this.spot.copy(c);
+      this.setAct('cover');
+      return;
+    }
+    // Nothing to hide behind: strafe.
+    const a = Math.atan2(this.pos.x - t.last.x, this.pos.z - t.last.z) + rnd(-0.8, 0.8);
+    this.spot.set(t.last.x + Math.sin(a) * like, 0, t.last.z + Math.cos(a) * like);
+    nav.snap(this.spot, 0.7);
+    this.setAct('peek');
+    this.stand.copy(this.spot);
+    this.high = true;
+  }
+
+  protected fight(dt: number, t: Track): void {
+    const A = this.arena;
+    this.actTime += dt;
+    this.grenadeWait -= dt;
+    this.scared = Math.max(0, this.scared - dt);
+    if (this.reloading <= 0 && this.mag <= 0) this.startReload();
+    const d = this.pos.distanceTo(t.last);
+    let crouch = 0;
+    let sprint = false;
+    this.aim = true;
+    switch (this.act) {
+      case 'none':
+        this.decide(t);
+        break;
+      case 'cover': {
+        const left = Math.hypot(this.spot.x - this.pos.x, this.spot.z - this.pos.z);
+        sprint = left > 6;
+        if (this.walkTo(dt, this.spot, sprint ? 6.4 : 4.8, !t.visible || sprint)) this.arrive(t);
+        else if (!sprint) this.face(t.last, 8, dt);
+        this.aim = !sprint;
+        if (!sprint && t.visible) this.shoot(dt, t, 2.2);
+        if (this.actTime > 6) this.setAct('none');
+        break;
+      }
+      case 'hide':
+        crouch = 1;
+        this.face(t.last, 6, dt);
+        if (this.mag < this.stats.magCapacity * 0.45) this.startReload();
+        if (this.reloading <= 0 && this.actTime > this.pause) {
+          const c = A.nav.covered(this.pos.x, this.pos.z, t.last);
+          if (!c || this.scared > 1.4) {
+            this.setAct('none');
+            break;
+          }
+          this.high = c === 2;
+          this.stand.copy(this.pos);
+          if (this.high) this.sideStep(t);
+          this.setAct('peek');
+          this.burst = 0;
+          this.shotWait = rnd(0.25, 0.5);
+        }
+        break;
+      case 'peek': {
+        const off = Math.hypot(this.stand.x - this.pos.x, this.stand.z - this.pos.z);
+        if (off > 0.5) this.walkTo(dt, this.stand, 3.4, false);
+        this.face(t.last, 9, dt);
+        this.shoot(dt, t, 1);
+        if (this.scared > 1.2 || this.mag <= 0 || this.actTime > rnd(2.2, 3.4)) {
+          this.pause = rnd(0.5, 1.5);
+          // Back behind it, or on to the next place.
+          if (Math.random() < 0.55) this.setAct('none');
+          else {
+            this.setAct('cover');
+          }
+        }
+        break;
+      }
+      case 'flank':
+      case 'push': {
+        const to = this.act === 'push' ? t.last : this.spot;
+        const there = this.walkTo(dt, to, this.act === 'push' ? 4.6 : 6.2, !t.visible, this.act === 'flank' ? { p: t.last, r: 13, cost: 4 } : undefined);
+        sprint = this.act === 'flank' && !t.visible;
+        this.aim = !sprint;
+        if (t.visible) {
+          this.face(t.last, 8, dt);
+          this.shoot(dt, t, 1.5);
+        }
+        if (there || (t.visible && d < 11 && this.actTime > 1.2) || this.actTime > 7) {
+          this.stand.copy(this.pos);
+          this.setAct(t.visible ? 'peek' : 'none');
+        }
+        break;
+      }
+      case 'retreat':
+        sprint = true;
+        this.aim = false;
+        if (this.walkTo(dt, this.spot, 6.6) || this.actTime > 7) {
+          this.setAct('heal');
+          this.person.gesture('heal', 2.8);
+          A.sound.play('heal', this.pos, 0.6);
+        }
+        break;
+      case 'heal':
+        crouch = 1;
+        this.aim = false;
+        if (this.actTime > 2.8) {
+          this.healed++;
+          this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.6);
+          this.shield = Math.min(this.maxShield, this.shield + this.maxShield * 0.6);
+          this.setAct('none');
+        }
+        break;
+      case 'throw':
+        this.aim = false;
+        this.face(t.last, 9, dt);
+        if (this.actTime < dt * 1.5) this.person.gesture('throw', 1.1);
+        if (this.actTime > 0.62 && this.grenadeWait <= 0) {
+          this.grenadeWait = rnd(13, 20);
+          this.throwAt(t.last);
+        }
+        if (this.actTime > 1.15) this.setAct('none');
+        break;
+    }
+    this.crouch += (crouch - this.crouch) * (1 - Math.exp(-9 * dt));
+    this.person.sprinting = sprint;
+  }
+
+  private arrive(t: Track): void {
+    this.pause = rnd(0.2, 0.7);
+    this.setAct(this.arena.nav.covered(this.pos.x, this.pos.z, t.last) ? 'hide' : 'peek');
+    this.stand.copy(this.pos);
+  }
+
+  /** From behind something tall: one step out, to whichever side has a view. */
+  private sideStep(t: Track): void {
+    const s = this.arena.solids;
+    v0.set(t.last.x - this.pos.x, 0, t.last.z - this.pos.z).normalize();
+    const first = Math.random() < 0.5 ? 1 : -1;
+    for (const k of [first, -first]) {
+      for (const far of [0.9, 1.5]) {
+        const x = this.pos.x + v0.z * k * far;
+        const z = this.pos.z - v0.x * k * far;
+        if (!s.free(x, z, 0.35)) continue;
+        const y = s.height(x, z) + 1.5;
+        if (s.clear(x, y, z, t.last.x, t.last.y + 1.2, t.last.z)) {
+          this.stand.set(x, y - 1.5, z);
+          return;
+        }
+      }
+    }
+  }
+
+  private throwAt(p: THREE.Vector3): void {
+    this.person.bone('hand_r', v1);
+    const long = 0.95 + this.pos.distanceTo(p) * 0.018;
+    v2.set(p.x + rnd(-1, 1), p.y + 0.2, p.z + rnd(-1, 1)).sub(v1).divideScalar(long);
+    v2.y += 0.5 * 13 * long;
+    const speed = v2.length();
+    this.arena.shoot({ from: this, at: v1, dir: v2.divideScalar(speed), speed, damage: 0, pen: 40, shield: 1, armor: 1, color: '#ffb060', size: 0.06, kind: 'grenade', fuse: 2.5, burst: { r: 5, damage: 62 * T.foeDamage.v } });
+    this.arena.sound.play('throw', this.pos, 0.7);
+  }
+
+  /** Short bursts. The first shots miss; staying in the open makes them better. */
+  private shoot(dt: number, t: Track, loose: number): void {
+    this.shotWait -= dt;
+    if (!t.visible || this.reloading > 0 || this.mag <= 0 || this.shotWait > 0) return;
+    const A = this.arena;
+    if (Math.abs(angleBetween(this.yaw, Math.atan2(t.last.x - this.pos.x, t.last.z - this.pos.z))) > 0.3) return;
+    if (this.burst <= 0) {
+      if (t.target === A.player && !A.tokens.take('ranged', this.id, 1.3, A.time)) {
+        this.shotWait = 0.35;
+        return;
+      }
+      this.burst = this.stats.pellets > 1 || this.stats.fleshDamage > 60 ? 1 : 3 + Math.floor(Math.random() * 4);
+    }
+    this.burst--;
+    this.mag--;
+    this.shotWait = this.burst > 0 ? Math.max(0.085, this.stats.fireInterval) : rnd(0.45, 1.1) * (this.stats.fleshDamage > 60 ? 1.5 : 1);
+    this.person.muzzle(v1);
+    const speed = 125;
+    this.lead(t, speed, v1, v2, 0.85);
+    const v = Math.hypot(t.target.vel.x, t.target.vel.z);
+    const miss = ((0.022 + 0.085 * Math.exp(-t.watched / 0.8) + v * 0.0045 + this.scared * 0.03) * loose) / (T.foeAim.v * this.skill);
+    for (let i = 0; i < this.stats.pellets; i++) {
+      dir.subVectors(v2, v1).normalize();
+      const k = miss + (this.stats.pellets > 1 ? 0.045 : 0);
+      dir.x += rnd(-k, k);
+      dir.y += rnd(-k, k) * 0.7;
+      dir.z += rnd(-k, k);
+      A.shoot({ from: this, at: v1, dir: dir.normalize(), speed, damage: HIT[this.gunId()] * T.foeDamage.v, pen: this.stats.penPower, shield: 1, armor: 1, color: '#ffd27a', size: 0.05 });
+    }
+    this.person.recoil(0.8);
+    A.fx.muzzle(v1, dir, 0.9, this.stats.suppressed);
+    A.sound.shot(this.gunId(), this.stats.suppressed, v1);
+    A.noise(this.pos, this.stats.noiseRadius * 0.75, this, this.stats.suppressed ? 'quiet' : 'shot');
+    A.fx.shell(this.person.ejector(v3), v0.set(Math.cos(this.yaw) * -2, 1.6, Math.sin(this.yaw) * 2), this.stats.pellets > 1);
+  }
+
+  private gunId(): WeaponBuild['platform'] {
+    return this.person.gun!.build.platform;
+  }
+
+  protected zoneFactor(d: Damage): { k: number; feel: HitResult['feel'] } {
+    if (d.kind === 'fire') return { k: 1, feel: 'flesh' };
+    const plate = d.pen >= 28 ? 1 : 0.6;
+    if (d.zone === 'head') return { k: 2.1 * plate, feel: 'weak' };
+    if (d.zone === 'leg') return { k: 0.75, feel: 'flesh' };
+    return { k: plate, feel: plate < 1 ? 'plate' : 'flesh' };
+  }
+
+  protected onZone(d: Damage, dealt: number): string | undefined {
+    const A = this.arena;
+    this.scared = Math.min(2.5, this.scared + 0.5 + dealt * 0.012);
+    this.person.hit(d.dir, Math.min(1.2, 0.3 + dealt * 0.012));
+    if (d.from === A.player && this.team === 'neutral') {
+      this.squad.betrayed = this.squad.truce;
+      this.squad.turn('hostile');
+      this.say(this.squad.betrayed ? pick(['You said truce!', 'Traitor!']) : pick(['Wrong move!', 'They are shooting at us!']), true);
+      for (const m of this.squad.members) m.senses.know(A.player, A.player.pos, 40);
+    }
+    for (const m of this.squad.alive()) if (d.from && m !== this) m.senses.know(d.from, d.from.pos, 5);
+    return undefined;
+  }
+
+  protected stagger(): void {
+    this.stunned = 0.3;
+    this.shotWait = Math.max(this.shotWait, 0.5);
+  }
+
+  protected onDeath(by: Target | null): void {
+    const A = this.arena;
+    this.person.act_('death', undefined, true);
+    A.sound.play('fallen', this.pos, 0.8);
+    A.bag(this.pos.clone(), this.call);
+    const mate = this.squad.alive()[0];
+    if (mate) mate.say(pick([`${this.call} is down!`, `They got ${this.call}!`]), true);
+    void by;
+  }
+
+  public update(dt: number): void {
+    if (this.alive && this.reloading > 0) {
+      this.reloading -= dt;
+      this.person.reload = Math.max(0, 1 - this.reloading / (this.stats.reloadSec * 1.15));
+      if (this.reloading <= 0) {
+        this.person.reload = -1;
+        this.mag = this.stats.magCapacity;
+      }
+    }
+    if (this.mode !== 'fight') this.person.sprinting = false;
+    super.update(dt);
+  }
+
+  public draw(dt: number): void {
+    const p = this.person;
+    const v = Math.hypot(this.vel.x, this.vel.z);
+    p.root.position.copy(this.pos);
+    p.root.rotation.y = this.yaw;
+    p.speed = this.alive ? v : 0;
+    p.moveAngle = v > 0.2 ? angleBetween(this.yaw, Math.atan2(this.vel.x, this.vel.z)) : 0;
+    p.crouch = this.crouch;
+    p.aiming = this.alive && this.aim && this.reloading <= 0;
+    const t = this.track;
+    let pitch = 0;
+    if (t && this.aim) pitch = Math.atan2(t.last.y - this.pos.y + (t.target.team === 'wardens' ? 0 : 0.1), Math.max(1, Math.hypot(t.last.x - this.pos.x, t.last.z - this.pos.z)));
+    this.aimPitch += (pitch - this.aimPitch) * (1 - Math.exp(-8 * dt));
+    p.pitch = this.aimPitch;
+    p.update(dt);
+    if (this.alive && v > 0.6) {
+      this.steps -= dt * v;
+      if (this.steps <= 0) {
+        this.steps = p.sprinting ? 2.4 : v > 3 ? 1.9 : 1;
+        const loud = p.sprinting ? 16 : v > 3 ? 10 : 5;
+        if (this.pos.distanceTo(this.arena.player.pos) < 22) this.arena.sound.play('step', this.pos, v > 3 ? 0.5 : 0.25, rnd(0.85, 1.05));
+        this.arena.noise(this.pos, loud, this, 'steps');
+      }
+    }
+  }
+
+  public dispose(): void {
+    this.person.dispose();
+  }
+}

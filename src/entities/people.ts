@@ -4,6 +4,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { assets } from '../assets/loader';
 import { EntityLight, entityShading, newEntityLight } from '../world/materials';
 import { Gun } from './guns';
+import { Shape } from './robots';
 
 export type Piece = 'body' | 'helmet' | 'hood' | 'goggles' | 'mask' | 'scarf' | 'harness' | 'pads' | 'pack';
 
@@ -86,7 +87,6 @@ const V = () => new THREE.Vector3();
 const Q = () => new THREE.Quaternion();
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
-const Z = new THREE.Vector3(0, 0, 1);
 
 /** Which way a hand is built: fingers, across the knuckles, out of the palm. */
 interface HandFrame {
@@ -99,7 +99,6 @@ const tq = Q();
 const tq2 = Q();
 const tv = V();
 const tv2 = V();
-const tm = new THREE.Matrix4();
 
 function basis(f: THREE.Vector3, a: THREE.Vector3, right: boolean, out: THREE.Matrix4): THREE.Matrix4 {
   const fx = f.clone().normalize();
@@ -131,7 +130,7 @@ const POSES = {
   aim: pose(0, 0, 0, 0, 0, 0),
   ready: pose(0.02, -0.1, -0.03, -0.55, 0.42, 0.1),
   crouch: pose(0.02, -0.06, -0.02, -0.3, 0.3, 0.06),
-  sprint: pose(0.1, -0.26, 0.1, 0.62, 0.95, -0.5),
+  sprint: pose(-0.13, -0.44, 0.03, 0.62, 0.95, -0.35),
   reload: pose(0.03, -0.05, -0.02, 0.16, 0.16, -0.42)
 };
 
@@ -515,6 +514,8 @@ export class Person {
         this.bones[i].quaternion.slerp(q, u.w * body);
       }
     }
+    this.root.updateMatrix();
+    this.root.matrixWorld.copy(this.root.matrix);
   }
 
   /** Puts the gun where it belongs and the hands on the gun. */
@@ -685,6 +686,34 @@ export class Person {
     return out.copy(this.wp[this.i(name)]).applyMatrix4(this.root.matrixWorld);
   }
 
+  private solid: Shape[] = [
+    { a: V(), b: V(), r: 0.165, zone: 'head' },
+    { a: V(), b: V(), r: 0.23, zone: 'body' },
+    { a: V(), b: V(), r: 0.13, zone: 'leg' },
+    { a: V(), b: V(), r: 0.13, zone: 'leg' },
+    { a: V(), b: V(), r: 0.11, zone: 'leg' },
+    { a: V(), b: V(), r: 0.11, zone: 'leg' }
+  ];
+
+  /** Where shots land. */
+  public shapes(): Shape[] {
+    const s = this.solid;
+    this.head(s[0].a);
+    s[0].b.copy(s[0].a).setY(s[0].a.y + 0.06);
+    this.bone('pelvis', s[1].a);
+    this.bone('spine_03', s[1].b);
+    s[1].b.y += 0.1;
+    this.bone('thigh_l', s[2].a);
+    this.bone('calf_l', s[2].b);
+    this.bone('thigh_r', s[3].a);
+    this.bone('calf_r', s[3].b);
+    s[4].a.copy(s[2].b);
+    this.bone('foot_l', s[4].b);
+    s[5].a.copy(s[3].b);
+    this.bone('foot_r', s[5].b);
+    return s;
+  }
+
   public dispose(): void {
     this.root.removeFromParent();
     (this.mesh.material as THREE.Material).dispose();
@@ -694,5 +723,3 @@ export class Person {
   }
 }
 
-void tm;
-void Z;

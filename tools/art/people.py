@@ -551,7 +551,15 @@ def main():
         shots(sc, preview)
         return
     unwrap(ob, .0025, weights={'knit': .7, 'boots': .9, 'strap': .85, 'trousers': .9, 'rope': .7, 'pack': 1.1})
-    maps = pack_maps(bake(ob, size, 6, ao_dist=.25, ao_samples=24, margin=6), .45)
+    raw = bake(ob, size, 6, ao_dist=.25, ao_samples=24, margin=6)
+    # Someone with light armor wears neither pads nor helmet: what lies under them must not be black.
+    cover = [nodes.index(n) for n in ('pads', 'helmet')]
+    bare, inside = without(ob, cover, size)
+    for k, v in bake(bare, size, 6, ao_dist=.25, ao_samples=24, margin=6).items():
+        raw[k][~inside] = v[~inside]
+    bpy.data.objects.remove(bare)
+    ob.hide_render = False
+    maps = pack_maps(raw, .45)
     tint = np.array([SURFACES[m.name]['mask'] for m in ob.data.materials], np.float32)
     geo = geometry(ob, color_of=tint)
     j, w = read(ob)
@@ -578,6 +586,28 @@ def main():
     print('triangles', total, 'bytes', os.path.getsize(f'{out}/lifter.raw.glb'))
     if preview:
         baked_preview(sc, ob, maps, out, preview)
+
+
+def without(ob, parts, size):
+    """A copy without these parts, and the area of the picture that belongs to them."""
+    import bmesh
+    from PIL import Image, ImageDraw, ImageFilter
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    part, uv = bm.faces.layers.int['part'], bm.loops.layers.uv['atlas']
+    im = Image.new('L', (size, size))
+    d = ImageDraw.Draw(im)
+    gone = [f for f in bm.faces if f[part] in parts]
+    for f in gone:
+        d.polygon([(lp[uv].uv.x * size, (1 - lp[uv].uv.y) * size) for lp in f.loops], fill=255)
+    bmesh.ops.delete(bm, geom=gone, context='FACES')
+    c = ob.copy()
+    c.data = ob.data.copy()
+    bm.to_mesh(c.data)
+    bm.free()
+    bpy.context.scene.collection.objects.link(c)
+    ob.hide_render = True
+    return c, np.asarray(im.filter(ImageFilter.MaxFilter(7))) > 0
 
 
 def baked_preview(sc, ob, maps, out, preview):

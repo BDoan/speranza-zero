@@ -1,0 +1,66 @@
+import * as THREE from 'three';
+import { Sound } from '../audio/sound';
+import { ShotSpec } from '../combat/shots';
+import { Target } from '../combat/targets';
+import { Effects } from '../fx/effects';
+import { Solids } from '../world/solids';
+import { Nav } from './nav';
+
+export type NoiseKind = 'shot' | 'quiet' | 'steps' | 'blast' | 'lift' | 'thing';
+
+/** Keeps a fight fair: only a few enemies may attack the player at the same moment. */
+export class Tokens {
+  private held = new Map<string, Map<number, number>>();
+  constructor(private limit: Record<string, number>) {}
+
+  public take(kind: string, id: number, seconds: number, now: number): boolean {
+    let m = this.held.get(kind);
+    if (!m) this.held.set(kind, (m = new Map()));
+    for (const [k, end] of m) if (end < now) m.delete(k);
+    if (m.has(id)) {
+      m.set(id, now + seconds);
+      return true;
+    }
+    if (m.size >= (this.limit[kind] ?? 2)) return false;
+    m.set(id, now + seconds);
+    return true;
+  }
+
+  public give(kind: string, id: number): void {
+    this.held.get(kind)?.delete(id);
+  }
+
+  public drop(id: number): void {
+    this.held.forEach((m) => m.delete(id));
+  }
+}
+
+/** What enemies know about the raid they are in. */
+export interface Arena {
+  readonly solids: Solids;
+  readonly nav: Nav;
+  readonly fx: Effects;
+  readonly sound: Sound;
+  readonly scene: THREE.Object3D;
+  readonly tokens: Tokens;
+  readonly player: Target;
+  /** Everyone who is still standing, the player included. */
+  readonly targets: Target[];
+  time: number;
+  /** How far anyone can see in this weather, 1 = clear. */
+  sight: number;
+  noise(p: THREE.Vector3, radius: number, from: Target | null, kind: NoiseKind): void;
+  shoot(s: ShotSpec): void;
+  blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push?: number): void;
+  /** Tells friends nearby where the enemy is. */
+  alarm(from: Target, about: Target, at: THREE.Vector3, radius: number): void;
+  /** A short line over someone's head. */
+  say(who: Target, text: string): void;
+  /** Rations the search for ways, which is the most work an enemy makes. */
+  mayPath(): boolean;
+  killed(who: Target, by: Target | null): void;
+  salvage(p: THREE.Vector3, n: number, kind: string): void;
+  /** Leaves someone's pack on the ground. */
+  bag(p: THREE.Vector3, owner: string): void;
+  light(x: number, z: number, out: THREE.Color): void;
+}
