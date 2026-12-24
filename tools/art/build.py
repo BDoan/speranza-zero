@@ -40,6 +40,7 @@ class World(Kit):
         self.boxes, self.cyls, self.floors = [], [], []
         self.rng = random.Random(seed)
         self.lit = True
+        self.trim = lambda c: c.z < 1.0 and c.z < float(ground.heights(c.x, c.y)) + .06
         self.room = 1.0      # how much of the light map a part gets, per metre
         self.tile = 1.0      # makes the surface pictures larger on huge things
 
@@ -93,6 +94,11 @@ class World(Kit):
         if (m.determinant() if m is not None else 1) * self.space.determinant() < 0:
             bmesh.ops.reverse_faces(bm, faces=bm.faces)
         bm.normal_update()
+        if self.trim is not None:
+            # Undersides that lie on the ground are never seen.
+            low = [f for f in bm.faces if f.normal.z < -.9 and self.trim(f.calc_center_median())]
+            if low:
+                bmesh.ops.delete(bm, geom=low, context='FACES')
         me = bpy.data.meshes.new('part')
         bm.to_mesh(me)
         bm.free()

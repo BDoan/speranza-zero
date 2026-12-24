@@ -73,9 +73,8 @@ def uv(tex, work, size=2048):
     me.uv_layers['light'].data.foreach_set('uv', u.ravel())
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.uv.select_all(action='SELECT')
-    bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', margin_method='FRACTION', margin=3.0 / size, shape_method='AABB')
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', margin_method='ADD', margin=1.6 / size, shape_method='CONCAVE')
     bpy.ops.object.mode_set(mode='OBJECT')
-    me.uv_layers['light'].data.foreach_get('uv', u.ravel()) if False else None
     v = np.zeros(len(me.loops) * 2, np.float32)
     me.uv_layers['light'].data.foreach_get('uv', v)
     v = v.reshape(-1, 2)
@@ -200,8 +199,6 @@ def bake(tex, work, part, what, samples=0):
     log('bake', part, what, s.cycles.samples, 'samples', round(time.time() - t0), 's')
     if what == 'sun' and part != 'probe':
         # Facing of each texel, to turn sunlight into "sun reaches here".
-        for m in ob.data.materials:
-            pass
         s.cycles.samples = 1
         s.render.bake.normal_space = 'OBJECT'
         bpy.ops.object.bake(type='NORMAL', uv_layer=layer, margin=0, use_clear=True, normal_space='OBJECT')
@@ -211,7 +208,6 @@ def bake(tex, work, part, what, samples=0):
 
 def probe_plane():
     """A sheet at chest height that feels the light people stand in, without casting any shadow."""
-    d = json.load(open(f'/{"tmp"}/none')) if False else None
     n = 81
     a = np.linspace(-ground.HALF, ground.HALF, n)
     x, y = np.meshgrid(a, -a)
@@ -273,7 +269,8 @@ def light(work, part):
 
 def save_light(a, path, q=90):
     from PIL import Image
-    e = np.clip(a / TOP, 0, 1) ** (1 / 2.2)
+    e = np.clip(a / TOP, 0, 1)
+    e = np.where(e < .0031308, e * 12.92, 1.055 * np.maximum(e, 1e-9) ** (1 / 2.4) - .055)   # sRGB, undone by the GPU
     Image.fromarray((e * 255 + .5).astype(np.uint8)).save(path, quality=q, method=5)
 
 
@@ -305,8 +302,49 @@ def finish(tex, work, game):
     p, _ = spread(p, ~bad, 12)
     p = ndimage.gaussian_filter(p, (.8, .8, 0))
     save_light(p, f'{game}/probe.png')
+    shapes(work, game)
     geometry(tex, work, game)
-    os.system(f'ls -la {game}')
+
+
+def openness(p):
+    """How much of the sky a point above the ground sees, 0..1."""
+    s = np.zeros(len(p))
+    for k in range(10):
+        t = 2 * math.pi * k / 10
+        top = np.zeros(len(p))
+        for d in (12, 30, 70, 150, 300):
+            top = np.maximum(top, (ground.heights(p[:, 0] + math.cos(t) * d, p[:, 1] + math.sin(t) * d) - p[:, 2]) / d)
+        s += 1 - np.sin(np.arctan(top))
+    return s / 10
+
+
+def shapes(work, game):
+    """Heights of the ground, what covers it, the mountains, and the light on each plant."""
+    from PIL import Image
+    d = json.load(open(f'{work}/level.json'))
+    for key, up in (('trees', 6.0), ('bushes', .8)):
+        q = np.array([t[-5:] for t in d[key]], float)
+        at = np.stack([q[:, 0], -q[:, 2], q[:, 1] + up * q[:, 3]], 1)
+        sun, sky = ground.sunlit(at), openness(at)
+        for t, a, b in zip(d[key], sun, sky):
+            t += [round(float(a), 2), round(float(min(1, b * 1.12)), 2)]
+    json.dump(d, open(f'{game}/level.json', 'w'), separators=(',', ':'))
+    _, _, h = ground.close()
+    np.round(h * 100).astype('<i2').tofile(f'{game}/ground.bin')
+    w = ground.layers(1024)
+    Image.fromarray((w[..., :3] * 255 + .5).astype(np.uint8)).save(f'{game}/splat.webp', quality=88, method=5)
+    p, _ = ground.backdrop()
+    n = int(round(len(p) ** .5))
+    a = p[:n, 0]
+    sun = ground.sunlit(p)
+    open_ = openness(p)
+    with open(f'{game}/far.bin', 'wb') as f:
+        np.array([n], '<u4').tofile(f)
+        a.astype('<f4').tofile(f)
+        np.round(p[:, 2] * 20).astype('<i2').tofile(f)
+        (np.clip(sun, 0, 1) * 255).astype(np.uint8).tofile(f)
+        (np.clip(open_, 0, 1) * 255).astype(np.uint8).tofile(f)
+    log('far', n, 'x', n)
 
 
 def geometry(tex, work, game):
@@ -332,7 +370,7 @@ def geometry(tex, work, game):
     tri = 0
     for key, g in sorted(G.items()):
         z, m = divmod(key, 32)
-        out.node(f'{names[m]}_{z}', out.mesh(f'{names[m]}_{z}', [out.prim(g, mats[names[m]])]))
+        out.node(f'{names[m]}_{z}', None, mesh=out.mesh(f'{names[m]}_{z}', [out.prim(g, mats[names[m]])]))
         tri += len(g['index']) // 3
     out.save(f'{work}/level.raw.glb')
     log('level', tri, 'triangles in', len(G), 'pieces', os.path.getsize(f'{work}/level.raw.glb') // 1024, 'KB')

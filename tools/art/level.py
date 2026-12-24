@@ -36,6 +36,16 @@ def lamp(w, loc, color, power, reach):
     PLACES['lamps'].append([round(p.x, 2), round(p.z, 2), round(-p.y, 2), color, power, reach])
 
 
+def drop(ob, test):
+    """Removes faces nobody can see."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if test(f.normal, f.calc_center_median())], context='FACES')
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
 # ------------------------------------------------------------------ the dam
 def dam(w):
     w.room, w.tile = .34, 2.6
@@ -49,7 +59,8 @@ def dam(w):
             p = [(83, 19.4), (80.6, 20.0), (78.6, 19.0), (76.0, 14.5), (71.2, 2.6), (69.4, .1), (67.6, -.75), (67.4, -3.2), (84, -3.2)]
         else:
             p = [(q[0] + j, q[1]) for q in prof]
-        w.prism(p, b - a - .05, bevel=.06, m=xf((c, 0, 0)), mat='concrete', tint=rgb('#e9e2d4'))
+        o = w.prism(p, b - a - .05, bevel=.06, m=xf((c, 0, 0)), mat='concrete', tint=rgb('#e9e2d4'))
+        drop(o, lambda n, c: n.y > .8 or n.z < -.8)
     # Buttresses on the east wing; the name of the place is painted on the west wing.
     for x in (25.5, 36.5, 47.5, 58.5, 69.5):
         w.prism([(78.7, 23), (77.4, 23), (76.7, 20.0), (69.2, 0), (69.2, -3), (74, -3)], 1.5, bevel=.05, m=xf((x, 0, 0)), mat='concrete')
@@ -743,7 +754,7 @@ def cover(w):
     w.container(-15.5, -30, -4, tint=TEAL, open_=True)
     with w.at(-15.5, -30, None, -4):
         crate(w, -1.6, .2, 80, .16)
-    w.container(-35, -23.5, 97, tint=BLUE) if False else None
+
     w.container(-41.5, 38.5, 24, tint=RED, tag='cresta')
     w.container(41, 37.5, -30, tint=BLUE, tag='l1')
     # Concrete pipes.
@@ -797,20 +808,22 @@ def cover(w):
         w.rock((sx, sy, sz), (x, y, G(x, y) - sz * .16), 100 + i, yaw)
     # Cliff blocks along the valley sides.
     g = w.rng
+    w.room = .28
     for s in (-1, 1):
         y = -76
         while y < 66:
             if not (s < 0 and 50 < y < 58) and not (s > 0 and 50 < y < 60):
                 x = s * (74.6 + g.uniform(-.8, 2.6))
                 sz = g.uniform(3.5, 8.0)
-                w.rock((g.uniform(4, 7), g.uniform(7, 12), sz), (x, y, G(x, y) - sz * .34), 300 + int(y * 7) + s, g.uniform(-25, 25), solid=False)
-                w.rock((g.uniform(4, 8), g.uniform(5, 9), sz * .8), (x + s * 5, y + 3, G(x + s * 5, y + 3) - sz * .2), 700 + int(y * 7) + s, g.uniform(-25, 25), solid=False)
+                w.rock((g.uniform(4, 7), g.uniform(7, 12), sz), (x, y, G(x, y) - sz * .34), 300 + int(y * 7) + s, g.uniform(-25, 25), solid=False, detail=2)
+                w.rock((g.uniform(4, 8), g.uniform(5, 9), sz * .8), (x + s * 5, y + 3, G(x + s * 5, y + 3) - sz * .2), 700 + int(y * 7) + s, g.uniform(-25, 25), solid=False, detail=2)
             y += g.uniform(5, 9)
     for x in range(-70, 72, 9):
         if abs(x) > 12:
             y = -74.5 + g.uniform(-1.5, 1.5)
             sz = g.uniform(1.6, 3.4)
-            w.rock((g.uniform(4, 7), g.uniform(3, 5), sz), (x, y, G(x, y) - sz * .25), 500 + x, g.uniform(-25, 25), solid=False)
+            w.rock((g.uniform(4, 7), g.uniform(3, 5), sz), (x, y, G(x, y) - sz * .25), 500 + x, g.uniform(-25, 25), solid=False, detail=2)
+    w.room = 1.0
 
 
 def green():
@@ -906,13 +919,15 @@ def main():
         for name in (sys.argv[4:] or CAMERAS):
             loc, tgt, lens = CAMERAS[name]
             bl.camera(s, (loc[0], loc[1], loc[2] + (G(loc[0], loc[1]) if loc[2] < 10 else 0)), tgt, lens)
-            bl.render(s, sys.argv[3].replace('.jpg', f'_{name}.jpg'), 800, 640, 20)
+            bl.render(s, sys.argv[3].replace('.jpg', f'_{name}.jpg'), 1200, 900, 24)
 
 
 def scene(s, tex, hdr=None):
     """Ground, mountains, sun and sky around the level, for previews and light baking."""
     import terrain
-    terrain.build(tex)
+    terrain.build(tex, True)
+    if hdr:
+        terrain.plants(tex, os.path.dirname(hdr))
     terrain.sky(s, hdr)
 
 

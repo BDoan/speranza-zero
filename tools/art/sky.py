@@ -80,12 +80,9 @@ def main():
     env = full * (1 - f) + base * f
     im = bpy.data.images.new('sky', 2048, 1024, float_buffer=True)
     # Blender looks up environments with +Y at the centre and azimuth growing to the left (x east, y north).
-    lon_b = np.degrees(np.arctan2(1, 0))
+    # Blender: u = -atan2(dir.y, dir.x) / (2 pi) + .5
     W = 2048
     u = (np.arange(W) + .5) / W
-    phi = math.pi * (2 * u - 1)          # direction (-sin... ) handled below
-    dx, dy = -np.sin(phi) * -1, np.cos(phi) * -1
-    # Blender: u = -atan2(dir.y, dir.x) / (2 pi) + .5
     ang = -(u - .5) * 2 * math.pi
     dx, dy = np.cos(ang), np.sin(ang)
     lon = np.degrees(np.arctan2(dx, -dy))
@@ -103,8 +100,12 @@ def main():
     rng = np.random.default_rng(1)
     enc = enc + (rng.random(enc.shape) - .5) / 255
     Image.fromarray((np.clip(enc, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{out}/sky.webp', quality=90, method=5)
-    small = env.reshape(64, 16, 128, 16, 3).mean((1, 3))
-    small.astype(np.float16).tofile(f'{out}/env.bin')
+    # Reflections: three.js looks panoramas up with u = atan2(z, x) / 2 pi + .5, first row at the bottom.
+    ang = (np.arange(W) + .5) / W * 2 * math.pi - math.pi
+    lon = np.degrees(np.arctan2(np.cos(ang), np.sin(ang)))
+    env_t = env[:, np.floor((lon + 180) / 360 * W - .5).astype(int) % W][::-1]
+    small = env_t.reshape(64, 16, 128, 16, 3).mean((1, 3))
+    small.astype('<f2').tofile(f'{out}/env.bin')
     import os
     print('sky.webp', os.path.getsize(f'{out}/sky.webp') // 1024, 'KB')
     t = p[::4, ::4]

@@ -528,8 +528,8 @@ def preview(path, names):
             for ob in k.parts:
                 ob.matrix_world = at @ T(0, 0, h)
     bl.studio(sc)
-    bl.camera(sc, (.6, -11.5, 2.6), (.75, 0, 1.45), 42)
-    bl.render(sc, path, 1700, 800, 20)
+    bl.camera(sc, (1.2, -14.6, 2.9), (1.2, 0, 1.62), 42)
+    bl.render(sc, path, 1800, 800, 24)
 
 
 if __name__ == '__main__':

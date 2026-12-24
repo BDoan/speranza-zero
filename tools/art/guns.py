@@ -415,7 +415,7 @@ def layout(sc, k, path):
               ('ferro308', 'mag20', 'precision', 'scope4x', 'flash'), ('kestrel12', 'mag30', 'standard', 'holo', 'flash')]
     for i, (g, mag, bar, opt, muz) in enumerate(builds):
         so = SOCKETS[g]
-        at = Matrix.Translation((0, 0, 1.55 - i * .36))
+        at = Matrix.Translation((0, 0, 1.43 - i * .285))
         for ob in k.parts:
             n = ob['node']
             m = None
@@ -433,8 +433,8 @@ def layout(sc, k, path):
         ob.hide_render = True
     bl.studio(sc, ground=False)
     sc.objects['sun'].rotation_euler = (math.radians(50), 0, math.radians(60))
-    bl.camera(sc, (2.6, -.35, 1.35), (0, .13, 1.0), 50)
-    bl.render(sc, path, 1300, 1300, 24)
+    bl.camera(sc, (2.5, -.22, 1.25), (0, .175, .985), 63)
+    bl.render(sc, path, 1500, 1300, 24)
 
 
 if __name__ == '__main__':

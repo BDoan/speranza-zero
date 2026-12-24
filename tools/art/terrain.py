@@ -28,7 +28,79 @@ def albedo(n=1024):
     return c
 
 
-def build(tex):
+def photos(m, tex):
+    """The photographed surfaces on the close ground, mixed as the game does it (previews only)."""
+    n, l = m.node_tree.nodes, m.node_tree.links
+    w = ground.layers(1024)
+    im = bpy.data.images.new('layers', 1024, 1024, alpha=True, float_buffer=True)
+    im.colorspace_settings.name = 'Non-Color'
+    im.pixels.foreach_set(w[::-1].astype(np.float32).ravel())
+    t = n.new('ShaderNodeTexImage')
+    t.image = im
+    uv = n.new('ShaderNodeUVMap')
+    uv.uv_map = 'map'
+    l.new(uv.outputs[0], t.inputs[0])
+    sp = n.new('ShaderNodeSeparateColor')
+    l.new(t.outputs[0], sp.inputs[0])
+    at = n.new('ShaderNodeTexCoord')
+    last = None
+    for name, size, k in (('soil', 3.4, None), ('grass', 4.8, 0), ('gravel', 3, 1), ('asphalt', 5, 2), ('cliff', 6.6, 'a')):
+        mp = n.new('ShaderNodeMapping')
+        mp.inputs['Scale'].default_value = (1 / size,) * 3
+        l.new(at.outputs['Object'], mp.inputs[0])
+        q = n.new('ShaderNodeTexImage')
+        q.image = bpy.data.images.load(f'{tex}/{name}_c.webp', check_existing=True)
+        l.new(mp.outputs[0], q.inputs[0])
+        if last is None:
+            last = q.outputs[0]
+            continue
+        x = n.new('ShaderNodeMix')
+        x.data_type = 'RGBA'
+        l.new(t.outputs[1] if k == 'a' else sp.outputs[k], x.inputs[0])
+        l.new(last, x.inputs[6])
+        l.new(q.outputs[0], x.inputs[7])
+        last = x.outputs[2]
+    l.new(last, n['Principled BSDF'].inputs['Base Color'])
+
+
+def plants(tex, work):
+    """Trees and bushes where the game puts them (previews only)."""
+    import json
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=f'{work}/plants.raw.glb')
+    new = {o.name: o for o in set(bpy.data.objects) - before}
+
+    def mat(file, holes):
+        m = bpy.data.materials.new(file)
+        m.use_nodes = True
+        n, l = m.node_tree.nodes, m.node_tree.links
+        q = n.new('ShaderNodeTexImage')
+        q.image = bpy.data.images.load(f'{tex}/{file}_c.webp', check_existing=True)
+        b = n['Principled BSDF']
+        b.inputs['Roughness'].default_value = .9
+        b.inputs['Specular IOR Level'].default_value = .1
+        l.new(q.outputs[0], b.inputs['Base Color'])
+        if holes:
+            l.new(q.outputs[1], b.inputs['Alpha'])
+        return m
+    leaf, bark = mat('leaves', True), mat('bark', False)
+    for o in new.values():
+        o.hide_render = True
+        o.data.materials.clear()
+        o.data.materials.append(leaf if o.name.endswith('leaf') else bark)
+    d = json.load(open(f'{work}/level.json'))
+    todo = [(k, i, t) for i, (k, *t) in enumerate(d['trees'])] + [('bush', i, t) for i, t in enumerate(d['bushes'])]
+    for kind, i, (x, z, y, s, a) in todo:
+        v = i % (1 if kind == 'cypress' else 2)
+        for part in ('wood', 'leaf'):
+            src = new.get(f'{kind}{v}_0_{part}')
+            if src:
+                c = bpy.data.objects.new('plant', src.data)
+                c.location, c.rotation_euler, c.scale = (x, -y, z), (0, 0, a), (s, s, s)
+                bpy.context.scene.collection.objects.link(c)
+
+
+def build(tex, fine=False):
     m = bpy.data.materials.new('close')
     m.use_nodes = True
     n, l = m.node_tree.nodes, m.node_tree.links
@@ -43,6 +115,8 @@ def build(tex):
     l.new(uv.outputs[0], t.inputs[0])
     l.new(t.outputs[0], n['Principled BSDF'].inputs['Base Color'])
     n['Principled BSDF'].inputs['Roughness'].default_value = .95
+    if fine:
+        photos(m, tex)
     x, y, h = ground.close()
     k = x.shape[0]
     p = np.stack([x.ravel(), y.ravel(), h.ravel()], 1)
