@@ -1,6 +1,6 @@
 # SPERANZA ZERO — Master Game Development Bible
 
-> **Version:** 1.0 (Milestone 0 Baseline) | **Genre:** Procedural 3D Third-Person / ADS Extraction Shooter | **Constraint:** 100% Pure Code (Zero External Art/Audio Assets)
+> **Version:** 2.5 (Milestone 2.5 — Rust Belt Visual Overhaul & Custom HUD Layout) | **Genre:** Procedural 3D Third-Person / ADS Extraction Shooter | **Constraint:** 100% Pure Code (Zero External Art/Audio Assets)
 
 ---
 
@@ -137,7 +137,40 @@ Zero audio files—100% real-time procedural synthesis:
   - Bottom-left: Dynamic floating virtual thumbstick (outer ring = sprint lock).
   - Right screen zone: Direct 1:1 touch-drag camera look (with optional **Gyroscope Fine-Aim** when ADS is active!).
   - Bottom-right thumb arc: Large Fire trigger (drag-to-aim capable), ADS toggle/hold, Dodge Roll, Reload / Hold for Mag Check, Quick Med, Crouch.
-  - Top bar: Ultra-minimal compass bearing, Raid Timer, Shield/Health silhouette (7-zone mini diagram), Weapon + Ammo Type indicator, and Quick Menu / Settings.
+  - Top bar: Ultra-minimal compass bearing, live ALPHA/BRAVO extraction distances, Raid Timer, Shield/Health silhouette (7-zone mini diagram), `BAG [TAB]`, `HUD` layout editor, `ULTRA / 120Hz` graphics toggle, Gyro, SFX, and Fullscreen.
+- **Movable & Resizable Custom Touch HUD Editor (Shipped in M2.5):**
+  - Accessible both from **Hideout → Controls → Customize HUD Buttons** and **mid-raid via the `HUD` button** (automatically pauses gameplay input while editing).
+  - Every combat button (`FIRE`, `ADS`, `ROLL`, `RLD`, `CRCH`) and quick-action pill (`MED`, `AMMO`, `TRUCE`, `MAG CHK`) is independently **drag-to-move** across an alignment grid using responsive viewport-percentage coordinates (`xPct`, `yPct`), **resizable** from `65%` to `175%` scale, and **opacity-tunable** from `35%` to `100%`.
+  - Includes 1-tap ergonomic presets (**Default Dual-Thumb**, **4-Finger Claw**, and **Big Thumbs**) and **automatic per-form-factor profile persistence** (`fold-unfolded`, `fold-cover`, `desktop`), automatically swapping layouts whenever the Galaxy Z Fold 7 is folded or unfolded.
 - **Folded Cover 6.5" (`2520 × 1080`, `21:9`)**:
-  - Automatically enters streamlined **Speranza Companion Layout** in Hideout (big touch cards for Gunsmith, Stash Tetris, Cloud Sync) while keeping compact combat controls available if deployed folded.
+  - Automatically enters streamlined **Speranza Companion Layout** in Hideout (big touch cards for Gunsmith, Stash Tetris, Cloud Sync) while keeping compact combat controls—and its own separate saved HUD button layout—available if deployed folded.
 - **Gamepad API (Full Support):** Standard mapping (Left Stick move, Right Stick look, RT Fire, LT ADS, B/Circle Dodge Roll, X/Square Reload/Interact, Y/Triangle Switch Ammo/Weapon, D-Pad Meds/Truce).
+
+---
+
+## 8. Pure-Code Visual Overhaul & PBR Art Direction Spec (M2.5 → M4)
+
+*SPERANZA ZERO* stays **100% pure code** (zero external `.glb`/`.png`/`.jpg` assets), yet targets a crisp, sun-drenched **ARC Raiders "Rust Belt" cassette-futurist visual identity** through layered procedural PBR, custom GLSL shaders, sculpted silhouettes, and selective HDR post-processing:
+
+### Phase 1 — Rust Belt Visual Overhaul (Shipped in M2.5)
+1. **Sobel-Filtered PBR Normal Maps (`src/engine/textures.ts`):** Runtime 512×512 Canvas2D generators synthesize paired albedo + grayscale height maps and pass them through a real **Sobel tangent-space normal filter** for sun-baked Mediterranean soil, poured formwork concrete (with tie-holes & vertical rust drips), peeling Roman terracotta brick & ochre stucco, deeply ribbed corrugated rust-steel, cracked tarmac, and beveled aerospace white ARC ceramic plates.
+2. **Procedural Golden-Hour PMREM Sky Reflections:** `createMediterraneanEnvMap(renderer)` generates an equirectangular coastal golden-hour environment texture processed via `THREE.PMREMGenerator`, giving gunmetal weapons, reflective dam runoff water, photovoltaic solar arrays, Raider visors, and white ARC ceramics authentic cobalt-sky reflections above and warm terracotta ground bounce below.
+3. **Sculpted 3D Terrain & Atmospheric GLSL Sky (`src/world/damOverlook.ts`):**
+   - Vertex-displaced analytic heightfield (`sampleDamTerrainHeight`) with biome vertex-color blending (sand, olive scrub, alpine limestone, crater scorch), rolling hills, graded roadways, scorched ARC drop-pod crater, and surrounding Apennine mountain rim—with all players, enemies, salvage crates, and cameras terrain-aligned.
+   - Custom GLSL Rayleigh/Mie atmospheric sky shader featuring an HDR sun disc, moving layered FBM clouds, and a colossal shattered **Orbital Ring & Spaceport spire** silhouetted on the northern horizon.
+4. **Curved Retro-Futurist Architecture & Living Foliage:**
+   - True curved `ExtrudeGeometry` Italian aqueduct colonnades and central overpass arch, angled brutalist dam spillway buttresses over a reflective runoff pool, crashed smoking ARC Drop-Pod with pulsing strobe light, tilted solar panels, protruding rebar, and glowing amber CRT terminals.
+   - Tiered umbrella Mediterranean Stone Pines (*Pinus pinea*), Tuscan cypresses, and **650 GPU-instanced wind-swaying dry grass tufts** rendered in a single draw call via a vertex-shader wind hook.
+5. **Sculpted Cassette-Futurist Silhouettes (`src/entities/actors.ts`):**
+   - Layered-poncho Raiders with rounded visor helmets, comms earcups, canvas bedroll packs, twin shield canisters, articulated knee-pad legs, and dynamically flexing whip radio antennas.
+   - Curved `LatheGeometry` aerospace **ARC Wasps** with dual circular ducted-fan shroud rings (emitting sparks & dark smoke when rotors break), curved-carapace **ARC Leapers** with articulated hydraulic piston legs & caged HDR Fusion Core, and curved ceramic **ARC Ticks**.
+6. **Selective HDR Bloom & Fold 7 Performance Scaling (`src/engine/raidEngine.ts`):**
+   - `EffectComposer` + `UnrealBloomPass` + `ACESFilmic` `OutputPass` makes extraction beams, ARC optics, Leaper cores, CRT terminals, and muzzle flashes glow cleanly without washing out daytime concrete.
+   - Subterranean **Speranza Bunker Armory Bay** backdrop behind the 360° Orbital 3D Gunsmith (concrete walls, floor grates, overhead conduit pipes, tungsten key light, amber diagnostic CRT).
+   - 1-tap **`ULTRA (HDR Bloom)` / `FAST (120Hz Battery)`** toggle in Hideout and mid-raid to tune pixel ratio (`2.0` vs `1.5`) and post-processing for Galaxy Z Fold 7's 120Hz display.
+
+### Phase 2 — Weather, Decals & Biome Art Upgrades (Planned for M3–M4)
+- **Dynamic Weather Shaders (M3):** *Cold Snap* procedural frost accumulation, drifting snow particles, and warm indoor bunker heat pockets; *Shrouded Sky Hurricane* directional wind streaks, volumetric storm darkening, and lightning sheet flashes.
+- **Tactical Combat Readability (M3):** Persistent ground blast scorch decals, shell-casing ejections, dynamic bullet impact dust puffs, and overheating barrel heat-glow on sustained fire.
+- **Multi-Biome Palettes (M4):** Distinct procedural material & sky-shader suites for **Buried Plaza** (dense vertical sun-baked terracotta courtyard ruins) and **Pendola Pass** (high-altitude alpine snowfields & crashed Orbital Frigate hull).
+

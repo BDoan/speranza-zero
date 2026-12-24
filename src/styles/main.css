@@ -732,24 +732,18 @@ html, body, #app {
   transform: translate(-50%, -50%);
 }
 
-.touch-cluster {
+.hud-movable-btn {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom));
-  display: grid;
-  grid-template-columns: repeat(3, 58px);
-  grid-template-rows: repeat(3, 58px);
-  gap: 10px;
-  pointer-events: none;
   z-index: 16;
+  pointer-events: auto;
+  touch-action: none;
+  transform-origin: center center;
 }
 
 .t-btn {
-  pointer-events: auto;
-  touch-action: none;
   border-radius: 50%;
   border: 1.5px solid rgba(236, 230, 218, 0.34);
-  background: rgba(17, 19, 22, 0.62);
+  background: rgba(17, 19, 22, 0.66);
   color: var(--text-bone);
   font-family: var(--font-display);
   font-size: 11px;
@@ -770,39 +764,104 @@ html, body, #app {
 }
 
 .t-btn-fire {
-  grid-column: 2 / span 2;
-  grid-row: 2 / span 2;
-  width: 92px;
-  height: 92px;
-  justify-self: end;
-  align-self: end;
-  background: rgba(232, 98, 42, 0.78);
+  background: rgba(232, 98, 42, 0.8);
   border: 2px solid var(--text-bone);
   color: #111316;
   font-size: 14px;
 }
 
-.left-quick-actions {
-  position: fixed;
-  left: max(16px, env(safe-area-inset-left));
-  top: 112px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  pointer-events: none;
-  z-index: 16;
-}
-
-.left-quick-actions .t-pill {
-  pointer-events: auto;
-  background: rgba(17, 19, 22, 0.72);
+.t-pill {
+  background: rgba(17, 19, 22, 0.76);
   border: 1px solid var(--border-strong);
   border-radius: 7px;
-  padding: 7px 10px;
+  padding: 7px 11px;
+  min-width: 86px;
+  text-align: center;
   color: var(--text-bone);
   font-family: var(--font-mono);
   font-size: 11px;
   cursor: pointer;
+  white-space: nowrap;
+  backdrop-filter: blur(4px);
+}
+
+.t-pill:active {
+  background: rgba(232, 98, 42, 0.78);
+  color: #111316;
+}
+
+/* ==================== HUD LAYOUT EDITOR (MOVE & RESIZE) ==================== */
+.hud-editor-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: auto;
+  background-color: rgba(10, 12, 16, 0.52);
+  background-image:
+    linear-gradient(to right, rgba(236, 230, 218, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(236, 230, 218, 0.08) 1px, transparent 1px);
+  background-size: 10% 10%;
+}
+
+.hud-editor-bar {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  z-index: 28;
+  pointer-events: auto;
+  background: rgba(18, 22, 27, 0.96);
+  border: 1.5px solid var(--accent-orange);
+  border-radius: 12px;
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(10px);
+}
+
+.hud-editor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hud-editor-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 170px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hud-editor-slider input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent-orange);
+}
+
+.hud-movable-btn.hud-edit-mode {
+  z-index: 24;
+  cursor: grab;
+  outline: 1.5px dashed rgba(236, 230, 218, 0.55);
+  outline-offset: 3px;
+}
+
+.hud-movable-btn.hud-edit-mode:active {
+  cursor: grabbing;
+}
+
+.hud-movable-btn.hud-edit-selected {
+  z-index: 26;
+  outline: 2.5px solid var(--accent-orange);
+  outline-offset: 4px;
+  box-shadow: 0 0 18px rgba(232, 98, 42, 0.65);
 }
 
 /* Modal / Loot Sheet / Debrief */
@@ -878,11 +937,6 @@ html, body, #app {
 @media (min-width: 660px) and (max-width: 1020px) and (min-aspect-ratio: 4/5) and (max-aspect-ratio: 4/3) {
   .hideout-body {
     grid-template-columns: minmax(310px, 380px) 1fr;
-  }
-  .touch-cluster {
-    right: 22px;
-    bottom: 24px;
-    gap: 12px;
   }
 }
 

@@ -33,6 +33,17 @@ import {
   TRADERS
 } from '../systems/hideoutData';
 import {
+  applyButtonPlacementToElement,
+  clampPlacement,
+  getPresetHudLayout,
+  HUD_BUTTON_SPECS,
+  HudButtonId,
+  HudLayoutMap,
+  HudPresetId,
+  loadHudLayout,
+  saveHudLayout
+} from '../systems/hudLayout';
+import {
   AmmoId,
   BarrelId,
   BodyHealthState,
@@ -110,6 +121,12 @@ export class SperanzaUiController {
   private popupFallbackUrl: string | null = null;
   private showTouchControlsOverride: boolean | null = null;
 
+  // Movable & Resizable HUD Layout Editor state (saved separately per Fold 7 form factor!)
+  private hudFormFactor = detectFormFactor();
+  private hudLayout: HudLayoutMap = loadHudLayout(this.hudFormFactor);
+  private hudEditOpen = false;
+  private selectedHudBtn: HudButtonId = 'fire';
+
   private openContainer: LootContainer | null = null;
   private raidBagOpen = false;
   private raidSummary: RaidResultSummary | null = null;
@@ -132,9 +149,24 @@ export class SperanzaUiController {
 
     // Tab key opens mid-raid Tactical Bag & 2×2 Secure Pouch!
     window.addEventListener('keydown', (e) => {
-      if (this.viewMode === 'raid' && e.code === 'Tab') {
+      if (this.viewMode === 'raid' && !this.hudEditOpen && e.code === 'Tab') {
         e.preventDefault();
         this.toggleRaidBagModal();
+      }
+    });
+
+    // Automatically switch saved HUD layout when Galaxy Z Fold 7 folds or unfolds!
+    window.addEventListener('resize', () => {
+      const nextFf = detectFormFactor();
+      if (nextFf !== this.hudFormFactor) {
+        this.hudFormFactor = nextFf;
+        this.hudLayout = loadHudLayout(nextFf);
+        if (this.viewMode === 'raid' && this.raidHudMounted) {
+          this.applyHudLayoutToDom();
+        }
+        if (this.hudEditOpen) {
+          this.renderHudEditorOverlay();
+        }
       }
     });
 
@@ -167,6 +199,7 @@ export class SperanzaUiController {
     this.viewMode = 'raid';
     this.openContainer = null;
     this.raidBagOpen = false;
+    this.hudEditOpen = false;
     this.raidHudMounted = false;
     this.render();
   }
@@ -175,6 +208,7 @@ export class SperanzaUiController {
     this.viewMode = 'hideout';
     this.openContainer = null;
     this.raidBagOpen = false;
+    this.hudEditOpen = false;
     this.raidSummary = null;
     this.raidHudMounted = false;
     this.engine.enterHideoutMode(this.profile.loadout.weapon);
@@ -187,6 +221,7 @@ export class SperanzaUiController {
     this.completedContractsLastRaid = newlyCompletedContracts;
     this.openContainer = null;
     this.raidBagOpen = false;
+    this.hudEditOpen = false;
     this.raidHudMounted = false;
     this.render();
   }
@@ -770,17 +805,32 @@ export class SperanzaUiController {
       `;
     } else {
       leftContent = `
+        <div class="card-block" style="border-color:var(--accent-orange);">
+          <div class="section-heading"><span>Custom Touch HUD &amp; Visual Quality</span><span>${formLabel}</span></div>
+          <div style="font-size:12px;color:var(--text-muted);line-height:1.45;">
+            Drag any touch button anywhere on screen, resize each button (65%–175%), adjust opacity, or apply a <strong>4-Finger Claw</strong> / <strong>Big Thumbs</strong> preset. Layouts save separately for Unfolded 8.0" and Cover 6.5" screens!
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+            <button id="btn-open-hud-editor" class="btn btn-primary btn-sm" style="flex:1;">Customize HUD Buttons (Move &amp; Resize)</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
+            <button id="btn-controls-gfx" class="btn btn-olive btn-sm" style="flex:1;">
+              ${this.engine.ultraGraphics ? 'Graphics: ULTRA (HDR Bloom)' : 'Graphics: FAST (120Hz Battery)'}
+            </button>
+            <button id="btn-toggle-touch-preview" class="btn btn-sm" style="flex:1;">
+              ${this.showTouchControlsOverride ? 'Touch Overlay: Forced ON' : 'Touch Overlay: Auto-Detect'}
+            </button>
+          </div>
+        </div>
+
         <div class="card-block">
           <div class="section-heading"><span>Galaxy Z Fold 7 &amp; Cross-Control Guide</span><span>${formLabel}</span></div>
           <div style="font-size:12px;color:var(--text-muted);line-height:1.55;display:flex;flex-direction:column;gap:8px;">
-            <div><strong style="color:var(--text-bone);">Unfolded 8.0" Touch:</strong> Left floating thumbstick (push outer ring to sprint), right touch-drag to look, drag-to-aim Fire trigger, ADS Optic Zoom, Dodge Roll, Reload, Quick Med, Ammo Swap, Truce Signal, and mid-raid <strong>BAG</strong> Secure Pouch swap!</div>
+            <div><strong style="color:var(--text-bone);">Unfolded 8.0" Touch:</strong> Left floating thumbstick (push outer ring to sprint), right touch-drag to look, drag-to-aim Fire trigger, ADS Optic Zoom, Dodge Roll, Reload, Quick Med, Ammo Swap, Truce Signal, and mid-raid <strong>BAG</strong> Secure Pouch swap! Tap <strong>HUD</strong> in-raid anytime to move or resize buttons live.</div>
             <div><strong style="color:var(--text-bone);">3D Orbital Gunsmith:</strong> Drag anywhere on the right-hand 3D weapon bay to orbit 360°, adjust zoom, or tap <strong>TEST FIRE</strong> to audition suppressed vs. unsuppressed audio.</div>
             <div><strong style="color:var(--text-bone);">Bluetooth / USB-C Gamepad:</strong> Auto-detected (Backbone, GameSir, Xbox, PS5).</div>
             <div><strong style="color:var(--text-bone);">Desktop KBM:</strong> <code>WASD</code> Move, <code>Shift</code> Sprint, <code>Space</code> Roll, <code>C</code> Crouch, <code>LMB</code> Fire, <code>RMB</code> ADS, <code>R</code> Reload, <code>T</code> Mag Check, <code>H</code> Smart Med, <code>Q</code> Ammo, <code>F</code> Loot/Extract, <code>G</code> Truce, <code>Tab</code> Mid-Raid Secure Pouch Bag.</div>
           </div>
-          <button id="btn-toggle-touch-preview" class="btn btn-sm" style="margin-top:6px;">
-            ${this.showTouchControlsOverride ? 'Touch Overlay: Forced ON' : 'Touch Overlay: Auto-Detect (Click to Force ON)'}
-          </button>
         </div>
       `;
     }
@@ -792,13 +842,14 @@ export class SperanzaUiController {
             <div class="brand-mark">SZ</div>
             <div>
               <h1 class="brand-title">SPERANZA ZERO</h1>
-              <div class="brand-sub">Bunker Hideout · M2 · ${formLabel}</div>
+              <div class="brand-sub">Bunker Hideout · M2.5 · ${formLabel}</div>
             </div>
           </div>
           <div class="topbar-meta">
             <div class="stat-chip"><span class="label">CR</span>${this.profile.credits.toLocaleString()}</div>
             <div class="stat-chip"><span class="label">LVL</span>${this.profile.level}</div>
             <div class="stat-chip"><span class="label">EXT</span>${this.profile.raidsCompleted}</div>
+            <button id="btn-hideout-gfx" class="btn btn-sm">${this.engine.ultraGraphics ? 'ULTRA' : '120Hz'}</button>
             ${authSection}
           </div>
         </header>
@@ -846,9 +897,13 @@ export class SperanzaUiController {
           </aside>
         </main>
       </div>
+      <div id="hud-editor-slot"></div>
     `;
 
     this.bindHideoutEvents();
+    if (this.hudEditOpen) {
+      this.renderHudEditorOverlay();
+    }
   }
 
   private bindHideoutEvents(): void {
@@ -881,7 +936,19 @@ export class SperanzaUiController {
     });
 
     this.root.querySelector('#btn-deploy')?.addEventListener('click', () => {
+      this.hudEditOpen = false;
       this.actions.onDeploy(this.selectedMode);
+    });
+
+    const toggleGfx = () => {
+      this.engine.toggleGraphicsQuality();
+      this.render();
+    };
+    this.root.querySelector('#btn-hideout-gfx')?.addEventListener('click', toggleGfx);
+    this.root.querySelector('#btn-controls-gfx')?.addEventListener('click', toggleGfx);
+
+    this.root.querySelector('#btn-open-hud-editor')?.addEventListener('click', () => {
+      this.openHudEditor();
     });
 
     this.root.querySelector('#btn-signin')?.addEventListener('click', () => void this.actions.onSignIn());
@@ -1172,8 +1239,238 @@ export class SperanzaUiController {
     });
   }
 
+  private applyHudLayoutToDom(): void {
+    for (const spec of HUD_BUTTON_SPECS) {
+      const el = this.root.querySelector<HTMLElement>(`#${spec.domId}`);
+      if (el) {
+        applyButtonPlacementToElement(el, spec, this.hudLayout[spec.id]);
+      }
+    }
+  }
+
+  private openHudEditor(): void {
+    this.hudFormFactor = detectFormFactor();
+    this.hudLayout = loadHudLayout(this.hudFormFactor);
+    this.hudEditOpen = true;
+    this.openContainer = null;
+    this.raidBagOpen = false;
+    if (this.viewMode === 'raid') {
+      this.renderRaidOverlayModal();
+      this.engine.input.setActive(false);
+    }
+    this.renderHudEditorOverlay();
+  }
+
+  private closeHudEditor(save: boolean): void {
+    if (save) {
+      saveHudLayout(this.hudFormFactor, this.hudLayout);
+    } else {
+      this.hudLayout = loadHudLayout(this.hudFormFactor);
+    }
+    this.hudEditOpen = false;
+    const slot = this.root.querySelector('#hud-editor-slot');
+    if (slot) slot.innerHTML = '';
+
+    if (this.viewMode === 'raid') {
+      this.applyHudLayoutToDom();
+      this.engine.input.setActive(true);
+      if (save) this.showToast(`HUD LAYOUT SAVED (${this.hudFormFactor.toUpperCase()})`);
+    } else if (save) {
+      this.cloudMessage = `Saved custom HUD button layout for ${this.hudFormFactor === 'fold-cover' ? 'Fold 7 Cover Screen' : this.hudFormFactor === 'fold-unfolded' ? 'Fold 7 Unfolded 8.0"' : 'Current Display'}.`;
+      this.render();
+    }
+  }
+
+  private renderHudEditorOverlay(): void {
+    const slot = this.root.querySelector('#hud-editor-slot');
+    if (!slot) return;
+    if (!this.hudEditOpen) {
+      slot.innerHTML = '';
+      return;
+    }
+
+    const ffName =
+      this.hudFormFactor === 'fold-cover'
+        ? 'FOLD 7 COVER'
+        : this.hudFormFactor === 'fold-unfolded'
+          ? 'FOLD 7 UNFOLDED'
+          : 'DESKTOP';
+    const selSpec = HUD_BUTTON_SPECS.find((s) => s.id === this.selectedHudBtn) || HUD_BUTTON_SPECS[0];
+    const selPos = this.hudLayout[selSpec.id];
+
+    const buttonsHtml = HUD_BUTTON_SPECS.map((spec) => {
+      const cls = `hud-movable-btn hud-edit-mode ${spec.kind === 'circle' ? 't-btn' : 't-pill'} ${
+        spec.id === 'fire' ? 't-btn-fire' : ''
+      } ${spec.id === this.selectedHudBtn ? 'hud-edit-selected' : ''}`;
+      return `<button type="button" class="${cls}" data-ed-btn="${spec.id}">${spec.label}</button>`;
+    }).join('');
+
+    slot.innerHTML = `
+      <div class="hud-editor-grid" id="hud-editor-grid"></div>
+      <div class="hud-editor-bar">
+        <div class="hud-editor-row">
+          <div>
+            <div style="font-family:var(--font-display);font-weight:700;font-size:14px;letter-spacing:0.08em;color:var(--accent-orange);">
+              HUD LAYOUT EDITOR · ${ffName}
+            </div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);">
+              Drag any button to move · Tap to select &amp; resize
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="hud-ed-cancel" class="btn btn-sm">Cancel</button>
+            <button type="button" id="hud-ed-save" class="btn btn-primary btn-sm">Save Layout</button>
+          </div>
+        </div>
+
+        <div class="hud-editor-row" style="padding-top:4px;border-top:1px solid var(--border-steel);">
+          <span id="hud-ed-selected-name" class="stat-chip" style="border-color:var(--accent-orange);color:var(--accent-amber);">
+            ${selSpec.label}
+          </span>
+          <span id="hud-ed-coords" style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);">
+            X ${selPos.xPct.toFixed(0)}% · Y ${selPos.yPct.toFixed(0)}%
+          </span>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" data-hud-preset="default">Default</button>
+            <button type="button" class="btn btn-sm" data-hud-preset="claw4">4-Finger Claw</button>
+            <button type="button" class="btn btn-sm" data-hud-preset="big">Big Thumbs</button>
+          </div>
+        </div>
+
+        <div class="hud-editor-row">
+          <label class="hud-editor-slider">
+            <span>SIZE</span>
+            <input id="hud-ed-scale" type="range" min="0.65" max="1.75" step="0.05" value="${selPos.scale}" />
+            <span id="hud-ed-scale-val" style="min-width:36px;text-align:right;color:var(--text-bone);">${Math.round(selPos.scale * 100)}%</span>
+          </label>
+          <label class="hud-editor-slider">
+            <span>OPACITY</span>
+            <input id="hud-ed-opacity" type="range" min="0.35" max="1.0" step="0.05" value="${selPos.opacity}" />
+            <span id="hud-ed-opacity-val" style="min-width:36px;text-align:right;color:var(--text-bone);">${Math.round(selPos.opacity * 100)}%</span>
+          </label>
+        </div>
+      </div>
+      ${buttonsHtml}
+    `;
+
+    const nameEl = slot.querySelector<HTMLElement>('#hud-ed-selected-name');
+    const coordsEl = slot.querySelector<HTMLElement>('#hud-ed-coords');
+    const scaleInput = slot.querySelector<HTMLInputElement>('#hud-ed-scale');
+    const scaleValEl = slot.querySelector<HTMLElement>('#hud-ed-scale-val');
+    const opacityInput = slot.querySelector<HTMLInputElement>('#hud-ed-opacity');
+    const opacityValEl = slot.querySelector<HTMLElement>('#hud-ed-opacity-val');
+
+    const syncToolbarForSelected = () => {
+      const sp = HUD_BUTTON_SPECS.find((s) => s.id === this.selectedHudBtn) || HUD_BUTTON_SPECS[0];
+      const pl = this.hudLayout[sp.id];
+      if (nameEl) nameEl.textContent = sp.label;
+      if (coordsEl) coordsEl.textContent = `X ${pl.xPct.toFixed(0)}% · Y ${pl.yPct.toFixed(0)}%`;
+      if (scaleInput) scaleInput.value = `${pl.scale}`;
+      if (scaleValEl) scaleValEl.textContent = `${Math.round(pl.scale * 100)}%`;
+      if (opacityInput) opacityInput.value = `${pl.opacity}`;
+      if (opacityValEl) opacityValEl.textContent = `${Math.round(pl.opacity * 100)}%`;
+      slot.querySelectorAll<HTMLElement>('[data-ed-btn]').forEach((b) => {
+        b.classList.toggle('hud-edit-selected', b.dataset.edBtn === this.selectedHudBtn);
+      });
+    };
+
+    const applyAllEditorButtons = () => {
+      for (const spec of HUD_BUTTON_SPECS) {
+        const el = slot.querySelector<HTMLElement>(`[data-ed-btn="${spec.id}"]`);
+        if (el) applyButtonPlacementToElement(el, spec, this.hudLayout[spec.id]);
+      }
+    };
+
+    applyAllEditorButtons();
+
+    // Pointer-capture drag-to-move for every button
+    for (const spec of HUD_BUTTON_SPECS) {
+      const btnEl = slot.querySelector<HTMLElement>(`[data-ed-btn="${spec.id}"]`);
+      if (!btnEl) continue;
+
+      let dragPtr: number | null = null;
+      let offsetPxX = 0;
+      let offsetPxY = 0;
+
+      btnEl.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        btnEl.setPointerCapture(e.pointerId);
+        dragPtr = e.pointerId;
+        this.selectedHudBtn = spec.id;
+        syncToolbarForSelected();
+
+        const rect = btnEl.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        offsetPxX = centerX - e.clientX;
+        offsetPxY = centerY - e.clientY;
+      });
+
+      btnEl.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== dragPtr) return;
+        e.preventDefault();
+        const vw = Math.max(1, window.innerWidth);
+        const vh = Math.max(1, window.innerHeight);
+        const xPct = ((e.clientX + offsetPxX) / vw) * 100;
+        const yPct = ((e.clientY + offsetPxY) / vh) * 100;
+        const cur = this.hudLayout[spec.id];
+        this.hudLayout[spec.id] = clampPlacement({ ...cur, xPct, yPct });
+        applyButtonPlacementToElement(btnEl, spec, this.hudLayout[spec.id]);
+        if (coordsEl) {
+          coordsEl.textContent = `X ${this.hudLayout[spec.id].xPct.toFixed(0)}% · Y ${this.hudLayout[spec.id].yPct.toFixed(0)}%`;
+        }
+      });
+
+      const endDrag = (e: PointerEvent) => {
+        if (e.pointerId === dragPtr) dragPtr = null;
+      };
+      btnEl.addEventListener('pointerup', endDrag);
+      btnEl.addEventListener('pointercancel', endDrag);
+    }
+
+    scaleInput?.addEventListener('input', () => {
+      const nextScale = parseFloat(scaleInput.value);
+      const id = this.selectedHudBtn;
+      const spec = HUD_BUTTON_SPECS.find((s) => s.id === id)!;
+      this.hudLayout[id] = clampPlacement({ ...this.hudLayout[id], scale: nextScale });
+      const el = slot.querySelector<HTMLElement>(`[data-ed-btn="${id}"]`);
+      if (el) applyButtonPlacementToElement(el, spec, this.hudLayout[id]);
+      if (scaleValEl) scaleValEl.textContent = `${Math.round(this.hudLayout[id].scale * 100)}%`;
+    });
+
+    opacityInput?.addEventListener('input', () => {
+      const nextOpacity = parseFloat(opacityInput.value);
+      const id = this.selectedHudBtn;
+      const spec = HUD_BUTTON_SPECS.find((s) => s.id === id)!;
+      this.hudLayout[id] = clampPlacement({ ...this.hudLayout[id], opacity: nextOpacity });
+      const el = slot.querySelector<HTMLElement>(`[data-ed-btn="${id}"]`);
+      if (el) applyButtonPlacementToElement(el, spec, this.hudLayout[id]);
+      if (opacityValEl) opacityValEl.textContent = `${Math.round(this.hudLayout[id].opacity * 100)}%`;
+    });
+
+    slot.querySelectorAll<HTMLElement>('[data-hud-preset]').forEach((pBtn) => {
+      pBtn.addEventListener('click', () => {
+        const preset = pBtn.dataset.hudPreset as HudPresetId;
+        this.hudLayout = getPresetHudLayout(this.hudFormFactor, preset);
+        applyAllEditorButtons();
+        syncToolbarForSelected();
+      });
+    });
+
+    slot.querySelector('#hud-ed-save')?.addEventListener('click', () => this.closeHudEditor(true));
+    slot.querySelector('#hud-ed-cancel')?.addEventListener('click', () => this.closeHudEditor(false));
+  }
+
   private mountRaidHud(): void {
-    const showTouch = this.showTouchControlsOverride === true || detectFormFactor() !== 'desktop';
+    this.hudFormFactor = detectFormFactor();
+    this.hudLayout = loadHudLayout(this.hudFormFactor);
+    const showTouch = this.showTouchControlsOverride === true || this.hudFormFactor !== 'desktop';
+
+    const touchButtonsHtml = HUD_BUTTON_SPECS.map((spec) => {
+      const cls = `hud-movable-btn ${spec.kind === 'circle' ? 't-btn' : 't-pill'} ${spec.id === 'fire' ? 't-btn-fire' : ''}`;
+      return `<button id="${spec.domId}" class="${cls}" data-hud-btn="${spec.id}">${spec.label}</button>`;
+    }).join('');
 
     this.root.innerHTML = `
       <div id="damage-vignette" class="damage-vignette"></div>
@@ -1219,8 +1516,10 @@ export class SperanzaUiController {
             </div>
           </div>
 
-          <div class="interactive" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <div class="interactive" style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
             <button id="btn-raid-bag" class="btn btn-olive btn-sm">BAG [TAB]</button>
+            <button id="btn-raid-hud-edit" class="btn btn-sm">HUD</button>
+            <button id="btn-raid-gfx" class="btn btn-sm">${this.engine.ultraGraphics ? 'ULTRA' : '120Hz'}</button>
             <button id="btn-raid-gyro" class="btn btn-sm">${this.engine.input.gyroEnabled ? 'GYRO ON' : 'GYRO'}</button>
             <button id="btn-raid-mute" class="btn btn-sm">${this.engine.audio.isMuted() ? 'UNMUTE' : 'SFX'}</button>
             <button id="btn-raid-fs" class="btn btn-sm">FULL</button>
@@ -1259,26 +1558,13 @@ export class SperanzaUiController {
           <div id="touch-stick-zone" class="stick-zone"></div>
           <div id="touch-look-zone" class="look-zone"></div>
           <div id="stick-base" class="stick-base" style="display:none;"><div id="stick-knob" class="stick-knob"></div></div>
-
-          <div class="left-quick-actions">
-            <button id="t-btn-med" class="t-pill">MED [H]</button>
-            <button id="t-btn-ammo" class="t-pill">AMMO [Q]</button>
-            <button id="t-btn-truce" class="t-pill">TRUCE [G]</button>
-            <button id="t-btn-mag" class="t-pill">MAG CHK</button>
-          </div>
-
-          <div class="touch-cluster">
-            <button id="t-btn-ads" class="t-btn">ADS</button>
-            <button id="t-btn-reload" class="t-btn">RLD</button>
-            <button id="t-btn-crouch" class="t-btn">CRCH</button>
-            <button id="t-btn-roll" class="t-btn">ROLL</button>
-            <button id="t-btn-fire" class="t-btn t-btn-fire">FIRE</button>
-          </div>
+          ${touchButtonsHtml}
         </div>
       `
           : ''
       }
       <div id="loot-modal-slot"></div>
+      <div id="hud-editor-slot"></div>
     `;
 
     this.hudEls = {
@@ -1310,6 +1596,12 @@ export class SperanzaUiController {
     };
 
     this.root.querySelector('#btn-raid-bag')?.addEventListener('click', () => this.toggleRaidBagModal());
+    this.root.querySelector('#btn-raid-hud-edit')?.addEventListener('click', () => this.openHudEditor());
+    this.root.querySelector('#btn-raid-gfx')?.addEventListener('click', (ev) => {
+      const ultra = this.engine.toggleGraphicsQuality();
+      (ev.currentTarget as HTMLElement).textContent = ultra ? 'ULTRA' : '120Hz';
+      this.showToast(ultra ? 'GRAPHICS: ULTRA (HDR BLOOM + PBR)' : 'GRAPHICS: FAST (120Hz PERFORMANCE)');
+    });
     this.root.querySelector('#btn-raid-gyro')?.addEventListener('click', async (ev) => {
       const enabled = await this.engine.input.toggleGyro();
       (ev.currentTarget as HTMLElement).textContent = enabled ? 'GYRO ON' : 'GYRO';
@@ -1328,6 +1620,8 @@ export class SperanzaUiController {
     this.hudEls.interactBtn?.addEventListener('click', () => this.engine.triggerInteract());
 
     if (showTouch) {
+      this.applyHudLayoutToDom();
+
       const stickEl = this.root.querySelector<HTMLElement>('#touch-stick-zone')!;
       const lookEl = this.root.querySelector<HTMLElement>('#touch-look-zone')!;
       this.engine.input.attachTouchZones(stickEl, lookEl);

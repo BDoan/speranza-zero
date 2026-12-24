@@ -38,6 +38,11 @@ export interface DamOverlookWorld {
   containers: LootContainer[];
   extractions: ExtractionZone[];
   dustPoints: THREE.Points;
+  smokePuffs: THREE.Mesh[];
+  dropPodStrobe: THREE.PointLight;
+  skyUniforms: { uTime: { value: number } };
+  grassUniforms: { uTime: { value: number } };
+  getHeightAt: (x: number, z: number) => number;
   spawnPoints: {
     player: THREE.Vector3;
     wasps: THREE.Vector3[];
@@ -46,6 +51,46 @@ export interface DamOverlookWorld {
     rivals: THREE.Vector3[];
   };
   bounds: number;
+}
+
+/**
+ * Analytic sculpted Mediterranean Dam Overlook heightfield.
+ * Keeps roadways, Substation, Relay Outpost, and Ascender pads graded flush,
+ * while sculpting natural rolling hills, gullies, and surrounding Apennine slopes!
+ */
+export function sampleDamTerrainHeight(x: number, z: number): number {
+  // Smooth flat zones mask around roads and major structures
+  const nearNorthSouthRoad = Math.max(0, 1 - Math.abs(x) / 11);
+  const nearCrossRoad = Math.max(0, 1 - Math.abs(z + 6) / 9);
+  const nearSubstation = Math.max(0, 1 - Math.hypot(x + 26, z + 11) / 16);
+  const nearRelay = Math.max(0, 1 - Math.hypot(x - 28, z + 20) / 14);
+  const nearAlpha = Math.max(0, 1 - Math.hypot(x + 46, z + 54) / 12);
+  const nearBravo = Math.max(0, 1 - Math.hypot(x - 46, z + 54) / 12);
+  const nearSpawn = Math.max(0, 1 - Math.hypot(x, z - 56) / 12);
+  const nearPod = Math.max(0, 1 - Math.hypot(x - 10, z + 30) / 8);
+
+  const flatMask = Math.min(
+    1,
+    Math.max(nearNorthSouthRoad, nearCrossRoad, nearSubstation, nearRelay, nearAlpha, nearBravo, nearSpawn)
+  );
+
+  // Subtle rolling interior hills
+  const undulation =
+    Math.sin(x * 0.055) * Math.cos(z * 0.05) * 1.65 +
+    Math.sin(x * 0.12 + z * 0.09) * 0.55;
+
+  // Scorched impact crater depression around the crashed ARC Drop-Pod at (10, -30)
+  const podDist = Math.hypot(x - 10, z + 30);
+  const crater = podDist < 7 ? -Math.cos((podDist / 7) * Math.PI * 0.5) * 0.85 : 0;
+
+  // Dramatic outer Apennine mountain rim outside playable sector (|x|>75 or |z|>75)
+  const edgeDist = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 76);
+  const mountainRim =
+    edgeDist > 0
+      ? Math.pow(edgeDist * 0.14, 1.55) * (2.6 + Math.sin(x * 0.06) * 1.1 + Math.cos(z * 0.07) * 0.9)
+      : 0;
+
+  return undulation * (1 - flatMask * 0.92) + crater * (1 - nearPod * 0.1) + mountainRim;
 }
 
 function rollCrateLoot(tier: 'standard' | 'high', seedIdx: number): LootItem[] {
@@ -65,12 +110,52 @@ function rollCrateLoot(tier: 'standard' | 'high', seedIdx: number): LootItem[] {
   return result;
 }
 
+function createCurvedArchMesh(
+  spanWidth: number,
+  totalHeight: number,
+  depth: number,
+  archRadius: number,
+  mat: THREE.Material
+): THREE.Mesh {
+  const shape = new THREE.Shape();
+  const hw = spanWidth / 2;
+  shape.moveTo(-hw, 0);
+  shape.lineTo(hw, 0);
+  shape.lineTo(hw, totalHeight);
+  shape.lineTo(-hw, totalHeight);
+  shape.closePath();
+
+  // Semicircular Italian aqueduct cutout
+  const archHole = new THREE.Path();
+  const springY = Math.max(1.5, totalHeight - archRadius - 2.2);
+  archHole.moveTo(-archRadius, 0);
+  archHole.lineTo(-archRadius, springY);
+  archHole.absarc(0, springY, archRadius, Math.PI, 0, true);
+  archHole.lineTo(archRadius, 0);
+  archHole.closePath();
+  shape.holes.push(archHole);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: 0.12,
+    bevelSize: 0.1,
+    bevelSegments: 2
+  });
+  geo.translate(0, 0, -depth / 2);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWorld {
   const group = new THREE.Group();
   const colliders: WorldBox[] = [];
   const obstacleMeshes: THREE.Object3D[] = [];
   const containers: LootContainer[] = [];
   const extractions: ExtractionZone[] = [];
+  const smokePuffs: THREE.Mesh[] = [];
   const bounds = 74;
 
   const addSolidBox = (
@@ -103,111 +188,327 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
     return mesh;
   };
 
-  // 1. Procedural Sky Dome (Sun-baked Mediterranean Coastal Haze)
-  const skyGeo = new THREE.SphereGeometry(260, 24, 16);
+  // 1. Custom GLSL Golden-Hour Mediterranean Sky Dome with Sun Disc & Procedural Drifting Clouds!
+  const skyUniforms = { uTime: { value: 0 } };
+  const skyGeo = new THREE.SphereGeometry(285, 32, 20);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color('#35577a') },
-      midColor: { value: new THREE.Color('#8ba3b5') },
-      horizonColor: { value: new THREE.Color('#d9b68e') }
+      uTime: skyUniforms.uTime,
+      sunDir: { value: new THREE.Vector3(0.55, 0.34, -0.76).normalize() },
+      zenithColor: { value: new THREE.Color('#1f4268') },
+      midSkyColor: { value: new THREE.Color('#6f96b3') },
+      horizonColor: { value: new THREE.Color('#e6b888') },
+      sunGlowColor: { value: new THREE.Color('#fff2cc') }
     },
     vertexShader: `
-      varying vec3 vWorldPos;
+      varying vec3 vDir;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
+        vDir = normalize(position);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
     fragmentShader: `
-      uniform vec3 topColor;
-      uniform vec3 midColor;
+      uniform float uTime;
+      uniform vec3 sunDir;
+      uniform vec3 zenithColor;
+      uniform vec3 midSkyColor;
       uniform vec3 horizonColor;
-      varying vec3 vWorldPos;
+      uniform vec3 sunGlowColor;
+      varying vec3 vDir;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash(i);
+        float b = hash(i + vec2(1.0, 0.0));
+        float c = hash(i + vec2(0.0, 1.0));
+        float d = hash(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p *= 2.05;
+          a *= 0.5;
+        }
+        return v;
+      }
+
       void main() {
-        float h = clamp(normalize(vWorldPos).y, 0.0, 1.0);
-        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.25, h));
-        col = mix(col, topColor, smoothstep(0.25, 0.85, h));
+        vec3 d = normalize(vDir);
+        float h = clamp(d.y, 0.0, 1.0);
+        vec3 col = mix(horizonColor, midSkyColor, smoothstep(0.0, 0.28, h));
+        col = mix(col, zenithColor, smoothstep(0.24, 0.85, h));
+
+        // Mie atmospheric sun glow + crisp HDR sun disc
+        float sunDot = max(dot(d, normalize(sunDir)), 0.0);
+        col += sunGlowColor * pow(sunDot, 12.0) * 0.42;
+        col += vec3(1.8, 1.45, 1.0) * smoothstep(0.9965, 0.9992, sunDot);
+
+        // Soft stratified Mediterranean high-altitude clouds
+        if (d.y > 0.04) {
+          vec2 uv = d.xz / (d.y + 0.22) * 1.45 + vec2(uTime * 0.008, -uTime * 0.004);
+          float cl = fbm(uv);
+          float mask = smoothstep(0.46, 0.78, cl) * smoothstep(0.04, 0.22, d.y);
+          vec3 cloudCol = mix(vec3(0.95, 0.82, 0.68), vec3(1.05, 0.96, 0.86), pow(sunDot, 2.0));
+          col = mix(col, cloudCol, mask * 0.55);
+        }
+
         gl_FragColor = vec4(col, 1.0);
       }
     `
   });
   group.add(new THREE.Mesh(skyGeo, skyMat));
 
-  // 2. Ground Plane & Central Spillway Asphalt Road
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), mats.ground);
-  ground.rotation.x = -Math.PI / 2;
+  // Distant Colossal Orbital Ring / Ruined Spaceport Megastructure on the Northern Horizon!
+  const distantMat = new THREE.MeshStandardMaterial({
+    color: '#4e5d6c',
+    roughness: 0.7,
+    metalness: 0.4,
+    fog: true
+  });
+  const megaArc = new THREE.Mesh(new THREE.TorusGeometry(130, 3.6, 8, 48, Math.PI * 0.72), distantMat);
+  megaArc.position.set(-20, -18, -210);
+  megaArc.rotation.set(0.18, 0.22, 0.42);
+  group.add(megaArc);
+  const megaSpire = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 6.8, 95, 8), distantMat);
+  megaSpire.position.set(86, 36, -185);
+  megaSpire.rotation.z = 0.14;
+  group.add(megaSpire);
+
+  // 2. Sculpted 3D Vertex-Displaced Mediterranean Terrain Mesh (with Biome Vertex Colors!)
+  const terrainSize = 310;
+  const segs = 92;
+  const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
+  terrainGeo.rotateX(-Math.PI / 2);
+
+  const posAttr = terrainGeo.attributes.position;
+  const colors = new Float32Array(posAttr.count * 3);
+  const cSand = new THREE.Color('#c5b293');
+  const cOlive = new THREE.Color('#7f8061');
+  const cRock = new THREE.Color('#7c7165');
+  const cScorch = new THREE.Color('#302c28');
+  const tmpColor = new THREE.Color();
+
+  for (let i = 0; i < posAttr.count; i++) {
+    const vx = posAttr.getX(i);
+    const vz = posAttr.getZ(i);
+    const vy = sampleDamTerrainHeight(vx, vz);
+    posAttr.setY(i, vy);
+
+    const podDist = Math.hypot(vx - 10, vz + 30);
+    if (podDist < 8.5) {
+      tmpColor.copy(cScorch).lerp(cSand, Math.max(0, (podDist - 3.5) / 5));
+    } else if (vy > 3.2) {
+      tmpColor.copy(cRock);
+    } else if (vy < -0.35) {
+      tmpColor.copy(cOlive);
+    } else {
+      const blend = (Math.sin(vx * 0.08) * Math.cos(vz * 0.08) + 1) * 0.5;
+      tmpColor.copy(cSand).lerp(cOlive, blend * 0.48);
+    }
+    colors[i * 3] = tmpColor.r;
+    colors[i * 3 + 1] = tmpColor.g;
+    colors[i * 3 + 2] = tmpColor.b;
+  }
+  terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  terrainGeo.computeVertexNormals();
+
+  const ground = new THREE.Mesh(terrainGeo, mats.ground);
   ground.receiveShadow = true;
   group.add(ground);
 
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 148), mats.tarmac);
+  // Graded Cracked Tarmac Roadway Strips
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(13.5, 148), mats.tarmac);
   road.rotation.x = -Math.PI / 2;
-  road.position.set(0, 0.02, 0);
+  road.position.set(0, 0.07, 0);
   road.receiveShadow = true;
   group.add(road);
 
-  const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(140, 10), mats.tarmac);
+  const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(142, 9.5), mats.tarmac);
   crossRoad.rotation.x = -Math.PI / 2;
-  crossRoad.position.set(0, 0.015, -6);
+  crossRoad.position.set(0, 0.06, -6);
   crossRoad.receiveShadow = true;
   group.add(crossRoad);
 
-  // 3. Perimeter Brutalist Dam Wall (North) + Perimeter Cliffs
-  addSolidBox(160, 22, 8, 0, 11, -78, mats.concrete);
-  // Dam buttresses
-  for (let x = -60; x <= 60; x += 20) {
-    addSolidBox(4, 22, 10, x, 11, -72, mats.concrete);
-  }
-  // Aqueduct Arches along East Ridge
-  for (let z = -50; z <= 50; z += 18) {
-    addSolidBox(3.5, 11, 3.5, 62, 5.5, z, mats.terracotta);
-  }
-  addSolidBox(4.5, 3, 120, 62, 12.5, 0, mats.terracotta, false);
+  // 3. Brutalist Hydroelectric Dam Megastructure (North) with Angled Spillway Chutes & Shimmer Basin!
+  addSolidBox(162, 24, 9, 0, 12, -79, mats.concrete);
+  // Sloped spillway apron ribs + dark turbine gates
+  for (let x = -56; x <= 56; x += 16) {
+    const buttress = new THREE.Mesh(new THREE.BoxGeometry(3.8, 26, 12), mats.concrete);
+    buttress.position.set(x, 11, -72.5);
+    buttress.rotation.x = 0.24;
+    buttress.castShadow = true;
+    buttress.receiveShadow = true;
+    group.add(buttress);
+    colliders.push({
+      minX: x - 2.1, maxX: x + 2.1, minY: 0, maxY: 22, minZ: -77, maxZ: -67, mesh: buttress
+    });
+    obstacleMeshes.push(buttress);
 
-  // Perimeter safety boundary walls
-  addSolidBox(160, 5, 3, 0, 2.5, 78, mats.concrete);
-  addSolidBox(3, 5, 160, -78, 2.5, 0, mats.concrete);
-  addSolidBox(3, 5, 160, 78, 2.5, 0, mats.concrete);
+    // Turbine intake floodgate arch
+    const gate = new THREE.Mesh(new THREE.BoxGeometry(8, 5.5, 1.5), mats.arcDarkFrame);
+    gate.position.set(x + 8, 3.2, -74.2);
+    group.add(gate);
+  }
+  // Reflective shallow dam runoff basin strip at base of spillway
+  const waterPool = new THREE.Mesh(
+    new THREE.PlaneGeometry(136, 12),
+    new THREE.MeshStandardMaterial({
+      color: '#2c5468',
+      roughness: 0.12,
+      metalness: 0.72,
+      envMapIntensity: 1.8
+    })
+  );
+  waterPool.rotation.x = -Math.PI / 2;
+  waterPool.position.set(0, 0.09, -68);
+  group.add(waterPool);
 
-  // 4. Landmark A: Terracotta Substation Ruin (West-Center, open doors/windows!)
-  // Base perimeter with 3 walkable doorways
-  addSolidBox(18, 6, 1.2, -26, 3, -20, mats.terracotta); // North wall
-  addSolidBox(6, 6, 1.2, -32, 3, -2, mats.terracotta);   // South-left
-  addSolidBox(6, 6, 1.2, -20, 3, -2, mats.terracotta);   // South-right (gap at -26)
-  addSolidBox(1.2, 6, 7, -35, 3, -16, mats.terracotta);  // West-north
-  addSolidBox(1.2, 6, 6, -35, 3, -5, mats.terracotta);   // West-south
-  addSolidBox(1.2, 6, 7, -17, 3, -16, mats.terracotta);  // East-north
-  addSolidBox(1.2, 6, 5, -17, 3, -5, mats.terracotta);   // East-south
-  addSolidBox(19, 0.8, 19, -26, 6.2, -11, mats.concrete, false); // Ruined roof overhang
-  // Interior cover pillars
+  // True Curved Roman-Industrial Aqueduct Colonnade along East Ridge!
+  for (let z = -48; z <= 48; z += 16) {
+    const arch = createCurvedArchMesh(16, 14, 3.6, 5.4, mats.terracotta);
+    arch.rotation.y = Math.PI / 2;
+    arch.position.set(62, sampleDamTerrainHeight(62, z) - 0.5, z);
+    group.add(arch);
+    // Solid colliders only on the pier legs so players can run UNDER the curved arches!
+    addSolidBox(3.6, 10, 4.2, 62, 5, z - 8, mats.terracotta, true).visible = false;
+  }
+
+  // Low weathered perimeter boundary concrete walls
+  addSolidBox(160, 4.5, 3, 0, 2.2, 78, mats.concrete);
+  addSolidBox(3, 4.5, 160, -78, 2.2, 0, mats.concrete);
+  addSolidBox(3, 4.5, 160, 78, 2.2, 0, mats.concrete);
+
+  // 4. Landmark A: Terracotta Substation Ruin (West-Center) + Broken Rebar + Glowing CRT Console!
+  addSolidBox(18, 6.2, 1.2, -26, 3.1, -20, mats.terracotta);
+  addSolidBox(6, 6.2, 1.2, -32, 3.1, -2, mats.terracotta);
+  addSolidBox(6, 6.2, 1.2, -20, 3.1, -2, mats.terracotta);
+  addSolidBox(1.2, 6.2, 7, -35, 3.1, -16, mats.terracotta);
+  addSolidBox(1.2, 6.2, 6, -35, 3.1, -5, mats.terracotta);
+  addSolidBox(1.2, 6.2, 7, -17, 3.1, -16, mats.terracotta);
+  addSolidBox(1.2, 6.2, 5, -17, 3.1, -5, mats.terracotta);
+  // Slanted terracotta roof slab + protruding rusted rebar rods
+  addSolidBox(19.5, 0.7, 19.5, -26, 6.4, -11, mats.concrete, false);
+  for (let r = 0; r < 6; r++) {
+    const rebar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.8, 5), mats.rebarMetal);
+    rebar.position.set(-16.5, 6.5, -18 + r * 2.5);
+    rebar.rotation.z = -1.2 + (r % 2) * 0.25;
+    group.add(rebar);
+  }
   addSolidBox(2, 2.2, 4, -26, 1.1, -12, mats.concrete);
 
-  // 5. Landmark B: Corrugated Relay Outpost + Tilted Orbital Radar Dish (East-Center)
+  // Cassette-Futurist Glowing Amber CRT Bunker Terminal inside Substation
+  const consoleBody = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.4, 0.9), mats.arcDarkFrame);
+  consoleBody.position.set(-32.5, 0.7, -17.5);
+  group.add(consoleBody);
+  const crtScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.85, 0.55),
+    new THREE.MeshBasicMaterial({ color: '#f59e0b' })
+  );
+  crtScreen.position.set(-32.5, 1.05, -17.02);
+  group.add(crtScreen);
+
+  // 5. Landmark B: Corrugated Relay Outpost + Tilted Orbital Dish + Photovoltaic Solar Arrays!
   addSolidBox(12, 4.4, 1.1, 28, 2.2, -26, mats.rustSteel);
   addSolidBox(1.1, 4.4, 12, 34, 2.2, -20, mats.rustSteel);
   addSolidBox(5, 4.4, 1.1, 31, 2.2, -14, mats.rustSteel);
   addSolidBox(1.1, 4.4, 5, 22, 2.2, -23, mats.rustSteel);
   addSolidBox(13, 0.5, 13, 28, 4.6, -20, mats.rustSteel, false);
-  // Tilted Radar Dish (iconic ARC Raiders retro-futurist landmark!)
-  const dishPedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.0, 5, 10), mats.concrete);
-  dishPedestal.position.set(28, 7, -20);
+
+  // Tilted Retro-Futurist Orbital Telemetry Dish
+  const dishPedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.1, 5.2, 10), mats.concrete);
+  dishPedestal.position.set(28, 7.1, -20);
   group.add(dishPedestal);
   const dish = new THREE.Mesh(
-    new THREE.SphereGeometry(5.5, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42),
-    new THREE.MeshStandardMaterial({ color: '#d8d2c6', roughness: 0.45, metalness: 0.4, side: THREE.DoubleSide })
+    new THREE.SphereGeometry(5.8, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.44),
+    mats.arcCeramic
   );
-  dish.position.set(28, 11.2, -20);
-  dish.rotation.set(0.75, 0.4, 0.35);
+  dish.material = (mats.arcCeramic.clone() as THREE.MeshStandardMaterial);
+  (dish.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+  dish.position.set(28, 11.4, -20);
+  dish.rotation.set(0.78, 0.42, 0.34);
   dish.castShadow = true;
   group.add(dish);
+  // Central receiver needle + blinking HDR beacon on dish
+  const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 4.2, 6), mats.arcDarkFrame);
+  needle.position.set(29.8, 12.6, -18.1);
+  needle.rotation.set(0.78, 0.42, 0.34);
+  group.add(needle);
 
-  // 6. Landmark C: Central Broken Overpass & Sunken Tactical Courtyard
-  addSolidBox(3.2, 5.5, 3.2, -9, 2.75, 12, mats.concrete);
-  addSolidBox(3.2, 5.5, 3.2, 9, 2.75, 12, mats.concrete);
-  addSolidBox(24, 1.4, 6, 0, 6.2, 12, mats.concrete, false); // Overhead span
-  // Tactical low-cover barriers & shipping containers for kinetic dodge-roll gunfights
+  // Tilted Solar Collector Arrays (glinting blue-slate mirrors reflecting golden sky!)
+  const solarSpots: Array<[number, number]> = [[20, -34], [28, -34], [36, -34], [-22, 38], [-30, 38]];
+  solarSpots.forEach(([sx, sz]) => {
+    const sy = sampleDamTerrainHeight(sx, sz);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.2, 6), mats.arcDarkFrame);
+    post.position.set(sx, sy + 1.1, sz);
+    group.add(post);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.14, 2.8), mats.solarGlass);
+    panel.position.set(sx, sy + 2.2, sz);
+    panel.rotation.x = 0.42;
+    panel.castShadow = true;
+    group.add(panel);
+    colliders.push({ minX: sx - 2.5, maxX: sx + 2.5, minY: sy, maxY: sy + 2.8, minZ: sz - 1.3, maxZ: sz + 1.3, mesh: panel });
+    obstacleMeshes.push(panel);
+  });
+
+  // 6. Landmark C: Crashed Smoking Orbital ARC Drop-Pod (Center-East Crater!)
+  const podGroup = new THREE.Group();
+  podGroup.position.set(10, sampleDamTerrainHeight(10, -30) + 1.1, -30);
+  podGroup.rotation.set(0.45, 0.3, -0.35);
+  const podHull = new THREE.Mesh(new THREE.ConeGeometry(2.1, 5.2, 8), mats.arcCeramic);
+  podHull.castShadow = true;
+  podGroup.add(podHull);
+  const podCollar = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.35, 1.1, 8), mats.arcDarkFrame);
+  podCollar.position.y = -1.3;
+  podGroup.add(podCollar);
+  const podCoreGlow = new THREE.Mesh(
+    new THREE.TorusGeometry(1.4, 0.14, 8, 16),
+    new THREE.MeshBasicMaterial({ color: '#ff6b1a' })
+  );
+  podCoreGlow.rotation.x = Math.PI / 2;
+  podCoreGlow.position.y = -0.5;
+  podGroup.add(podCoreGlow);
+  group.add(podGroup);
+  colliders.push({ minX: 7.8, maxX: 12.2, minY: -1, maxY: 4.5, minZ: -32.2, maxZ: -27.8, mesh: podHull });
+  obstacleMeshes.push(podHull);
+
+  const dropPodStrobe = new THREE.PointLight('#ff6b1a', 18, 22);
+  dropPodStrobe.position.set(10, 2.8, -30);
+  group.add(dropPodStrobe);
+
+  // Rising smoke plumes above crashed ARC Drop-Pod
+  const smokeMat = new THREE.MeshStandardMaterial({
+    color: '#2e2b29',
+    transparent: true,
+    opacity: 0.48,
+    roughness: 1.0,
+    depthWrite: false
+  });
+  for (let i = 0; i < 8; i++) {
+    const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85 + Math.random() * 0.5, 0), smokeMat);
+    puff.position.set(10 + (Math.random() - 0.5) * 1.4, 2.4 + i * 1.7, -30 + (Math.random() - 0.5) * 1.4);
+    puff.userData.smokeOffset = i * 0.9;
+    group.add(puff);
+    smokePuffs.push(puff);
+  }
+
+  // 7. Central Broken Overpass Arch & Tactical Cover Containers
+  const overpassArch = createCurvedArchMesh(22, 8.2, 5.5, 7.6, mats.concrete);
+  overpassArch.position.set(0, 0, 12);
+  group.add(overpassArch);
+  addSolidBox(3.4, 6, 5.5, -9.2, 3, 12, mats.concrete, true).visible = false;
+  addSolidBox(3.4, 6, 5.5, 9.2, 3, 12, mats.concrete, true).visible = false;
+
   const coverLayout: Array<[number, number, number, number, number, number, THREE.Material]> = [
     [6.5, 2.6, 2.6, 14, 1.3, 28, mats.rustSteel],
     [6.5, 2.6, 2.6, -15, 1.3, 30, mats.rustSteel],
@@ -222,27 +523,94 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
     [6.0, 2.6, 2.6, -42, 1.3, -40, mats.rustSteel],
     [6.0, 2.6, 2.6, 40, 1.3, -46, mats.rustSteel]
   ];
-  coverLayout.forEach(([w, h, d, x, y, z, mat]) => addSolidBox(w, h, d, x, y, z, mat));
-
-  // 7. Stylized Mediterranean Cypress & Olive Scrub Clusters (visual richness, low draw calls)
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#5c4636', roughness: 0.95 });
-  const cypressCoords: Array<[number, number, number]> = [
-    [-46, 0, 14], [-48, 0, 26], [-40, 0, -28], [-12, 0, -46],
-    [16, 0, -48], [46, 0, -24], [48, 0, 8], [44, 0, 34],
-    [-26, 0, 48], [26, 0, 46], [-52, 0, -6], [52, 0, -40]
-  ];
-  cypressCoords.forEach(([x, , z]) => {
-    const h = 7 + Math.random() * 4;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 2.2, 6), trunkMat);
-    trunk.position.set(x, 1.1, z);
-    group.add(trunk);
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.35, h, 7), mats.foliage);
-    crown.position.set(x, 2.2 + h * 0.45, z);
-    crown.castShadow = true;
-    group.add(crown);
+  coverLayout.forEach(([w, h, d, x, y, z, mat]) => {
+    const gy = sampleDamTerrainHeight(x, z);
+    addSolidBox(w, h, d, x, gy + y, z, mat);
   });
 
-  // 8. Interactive Scavenge Containers (10 across the sector)
+  // 8. Sculpted Mediterranean Umbrella Stone Pines (Pinus pinea) & Tuscan Cypresses!
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#584231', roughness: 0.95 });
+  const pineCanopyMat = new THREE.MeshStandardMaterial({ color: '#3b5134', roughness: 0.88 });
+  const treeSpots: Array<[number, number, 'pine' | 'cypress']> = [
+    [-46, 14, 'pine'], [-48, 26, 'cypress'], [-40, -28, 'pine'], [-12, -46, 'cypress'],
+    [16, -48, 'pine'], [46, -24, 'cypress'], [48, 8, 'pine'], [44, 34, 'pine'],
+    [-26, 48, 'pine'], [26, 46, 'cypress'], [-52, -6, 'cypress'], [52, -40, 'pine'],
+    [-16, 44, 'cypress'], [34, 36, 'pine'], [-56, 38, 'pine'], [54, 24, 'cypress']
+  ];
+  treeSpots.forEach(([x, z, kind]) => {
+    const ty = sampleDamTerrainHeight(x, z);
+    if (kind === 'pine') {
+      const h = 7.5 + Math.random() * 2.5;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.46, h, 7), trunkMat);
+      trunk.position.set(x, ty + h * 0.5, z);
+      trunk.rotation.z = (Math.random() - 0.5) * 0.08;
+      trunk.castShadow = true;
+      group.add(trunk);
+      // Signature tiered flat-topped Italian Stone Pine umbrella canopy!
+      for (let tier = 0; tier < 3; tier++) {
+        const canopy = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(2.6 - tier * 0.45, 1),
+          pineCanopyMat
+        );
+        canopy.scale.set(1.45, 0.45, 1.35);
+        canopy.position.set(x + (tier - 1) * 0.55, ty + h + tier * 0.72, z + (tier % 2 - 0.5) * 0.4);
+        canopy.castShadow = true;
+        group.add(canopy);
+      }
+    } else {
+      const h = 8 + Math.random() * 3.5;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 2.2, 6), trunkMat);
+      trunk.position.set(x, ty + 1.1, z);
+      group.add(trunk);
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(1.25, h, 7), mats.foliage);
+      crown.position.set(x, ty + 2.2 + h * 0.45, z);
+      crown.castShadow = true;
+      group.add(crown);
+    }
+  });
+
+  // 9. 650 GPU-Instanced Swaying Dry Mediterranean Grass Tufts (Single Draw Call!)
+  const grassUniforms = { uTime: { value: 0 } };
+  const bladeGeo = new THREE.PlaneGeometry(0.55, 0.85, 1, 2);
+  bladeGeo.translate(0, 0.42, 0);
+  const grassMat = new THREE.MeshStandardMaterial({
+    color: '#9c8f5e',
+    roughness: 0.92,
+    side: THREE.DoubleSide
+  });
+  grassMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = grassUniforms.uTime;
+    shader.vertexShader =
+      'uniform float uTime;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         float sway = sin(uTime * 2.1 + instanceMatrix[3][0] * 0.35 + instanceMatrix[3][2] * 0.28) * 0.16 * position.y;
+         transformed.x += sway;`
+      );
+  };
+  const grassCount = 650;
+  const grassInst = new THREE.InstancedMesh(bladeGeo, grassMat, grassCount);
+  const dummy = new THREE.Object3D();
+  let placed = 0;
+  for (let i = 0; i < grassCount * 2 && placed < grassCount; i++) {
+    const gx = (Math.random() - 0.5) * 142;
+    const gz = (Math.random() - 0.5) * 142;
+    // Keep grass off the asphalt roads and extraction pads
+    if (Math.abs(gx) < 8 || Math.abs(gz + 6) < 6) continue;
+    const gy = sampleDamTerrainHeight(gx, gz);
+    dummy.position.set(gx, gy, gz);
+    dummy.rotation.set(0, Math.random() * Math.PI, 0);
+    const sc = 0.7 + Math.random() * 0.85;
+    dummy.scale.set(sc, sc, sc);
+    dummy.updateMatrix();
+    grassInst.setMatrixAt(placed++, dummy.matrix);
+  }
+  grassInst.count = placed;
+  grassInst.instanceMatrix.needsUpdate = true;
+  group.add(grassInst);
+
+  // 10. Interactive Scavenge Containers (10 across Dam Overlook, terrain-aligned!)
   const crateSpots: Array<{ pos: [number, number]; label: string; tier: 'standard' | 'high' }> = [
     { pos: [-26, -15], label: 'Substation Weapon Locker', tier: 'high' },
     { pos: [-22, -7], label: 'Medical Supply Case', tier: 'standard' },
@@ -253,31 +621,32 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
     { pos: [-15, 26], label: 'Raider Drop Footlocker', tier: 'standard' },
     { pos: [-34, 18], label: 'West Yard Alloy Crate', tier: 'standard' },
     { pos: [36, 14], label: 'East Aqueduct Salvage', tier: 'high' },
-    { pos: [-4, 12], label: 'Overpass Emergency Kit', tier: 'standard' }
+    { pos: [13, -27], label: 'Crashed Drop-Pod Core Cache', tier: 'high' }
   ];
 
-  const beaconMat = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
+  const beaconMat = new THREE.MeshBasicMaterial({ color: '#ffad33' });
   crateSpots.forEach((spot, idx) => {
+    const cy = sampleDamTerrainHeight(spot.pos[0], spot.pos[1]);
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 1.0), mats.crateMilitary);
-    base.position.set(spot.pos[0], 0.425, spot.pos[1]);
+    base.position.set(spot.pos[0], cy + 0.425, spot.pos[1]);
     base.castShadow = true;
     base.receiveShadow = true;
     group.add(base);
 
     const lid = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.16, 1.04), mats.crateMilitary);
-    lid.position.set(spot.pos[0], 0.92, spot.pos[1]);
+    lid.position.set(spot.pos[0], cy + 0.92, spot.pos[1]);
     lid.castShadow = true;
     group.add(lid);
 
-    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), beaconMat.clone());
-    beacon.position.set(spot.pos[0], 1.55, spot.pos[1]);
+    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), beaconMat.clone());
+    beacon.position.set(spot.pos[0], cy + 1.55, spot.pos[1]);
     group.add(beacon);
 
     colliders.push({
       minX: spot.pos[0] - 0.8,
       maxX: spot.pos[0] + 0.8,
-      minY: 0,
-      maxY: 1.0,
+      minY: cy,
+      maxY: cy + 1.0,
       minZ: spot.pos[1] - 0.55,
       maxZ: spot.pos[1] + 0.55,
       mesh: base
@@ -286,7 +655,7 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
     containers.push({
       id: `crate_${idx}`,
       label: spot.label,
-      position: new THREE.Vector3(spot.pos[0], 0.5, spot.pos[1]),
+      position: new THREE.Vector3(spot.pos[0], cy + 0.5, spot.pos[1]),
       opened: false,
       lidMesh: lid,
       beaconMesh: beacon,
@@ -294,69 +663,71 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
     });
   });
 
-  // 9. Two Ascender Extraction Pads (North-West & North-East)
+  // 11. Two HDR-Blooming Ascender Extraction Pads (ALPHA NW & BRAVO NE)
   const extractDefs: Array<{ id: string; name: string; pos: [number, number] }> = [
     { id: 'ext_nw', name: 'Ascender Tube ALPHA (NW)', pos: [-46, -54] },
     { id: 'ext_ne', name: 'Ascender Tube BRAVO (NE)', pos: [46, -54] }
   ];
 
   extractDefs.forEach((def) => {
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.25, 8.4), mats.extractPad);
-    pad.position.set(def.pos[0], 0.125, def.pos[1]);
+    const ey = sampleDamTerrainHeight(def.pos[0], def.pos[1]);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.35, 8.6), mats.extractPad);
+    pad.position.set(def.pos[0], ey + 0.15, def.pos[1]);
     pad.receiveShadow = true;
     group.add(pad);
 
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.35, 6.2, 8), mats.arcDarkFrame);
-    tower.position.set(def.pos[0] + 3.6, 3.1, def.pos[1] - 3.6);
+    // Industrial Ascender Pylon Frame
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 6.8, 8), mats.arcDarkFrame);
+    tower.position.set(def.pos[0] + 3.6, ey + 3.4, def.pos[1] - 3.6);
     group.add(tower);
 
     const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.42, 10, 8),
-      new THREE.MeshBasicMaterial({ color: '#f97316' })
+      new THREE.SphereGeometry(0.46, 12, 10),
+      new THREE.MeshBasicMaterial({ color: '#ff7b29' })
     );
-    bulb.position.set(def.pos[0] + 3.6, 6.4, def.pos[1] - 3.6);
+    bulb.position.set(def.pos[0] + 3.6, ey + 6.9, def.pos[1] - 3.6);
     group.add(bulb);
 
     const beamMat = new THREE.MeshBasicMaterial({
-      color: '#f97316',
+      color: '#ff7b29',
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.18,
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const beamMesh = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 58, 16, 1, true), beamMat);
-    beamMesh.position.set(def.pos[0], 29, def.pos[1]);
+    const beamMesh = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 68, 18, 1, true), beamMat);
+    beamMesh.position.set(def.pos[0], ey + 34, def.pos[1]);
     group.add(beamMesh);
 
-    const beaconLight = new THREE.PointLight('#f97316', 14, 24);
-    beaconLight.position.set(def.pos[0], 4.5, def.pos[1]);
+    const beaconLight = new THREE.PointLight('#ff7b29', 18, 28);
+    beaconLight.position.set(def.pos[0], ey + 4.8, def.pos[1]);
     group.add(beaconLight);
 
     extractions.push({
       id: def.id,
       name: def.name,
-      position: new THREE.Vector3(def.pos[0], 0, def.pos[1]),
+      position: new THREE.Vector3(def.pos[0], ey, def.pos[1]),
       radius: 4.8,
       beamMesh,
       beaconLight
     });
   });
 
-  // 10. Floating Atmospheric Mediterranean Dust Motes
-  const dustCount = 220;
+  // 12. Floating Golden Mediterranean Pollen / Dust Motes
+  const dustCount = 260;
   const dustGeo = new THREE.BufferGeometry();
   const dustPos = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) {
-    dustPos[i * 3] = (Math.random() - 0.5) * 140;
-    dustPos[i * 3 + 1] = 1 + Math.random() * 14;
-    dustPos[i * 3 + 2] = (Math.random() - 0.5) * 140;
+    dustPos[i * 3] = (Math.random() - 0.5) * 145;
+    dustPos[i * 3 + 1] = 1.2 + Math.random() * 14;
+    dustPos[i * 3 + 2] = (Math.random() - 0.5) * 145;
   }
   dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
   const dustMat = new THREE.PointsMaterial({
-    color: '#ebd7b7',
-    size: 0.24,
+    color: '#ffe3bd',
+    size: 0.22,
     transparent: true,
-    opacity: 0.55
+    opacity: 0.62
   });
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   group.add(dustPoints);
@@ -368,24 +739,29 @@ export function buildDamOverlookWorld(mats: ProceduralMaterials): DamOverlookWor
     containers,
     extractions,
     dustPoints,
+    smokePuffs,
+    dropPodStrobe,
+    skyUniforms,
+    grassUniforms,
+    getHeightAt: sampleDamTerrainHeight,
     bounds,
     spawnPoints: {
-      player: new THREE.Vector3(0, 0, 56),
+      player: new THREE.Vector3(0, sampleDamTerrainHeight(0, 56), 56),
       wasps: [
-        new THREE.Vector3(-24, 6.5, -14),
-        new THREE.Vector3(26, 7.2, -18),
-        new THREE.Vector3(4, 6.8, -42)
+        new THREE.Vector3(-24, 6.8, -14),
+        new THREE.Vector3(26, 7.4, -18),
+        new THREE.Vector3(4, 7.0, -42)
       ],
       ticks: [
-        new THREE.Vector3(-12, 0, 22),
-        new THREE.Vector3(15, 0, 18),
-        new THREE.Vector3(-28, 0, 4),
-        new THREE.Vector3(22, 0, -4)
+        new THREE.Vector3(-12, sampleDamTerrainHeight(-12, 22), 22),
+        new THREE.Vector3(15, sampleDamTerrainHeight(15, 18), 18),
+        new THREE.Vector3(-28, sampleDamTerrainHeight(-28, 4), 4),
+        new THREE.Vector3(22, sampleDamTerrainHeight(22, -4), -4)
       ],
-      leaper: new THREE.Vector3(0, 0, -32),
+      leaper: new THREE.Vector3(0, sampleDamTerrainHeight(0, -32), -32),
       rivals: [
-        new THREE.Vector3(-34, 0, -28),
-        new THREE.Vector3(34, 0, 4)
+        new THREE.Vector3(-34, sampleDamTerrainHeight(-34, -28), -28),
+        new THREE.Vector3(34, sampleDamTerrainHeight(34, 4), 4)
       ]
     }
   };
@@ -415,7 +791,6 @@ export function resolveCircleWorldCollision(
         pos.x += (dx / dist) * push;
         pos.z += (dz / dist) * push;
       } else {
-        // Inside box fallback: push out nearest edge
         const dL = Math.abs(pos.x - b.minX);
         const dR = Math.abs(b.maxX - pos.x);
         const dT = Math.abs(pos.z - b.minZ);

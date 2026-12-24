@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import { createProceduralMaterials, ProceduralMaterials } from './textures';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { createMediterraneanEnvMap, createProceduralMaterials, ProceduralMaterials } from './textures';
 import { SpatialAudioSynth } from '../audio/synth';
 import {
   AMMO_SPECS,
@@ -123,7 +127,11 @@ export class SperanzaEngine {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
+  private composer: EffectComposer;
+  private bloomPass: UnrealBloomPass;
+  private envMap: THREE.Texture;
   private mats: ProceduralMaterials;
+  public ultraGraphics = true;
   public audio: SpatialAudioSynth;
   public input: InputManager;
   private callbacks: RaidCallbacks;
@@ -199,23 +207,46 @@ export class SperanzaEngine {
     this.audio = new SpatialAudioSynth();
     this.input = new InputManager(canvas);
 
+    try {
+      const savedGfx = window.localStorage.getItem('sz_gfx_ultra');
+      if (savedGfx === '0') this.ultraGraphics = false;
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
       powerPreference: 'high-performance'
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.ultraGraphics ? 2.0 : 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.06;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2('#c9b59d', 0.0072);
+    this.scene.fog = new THREE.FogExp2('#d5b795', 0.0056);
 
-    this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 320);
+    this.envMap = createMediterraneanEnvMap(this.renderer);
+    this.scene.environment = this.envMap;
+
+    this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 340);
     this.mats = createProceduralMaterials();
+
+    // HDR Selective UnrealBloom Pipeline (ULTRA mode) with ACES Filmic OutputPass
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.38,
+      0.52,
+      0.84
+    );
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+    this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.ultraGraphics ? 2.0 : 1.5));
 
     this.setupLighting();
     this.setupShowcaseStage();
@@ -224,48 +255,101 @@ export class SperanzaEngine {
     this.loop(performance.now());
   }
 
+  public toggleGraphicsQuality(): boolean {
+    this.ultraGraphics = !this.ultraGraphics;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.ultraGraphics ? 2.0 : 1.5);
+    this.renderer.setPixelRatio(dpr);
+    this.composer.setPixelRatio(dpr);
+    this.handleResize();
+    try {
+      window.localStorage.setItem('sz_gfx_ultra', this.ultraGraphics ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+    return this.ultraGraphics;
+  }
+
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight('#d6e5f5', '#876b50', 0.92);
+    const hemi = new THREE.HemisphereLight('#96bee0', '#a67d57', 0.96);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight('#fff2da', 2.1);
-    sun.position.set(52, 76, 34);
+    const sun = new THREE.DirectionalLight('#ffe5bc', 2.45);
+    sun.position.set(78, 48, -108);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 10;
-    sun.shadow.camera.far = 210;
-    const d = 82;
+    sun.shadow.camera.far = 250;
+    const d = 88;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
     sun.shadow.camera.bottom = -d;
-    sun.shadow.bias = -0.0005;
+    sun.shadow.bias = -0.00045;
     this.scene.add(sun);
   }
 
   private setupShowcaseStage(): void {
     this.showcaseGroup.visible = true;
+
+    // Brushed Steel Armory Worktable Pedestal
     const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.18, 1.4, 0.2, 24),
-      new THREE.MeshStandardMaterial({ color: '#1b2026', roughness: 0.5, metalness: 0.65 })
+      new THREE.CylinderGeometry(1.22, 1.46, 0.24, 28),
+      this.mats.arcDarkFrame
     );
-    pedestal.position.set(0, -0.56, 0);
+    pedestal.position.set(0, -0.58, 0);
+    pedestal.receiveShadow = true;
     this.showcaseGroup.add(pedestal);
 
     const rim = new THREE.Mesh(
-      new THREE.TorusGeometry(1.19, 0.02, 8, 32),
-      new THREE.MeshBasicMaterial({ color: '#e8622a' })
+      new THREE.TorusGeometry(1.23, 0.022, 8, 36),
+      new THREE.MeshBasicMaterial({ color: '#ff7029' })
     );
     rim.rotation.x = Math.PI / 2;
-    rim.position.set(0, -0.45, 0);
+    rim.position.set(0, -0.46, 0);
     this.showcaseGroup.add(rim);
 
-    const key = new THREE.PointLight('#ffd7b0', 7.5, 11);
-    key.position.set(1.8, 1.9, 2.3);
+    // Speranza Subterranean Bunker Armory Backdrop Wall & Industrial Silhouettes
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 5.4), this.mats.bunkerWall);
+    backWall.position.set(0, 0.65, -2.55);
+    backWall.receiveShadow = true;
+    this.showcaseGroup.add(backWall);
+
+    const floorGrate = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 8.5), this.mats.rustSteel);
+    floorGrate.rotation.x = -Math.PI / 2;
+    floorGrate.position.set(0, -0.7, 0);
+    floorGrate.receiveShadow = true;
+    this.showcaseGroup.add(floorGrate);
+
+    [-2.4, 2.4].forEach((px) => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.8, 0.36), this.mats.arcDarkFrame);
+      pillar.position.set(px, 0.8, -2.35);
+      this.showcaseGroup.add(pillar);
+    });
+
+    // Overhead Bunker Conduit Pipe + Glowing Amber CRT Diagnostic Oscilloscope
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 8.2, 10), this.mats.rustSteel);
+    pipe.rotation.z = Math.PI / 2;
+    pipe.position.set(0, 1.95, -2.25);
+    this.showcaseGroup.add(pipe);
+
+    const monitorHousing = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.56, 0.24), this.mats.arcDarkFrame);
+    monitorHousing.position.set(1.42, 0.68, -2.38);
+    this.showcaseGroup.add(monitorHousing);
+
+    const monitorCrt = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.76, 0.4),
+      new THREE.MeshBasicMaterial({ color: '#f59e0b' })
+    );
+    monitorCrt.position.set(1.42, 0.68, -2.25);
+    this.showcaseGroup.add(monitorCrt);
+
+    // Warm Tungsten Armory Overhead Key + Cyan Diagnostic Rim Light
+    const key = new THREE.PointLight('#ffd2a1', 9.0, 13);
+    key.position.set(1.7, 2.1, 2.2);
     this.showcaseGroup.add(key);
 
-    const rimLight = new THREE.PointLight('#38bdf8', 5, 11);
-    rimLight.position.set(-2.2, 1.3, -1.6);
+    const rimLight = new THREE.PointLight('#38bdf8', 5.8, 12);
+    rimLight.position.set(-2.3, 1.35, -1.35);
     this.showcaseGroup.add(rimLight);
 
     this.scene.add(this.showcaseGroup);
@@ -315,8 +399,8 @@ export class SperanzaEngine {
     this.inRaid = false;
     this.input.setActive(false);
     this.clearRaidScene();
-    this.scene.background = new THREE.Color('#13171c');
-    this.scene.fog = new THREE.FogExp2('#13171c', 0.08);
+    this.scene.background = new THREE.Color('#12161b');
+    this.scene.fog = new THREE.FogExp2('#12161b', 0.095);
     this.showcaseGroup.visible = true;
     this.updateShowcaseWeapon(build);
   }
@@ -348,7 +432,7 @@ export class SperanzaEngine {
     this.clearRaidScene();
     this.showcaseGroup.visible = false;
     this.scene.background = null;
-    this.scene.fog = new THREE.FogExp2('#ccb89e', 0.0068);
+    this.scene.fog = new THREE.FogExp2('#d5b795', 0.0056);
 
     this.raidMode = mode;
     this.loadout = JSON.parse(JSON.stringify(loadout));
@@ -383,34 +467,47 @@ export class SperanzaEngine {
 
     this.playerRig = createPlayerAvatar(this.loadout.weapon);
     this.playerPos.copy(this.world.spawnPoints.player);
+    this.playerPos.y = this.world.getHeightAt(this.playerPos.x, this.playerPos.z);
     this.playerYaw = 0;
     this.playerPitch = -0.06;
     this.playerRig.root.position.copy(this.playerPos);
     this.scene.add(this.playerRig.root);
 
     this.world.spawnPoints.ticks.forEach((p, i) => {
-      const e = spawnTickActor(`tick_${i}`, p, this.mats);
+      const sp = p.clone();
+      sp.y = this.world!.getHeightAt(sp.x, sp.z);
+      const e = spawnTickActor(`tick_${i}`, sp, this.mats);
       this.enemies.push(e);
       this.scene.add(e.root);
     });
     this.world.spawnPoints.wasps.forEach((p, i) => {
-      const e = spawnWaspActor(`wasp_${i}`, p, this.mats);
+      const sp = p.clone();
+      sp.y = this.world!.getHeightAt(sp.x, sp.z) + 6.8;
+      const e = spawnWaspActor(`wasp_${i}`, sp, this.mats);
       this.enemies.push(e);
       this.scene.add(e.root);
     });
     if (mode === 'ceasefire') {
-      const bonusWasp = spawnWaspActor('wasp_ceasefire', new THREE.Vector3(-4, 7.5, 4), this.mats);
+      const bonusWasp = spawnWaspActor(
+        'wasp_ceasefire',
+        new THREE.Vector3(-4, this.world.getHeightAt(-4, 4) + 7.5, 4),
+        this.mats
+      );
       this.enemies.push(bonusWasp);
       this.scene.add(bonusWasp.root);
     }
 
-    const leaper = spawnLeaperActor('leaper_apex', this.world.spawnPoints.leaper, this.mats);
+    const leaperPos = this.world.spawnPoints.leaper.clone();
+    leaperPos.y = this.world.getHeightAt(leaperPos.x, leaperPos.z);
+    const leaper = spawnLeaperActor('leaper_apex', leaperPos, this.mats);
     this.enemies.push(leaper);
     this.scene.add(leaper.root);
 
     const rivalNames = ['STRIDER-04', 'VALKYRIE-7'];
     this.world.spawnPoints.rivals.forEach((p, i) => {
-      const rival = spawnRivalRaiderActor(`rival_${i}`, rivalNames[i] || `RAIDER-${i}`, p, mode === 'ceasefire');
+      const rp = p.clone();
+      rp.y = this.world!.getHeightAt(rp.x, rp.z);
+      const rival = spawnRivalRaiderActor(`rival_${i}`, rivalNames[i] || `RAIDER-${i}`, rp, mode === 'ceasefire');
       this.enemies.push(rival);
       this.scene.add(rival.root);
     });
@@ -680,6 +777,8 @@ export class SperanzaEngine {
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.composer.setSize(w, h);
+    this.bloomPass.setSize(w, h);
   };
 
   private loop = (now: number): void => {
@@ -694,7 +793,11 @@ export class SperanzaEngine {
       this.updateRaid(dt, now);
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.ultraGraphics) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   };
 
   private updateShowcase(dt: number): void {
@@ -816,13 +919,20 @@ export class SperanzaEngine {
 
     this.playerPos.add(moveVec);
     resolveCircleWorldCollision(this.playerPos, 0.65, this.world.colliders, this.world.bounds);
+    this.playerPos.y = this.world.getHeightAt(this.playerPos.x, this.playerPos.z);
 
     this.playerRig.root.position.copy(this.playerPos);
     this.playerRig.root.rotation.y = this.playerYaw;
+    const moveSpeedNorm = Math.min(1, moveVec.length() / Math.max(0.001, dt * 8));
     const stride = moveVec.length() > 0.01 && this.dodgeTimer <= 0 ? Math.sin(now * 0.012) * 0.55 : 0;
     this.playerRig.leftLeg.rotation.x = stride;
     this.playerRig.rightLeg.rotation.x = -stride;
     this.playerRig.bodyPivot.position.y = st.crouch ? -0.35 : 0;
+    this.playerRig.antenna.rotation.x = THREE.MathUtils.lerp(
+      this.playerRig.antenna.rotation.x,
+      moveSpeedNorm * 0.38 + Math.sin(now * 0.013) * 0.055,
+      Math.min(1, dt * 10)
+    );
 
     const shPct = this.shield.current / this.shield.max;
     const shMat = this.playerRig.shieldRing.material as THREE.MeshBasicMaterial;
@@ -850,7 +960,8 @@ export class SperanzaEngine {
       const pivot = new THREE.Vector3(this.playerPos.x, this.playerPos.y + eyeH + 0.14, this.playerPos.z).add(shoulderOffset);
       const camBack = lookDir.clone().multiplyScalar(-3.8);
       const desiredCam = pivot.clone().add(camBack);
-      desiredCam.y = Math.max(0.75, desiredCam.y);
+      const camGroundY = this.world.getHeightAt(desiredCam.x, desiredCam.z);
+      desiredCam.y = Math.max(camGroundY + 0.65, desiredCam.y);
 
       this.raycaster.set(pivot, camBack.clone().normalize());
       this.raycaster.far = 3.85;
@@ -1077,18 +1188,19 @@ export class SperanzaEngine {
     }
 
     if (this.world) {
-      const dropPos = new THREE.Vector3(target.position.x, 0.4, target.position.z);
+      const gy = this.world.getHeightAt(target.position.x, target.position.z);
+      const dropPos = new THREE.Vector3(target.position.x, gy + 0.35, target.position.z);
       const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.9), this.mats.crateMilitary);
       box.position.copy(dropPos);
       this.world.group.add(box);
       const lid = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.1, 0.92), this.mats.crateMilitary);
-      lid.position.set(dropPos.x, 0.72, dropPos.z);
+      lid.position.set(dropPos.x, gy + 0.68, dropPos.z);
       this.world.group.add(lid);
       const beacon = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.18, 0),
         new THREE.MeshBasicMaterial({ color: target.kind === 'leaper' ? '#f97316' : '#38bdf8' })
       );
-      beacon.position.set(dropPos.x, 1.3, dropPos.z);
+      beacon.position.set(dropPos.x, gy + 1.4, dropPos.z);
       this.world.group.add(beacon);
 
       const lootItems: LootItem[] =
@@ -1174,12 +1286,17 @@ export class SperanzaEngine {
 
       if (e.kind === 'wasp') {
         const brokenRotors = (e.rotorsIntact?.[0] ? 0 : 1) + (e.rotorsIntact?.[1] ? 0 : 1);
-        const hoverY = brokenRotors === 2 ? 2.2 : brokenRotors === 1 ? 4.4 : 6.4 + Math.sin(e.stateTimer * 2.2) * 0.55;
+        const groundY = this.world.getHeightAt(e.position.x, e.position.z);
+        const hoverY =
+          groundY + (brokenRotors === 2 ? 2.2 : brokenRotors === 1 ? 4.4 : 6.4 + Math.sin(e.stateTimer * 2.2) * 0.55);
         e.position.y = THREE.MathUtils.lerp(e.position.y, hoverY, dt * 3);
         e.root.rotation.z = brokenRotors > 0 ? Math.sin(now * 0.025) * 0.45 : 0;
         e.rotorMeshes?.forEach((r) => {
           r.rotation.y += dt * 18;
         });
+        if (brokenRotors > 0 && Math.random() < dt * 9) {
+          this.spawnSparkBurst(e.position.clone(), Math.random() > 0.35 ? 0xff7a22 : 0x3a3633, 1);
+        }
 
         if (targetPos) {
           const toTarget = targetPos.clone().sub(e.position);
@@ -1218,6 +1335,7 @@ export class SperanzaEngine {
           }
         }
         resolveCircleWorldCollision(e.position, 0.55, this.world.colliders, this.world.bounds);
+        e.position.y = this.world.getHeightAt(e.position.x, e.position.z);
       } else if (e.kind === 'leaper') {
         const brokenLegs = e.legsIntact ? e.legsIntact.filter((x) => !x).length : 0;
         const speed = Math.max(1.8, 5.1 - brokenLegs * 0.95);
@@ -1241,6 +1359,7 @@ export class SperanzaEngine {
           }
         }
         resolveCircleWorldCollision(e.position, 1.65, this.world.colliders, this.world.bounds);
+        e.position.y = this.world.getHeightAt(e.position.x, e.position.z);
       } else if (e.kind === 'rival') {
         if (e.shield < e.maxShield && e.fireCooldown > 0.5) {
           e.shield = Math.min(e.maxShield, e.shield + 4 * dt);
@@ -1274,6 +1393,7 @@ export class SperanzaEngine {
           e.position.z = THREE.MathUtils.lerp(e.position.z, tz, dt * 0.5);
         }
         resolveCircleWorldCollision(e.position, 0.65, this.world.colliders, this.world.bounds);
+        e.position.y = this.world.getHeightAt(e.position.x, e.position.z);
       }
 
       e.root.position.copy(e.position);
@@ -1443,11 +1563,26 @@ export class SperanzaEngine {
       }
     }
     if (this.world) {
+      const tSec = now * 0.001;
+      this.world.skyUniforms.uTime.value = tSec;
+      this.world.grassUniforms.uTime.value = tSec;
       this.world.dustPoints.rotation.y += dt * 0.012;
+
+      const podBaseY = this.world.getHeightAt(10, -30) + 1.8;
+      this.world.smokePuffs.forEach((puff, idx) => {
+        const offset = (puff.userData.smokeOffset as number) || idx * 0.9;
+        const phase = (tSec * 0.14 + offset * 0.125) % 1;
+        puff.position.y = podBaseY + phase * 13.5;
+        puff.position.x = 10 + Math.sin(tSec * 0.8 + idx) * (0.6 + phase * 2.1);
+        puff.position.z = -30 + Math.cos(tSec * 0.7 + idx) * (0.6 + phase * 1.7);
+        puff.scale.setScalar(0.65 + phase * 1.65);
+      });
+      this.world.dropPodStrobe.intensity = 10 + Math.abs(Math.sin(tSec * 4.5)) * 18;
+
       this.world.containers.forEach((c) => {
         if (!c.opened) {
           c.beaconMesh.rotation.y += dt * 2.2;
-          c.beaconMesh.position.y = 1.52 + Math.sin(now * 0.004 + c.position.x) * 0.12;
+          c.beaconMesh.position.y = c.position.y + 1.05 + Math.sin(now * 0.004 + c.position.x) * 0.12;
         }
       });
     }
@@ -1540,6 +1675,8 @@ export class SperanzaEngine {
   public dispose(): void {
     cancelAnimationFrame(this.animId);
     window.removeEventListener('resize', this.handleResize);
+    this.composer.dispose();
+    this.envMap.dispose();
     this.renderer.dispose();
   }
 }

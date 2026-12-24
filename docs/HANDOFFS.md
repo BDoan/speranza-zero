@@ -72,3 +72,29 @@ This document tracks every development checkpoint, live URL, architectural miles
   1. Add **ARC *BASTION*** heavy siege hex-walker boss (destructible dual shoulder turrets + Gatling barrage) and *Escalation* threats: ***FIREFLY*** (flamethrower drone) & ***COMET*** (seismic patrol sphere).
   2. Add **Dynamic Map Conditions**: *Cold Snap* (frostbite meter + indoor shelter warming + procedural snow/frost shader) and *Shrouded Sky Hurricane* (directional wind drag, reduced fog visibility, shield-degrading flying debris).
   3. Upgrade Rival Raider AI into multi-raider encounters with a full **Comms Diplomacy Wheel** (*Hold Fire / Team Up on Bastion / Warn ARC*) and emergent flares.
+
+---
+
+## Handoff #003 — Milestone 2.5 Live Playable Checkpoint (*Rust Belt Visual Overhaul & Custom HUD Layout*)
+- **Date:** 2026-12-24
+- **Milestone:** M2.5 — Rust Belt Visual Overhaul & Movable/Resizable Touch HUD Editor
+- **Live Playable URL:** `https://speranza-zero-152217429270.us-east1.run.app`
+- **Cloud Run Revision:** `speranza-zero-00003-rvp` (`us-east1`, 100% traffic, `Ready: True`)
+- **GitHub Repository:** `https://github.com/BDoan/speranza-zero` (`main`)
+- **Delivered in M2.5 (100% Pure Code):**
+  - **Pure-Code PBR Normal Maps & PMREM Sky Reflections (`src/engine/textures.ts`):** Runtime 512×512 Sobel tangent-space PBR normal maps for terrain, formwork concrete, peeling terracotta brick, ribbed corrugated rust-steel, cracked tarmac, military crates, and beveled aerospace white ARC ceramic armor + `createMediterraneanEnvMap(renderer)` golden-hour reflection probe.
+  - **Sculpted 3D Terrain, GLSL Sky & Iconic Landmarks (`src/world/damOverlook.ts`):** Analytic vertex-displaced heightfield (`sampleDamTerrainHeight`) with biome vertex colors & outer Apennine mountain rim, GLSL Rayleigh/Mie sky shader with drifting FBM clouds + colossal distant shattered Orbital Ring, curved `ExtrudeGeometry` Italian aqueduct colonnade & overpass arch, angled dam spillway + reflective runoff pool, crashed smoking ARC Drop-Pod crater with pulsing orange strobe, tilted solar arrays, umbrella Stone Pines, and **650 GPU-instanced wind-swaying grass tufts**.
+  - **Sculpted Cassette-Futurist Actors & Bunker Armory (`src/entities/actors.ts`, `src/engine/raidEngine.ts`):** Layered-poncho Raiders with rounded visor helmets, bedroll packs, twin shield canisters, and flexing whip radio antennas; curved `LatheGeometry` ARC Wasps with dual ducted-fan shroud rings (trailing orange sparks & smoke when rotors break), curved-carapace ARC Leapers with articulated hydraulic piston legs & HDR caged Fusion Core, curved ceramic Ticks, and a moody **Speranza Subterranean Bunker Armory Bay** behind the 360° Orbital Gunsmith.
+  - **Selective HDR UnrealBloom & `ULTRA / 120Hz` Toggle:** Three.js `EffectComposer` + `UnrealBloomPass` + `ACESFilmic` `OutputPass` with a 1-tap `ULTRA` vs `FAST (120Hz)` toggle in Hideout and mid-raid (`localStorage` persisted).
+  - **Movable & Resizable Touch HUD Editor (`src/systems/hudLayout.ts`, `src/ui/appUi.ts`, `src/styles/main.css`):** Drag all 9 combat & quick-action HUD buttons anywhere on screen, scale each (`65%–175%`), adjust opacity (`35%–100%`), choose `Default`, `4-Finger Claw`, or `Big Thumbs` presets, and auto-save separate responsive layouts per Galaxy Z Fold 7 form factor (`fold-unfolded`, `fold-cover`, `desktop`)—accessible from **Hideout → Controls** or live mid-raid via the **`HUD`** button.
+  - **Living Studio Docs Updated:** Added **Section 8 (Pure-Code Visual Overhaul & PBR Art Direction Spec)** and expanded **Section 7 (Custom HUD Editor)** in `docs/GAME_DEV_BIBLE.md`, added M2.5 to `docs/ROADMAP.md` & `README.md`, and recorded **ADR-010** & **ADR-011** in `docs/DECISIONS.md`.
+- **Verification Passed:**
+  - `tsc --noEmit && vite build` zero errors (`298.93 kB` gzipped client bundle)
+  - `node --check server.js` passed (`/healthz` reports `milestone: "M2.5"`)
+  - `npx eslint firestore.rules` clean (unchanged 5/5 audited ruleset remains active on `speranza-zero-db`)
+  - Cloud Run revision `speranza-zero-00003-rvp` deployed (6.2 MB upload) and verified `Ready: True`
+- **Next Milestone Entry Checklist (M3 — Living Rust Belt):**
+  1. Add **ARC *BASTION*** heavy siege hex-walker boss (destructible dual shoulder turrets + Gatling barrage) and *Escalation* threats: ***FIREFLY*** (flamethrower drone) & ***COMET*** (seismic patrol sphere).
+  2. Add **Dynamic Map Conditions & Phase 2 Weather Shaders**: *Cold Snap* (frostbite meter + indoor shelter warming + snow/frost shader) and *Shrouded Sky Hurricane* (directional wind drag, storm darkening, lightning flashes, shield-degrading flying debris).
+  3. Upgrade Rival Raider AI into multi-raider squads with a full **Comms Diplomacy Wheel** (*Hold Fire / Team Up on Bastion / Warn ARC*) and emergent flares.
+

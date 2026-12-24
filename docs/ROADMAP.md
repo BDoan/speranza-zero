@@ -39,11 +39,22 @@
 
 ---
 
+## Milestone 2.5 — Rust Belt Visual Overhaul & Custom HUD Layout
+- **Status:** ✅ Complete & Live (Dec 24, 2026) — `https://speranza-zero-152217429270.us-east1.run.app`
+- **Deliverables:**
+  - **Pure-Code PBR Normal Maps & PMREM Sky Reflections (`src/engine/textures.ts`):** Runtime 512×512 Sobel tangent-space normal maps across terrain, poured concrete, peeling terracotta brick, ribbed corrugated rust-steel, cracked tarmac, and beveled ARC ceramic armor + golden-hour Mediterranean `PMREMGenerator` environment reflections
+  - **Sculpted 3D Terrain, GLSL Sky & Iconic Landmarks (`src/world/damOverlook.ts`):** Analytic vertex-displaced heightfield with biome vertex colors and Apennine mountain rim, GLSL Rayleigh/Mie sky shader with drifting FBM clouds + distant shattered Orbital Ring, curved `ExtrudeGeometry` Roman-industrial aqueduct arches, angled dam spillway + reflective runoff pool, crashed smoking ARC Drop-Pod, solar arrays, umbrella Stone Pines, and **650 GPU-instanced wind-swaying grass tufts**
+  - **Sculpted Cassette-Futurist Actors & Bunker Armory (`src/entities/actors.ts`, `src/engine/raidEngine.ts`):** Layered-poncho Raiders with rounded visor helmets, bedroll packs, and flexing whip antennas; curved `LatheGeometry` ARC Wasps with ducted-fan rings (trailing smoke/sparks when damaged), curved-carapace ARC Leapers with hydraulic legs & HDR Fusion Core, plus a moody **Speranza Subterranean Bunker Armory Bay** behind the 3D Gunsmith
+  - **Selective HDR UnrealBloom & `ULTRA / 120Hz` Toggle:** `EffectComposer` + `UnrealBloomPass` + `ACESFilmic` `OutputPass` with a 1-tap `ULTRA` vs `FAST (120Hz)` graphics toggle in Hideout and mid-raid
+  - **Movable & Resizable Touch HUD Editor (`src/systems/hudLayout.ts`, `src/ui/appUi.ts`):** Drag any of the 9 touch HUD buttons anywhere on screen, resize each button (`65%–175%`), tune opacity (`35%–100%`), apply `Default` / `4-Finger Claw` / `Big Thumbs` presets, and auto-save separate layouts for Galaxy Z Fold 7 Unfolded 8.0" vs Cover 6.5" screens—accessible from Hideout Controls or live mid-raid (`HUD` button)
+
+---
+
 ## Milestone 3 — Living Rust Belt: *Bosses, Dynamic Weather & Diplomacy*
 - **Status:** 📋 Planned
 - **Deliverables:**
   - **New Apex ARCs:** *Bastion* (heavy siege hex-walker boss with destructible turrets), *Firefly* (flamethrower drone), and *Comet* (seismic patrol sphere)
-  - **Dynamic Map Conditions:** *Cold Snap* (frostbite bar + heated shelter zones), *Shrouded Sky Hurricane* (wind drag, reduced visibility, shield-degrading debris), and rotating *Ceasefire* PvE bonus loot events
+  - **Dynamic Map Conditions & Phase 2 Weather Shaders:** *Cold Snap* (frostbite bar + heated shelter zones + snow/frost shader), *Shrouded Sky Hurricane* (wind drag, reduced visibility, shield-degrading debris, lightning flashes), and rotating *Ceasefire* PvE bonus loot events
   - **Enhanced Rival Raider Squads:** Multi-raider duos/trios, dynamic flares, proximity-wheel diplomacy (*Hold Fire / Team Up on Boss / Trade / Betray*), and reputation memory
 
 ---
