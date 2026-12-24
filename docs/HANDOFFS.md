@@ -129,4 +129,24 @@ This document tracks every development checkpoint, live URL, architectural miles
   3. Implement the **4 Irreversible Story Endings (*Terminal* Arc):** *Savior, Survivor, Debtor, and Fallen*.
   4. Add Fold 7 **PWA manifest** ("Add to Home Screen" native full-screen app experience), 120Hz adaptive DPR scaler, and final 6.5" Cover-Screen Hideout Companion polish.
 
+---
+
+## Handoff #005 — M3 Hotfix: Verified Mobile Chrome Stacking Context Fix (Chest & Bag Opening)
+- **Date:** 2026-12-24
+- **Milestone:** M3.0.1 Hotfix — Galaxy Z Fold 7 Touch Layer Stacking & Modal Guard
+- **Live Playable URL:** `https://speranza-zero-152217429270.us-east1.run.app`
+- **Cloud Run Revision:** `speranza-zero-00005-h22` (`us-east1`, 100% traffic, `Ready: True`, `RoutesReady: True`)
+- **GitHub Repository:** `https://github.com/BDoan/speranza-zero` (`main`)
+- **Root Cause Diagnosed & Resolved:**
+  - On mobile Chromium (Android Chrome / Galaxy Z Fold 7), `position: fixed` on `.raid-hud` automatically creates a `z-index: 0` stacking context even without an explicit `z-index`, trapping both `.hud-top` (`BAG [TAB]`, `HUD`, etc.) and `.center-prompts` (the orange `#hud-interact-btn`) underneath `.touch-layer` (`z-index: 13`), whose transparent `#touch-stick-zone` and `#touch-look-zone` swallowed every tap.
+  - **Fix Applied (`src/styles/main.css`, `src/ui/appUi.ts`, `server.js`):**
+    1. Stratified explicit sibling z-indices: `.touch-layer` (`z-index: 15`, rendered BEFORE HUD in DOM) < `.raid-hud` (`z-index: 20`) < `.center-prompts` (hoisted out of `.raid-hud` as a direct sibling at `z-index: 25`) < HUD Editor (`30–36`) < `.modal-backdrop` (`z-index: 40`).
+    2. Switched `#btn-raid-bag` and `#btn-raid-hud-edit` to `pointerdown` (matching `#hud-interact-btn` and quick pills), removed `this.lastHud` null gate on Bag modal, and added a `350ms` `modalOpenedAt` debounce guard on `#loot-backdrop` clicks to prevent touch-release synthetic clicks from immediately closing a newly opened modal.
+    3. Updated `server.js` to send `Cache-Control: no-store` on `index.html` so mobile Chrome never loads stale bundles.
+- **Verification Passed:**
+  - `tsc --noEmit && vite build && node --check server.js` zero errors (`309.45 kB` gzipped).
+  - Live automated Chromium browser verification at Galaxy Z Fold 7 Unfolded viewport (`728×656`) with `Touch Overlay: Forced ON`: verified real coordinate taps on `BAG [TAB]`, `COMMS [G]`, and left-quarter / center / right-quarter of `#hud-interact-btn` (`TAP / [F] OPEN Raider Drop Footlocker` and `OPEN ARC TICK Salvage`, spanning across both `#touch-stick-zone` and `#touch-look-zone`) all opened their modals cleanly, stayed open past 500ms, transferred loot via `Take All` (`BAG 0 → BAG 1`), and produced zero JS errors.
+  - Cloud Run revision `speranza-zero-00005-h22` deployed (`6.2M` pruned bundle) and verified `Ready: True`.
+
+
 

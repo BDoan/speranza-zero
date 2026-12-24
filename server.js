@@ -21,13 +21,14 @@ app.use(
     maxAge: '1h',
     setHeaders(res, filePath) {
       if (filePath.endsWith('index.html')) {
-        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Cache-Control', 'no-store');
       }
     }
   })
 );
 
 app.get('*', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.sendFile(path.join(distDir, 'index.html'));
 });
 

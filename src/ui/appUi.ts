@@ -133,6 +133,7 @@ export class SperanzaUiController {
   private openContainer: LootContainer | null = null;
   private raidBagOpen = false;
   private commsOpen = false;
+  private modalOpenedAt = 0;
   private raidSummary: RaidResultSummary | null = null;
   private completedContractsLastRaid: string[] = [];
   private lastHud: HudTelemetry | null = null;
@@ -255,6 +256,7 @@ export class SperanzaUiController {
     this.openContainer = container;
     this.raidBagOpen = false;
     this.commsOpen = false;
+    this.modalOpenedAt = performance.now();
     this.engine.input.setActive(false);
     this.renderRaidOverlayModal();
   }
@@ -268,6 +270,7 @@ export class SperanzaUiController {
     this.raidBagOpen = true;
     this.openContainer = null;
     this.commsOpen = false;
+    this.modalOpenedAt = performance.now();
     this.engine.input.setActive(false);
     this.renderRaidOverlayModal();
   }
@@ -281,6 +284,7 @@ export class SperanzaUiController {
     this.commsOpen = true;
     this.openContainer = null;
     this.raidBagOpen = false;
+    this.modalOpenedAt = performance.now();
     this.engine.input.setActive(false);
     this.renderRaidOverlayModal();
   }
@@ -1615,6 +1619,19 @@ export class SperanzaUiController {
       </div>
       <div id="hitmarker" class="hitmarker"></div>
 
+      ${
+        showTouch
+          ? `
+        <div class="touch-layer">
+          <div id="touch-stick-zone" class="stick-zone"></div>
+          <div id="touch-look-zone" class="look-zone"></div>
+          <div id="stick-base" class="stick-base" style="display:none;"><div id="stick-knob" class="stick-knob"></div></div>
+          ${touchButtonsHtml}
+        </div>
+      `
+          : ''
+      }
+
       <div class="raid-hud">
         <div class="hud-top">
           <div class="vitals-panel">
@@ -1660,12 +1677,6 @@ export class SperanzaUiController {
           </div>
         </div>
 
-        <div class="center-prompts">
-          <div id="hud-extract-bar" style="display:none;background:rgba(14,16,19,0.88);border:1px solid var(--border-strong);border-radius:8px;padding:8px 14px;min-width:240px;"></div>
-          <button id="hud-interact-btn" class="interact-banner" style="display:none;"></button>
-          <div id="hud-toast" class="event-toast" style="display:none;"></div>
-        </div>
-
         <div class="weapon-hud">
           <div>
             <span id="hud-ammo-num" class="ammo-big">30</span>
@@ -1684,18 +1695,12 @@ export class SperanzaUiController {
         </div>
       </div>
 
-      ${
-        showTouch
-          ? `
-        <div class="touch-layer">
-          <div id="touch-stick-zone" class="stick-zone"></div>
-          <div id="touch-look-zone" class="look-zone"></div>
-          <div id="stick-base" class="stick-base" style="display:none;"><div id="stick-knob" class="stick-knob"></div></div>
-          ${touchButtonsHtml}
-        </div>
-      `
-          : ''
-      }
+      <div class="center-prompts">
+        <div id="hud-extract-bar" style="display:none;background:rgba(14,16,19,0.88);border:1px solid var(--border-strong);border-radius:8px;padding:8px 14px;min-width:240px;"></div>
+        <button type="button" id="hud-interact-btn" class="interact-banner" style="display:none;"></button>
+        <div id="hud-toast" class="event-toast" style="display:none;"></div>
+      </div>
+
       <div id="loot-modal-slot"></div>
       <div id="hud-editor-slot"></div>
     `;
@@ -1731,8 +1736,16 @@ export class SperanzaUiController {
       stickKnob: this.root.querySelector('#stick-knob')
     };
 
-    this.root.querySelector('#btn-raid-bag')?.addEventListener('click', () => this.toggleRaidBagModal());
-    this.root.querySelector('#btn-raid-hud-edit')?.addEventListener('click', () => this.openHudEditor());
+    this.root.querySelector('#btn-raid-bag')?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.toggleRaidBagModal();
+    });
+    this.root.querySelector('#btn-raid-hud-edit')?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.openHudEditor();
+    });
     this.root.querySelector('#btn-raid-gfx')?.addEventListener('click', (ev) => {
       const ultra = this.engine.toggleGraphicsQuality();
       (ev.currentTarget as HTMLElement).textContent = ultra ? 'ULTRA' : '120Hz';
@@ -1754,7 +1767,7 @@ export class SperanzaUiController {
     });
     this.root.querySelector('#btn-raid-abort')?.addEventListener('click', () => this.engine.abortToHideout());
 
-    // Multi-touch safe pointerdown handler so Fold 7 players can tap OPEN while holding the thumbstick!
+    // Multi-touch safe pointerdown handler on top-level .center-prompts (z-index 25 > touch-layer 15)!
     this.hudEls.interactBtn?.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -1847,6 +1860,8 @@ export class SperanzaUiController {
     const slot = this.root.querySelector('#loot-modal-slot');
     if (!slot) return;
 
+    const canBackdropDismiss = () => performance.now() - this.modalOpenedAt > 350;
+
     if (this.commsOpen) {
       slot.innerHTML = `
         <div class="modal-backdrop" id="loot-backdrop">
@@ -1881,7 +1896,7 @@ export class SperanzaUiController {
       `;
       slot.querySelector('#btn-close-loot')?.addEventListener('click', () => this.closeAllRaidModals());
       slot.querySelector('#loot-backdrop')?.addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) this.closeAllRaidModals();
+        if (e.target === e.currentTarget && canBackdropDismiss()) this.closeAllRaidModals();
       });
       slot.querySelectorAll<HTMLElement>('[data-comms]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -1893,9 +1908,9 @@ export class SperanzaUiController {
       return;
     }
 
-    if (this.raidBagOpen && this.lastHud) {
-      const bag = this.lastHud.raidBackpack;
-      const pouch = this.lastHud.securePouch;
+    if (this.raidBagOpen) {
+      const bag = this.lastHud?.raidBackpack ?? [];
+      const pouch = this.lastHud?.securePouch ?? [];
       slot.innerHTML = `
         <div class="modal-backdrop" id="loot-backdrop">
           <div class="modal-card">
@@ -1949,7 +1964,7 @@ export class SperanzaUiController {
       `;
       slot.querySelector('#btn-close-loot')?.addEventListener('click', () => this.closeAllRaidModals());
       slot.querySelector('#loot-backdrop')?.addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) this.closeAllRaidModals();
+        if (e.target === e.currentTarget && canBackdropDismiss()) this.closeAllRaidModals();
       });
       slot.querySelectorAll<HTMLElement>('[data-raid-bag-to-pouch]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -2024,7 +2039,7 @@ export class SperanzaUiController {
     });
     slot.querySelector('#btn-close-loot')?.addEventListener('click', () => this.closeAllRaidModals());
     slot.querySelector('#loot-backdrop')?.addEventListener('click', (e) => {
-      if (e.target === e.currentTarget) this.closeAllRaidModals();
+      if (e.target === e.currentTarget && canBackdropDismiss()) this.closeAllRaidModals();
     });
     slot.querySelectorAll<HTMLElement>('[data-grab-bag]').forEach((b) => {
       b.addEventListener('click', () => {
