@@ -200,9 +200,12 @@ export class Player implements Target {
     return this.reloading > 0 ? 1 - this.reloading / this.stats.reloadSec : 0;
   }
 
+  /** The valley hits harder the better known you are. */
+  public threat = 1;
+
   public hurt(d: Damage): HitResult {
     if (!this.alive || this.car || this.frozen) return { dealt: 0, feel: 'none', killed: false };
-    let a = d.amount;
+    let a = d.amount * this.threat;
     if (this.roll > 0) {
       const t = 1 - this.roll / ROLL;
       if (t > 0.08 && t < 0.7) a *= 0.2;

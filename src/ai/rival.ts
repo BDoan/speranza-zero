@@ -20,7 +20,7 @@ const dir = new THREE.Vector3();
 
 const pick = <X>(a: readonly X[]): X => a[Math.floor(Math.random() * a.length)];
 
-const HIT: Record<WeaponBuild['platform'], number> = { carbine74: 11, vesper9: 8, ferro308: 25, kestrel12: 6 };
+const HIT: Record<WeaponBuild['platform'], number> = { carbine74: 14, vesper9: 10, ferro308: 34, kestrel12: 8 };
 
 const LOOKS: Record<'hostile' | 'neutral', { jacket: string; pack: string; head: string }[]> = {
   hostile: [
@@ -93,7 +93,7 @@ export class Rival extends Foe {
   private steps = 0;
   private spoke = -9;
   private goalSpot: THREE.Vector3 | null = null;
-  private skill = rnd(0.85, 1.2);
+  private skill = rnd(0.9, 1.25);
 
   constructor(
     arena: Arena,
@@ -423,7 +423,7 @@ export class Rival extends Foe {
     const speed = 125;
     this.lead(t, speed, v1, v2, 0.85);
     const v = Math.hypot(t.target.vel.x, t.target.vel.z);
-    const miss = ((0.022 + 0.085 * Math.exp(-t.watched / 0.8) + v * 0.0045 + this.scared * 0.03) * loose) / (T.foeAim.v * this.skill);
+    const miss = ((0.022 + 0.085 * Math.exp(-t.watched / 0.8) + v * 0.0034 + this.scared * 0.03) * loose) / (T.foeAim.v * this.skill * A.skill);
     for (let i = 0; i < this.stats.pellets; i++) {
       dir.subVectors(v2, v1).normalize();
       const k = miss + (this.stats.pellets > 1 ? 0.045 : 0);

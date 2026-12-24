@@ -5,6 +5,8 @@ import { Foe } from '../src/ai/foe';
 import { enemies } from '../src/combat/targets';
 import { Controls } from '../src/engine/player';
 import { Raid } from '../src/engine/raid';
+import { cells } from '../src/systems/stashGrid';
+import { LootBox } from '../src/world/loot';
 
 const eye = new THREE.Vector3();
 const at = new THREE.Vector3();
@@ -21,6 +23,7 @@ export interface BotSkill {
 }
 
 export const AVERAGE: BotSkill = { react: 0.45, turn: 2.6, sway: 0.055, careful: true };
+export const ROOKIE: BotSkill = { react: 0.9, turn: 1.7, sway: 0.11, careful: false };
 
 const clearTo = (r: Raid, f: Foe): boolean => {
   const p = r.player.pos;
@@ -47,6 +50,8 @@ export class Bot {
   private fighting = 0;
   private done = new Set<string>();
   private lastHp = 0;
+  private idle = 0;
+  private aimBox: LootBox | undefined;
 
   constructor(
     private skill: BotSkill = AVERAGE,
@@ -81,7 +86,7 @@ export class Bot {
       if (s < this.skill.react || !clear) continue;
       const atMe = f.track?.target === p && f.mode === 'fight';
       // Picks its fights: far ones and the big one only when they come for it.
-      if (!atMe && (d > 34 || f.maxHp > 2000 || p.shield < 40)) continue;
+      if (f.maxHp > 2600 || (!atMe && (d > 34 || p.shield < 40))) continue;
       const score = d + angle * 10 + (atMe ? -12 : 0);
       if (score < best) {
         best = score;
@@ -109,6 +114,13 @@ export class Bot {
       const away = p.yaw - g.angle + Math.PI;
       this.moveTo(c, p.yaw, away);
       if (g.left < 1.1) c.roll = true;
+      return;
+    }
+
+    // The way home comes before the last fight.
+    const open = r.lifts.find((l) => l.state === 'open' || l.state === 'closing');
+    if (this.goal === 'lift' && open && open.center.distanceTo(p.pos) < 24 && !p.busy) {
+      this.walk(r, c, open.car.position, dt);
       return;
     }
 
@@ -152,12 +164,24 @@ export class Bot {
     if (p.mag < p.stats.magCapacity * 0.5 && !p.isReloading && p.reserve > 0) c.reload = true;
 
     // Walk and look inside things.
-    if (r.time > this.leaveAt || r.bag.length > 11) this.goal = 'lift';
+    if (r.time > this.leaveAt || cells(r.bag) > 17) this.goal = 'lift';
     this.wait -= dt;
+    // People stop, look at what they found and look about.
+    if (this.idle > 0) {
+      this.idle -= dt;
+      this.turn(c, p.yaw, Math.sin(this.idle * 1.7) * 1.2, dt);
+      return;
+    }
     if (this.goal === 'loot') {
-      const boxes = r.boxes.filter((b) => !b.empty && !this.done.has(b.id));
-      boxes.sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos));
-      const b = boxes[0];
+      if (!this.aimBox || this.aimBox.empty || this.done.has(this.aimBox.id)) {
+        if (this.aimBox) this.idle = 2 + Math.random() * 4;
+        const boxes = r.boxes.filter((b) => !b.empty && !this.done.has(b.id));
+        boxes.sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos));
+        // Nobody knows where everything is.
+        this.aimBox = boxes[Math.floor(Math.random() * Math.min(4, boxes.length))];
+        return;
+      }
+      const b = this.aimBox;
       if (!b) {
         this.goal = 'lift';
         return;
@@ -236,7 +260,7 @@ export class Bot {
     this.turn(c, p.yaw, d, dt);
     c.lookY = (-0.06 - p.pitch) * 0.05;
     this.moveTo(c, p.yaw, want);
-    c.sprint = Math.abs(d) < 0.4 && p.stamina > 30;
+    c.sprint = Math.abs(d) < 0.4 && p.stamina > 30 && (this.goal === 'lift' || Math.sin(r.time * 0.5) > 0);
     if (p.pos.distanceTo(this.last) < 0.02) this.stuck += dt;
     else this.stuck = Math.max(0, this.stuck - dt);
     this.last.copy(p.pos);

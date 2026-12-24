@@ -1239,6 +1239,11 @@ h3 {
 }
 
 .raid.held .pad,
+.raid.held .over,
+.raid.held .hintline,
+.raid.held .gain,
+.raid.editing .hintline,
+.raid.editing .over,
 .raid.held .top,
 .raid.held .vitals,
 .raid.held .feed,

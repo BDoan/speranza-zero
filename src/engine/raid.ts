@@ -72,6 +72,7 @@ export class Raid implements Arena {
   public targets: Target[] = [];
   public time = 0;
   public sight = 1;
+  public readonly skill: number;
   public readonly boxes: LootBox[] = [];
   public readonly lifts: Lift[] = [];
   public bag: LootItem[] = [];
@@ -80,6 +81,8 @@ export class Raid implements Arena {
   public left = RAID_SECONDS;
   public readonly hud = new HudState();
   public over = false;
+  /** 0..1: the picture going dark at the end. */
+  public fade = 0;
   public xp = 0;
   private entry!: Lift;
   private shots = new Shots(this);
@@ -129,7 +132,9 @@ export class Raid implements Arena {
     this.scene.add(this.fx.group);
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
+    this.skill = Math.min(1.45, 1 + 0.06 * (setup.rank - 1));
     this.player = new Player(this, rack, setup.loadout, setup.dyes);
+    this.player.threat = Math.min(1.6, 0.92 + 0.09 * (setup.rank - 1));
     this.weaponName = this.player.stats.name;
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
     this.wirePlayer();
@@ -644,7 +649,7 @@ export class Raid implements Arena {
 
     if (!p.alive) {
       this.slow = Math.min(1, this.slow + real * 0.12);
-      if (p.deadFor > 1.7) this.stage.fade = Math.min(1, (p.deadFor - 1.7) / 1.1);
+      if (p.deadFor > 1.7) this.fade = Math.min(1, (p.deadFor - 1.7) / 1.1);
       if (p.deadFor > 2.9) this.finish('KIA');
     }
     this.stage.hurt = Math.max(0, this.stage.hurt - real * 1.5);
@@ -706,7 +711,7 @@ export class Raid implements Arena {
       if (r.lift.state === 'open' && r.lift.doors > 0.55) this.endRideIn();
       return;
     }
-    if (r.lift.time > LIFT_RIDE - 1.2) this.stage.fade = Math.min(1, this.stage.fade + dt * 0.9);
+    if (r.lift.time > LIFT_RIDE - 1.2) this.fade = Math.min(1, this.fade + dt * 0.9);
     if (r.lift.time > LIFT_RIDE) {
       p.frozen = true;
       this.finish('EXTRACTED');
@@ -999,7 +1004,7 @@ export class Raid implements Arena {
     this.fires.forEach((f) => f.loop.stop());
     this.scene.removeFromParent();
     this.solids.release(this.solidMark);
-    this.stage.hurt = this.stage.faint = this.stage.frost = this.stage.fade = 0;
+    this.stage.hurt = this.stage.faint = this.stage.frost = 0;
     this.sound.blocked = null;
     this.sound.score.tension = 0;
     void this.boarded;

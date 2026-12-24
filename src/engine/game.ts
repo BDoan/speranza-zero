@@ -225,9 +225,8 @@ export class Game {
       this.sheets.update();
       this.hud.root.classList.toggle('busy', this.sheets.isOpen);
       if (this.raid !== r) return;
-      const own = r.over ? 1 : this.stage.fade;
-      this.stage.fade = Math.max(own, this.fade);
     }
+    this.stage.fade = Math.max(r.over ? 1 : r.fade, this.fade);
     if (this.finished) {
       this.finished.wait -= dt;
       if (this.finished.wait <= 0) this.endRaid();

@@ -50,6 +50,8 @@ export interface Arena {
   time: number;
   /** How far anyone can see in this weather, 1 = clear. */
   sight: number;
+  /** How well enemies shoot, 1 = as at the start. */
+  readonly skill: number;
   noise(p: THREE.Vector3, radius: number, from: Target | null, kind: NoiseKind): void;
   shoot(s: ShotSpec): void;
   blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push?: number): void;

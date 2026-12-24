@@ -174,6 +174,27 @@ export class Nav {
     return k;
   }
 
+  /** The square to set out from: the nearest one that is not behind a wall. */
+  private stand(p: THREE.Vector3, wide: number): number {
+    const k = this.index(p.x, p.z);
+    if (this.room[k] >= wide) return k;
+    const ci = k % W;
+    const cj = Math.floor(k / W);
+    let best = -1;
+    let near = Infinity;
+    for (let j = Math.max(0, cj - 4); j <= Math.min(H - 1, cj + 4); j++) {
+      for (let i = Math.max(0, ci - 4); i <= Math.min(W - 1, ci + 4); i++) {
+        const o = j * W + i;
+        if (this.room[o] < wide) continue;
+        const d = (X0 + i + 0.5 - p.x) ** 2 + (Z0 + j + 0.5 - p.z) ** 2;
+        if (d >= near || !this.reach(p, this.place(o, Nav.q), 0.15)) continue;
+        near = d;
+        best = o;
+      }
+    }
+    return best >= 0 ? best : this.nearest(p.x, p.z, wide);
+  }
+
   public snap(p: THREE.Vector3, wide = 0.7): THREE.Vector3 {
     return this.place(this.nearest(p.x, p.z, wide), p);
   }
@@ -219,7 +240,7 @@ export class Nav {
    */
   public path(a: THREE.Vector3, b: THREE.Vector3, wide: number, out: THREE.Vector3[], avoid?: { p: THREE.Vector3; r: number; cost: number }): boolean {
     out.length = 0;
-    const start = this.nearest(a.x, a.z, wide);
+    const start = this.stand(a, wide);
     const goal = this.nearest(b.x, b.z, wide);
     const run = ++this.run;
     const gi = goal % W;
@@ -320,13 +341,13 @@ export class Nav {
   }
 
   /** Does a body get from p to q without touching anything? */
-  public reach(p: THREE.Vector3, q: THREE.Vector3): boolean {
+  public reach(p: THREE.Vector3, q: THREE.Vector3, body = 0.36): boolean {
     const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) * 2.5);
     let y = p.y;
     for (let i = 1; i < n; i++) {
       const x = p.x + ((q.x - p.x) * i) / n;
       const z = p.z + ((q.z - p.z) * i) / n;
-      if (!this.solids.free(x, z, 0.36, y)) return false;
+      if (!this.solids.free(x, z, body, y)) return false;
       const h = this.solids.height(x, z);
       if (h > y + 0.45) return false;
       y = h;

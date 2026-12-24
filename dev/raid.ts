@@ -17,7 +17,7 @@ import { newEntityLight } from '../src/world/materials';
 import { Valley } from '../src/world/valley';
 import { Input } from '../src/controls/input';
 import { RaidHud } from '../src/ui/raidHud';
-import { AVERAGE, Bot } from './bot';
+import { AVERAGE, Bot, ROOKIE } from './bot';
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.08, 2600);
@@ -38,7 +38,7 @@ let nav: Nav;
 let rack: GunRack;
 
 const test = {
-  THREE, scene, camera, stage, errors, T, options, Rival, Bot, AVERAGE, input, hud,
+  THREE, scene, camera, stage, errors, T, options, Rival, Bot, AVERAGE, ROOKIE, input, hud,
   /** The raid screen is drawn and kept up to date. */
   screen: false,
   bot: null as Bot | null,
@@ -109,6 +109,7 @@ const test = {
   draw() {
     camera.updateProjectionMatrix();
     scene.updateMatrixWorld();
+    stage.fade = test.raid?.fade ?? 0;
     stage.render(scene, camera, test.raid?.time ?? 0);
     valley.afterRender();
     const i = stage.renderer.info.render;

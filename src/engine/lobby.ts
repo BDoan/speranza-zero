@@ -169,7 +169,7 @@ export class Lobby {
 
   /** Small pictures of the people in town, taken with the game's own camera. */
   public portraits(size = 200): Record<TraderId, string> {
-    const cam = new THREE.PerspectiveCamera(20, window.innerWidth / window.innerHeight, 0.05, 900);
+    const cam = new THREE.PerspectiveCamera(17, window.innerWidth / window.innerHeight, 0.05, 900);
     const out = {} as Record<TraderId, string>;
     this.group.visible = false;
     const fog = this.root.fog;
@@ -187,8 +187,8 @@ export class Lobby {
       this.root.add(who.root);
       for (let n = 0; n < 12; n++) who.update(1 / 20);
       who.root.updateMatrixWorld(true);
-      cam.position.set(at.x + 0.35, this.ground + 1.68, at.z + 2.6);
-      cam.lookAt(at.x, this.ground + 1.6, at.z);
+      cam.position.set(at.x + 0.35, this.ground + 1.62, at.z + 2.6);
+      cam.lookAt(at.x, this.ground + 1.5, at.z);
       cam.updateMatrixWorld();
       this.valley.update(0, at, cam, 0);
       this.stage.render(this.root, cam, 1);

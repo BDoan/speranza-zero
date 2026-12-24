@@ -14,9 +14,9 @@ export function makeItem(templateId: string): LootItem {
 }
 
 const CHANCE: Record<'case' | 'pod' | 'bag', Record<LootRarity, number>> = {
-  case: { common: 0.54, rare: 0.32, epic: 0.12, mythic: 0.02 },
-  pod: { common: 0.05, rare: 0.4, epic: 0.4, mythic: 0.15 },
-  bag: { common: 0.44, rare: 0.4, epic: 0.14, mythic: 0.02 }
+  case: { common: 0.6, rare: 0.31, epic: 0.08, mythic: 0.01 },
+  pod: { common: 0.05, rare: 0.45, epic: 0.4, mythic: 0.1 },
+  bag: { common: 0.48, rare: 0.4, epic: 0.11, mythic: 0.01 }
 };
 /** How often a thing is a piece of gear. */
 const GEAR = { case: 0.09, pod: 0.34, bag: 0.06 } as const;
@@ -64,7 +64,7 @@ export class LootBox {
     this.prop.root.position.copy(p);
     this.prop.root.rotation.y = yaw;
     arena.scene.add(this.prop.root);
-    const n = kind === 'pod' ? 4 : kind === 'bag' ? 1 + Math.round(Math.random()) : 1 + Math.floor(Math.random() * 2.5);
+    const n = kind === 'pod' ? 4 : kind === 'bag' ? 1 + Math.round(Math.random()) : 1 + Math.floor(Math.random() * 2.2);
     for (let i = 0; i < n + (Math.random() < rich - 1 ? 1 : 0); i++) this.items.push(draw(kind));
   }
 

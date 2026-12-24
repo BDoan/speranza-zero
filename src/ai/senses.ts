@@ -35,6 +35,8 @@ const c = new THREE.Vector3();
 /** What one enemy sees, hears and remembers. */
 export class Senses {
   public readonly tracks = new Map<number, Track>();
+  /** 1 = wide awake. Less: dozing, sees and hears only what is close. */
+  public keen = 1;
   private wait = Math.random() * 0.13;
 
   constructor(
@@ -74,7 +76,7 @@ export class Senses {
         continue;
       }
       const hide = (t as Target & { cover?: number }).cover ?? 1;
-      let sight = this.spec.sight * this.arena.sight * T.foeSight.v * (fighting ? 1.25 : hide);
+      let sight = this.spec.sight * this.arena.sight * T.foeSight.v * (fighting ? 1.25 : hide * this.keen);
       // Machines and lifters mind their own business until they meet: the valley must not fight itself empty.
       if (t !== this.arena.player && !(this.tracks.get(t.id)?.grudge ?? 0)) sight = Math.min(sight, 21);
       const dx = t.pos.x - eye.x;
@@ -124,7 +126,7 @@ export class Senses {
   public hears(p: THREE.Vector3, loud: number, from: Target | null): boolean {
     const o = this.owner;
     if (!from || from === o || !from.alive || !enemies(o.team, from.team)) return false;
-    return o.pos.distanceTo(p) < loud * this.spec.ears;
+    return o.pos.distanceTo(p) < loud * this.spec.ears * this.keen;
   }
 
   /**

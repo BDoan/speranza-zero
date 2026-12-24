@@ -66,6 +66,9 @@ export abstract class Foe implements Target {
   protected timer = 0;
   protected modeTime = 0;
   protected repath = 0;
+  /** Seconds a big one has stood before a door that is too small for it. */
+  private shut = 0;
+  private sulk = 0;
   private stuck = 0;
   private lastAt = new THREE.Vector3();
   private poise = 0;
@@ -148,6 +151,10 @@ export abstract class Foe implements Target {
 
   private think(dt: number): void {
     this.modeTime += dt;
+    if (this.sulk > 0) {
+      this.sulk -= dt;
+      this.senses.keen = this.sulk > 0 ? 0.25 : 1;
+    } else if (this.mode === 'fight') this.senses.keen = 1;
     this.want.set(0, 0, 0);
     const t = (this.track = this.senses.best());
     if (this.stunned > 0) return;
@@ -157,6 +164,7 @@ export abstract class Foe implements Target {
       return;
     }
     if (t.level >= 1 && t.unseen < 3.2) {
+      if (this.spec.wide > 1 && this.lockedOut(dt, t)) return;
       if (this.mode !== 'fight') {
         this.setMode('fight');
         this.arena.alarm(this, t.target, t.last, 24);
@@ -173,6 +181,19 @@ export abstract class Foe implements Target {
     if (this.mode !== 'look') this.setMode('look');
     this.yaw = turnTo(this.yaw, Math.atan2(t.last.x - this.pos.x, t.last.z - this.pos.z), 2.6 * dt);
     if (this.modeTime > 1.3) this.search(dt, t, 0.6);
+  }
+
+  /** What does not fit through the door gives up after a while and waits farther off. */
+  private lockedOut(dt: number, t: Track): boolean {
+    const near = Math.hypot(t.last.x - this.pos.x, t.last.z - this.pos.z) < 10;
+    this.shut = near && !t.visible && this.arena.nav.space(t.last.x, t.last.z) < this.spec.wide ? this.shut + dt : Math.max(0, this.shut - dt * 2);
+    if (this.shut < 6) return false;
+    this.shut = 0;
+    this.sulk = 9;
+    this.senses.forget(t.target.id);
+    this.home.copy(this.arena.nav.somewhere(this.pos, 11, 19, this.spec.wide));
+    this.setMode('patrol');
+    return true;
   }
 
   protected search(dt: number, t: Track, hurry = 0.85): void {

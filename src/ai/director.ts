@@ -70,11 +70,15 @@ export class Director {
     if (this.rank >= 2 || more > 1.2) GROUPS.eye.make(this, this.near(-34, -32));
     if (more > 0.7) GROUPS.pack.make(this, this.near(-46, 25));
     // The big ones.
-    this.warden('mauler', this.near(16 * flip, -12, 6));
-    if (this.rank >= 2) this.warden('bulwark', this.near(0, -44, 6));
+    // They doze until somebody comes close or shoots at them.
+    const giants = [this.warden('mauler', this.near(16 * flip, -12, 6)), this.rank >= 2 ? this.warden('bulwark', this.near(0, -44, 6)) : null];
+    for (const f of giants) if (f) f.senses.keen = 0.5;
     // Other lifters.
     S.addSquad('hostile', 2, this.near(32 * flip, -4));
     S.addSquad('neutral', 2, this.near(-34 * flip, 32));
+    if (this.rank >= 3) GROUPS.eye.make(this, this.near(0, 34));
+    if (this.rank >= 4) S.addSquad('hostile', 2, this.near(-22 * flip, -30));
+    if (this.rank >= 6) this.warden('mauler', this.near(-40 * flip, 4, 6));
   }
 
   /** A place out of the player's sight, at about this distance from a point. */
@@ -131,7 +135,7 @@ export class Director {
     const alive = S.foes.filter((f) => f.alive).length;
     if (alive >= 17 || this.calm < 22 || close > 3) return;
     // Quiet for a while: something comes this way.
-    const budget = 2 + Math.min(3, S.time / 170) + (this.rank > 3 ? 1 : 0);
+    const budget = 2 + Math.min(3, S.time / 170) + Math.min(3, (this.rank - 1) * 0.5);
     const names = Object.keys(GROUPS).filter((k) => GROUPS[k].cost <= budget && GROUPS[k].from <= this.rank);
     const g = GROUPS[names[Math.floor(Math.random() * names.length)]];
     const at = this.hiddenPlace(pl.pos, 34, 52);
@@ -149,7 +153,7 @@ export class Director {
     const S = this.stage;
     const at = this.hiddenPlace(lift.center, 22, 40);
     if (!at) return;
-    const extra = this.rank >= 3 || S.time > 420;
+    const extra = this.rank >= 2 || S.time > 420;
     let list: Foe[];
     if (n === 0) list = wardens('skitter', 'skitter', ...(extra ? (['skitter', 'shrike'] as const) : (['skitter'] as const)))(this, at);
     else if (Math.random() < 0.5) list = S.addSquad('hostile', 2, at);

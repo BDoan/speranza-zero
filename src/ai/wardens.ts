@@ -19,11 +19,11 @@ const v3 = new THREE.Vector3();
 const dir = new THREE.Vector3();
 
 const SPECS: Record<MachineKind, FoeSpec> = {
-  skitter: { name: WARDEN.skitter, hp: 66, shield: 0, radius: 0.42, tall: 0.6, wide: 0.6, senses: { sight: 24, cone: 1.1, near: 4.5, quick: 0.35, ears: 1.1 } },
-  shrike: { name: WARDEN.shrike, hp: 230, shield: 0, radius: 0.6, tall: 1, wide: 0.6, senses: { sight: 46, cone: 0.95, near: 6, quick: 0.55, ears: 0.8 } },
+  skitter: { name: WARDEN.skitter, hp: 78, shield: 0, radius: 0.42, tall: 0.6, wide: 0.6, senses: { sight: 24, cone: 1.1, near: 4.5, quick: 0.35, ears: 1.1 } },
+  shrike: { name: WARDEN.shrike, hp: 290, shield: 0, radius: 0.6, tall: 1, wide: 0.6, senses: { sight: 46, cone: 0.95, near: 6, quick: 0.55, ears: 0.8 } },
   cinder: { name: WARDEN.cinder, hp: 390, shield: 0, radius: 0.8, tall: 1.2, wide: 0.6, senses: { sight: 38, cone: 0.95, near: 6, quick: 0.6, ears: 0.8 } },
-  wrecker: { name: WARDEN.wrecker, hp: 420, shield: 0, radius: 0.62, tall: 1.2, wide: 0.8, senses: { sight: 30, cone: 1.3, near: 6, quick: 0.5, ears: 1.2 } },
-  mauler: { name: WARDEN.mauler, hp: 1500, shield: 0, radius: 0.85, tall: 1.8, wide: 1.1, senses: { sight: 40, cone: 1.0, near: 7, quick: 0.6, ears: 1.2 } },
+  wrecker: { name: WARDEN.wrecker, hp: 520, shield: 0, radius: 0.62, tall: 1.2, wide: 0.8, senses: { sight: 30, cone: 1.3, near: 6, quick: 0.5, ears: 1.2 } },
+  mauler: { name: WARDEN.mauler, hp: 1900, shield: 0, radius: 0.85, tall: 1.8, wide: 1.1, senses: { sight: 40, cone: 1.0, near: 7, quick: 0.6, ears: 1.2 } },
   bulwark: { name: WARDEN.bulwark, hp: 4200, shield: 0, radius: 1.5, tall: 3, wide: 1.7, senses: { sight: 52, cone: 0.9, near: 8, quick: 0.8, ears: 1 } }
 };
 
@@ -202,7 +202,7 @@ export class Skitter extends Warden {
       if (this.actTime > 0.45) {
         // Jumps at where you will be, a little too far.
         this.long = Math.max(0.32, Math.min(0.62, d / 9.5));
-        v0.copy(t.target.pos).addScaledVector(t.target.vel, this.long * 0.55).sub(this.pos).setY(0);
+        v0.copy(t.target.pos).addScaledVector(t.target.vel, this.long * 0.8).sub(this.pos).setY(0);
         const far = Math.min(7.5, v0.length() + 0.8);
         this.vel.copy(v0.normalize()).multiplyScalar(far / this.long);
         this.yaw = Math.atan2(v0.x, v0.z);
@@ -220,9 +220,9 @@ export class Skitter extends Warden {
       m.air = Math.min(1, this.air * 2);
       if (!this.hit) {
         t.target.center(v0);
-        if (v0.distanceTo(v1.copy(this.pos).setY(this.pos.y + 0.4 + this.air)) < 1.05) {
+        if (v0.distanceTo(v1.copy(this.pos).setY(this.pos.y + 0.4 + this.air)) < 1.2) {
           this.hit = true;
-          this.strike(t.target, 15, this.pos);
+          this.strike(t.target, 17, this.pos);
           this.vel.multiplyScalar(-0.25);
         }
       }
@@ -409,7 +409,7 @@ abstract class Flyer extends Warden {
 export class Shrike extends Flyer {
   private left = 0;
   private next = 0;
-  private rotors = [44, 44, 44, 44];
+  private rotors = [64, 64, 64, 64];
   private lost = 0;
 
   constructor(arena: Arena) {
@@ -457,13 +457,13 @@ export class Shrike extends Flyer {
         this.next = 0.12;
         this.left--;
         const speed = 62;
-        this.lead(t, speed, v3, v2, 0.72 * T.foeAim.v);
-        const off = 0.42 / T.foeAim.v + (this.lost > 0 ? 0.7 : 0);
+        this.lead(t, speed, v3, v2, 0.82 * T.foeAim.v);
+        const off = 0.42 / (T.foeAim.v * A.skill) + (this.lost > 0 ? 0.7 : 0);
         v2.x += rnd(-off, off);
         v2.y += rnd(-off, off) * 0.7;
         v2.z += rnd(-off, off);
         dir.subVectors(v2, v3).normalize();
-        A.shoot({ from: this, at: v3, dir, speed, damage: 11 * T.foeDamage.v, pen: 28, shield: 1, armor: 1, color: '#ff6a3a', size: 0.075 });
+        A.shoot({ from: this, at: v3, dir, speed, damage: 13 * T.foeDamage.v, pen: 28, shield: 1, armor: 1, color: '#ff6a3a', size: 0.075 });
         A.fx.muzzle(v3, dir, 0.7, false);
         A.sound.play('zap', this.pos, 0.8, rnd(0.95, 1.05));
       }
@@ -1021,7 +1021,7 @@ export class Bulwark extends Warden {
         const p = m.aimPitch;
         dir.set(Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p));
         // The first shots go wide.
-        const off = (0.028 + 0.05 * Math.max(0, 1 - this.fired / 10)) / T.foeAim.v;
+        const off = (0.028 + 0.05 * Math.max(0, 1 - this.fired / 10)) / (T.foeAim.v * A.skill);
         dir.x += rnd(-off, off);
         dir.y += rnd(-off, off) * 0.7;
         dir.z += rnd(-off, off);
