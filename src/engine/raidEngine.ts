@@ -21,8 +21,9 @@ import {
   spawnTickActor,
   spawnWaspActor
 } from '../entities/actors';
-import { buildProceduralWeapon } from '../entities/weapons3d';
+import { buildProceduralWeapon, ProceduralWeaponRig } from '../entities/weapons3d';
 import { InputManager } from '../controls/inputManager';
+import { findFreePlacement, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
 import {
   AmmoId,
   BodyHealthState,
@@ -31,6 +32,7 @@ import {
   LootItem,
   MedPouch,
   RaiderLoadout,
+  RaidEventMetrics,
   RaidMode,
   RaidResultSummary,
   ShieldState,
@@ -60,11 +62,19 @@ interface EnemyProjectile {
   life: number;
 }
 
+export interface ExtractionBearingInfo {
+  id: string;
+  shortName: string;
+  distM: number;
+  cardinal: string;
+}
+
 export interface HudTelemetry {
   inRaid: boolean;
   mode: RaidMode;
   timeRemainingSec: number;
   compassDeg: number;
+  extractionsInfo: ExtractionBearingInfo[];
   magAmmo: number;
   magCap: number;
   reserveAmmo: number;
@@ -84,7 +94,7 @@ export interface HudTelemetry {
   rivalKills: number;
   trucesFormed: number;
   nearbyPrompt: { kind: 'crate' | 'extract' | 'truce'; label: string; id: string } | null;
-  extractProgress: number; // 0..1 when holding extraction
+  extractProgress: number;
   extractActiveName: string | null;
   channelingLabel: string | null;
   channelingProgress: number;
@@ -102,6 +112,13 @@ export interface RaidCallbacks {
 
 const AMMO_CYCLE: AmmoId[] = ['fmj', 'ap_m', 'emp_ion', 'hp_flesh'];
 
+function bearingCardinal(dx: number, dz: number): string {
+  // North is -Z, East is +X
+  const deg = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  return dirs[Math.round(deg / 45) % 8];
+}
+
 export class SperanzaEngine {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
@@ -111,10 +128,16 @@ export class SperanzaEngine {
   public input: InputManager;
   private callbacks: RaidCallbacks;
 
-  // Hideout 3D Showcase stage
+  // Hideout 3D Orbital Gunsmith Showcase stage
   private showcaseGroup = new THREE.Group();
-  private showcaseWeapon: THREE.Object3D | null = null;
-  private showcaseAngle = 0.4;
+  private showcaseRig: ProceduralWeaponRig | null = null;
+  private showcaseBuild: WeaponBuild | null = null;
+  private showcaseYaw = 0.48;
+  private showcasePitch = 0.08;
+  private showcaseZoom = 2.55;
+  private showcaseAutoSpin = true;
+  private showcaseKick = 0;
+  private showcaseFlashTimer = 0;
 
   // Active Raid state
   private inRaid = false;
@@ -122,8 +145,8 @@ export class SperanzaEngine {
   private world: DamOverlookWorld | null = null;
   private playerRig: PlayerAvatarRig | null = null;
   private playerPos = new THREE.Vector3();
-  private playerYaw = Math.PI;
-  private playerPitch = -0.08;
+  private playerYaw = 0;
+  private playerPitch = -0.06;
   private stamina = 100;
   private dodgeTimer = 0;
   private dodgeDir = new THREE.Vector3();
@@ -151,10 +174,16 @@ export class SperanzaEngine {
   private raycaster = new THREE.Raycaster();
 
   private raidElapsed = 0;
-  private raidDuration = 720; // 12-minute action-packed Topside raid
-  private arcKills = 0;
-  private rivalKills = 0;
-  private trucesFormed = 0;
+  private raidDuration = 720;
+  private metrics: RaidEventMetrics = {
+    arcKills: 0,
+    waspRotorsBroken: 0,
+    leaperKilled: false,
+    rivalKills: 0,
+    suppressedKills: 0,
+    trucesFormed: 0,
+    cratesSearched: 0
+  };
   private extractZoneId: string | null = null;
   private extractTimer = 0;
   private extractDuration = 12;
@@ -217,40 +246,69 @@ export class SperanzaEngine {
   private setupShowcaseStage(): void {
     this.showcaseGroup.visible = true;
     const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.15, 1.35, 0.2, 24),
+      new THREE.CylinderGeometry(1.18, 1.4, 0.2, 24),
       new THREE.MeshStandardMaterial({ color: '#1b2026', roughness: 0.5, metalness: 0.65 })
     );
-    pedestal.position.set(0, -0.55, 0);
+    pedestal.position.set(0, -0.56, 0);
     this.showcaseGroup.add(pedestal);
 
     const rim = new THREE.Mesh(
-      new THREE.TorusGeometry(1.16, 0.02, 8, 32),
+      new THREE.TorusGeometry(1.19, 0.02, 8, 32),
       new THREE.MeshBasicMaterial({ color: '#e8622a' })
     );
     rim.rotation.x = Math.PI / 2;
-    rim.position.set(0, -0.44, 0);
+    rim.position.set(0, -0.45, 0);
     this.showcaseGroup.add(rim);
 
-    const key = new THREE.PointLight('#ffd7b0', 7, 10);
-    key.position.set(1.8, 1.8, 2.2);
+    const key = new THREE.PointLight('#ffd7b0', 7.5, 11);
+    key.position.set(1.8, 1.9, 2.3);
     this.showcaseGroup.add(key);
 
-    const rimLight = new THREE.PointLight('#38bdf8', 4.5, 10);
-    rimLight.position.set(-2.2, 1.2, -1.6);
+    const rimLight = new THREE.PointLight('#38bdf8', 5, 11);
+    rimLight.position.set(-2.2, 1.3, -1.6);
     this.showcaseGroup.add(rimLight);
 
     this.scene.add(this.showcaseGroup);
   }
 
   public updateShowcaseWeapon(build: WeaponBuild): void {
-    if (this.showcaseWeapon) {
-      this.showcaseGroup.remove(this.showcaseWeapon);
+    if (this.showcaseRig) {
+      this.showcaseGroup.remove(this.showcaseRig.root);
     }
+    this.showcaseBuild = { ...build };
     const built = buildProceduralWeapon(build);
-    built.root.scale.setScalar(2.4);
+    built.root.scale.setScalar(2.45);
     built.root.position.set(0, 0.05, 0);
-    this.showcaseWeapon = built.root;
-    this.showcaseGroup.add(this.showcaseWeapon);
+    this.showcaseRig = built;
+    this.showcaseGroup.add(built.root);
+  }
+
+  public orbitShowcase(dx: number, dy: number): void {
+    this.showcaseAutoSpin = false;
+    this.showcaseYaw += dx * 0.011;
+    this.showcasePitch = Math.max(-0.55, Math.min(0.65, this.showcasePitch + dy * 0.008));
+  }
+
+  public setShowcaseZoom(zoomDist: number): void {
+    this.showcaseZoom = Math.max(1.55, Math.min(3.4, zoomDist));
+  }
+
+  public resetShowcaseOrbit(): void {
+    this.showcaseAutoSpin = true;
+    this.showcasePitch = 0.08;
+    this.showcaseZoom = 2.55;
+  }
+
+  public testFireShowcase(): void {
+    if (!this.showcaseBuild || !this.showcaseRig) return;
+    this.audio.unlock();
+    const stats = computeWeaponStats(this.showcaseBuild);
+    const weight = PLATFORMS[this.showcaseBuild.platform].weight;
+    this.audio.playGunshot({ suppressed: stats.suppressed, caliberWeight: weight });
+    navigator.vibrate?.(12);
+    this.showcaseKick = 0.14;
+    this.showcaseFlashTimer = 0.075;
+    this.showcaseRig.flashMesh.visible = true;
   }
 
   public enterHideoutMode(build: WeaponBuild): void {
@@ -310,21 +368,26 @@ export class SperanzaEngine {
     this.raidBackpack = [];
     this.securePouch = initialSecurePouch.map((i) => ({ ...i, inSecurePouch: true }));
     this.raidElapsed = 0;
-    this.arcKills = 0;
-    this.rivalKills = 0;
-    this.trucesFormed = 0;
+    this.metrics = {
+      arcKills: 0,
+      waspRotorsBroken: 0,
+      leaperKilled: false,
+      rivalKills: 0,
+      suppressedKills: 0,
+      trucesFormed: 0,
+      cratesSearched: 0
+    };
 
     this.world = buildDamOverlookWorld(this.mats);
     this.scene.add(this.world.group);
 
     this.playerRig = createPlayerAvatar(this.loadout.weapon);
     this.playerPos.copy(this.world.spawnPoints.player);
-    this.playerYaw = 0; // Face north (-Z) toward the dam!
+    this.playerYaw = 0;
     this.playerPitch = -0.06;
     this.playerRig.root.position.copy(this.playerPos);
     this.scene.add(this.playerRig.root);
 
-    // Spawn ARC machines
     this.world.spawnPoints.ticks.forEach((p, i) => {
       const e = spawnTickActor(`tick_${i}`, p, this.mats);
       this.enemies.push(e);
@@ -335,7 +398,6 @@ export class SperanzaEngine {
       this.enemies.push(e);
       this.scene.add(e.root);
     });
-    // Ceasefire PvE adds an extra aerial Wasp hunter for elevated PvE stakes
     if (mode === 'ceasefire') {
       const bonusWasp = spawnWaspActor('wasp_ceasefire', new THREE.Vector3(-4, 7.5, 4), this.mats);
       this.enemies.push(bonusWasp);
@@ -346,7 +408,6 @@ export class SperanzaEngine {
     this.enemies.push(leaper);
     this.scene.add(leaper.root);
 
-    // Spawn Autonomous Rival AI Raiders (friendly in Ceasefire PvE!)
     const rivalNames = ['STRIDER-04', 'VALKYRIE-7'];
     this.world.spawnPoints.rivals.forEach((p, i) => {
       const rival = spawnRivalRaiderActor(`rival_${i}`, rivalNames[i] || `RAIDER-${i}`, p, mode === 'ceasefire');
@@ -359,7 +420,7 @@ export class SperanzaEngine {
     this.callbacks.onToast(
       mode === 'ceasefire'
         ? 'CEASEFIRE PvE ACTIVE — Rival Raiders allied. Elevated ARC presence!'
-        : 'DEPLOYED TOPSIDE: DAM OVERLOOK — Scavenge, survive, reach Ascender ALPHA/BRAVO.'
+        : `DEPLOYED TOPSIDE: DAM OVERLOOK${this.loadout.insured ? ' (VITTORE INSURED)' : ''}`
     );
     this.emitHud();
   }
@@ -373,13 +434,13 @@ export class SperanzaEngine {
     const item = c.items[idx];
 
     if (toSecurePouch) {
-      const usedSlots = this.securePouch.reduce((s, it) => s + it.w * it.h, 0);
-      if (usedSlots + item.w * item.h > 4) {
-        this.callbacks.onToast('SECURE POUCH FULL (2×2 / 4 SLOTS MAX)');
+      const slot = findFreePlacement(this.securePouch, POUCH_COLS, POUCH_ROWS, item.w, item.h);
+      if (!slot) {
+        this.callbacks.onToast('SECURE POUCH FULL (2×2 GRID)');
         return false;
       }
       c.items.splice(idx, 1);
-      this.securePouch.push({ ...item, inSecurePouch: true });
+      this.securePouch.push({ ...item, gx: slot.gx, gy: slot.gy, rotated: slot.rotated, inSecurePouch: true });
       this.audio.playUiCue('magCheck');
       this.callbacks.onToast(`SECURED IN POUCH: ${item.name}`);
       this.emitHud();
@@ -399,9 +460,41 @@ export class SperanzaEngine {
     return true;
   }
 
+  public moveRaidBagToPouch(itemId: string): boolean {
+    const idx = this.raidBackpack.findIndex((i) => i.id === itemId);
+    if (idx === -1) return false;
+    const item = this.raidBackpack[idx];
+    const slot = findFreePlacement(this.securePouch, POUCH_COLS, POUCH_ROWS, item.w, item.h);
+    if (!slot) {
+      this.callbacks.onToast('2×2 SECURE POUCH FULL — SWAP AN ITEM OUT FIRST');
+      return false;
+    }
+    this.raidBackpack.splice(idx, 1);
+    this.securePouch.push({ ...item, gx: slot.gx, gy: slot.gy, rotated: slot.rotated, inSecurePouch: true });
+    this.audio.playUiCue('magCheck');
+    this.callbacks.onToast(`LOCKED IN SECURE POUCH: ${item.name}`);
+    this.emitHud();
+    return true;
+  }
+
+  public moveRaidPouchToBag(itemId: string): boolean {
+    const idx = this.securePouch.findIndex((i) => i.id === itemId);
+    if (idx === -1) return false;
+    const item = this.securePouch[idx];
+    const bagSlots = this.raidBackpack.reduce((s, it) => s + it.w * it.h, 0);
+    if (bagSlots + item.w * item.h > 20) {
+      this.callbacks.onToast('BACKPACK FULL');
+      return false;
+    }
+    this.securePouch.splice(idx, 1);
+    this.raidBackpack.push({ ...item, inSecurePouch: false });
+    this.audio.playUiCue('magCheck');
+    this.emitHud();
+    return true;
+  }
+
   public triggerQuickMed(specific?: keyof MedPouch): void {
     if (!this.inRaid || this.channelAction) return;
-    // Smart Tarkov × ARC medical triage priority
     let chosen: keyof MedPouch | null = specific ?? null;
     if (!chosen) {
       if (this.health.heavyBleed && this.meds.tourniquet > 0) chosen = 'tourniquet';
@@ -495,7 +588,7 @@ export class SperanzaEngine {
         const dist = e.position.distanceTo(this.playerPos);
         if (dist < 38) {
           e.friendly = true;
-          this.trucesFormed += 1;
+          this.metrics.trucesFormed += 1;
           formed = true;
           if (e.statusLight) {
             (e.statusLight.material as THREE.MeshBasicMaterial).color.set('#4ade80');
@@ -519,6 +612,7 @@ export class SperanzaEngine {
       if (c) {
         if (!c.opened) {
           c.opened = true;
+          this.metrics.cratesSearched += 1;
           c.lidMesh.rotation.x = -1.2;
           c.lidMesh.position.y += 0.25;
           c.lidMesh.position.z -= 0.3;
@@ -533,7 +627,6 @@ export class SperanzaEngine {
         this.extractTimer = 0;
         this.audio.playUiCue('extractHorn');
         this.callbacks.onToast('ASCENDER TUBE SUMMONED! HOLD PAD FOR 12s — ARCs ALERTED!');
-        // Alert nearby ARCs toward extraction pad for classic extraction adrenaline!
         this.enemies.forEach((e) => {
           if (e.alive && e.kind !== 'rival' && e.position.distanceTo(this.playerPos) < 62) {
             e.patrolAnchor.copy(this.playerPos);
@@ -552,7 +645,6 @@ export class SperanzaEngine {
 
   private findNearbyInteractable(): HudTelemetry['nearbyPrompt'] {
     if (!this.world) return null;
-    // Check extraction zones first
     for (const ext of this.world.extractions) {
       if (ext.position.distanceTo(this.playerPos) <= ext.radius + 1.4) {
         return {
@@ -562,7 +654,6 @@ export class SperanzaEngine {
         };
       }
     }
-    // Check loot crates
     let bestCrate: LootContainer | null = null;
     let bestDist = 3.4;
     for (const c of this.world.containers) {
@@ -575,7 +666,6 @@ export class SperanzaEngine {
     if (bestCrate) {
       return { kind: 'crate', id: bestCrate.id, label: `SEARCH ${bestCrate.label}` };
     }
-    // Check nearby hostile Rival Raider for Truce opportunity
     for (const e of this.enemies) {
       if (e.alive && e.kind === 'rival' && !e.friendly && e.position.distanceTo(this.playerPos) < 28) {
         return { kind: 'truce', id: e.id, label: `SIGNAL TRUCE TO ${e.name}` };
@@ -608,16 +698,26 @@ export class SperanzaEngine {
   };
 
   private updateShowcase(dt: number): void {
-    this.showcaseAngle += dt * 0.45;
-    if (this.showcaseWeapon) {
-      this.showcaseWeapon.rotation.y = this.showcaseAngle;
-      this.showcaseWeapon.position.y = 0.08 + Math.sin(this.showcaseAngle * 2) * 0.04;
+    if (this.showcaseAutoSpin) {
+      this.showcaseYaw += dt * 0.36;
+    }
+    this.showcaseKick = THREE.MathUtils.lerp(this.showcaseKick, 0, Math.min(1, dt * 14));
+    if (this.showcaseFlashTimer > 0) {
+      this.showcaseFlashTimer -= dt;
+      if (this.showcaseFlashTimer <= 0 && this.showcaseRig) {
+        this.showcaseRig.flashMesh.visible = false;
+      }
+    }
+    if (this.showcaseRig) {
+      this.showcaseRig.root.rotation.y = this.showcaseYaw;
+      this.showcaseRig.root.rotation.x = this.showcasePitch + this.showcaseKick * 0.65;
+      this.showcaseRig.root.position.y = 0.08 + Math.sin(this.showcaseYaw * 2) * 0.03;
+      this.showcaseRig.root.position.z = this.showcaseKick;
     }
     this.camera.fov = 46;
     this.camera.updateProjectionMatrix();
-    // Offset camera slightly left so the floating weapon sits gracefully in the right showcase stage
-    this.camera.position.set(-0.55, 0.45, 2.55);
-    this.camera.lookAt(-0.35, 0.02, 0);
+    this.camera.position.set(-0.52, 0.44, this.showcaseZoom);
+    this.camera.lookAt(-0.34, 0.02, 0);
   }
 
   private updateRaid(dt: number, now: number): void {
@@ -626,7 +726,6 @@ export class SperanzaEngine {
     this.input.pollFrame(dt);
     const st = this.input.state;
 
-    // 1. Timers & Bleed ticks
     this.raidElapsed += dt;
     if (this.raidElapsed >= this.raidDuration) {
       this.finishRaid('KIA', 'MIA — Raid Timer Expired');
@@ -642,13 +741,11 @@ export class SperanzaEngine {
       }
     }
 
-    // ARC Shield passive recharge after 5.5s out of fire
     this.shield.timeSinceHit += dt;
     if (this.shield.timeSinceHit > 5.5 && this.shield.current < this.shield.max) {
       this.shield.current = Math.min(this.shield.max, this.shield.current + 14 * dt);
     }
 
-    // Channeling med action
     if (this.channelAction) {
       this.channelAction.elapsed += dt;
       if (this.channelAction.elapsed >= this.channelAction.duration) {
@@ -658,12 +755,10 @@ export class SperanzaEngine {
       }
     }
 
-    // 2. Camera Look & Recoil Recovery
     this.playerYaw -= st.lookDeltaX;
     this.playerPitch = Math.max(-0.85, Math.min(0.88, this.playerPitch - st.lookDeltaY));
     this.recoilOffset = THREE.MathUtils.lerp(this.recoilOffset, 0, Math.min(1, dt * 11));
 
-    // 3. One-shot controls
     if (st.interactPressed) this.triggerInteract();
     if (st.medPressed) this.triggerQuickMed();
     if (st.magCheckPressed) this.triggerMagCheck();
@@ -676,7 +771,6 @@ export class SperanzaEngine {
       this.callbacks.onToast('RELOADING...');
     }
 
-    // 4. Dodge Roll (ARC Raiders signature mobility!)
     this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
     if (st.dodgePressed && this.dodgeTimer <= 0 && this.dodgeCooldown <= 0 && this.stamina >= 22 && !this.health.fractureLeg) {
       this.stamina -= 22;
@@ -695,7 +789,6 @@ export class SperanzaEngine {
       navigator.vibrate?.(18);
     }
 
-    // 5. Player Movement
     const forward = new THREE.Vector3(-Math.sin(this.playerYaw), 0, -Math.cos(this.playerYaw));
     const right = new THREE.Vector3(Math.cos(this.playerYaw), 0, -Math.sin(this.playerYaw));
     const moveVec = new THREE.Vector3();
@@ -724,7 +817,6 @@ export class SperanzaEngine {
     this.playerPos.add(moveVec);
     resolveCircleWorldCollision(this.playerPos, 0.65, this.world.colliders, this.world.bounds);
 
-    // Animate Player Avatar
     this.playerRig.root.position.copy(this.playerPos);
     this.playerRig.root.rotation.y = this.playerYaw;
     const stride = moveVec.length() > 0.01 && this.dodgeTimer <= 0 ? Math.sin(now * 0.012) * 0.55 : 0;
@@ -732,12 +824,10 @@ export class SperanzaEngine {
     this.playerRig.rightLeg.rotation.x = -stride;
     this.playerRig.bodyPivot.position.y = st.crouch ? -0.35 : 0;
 
-    // Shield Capacitor Ring visual feedback
     const shPct = this.shield.current / this.shield.max;
     const shMat = this.playerRig.shieldRing.material as THREE.MeshBasicMaterial;
     shMat.color.set(shPct > 0.45 ? '#38bdf8' : shPct > 0 ? '#f59e0b' : '#4b5563');
 
-    // 6. Dual Camera: 3rd-Person OTS vs. 1st-Person Tarkov ADS Optic Zoom!
     const targetFov = st.ads ? 64 / this.weaponStats.adsZoom : 64;
     this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 14));
     this.camera.updateProjectionMatrix();
@@ -751,12 +841,10 @@ export class SperanzaEngine {
     ).normalize();
 
     if (st.ads) {
-      // First-Person ADS Optic Sightline
       this.playerRig.root.visible = false;
       this.camera.position.set(this.playerPos.x, this.playerPos.y + eyeH, this.playerPos.z);
       this.camera.lookAt(this.camera.position.clone().add(lookDir.clone().multiplyScalar(20)));
     } else {
-      // Over-the-Shoulder Third-Person Spring Arm with Obstacle Pullback
       this.playerRig.root.visible = true;
       const shoulderOffset = right.clone().multiplyScalar(0.72);
       const pivot = new THREE.Vector3(this.playerPos.x, this.playerPos.y + eyeH + 0.14, this.playerPos.z).add(shoulderOffset);
@@ -764,7 +852,6 @@ export class SperanzaEngine {
       const desiredCam = pivot.clone().add(camBack);
       desiredCam.y = Math.max(0.75, desiredCam.y);
 
-      // Raycast camera spring arm against cover walls so camera never clips inside ruins
       this.raycaster.set(pivot, camBack.clone().normalize());
       this.raycaster.far = 3.85;
       const camHits = this.raycaster.intersectObjects(this.world.obstacleMeshes, false);
@@ -775,10 +862,8 @@ export class SperanzaEngine {
       this.camera.lookAt(pivot.clone().add(lookDir.clone().multiplyScalar(32)));
     }
 
-    // Update 3D Web Audio HRTF Listener
     this.audio.updateListener(this.camera.position, lookDir, new THREE.Vector3(0, 1, 0));
 
-    // 7. Weapon Reload & Firing
     if (this.reloadTimer > 0) {
       this.reloadTimer -= dt;
       if (this.reloadTimer <= 0) {
@@ -808,12 +893,10 @@ export class SperanzaEngine {
       }
     }
 
-    // 8. Update Enemies & Rival AI Raiders
     this.updateEnemies(dt, now);
     this.updateProjectiles(dt);
     this.updateEffects(dt, now);
 
-    // 9. Update Extraction Holdout
     if (this.extractZoneId) {
       const ext = this.world.extractions.find((x) => x.id === this.extractZoneId);
       if (ext && ext.position.distanceTo(this.playerPos) <= ext.radius + 1.2) {
@@ -830,7 +913,6 @@ export class SperanzaEngine {
       }
     }
 
-    // 10. Consume single-frame triggers & throttle HUD updates (~20Hz)
     this.input.consumeOneShots();
     if (now - this.lastHudEmit > 55) {
       this.lastHudEmit = now;
@@ -849,29 +931,20 @@ export class SperanzaEngine {
 
     const caliberWeight = PLATFORMS[this.loadout.weapon.platform].weight;
     this.audio.playGunshot({ suppressed: this.weaponStats.suppressed, caliberWeight });
-    navigator.vibrate?.(10);
+    navigator.vibrate?.(this.weaponStats.pellets > 1 ? 18 : 10);
 
-    // Alert enemies within suppressor-modulated hearing radius
     this.enemies.forEach((e) => {
       if (e.alive && !e.friendly && e.position.distanceTo(this.playerPos) <= this.weaponStats.noiseRadius) {
         e.patrolAnchor.copy(this.playerPos);
       }
     });
 
-    // Compute spread ray from camera crosshair
     const spread = (ads ? this.weaponStats.spreadAds : this.weaponStats.spreadHip) * (this.health.fractureArm ? 1.5 : 1.0);
-    const sx = (Math.random() - 0.5) * spread * 2;
-    const sy = (Math.random() - 0.5) * spread * 2;
-    this.raycaster.setFromCamera(new THREE.Vector2(sx, sy), this.camera);
-    this.raycaster.far = 160;
-
-    // Collect enemy hit meshes + world obstacle meshes
     const targets: THREE.Object3D[] = [...this.world.obstacleMeshes];
     this.enemies.forEach((e) => {
       if (e.alive) targets.push(...e.hitMeshes);
     });
 
-    const hits = this.raycaster.intersectObjects(targets, false);
     const startPos = new THREE.Vector3();
     if (ads) {
       startPos.copy(this.camera.position).add(new THREE.Vector3(0, -0.14, 0));
@@ -879,28 +952,37 @@ export class SperanzaEngine {
       this.playerRig.weaponRig.muzzlePoint.getWorldPosition(startPos);
     }
 
-    let endPos = this.raycaster.ray.origin.clone().addScaledVector(this.raycaster.ray.direction, 130);
+    const pelletCount = Math.max(1, this.weaponStats.pellets);
+    for (let p = 0; p < pelletCount; p++) {
+      const sx = (Math.random() - 0.5) * spread * 2;
+      const sy = (Math.random() - 0.5) * spread * 2;
+      this.raycaster.setFromCamera(new THREE.Vector2(sx, sy), this.camera);
+      this.raycaster.far = pelletCount > 1 ? 75 : 160;
 
-    if (hits.length > 0) {
-      const hit = hits[0];
-      endPos = hit.point.clone();
-      const meta = hit.object.userData.hitMeta as HitMetadata | undefined;
+      const hits = this.raycaster.intersectObjects(targets, false);
+      let endPos = this.raycaster.ray.origin.clone().addScaledVector(this.raycaster.ray.direction, pelletCount > 1 ? 65 : 130);
 
-      if (meta) {
-        this.resolvePlayerHitOnActor(meta, hit.point);
-      } else {
-        this.spawnSparkBurst(hit.point, 0xd8c9b0, 4);
+      if (hits.length > 0) {
+        const hit = hits[0];
+        endPos = hit.point.clone();
+        const meta = hit.object.userData.hitMeta as HitMetadata | undefined;
+        if (meta) {
+          this.resolvePlayerHitOnActor(meta, hit.point, p === 0);
+        } else if (p < 3) {
+          this.spawnSparkBurst(hit.point, 0xd8c9b0, 3);
+        }
+      }
+
+      if (p < 4 || pelletCount === 1) {
+        this.spawnTracer(startPos, endPos, this.weaponStats.tracerColor);
       }
     }
-
-    this.spawnTracer(startPos, endPos, this.weaponStats.tracerColor);
   }
 
-  private resolvePlayerHitOnActor(meta: HitMetadata, point: THREE.Vector3): void {
+  private resolvePlayerHitOnActor(meta: HitMetadata, point: THREE.Vector3, playAudio: boolean): void {
     const target = this.enemies.find((e) => e.id === meta.entityId);
     if (!target || !target.alive) return;
 
-    // Betraying a friendly Rival Raider turns them hostile immediately!
     if (target.friendly) {
       target.friendly = false;
       if (target.statusLight) (target.statusLight.material as THREE.MeshBasicMaterial).color.set('#ef4444');
@@ -911,13 +993,12 @@ export class SperanzaEngine {
     let dmg = st.fleshDamage;
     let marker: 'normal' | 'crit' | 'shield' = 'normal';
 
-    // Shield hit check first
     if (target.shield > 0) {
       const shDmg = dmg * st.shieldMult;
       target.shield = Math.max(0, target.shield - shDmg);
       marker = 'shield';
-      this.audio.playImpact('shield', point);
-      this.spawnSparkBurst(point, 0x38bdf8, 8);
+      if (playAudio) this.audio.playImpact('shield', point);
+      this.spawnSparkBurst(point, 0x38bdf8, 5);
       this.callbacks.onHitMarker('shield');
       if (target.shield <= 0 && target.shieldRing) {
         target.shieldRing.visible = false;
@@ -926,12 +1007,11 @@ export class SperanzaEngine {
       return;
     }
 
-    // Weakpoint / Component Breakage / Armor Math
     if (meta.hitZone === 'core' || meta.hitZone === 'head') {
       dmg *= 2.45;
       marker = 'crit';
-      this.audio.playImpact('crit', point);
-      this.spawnSparkBurst(point, 0xf97316, 12);
+      if (playAudio) this.audio.playImpact('crit', point);
+      this.spawnSparkBurst(point, 0xf97316, 8);
     } else if (meta.hitZone === 'rotor' && target.rotorsIntact && target.rotorMeshes && meta.partIndex !== undefined) {
       dmg *= 1.55 * st.arcArmorMult;
       marker = 'crit';
@@ -939,29 +1019,29 @@ export class SperanzaEngine {
         target.rotorsIntact[meta.partIndex] = false;
         target.rotorMeshes[meta.partIndex].visible = false;
         target.staggerTimer = 1.4;
+        this.metrics.waspRotorsBroken += 1;
         this.audio.playImpact('partBreak', point);
-        this.spawnSparkBurst(point, 0xffaa33, 14);
+        this.spawnSparkBurst(point, 0xffaa33, 12);
         this.callbacks.onToast(`${target.name} ROTOR DESTROYED — FLIGHT UNSTABLE!`);
       }
     } else if (meta.hitZone === 'leg' && target.kind === 'leaper' && target.legsIntact && meta.partIndex !== undefined) {
       dmg *= 1.2 * st.arcArmorMult;
-      if (target.legsIntact[meta.partIndex] && Math.random() < 0.42) {
+      if (target.legsIntact[meta.partIndex] && Math.random() < 0.35) {
         target.legsIntact[meta.partIndex] = false;
         target.staggerTimer = 1.1;
         this.audio.playImpact('partBreak', point);
         this.callbacks.onToast(`LEAPER LEG CRIPPLED — MOVEMENT IMPAIRED!`);
       }
     } else {
-      // Armored chassis check
       const threshold = target.armorClass * 10;
       if (st.penPower < threshold) {
         dmg *= Math.max(0.28, (st.penPower / threshold) * st.arcArmorMult);
-        this.audio.playImpact('ricochet', point);
-        this.spawnSparkBurst(point, 0xfef08a, 6);
+        if (playAudio) this.audio.playImpact('ricochet', point);
+        this.spawnSparkBurst(point, 0xfef08a, 4);
       } else {
         dmg *= target.kind === 'rival' ? 1.0 : st.arcArmorMult;
-        this.audio.playImpact('flesh', point);
-        this.spawnSparkBurst(point, 0xe8622a, 7);
+        if (playAudio) this.audio.playImpact('flesh', point);
+        this.spawnSparkBurst(point, 0xe8622a, 5);
       }
     }
 
@@ -973,25 +1053,29 @@ export class SperanzaEngine {
     this.callbacks.onHitMarker(marker);
 
     if (target.hp <= 0) {
-      this.killEnemy(target);
+      this.killEnemy(target, true);
     }
   }
 
-  private killEnemy(target: EnemyActor): void {
+  private killEnemy(target: EnemyActor, byPlayer: boolean): void {
     target.alive = false;
     this.scene.remove(target.root);
     this.audio.playArcChirp('explode', target.position);
     this.spawnSparkBurst(target.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xf97316, 20);
 
+    if (byPlayer && this.weaponStats.suppressed) {
+      this.metrics.suppressedKills += 1;
+    }
+
     if (target.kind === 'rival') {
-      this.rivalKills += 1;
+      this.metrics.rivalKills += 1;
       this.callbacks.onToast(`ELIMINATED RIVAL ${target.name} — SALVAGE DROPPED`);
     } else {
-      this.arcKills += 1;
+      this.metrics.arcKills += 1;
+      if (target.kind === 'leaper') this.metrics.leaperKilled = true;
       this.callbacks.onToast(`DESTROYED ${target.name} (+${target.creditBounty} CR SALVAGE)`);
     }
 
-    // Drop a salvageable loot crate right at their wreckage!
     if (this.world) {
       const dropPos = new THREE.Vector3(target.position.x, 0.4, target.position.z);
       const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.9), this.mats.crateMilitary);
@@ -1046,7 +1130,6 @@ export class SperanzaEngine {
         continue;
       }
 
-      // Target Selection: Friendly Rivals hunt ARCs; Hostile Rivals fight nearest threat (ARC or Player); ARCs hunt Raiders!
       let targetPos: THREE.Vector3 | null = null;
       let targetActor: EnemyActor | 'player' | null = null;
       let bestDist = 52;
@@ -1060,7 +1143,6 @@ export class SperanzaEngine {
             targetActor = 'player';
           }
         }
-        // Rivals also engage nearby ARCs (true living PvPvE ecosystem!)
         for (const other of this.enemies) {
           if (other.alive && other.kind !== 'rival') {
             const d = e.position.distanceTo(other.position);
@@ -1072,7 +1154,6 @@ export class SperanzaEngine {
           }
         }
       } else {
-        // ARC Machine hunts player or Rival Raiders
         const pd = e.position.distanceTo(this.playerPos);
         if (pd < bestDist) {
           bestDist = pd;
@@ -1105,7 +1186,6 @@ export class SperanzaEngine {
           const horiz = new THREE.Vector3(toTarget.x, 0, toTarget.z);
           const dist = horiz.length();
           e.yaw = Math.atan2(-horiz.x, -horiz.z);
-          // Strafe & hold optimal aerial engagement distance
           const dir = dist > 19 ? horiz.normalize() : new THREE.Vector3(-horiz.z, 0, horiz.x).normalize();
           e.position.addScaledVector(dir, (brokenRotors > 0 ? 2.8 : 5.4) * dt);
 
@@ -1115,7 +1195,6 @@ export class SperanzaEngine {
             this.spawnEnemyProjectile(e, targetPos.clone().add(new THREE.Vector3(0, 1.15, 0)), 18, 26, 1.1, false);
           }
         } else {
-          // Patrol circle around anchor
           const orbitX = e.patrolAnchor.x + Math.cos(e.stateTimer * 0.45) * 14;
           const orbitZ = e.patrolAnchor.z + Math.sin(e.stateTimer * 0.45) * 14;
           e.position.x = THREE.MathUtils.lerp(e.position.x, orbitX, dt * 0.9);
@@ -1142,7 +1221,6 @@ export class SperanzaEngine {
       } else if (e.kind === 'leaper') {
         const brokenLegs = e.legsIntact ? e.legsIntact.filter((x) => !x).length : 0;
         const speed = Math.max(1.8, 5.1 - brokenLegs * 0.95);
-        // Procedural IK-inspired multi-leg gait (hobbles visibly if legs damaged!)
         e.legGroups?.forEach((lg, idx) => {
           const intact = e.legsIntact?.[idx] ?? true;
           lg.rotation.x = intact ? Math.sin(now * 0.009 + idx * Math.PI * 0.5) * 0.35 : 0.75;
@@ -1164,7 +1242,6 @@ export class SperanzaEngine {
         }
         resolveCircleWorldCollision(e.position, 1.65, this.world.colliders, this.world.bounds);
       } else if (e.kind === 'rival') {
-        // Rival Raider: shield regen + strafe cover + shoot target
         if (e.shield < e.maxShield && e.fireCooldown > 0.5) {
           e.shield = Math.min(e.maxShield, e.shield + 4 * dt);
           if (e.shieldRing) e.shieldRing.visible = e.shield > 0;
@@ -1191,7 +1268,6 @@ export class SperanzaEngine {
             );
           }
         } else {
-          // Friendly or idle rival patrols near anchor
           const tx = e.patrolAnchor.x + Math.sin(e.stateTimer * 0.5) * 8;
           const tz = e.patrolAnchor.z + Math.cos(e.stateTimer * 0.5) * 8;
           e.position.x = THREE.MathUtils.lerp(e.position.x, tx, dt * 0.5);
@@ -1215,7 +1291,6 @@ export class SperanzaEngine {
   ): void {
     const start = shooter.position.clone().add(new THREE.Vector3(0, shooter.kind === 'leaper' ? 2.6 : shooter.kind === 'wasp' ? 0 : 1.35, 0));
     const dir = aimPoint.clone().sub(start).normalize();
-    // Slight realistic inaccuracy so dodge rolls & strafing reward skill
     dir.x += (Math.random() - 0.5) * 0.075;
     dir.y += (Math.random() - 0.5) * 0.045;
     dir.z += (Math.random() - 0.5) * 0.075;
@@ -1250,7 +1325,6 @@ export class SperanzaEngine {
       const step = p.vel.clone().multiplyScalar(dt);
       const next = p.pos.clone().add(step);
 
-      // Obstacle hit check
       let hitWall = false;
       for (const b of this.world.colliders) {
         if (
@@ -1270,7 +1344,6 @@ export class SperanzaEngine {
         continue;
       }
 
-      // Check Player hit (dodge roll grants brief iframe window!)
       if (!p.fromFriendly && this.dodgeTimer <= 0.12) {
         const playerCenter = this.playerPos.clone().add(new THREE.Vector3(0, 1.05, 0));
         if (next.distanceTo(playerCenter) < 0.78) {
@@ -1281,7 +1354,6 @@ export class SperanzaEngine {
         }
       }
 
-      // Friendly Rival shots can damage ARC machines!
       if (p.fromFriendly) {
         let hitArc = false;
         for (const e of this.enemies) {
@@ -1290,7 +1362,7 @@ export class SperanzaEngine {
             if (next.distanceTo(center) < (e.kind === 'leaper' ? 1.8 : 1.05)) {
               e.hp -= p.damage;
               this.spawnSparkBurst(next, 0x4ade80, 5);
-              if (e.hp <= 0) this.killEnemy(e);
+              if (e.hp <= 0) this.killEnemy(e, false);
               hitArc = true;
               break;
             }
@@ -1392,9 +1464,10 @@ export class SperanzaEngine {
       securedLoot.reduce((s, i) => s + i.value, 0);
     const xpEarned =
       (outcome === 'EXTRACTED' ? 650 : 180) +
-      this.arcKills * 220 +
-      this.rivalKills * 350 +
-      this.trucesFormed * 280;
+      this.metrics.arcKills * 220 +
+      this.metrics.rivalKills * 350 +
+      this.metrics.trucesFormed * 280;
+    const insurancePayout = outcome === 'KIA' && this.loadout.insured ? 3200 : 0;
 
     const summary: RaidResultSummary = {
       outcome,
@@ -1404,10 +1477,12 @@ export class SperanzaEngine {
       extractedLoot,
       securedLoot,
       lootValue,
-      arcKills: this.arcKills,
-      rivalKills: this.rivalKills,
-      trucesFormed: this.trucesFormed,
+      arcKills: this.metrics.arcKills,
+      rivalKills: this.metrics.rivalKills,
+      trucesFormed: this.metrics.trucesFormed,
       xpEarned,
+      insurancePayout,
+      metrics: { ...this.metrics },
       causeOfDeath
     };
 
@@ -1418,12 +1493,19 @@ export class SperanzaEngine {
     const rawDeg = ((-this.playerYaw * 180) / Math.PI) % 360;
     const compassDeg = Math.round((rawDeg + 360) % 360);
     const extObj = this.world?.extractions.find((x) => x.id === this.extractZoneId);
+    const extractionsInfo: ExtractionBearingInfo[] = (this.world?.extractions ?? []).map((ext) => ({
+      id: ext.id,
+      shortName: ext.id === 'ext_nw' ? 'ALPHA' : 'BRAVO',
+      distM: Math.round(ext.position.distanceTo(this.playerPos)),
+      cardinal: bearingCardinal(ext.position.x - this.playerPos.x, ext.position.z - this.playerPos.z)
+    }));
 
     this.callbacks.onHudUpdate({
       inRaid: this.inRaid,
       mode: this.raidMode,
       timeRemainingSec: Math.max(0, Math.round(this.raidDuration - this.raidElapsed)),
       compassDeg,
+      extractionsInfo,
       magAmmo: this.magAmmo,
       magCap: this.weaponStats.magCapacity,
       reserveAmmo: this.reserveAmmo,
@@ -1443,9 +1525,9 @@ export class SperanzaEngine {
       stamina: Math.round(this.stamina),
       raidBackpack: [...this.raidBackpack],
       securePouch: [...this.securePouch],
-      arcKills: this.arcKills,
-      rivalKills: this.rivalKills,
-      trucesFormed: this.trucesFormed,
+      arcKills: this.metrics.arcKills,
+      rivalKills: this.metrics.rivalKills,
+      trucesFormed: this.metrics.trucesFormed,
       nearbyPrompt: this.findNearbyInteractable(),
       extractProgress: this.extractZoneId ? Math.min(1, this.extractTimer / this.extractDuration) : 0,
       extractActiveName: extObj ? extObj.name : null,

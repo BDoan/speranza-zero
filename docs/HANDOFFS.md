@@ -48,3 +48,27 @@ This document tracks every development checkpoint, live URL, architectural miles
   2. Build visual drag-and-drop 2D physical Grid Stash Tetris (`10×12`) with rotate-on-tap.
   3. Add Speranza Hideout Workbench crafting (forging AP-M/EMP ammo, suppressors, and Shield Mk.III from ARC cores) & 3 Traders with multi-stage contracts.
   4. Add pinch/drag 3D orbital Gunsmith weapon inspection viewer.
+
+---
+
+## Handoff #002 — Milestone 2 Live Playable Checkpoint (*Deep Tarkov Fusion*)
+- **Date:** 2026-12-23
+- **Milestone:** M2 — Deep Tarkov Fusion (Grid Stash Tetris, Traders & Contracts, Hideout Crafting, Orbital 3D Gunsmith)
+- **Live Playable URL:** `https://speranza-zero-152217429270.us-east1.run.app` (user confirmed keeping default `.run.app` URL)
+- **Cloud Run Revision:** `speranza-zero-00002-5bt` (`us-east1`, 100% traffic, `Ready: True`)
+- **GitHub Repository:** `https://github.com/BDoan/speranza-zero` (`main`)
+- **Delivered in M2 (100% Pure Code):**
+  - **Physical 2D Grid Stash Tetris (`src/systems/stashGrid.ts`):** True `8×6` Stash + `2×2` Secure Pouch spatial occupancy matrix (`1×1`, `1×2`, `2×1`, `2×2`), tap-to-place collision highlighting, 90° rotation, Auto-Sort Tetris packer, and seamless legacy M1 cloud save coordinate normalization.
+  - **3 Speranza Traders & 8 Live Contracts (`src/systems/hideoutData.ts`):** *Shani* (+20% ARC/Intel), *Vittore* (+20% Weapon Parts/Valuables + **1,500 CR Gear Insurance** returning 3,200 CR on KIA), and *Dottore* (+25% Medical Isotopes) with Reputation tiers and auto-tracked raid/craft Contracts.
+  - **Hideout Workbench & Med Station Crafting:** Level 1→3 upgrades + 6 salvage recipes (*EMP Ion Charge Kit*, *Class 4 Ceramic*, *Class 5 Titan + Shield Mk.III*, *Caravan Expedition Bulkhead*, *Trauma Bundle*, *Med-Isotope Synthesis*).
+  - **Procedural Gunsmith 2.0:** **KESTREL-12** 12-gauge 8-pellet semi-auto combat shotgun (`src/combat/ballistics.ts`, `src/entities/weapons3d.ts`), 360° touch/mouse **Orbital 3D Inspection Stage**, zoom slider, and live **Test-Fire SFX** dry audition.
+  - **In-Raid Tactical Telemetry:** Live distance & cardinal bearings to Ascender ALPHA & BRAVO on the top compass bar + mid-raid **BAG [`Tab`]** modal to lock mythic loot into the 2×2 Secure Pouch on the fly.
+- **Verification Passed:**
+  - `tsc --noEmit && vite build` zero errors (`274.80 kB` gzipped client bundle)
+  - `node --check server.js` passed
+  - `npx eslint firestore.rules` clean (unchanged 5/5 audited ruleset remains active on `speranza-zero-db`)
+  - Cloud Run revision `speranza-zero-00002-5bt` deployed and verified `Ready: True`
+- **Next Milestone Entry Checklist (M3 — Living Rust Belt):**
+  1. Add **ARC *BASTION*** heavy siege hex-walker boss (destructible dual shoulder turrets + Gatling barrage) and *Escalation* threats: ***FIREFLY*** (flamethrower drone) & ***COMET*** (seismic patrol sphere).
+  2. Add **Dynamic Map Conditions**: *Cold Snap* (frostbite meter + indoor shelter warming + procedural snow/frost shader) and *Shrouded Sky Hurricane* (directional wind drag, reduced fog visibility, shield-degrading flying debris).
+  3. Upgrade Rival Raider AI into multi-raider encounters with a full **Comms Diplomacy Wheel** (*Hold Fire / Team Up on Bastion / Warn ARC*) and emergent flares.

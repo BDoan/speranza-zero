@@ -15,12 +15,13 @@ import {
 
 export const PLATFORMS: Record<
   WeaponPlatformId,
-  { name: string; caliber: string; rpm: number; baseDmg: number; spread: number; recoil: number; ergo: number; reload: number; weight: number }
+  { name: string; caliber: string; rpm: number; pellets: number; baseDmg: number; spread: number; recoil: number; ergo: number; reload: number; weight: number }
 > = {
   carbine74: {
     name: 'CARBINE-74M',
     caliber: '5.45×39',
     rpm: 620,
+    pellets: 1,
     baseDmg: 48,
     spread: 0.018,
     recoil: 1.0,
@@ -32,6 +33,7 @@ export const PLATFORMS: Record<
     name: 'VESPER-9 SMG',
     caliber: '9×19 PAR',
     rpm: 860,
+    pellets: 1,
     baseDmg: 35,
     spread: 0.025,
     recoil: 0.78,
@@ -43,12 +45,25 @@ export const PLATFORMS: Record<
     name: 'FERRO-308 DMR',
     caliber: '7.62×51',
     rpm: 310,
+    pellets: 1,
     baseDmg: 76,
     spread: 0.009,
     recoil: 1.48,
     ergo: 52,
     reload: 2.45,
     weight: 1.38
+  },
+  kestrel12: {
+    name: 'KESTREL-12 SHOTGUN',
+    caliber: '12 GAUGE',
+    rpm: 210,
+    pellets: 8,
+    baseDmg: 21,
+    spread: 0.068,
+    recoil: 1.95,
+    ergo: 58,
+    reload: 2.6,
+    weight: 1.6
   }
 };
 
@@ -131,20 +146,22 @@ export function computeWeaponStats(build: WeaponBuild): ComputedWeaponStats {
   const g = MAGS[build.mag];
 
   const spreadHip = p.spread * b.spreadMult;
+  const magCap = build.platform === 'kestrel12' ? Math.max(6, Math.round(g.cap / 3)) : g.cap;
   return {
     name: p.name,
     caliber: p.caliber,
     rpm: p.rpm,
     fireInterval: 60 / p.rpm,
+    pellets: p.pellets,
     fleshDamage: Math.round(p.baseDmg * a.dmgMult * b.dmgMult),
     penPower: a.penPower,
     shieldMult: a.shieldMult,
     arcArmorMult: a.arcMult,
     spreadHip,
-    spreadAds: spreadHip * o.adsSpreadMult,
+    spreadAds: build.platform === 'kestrel12' ? spreadHip * 0.72 : spreadHip * o.adsSpreadMult,
     recoilKick: Number((p.recoil * m.recoilMult).toFixed(2)),
     ergonomics: Math.max(18, Math.min(98, p.ergo + o.ergoDelta + m.ergoDelta + b.ergoDelta + g.ergoDelta)),
-    magCapacity: g.cap,
+    magCapacity: magCap,
     reloadSec: Number((p.reload * g.reloadMult).toFixed(2)),
     noiseRadius: m.noiseRadius,
     suppressed: m.suppressed,

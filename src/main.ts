@@ -1,4 +1,5 @@
 import './styles/main.css';
+import { User } from 'firebase/auth';
 import { SperanzaEngine } from './engine/raidEngine';
 import { SperanzaUiController } from './ui/appUi';
 import {
@@ -9,6 +10,8 @@ import {
   signOutRaider,
   subscribeToCloudState
 } from './cloud/firebase';
+import { applyRaidSummaryToContracts } from './systems/hideoutData';
+import { normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from './systems/stashGrid';
 import { createDefaultProfile, RaiderProfileData, RaidMode, RaidResultSummary } from './types/game';
 
 ensureLocalhostRedirect();
@@ -18,6 +21,7 @@ const uiRoot = document.getElementById('ui-root') as HTMLElement;
 
 let profile: RaiderProfileData = createDefaultProfile();
 let lastSummary: RaidResultSummary | null = null;
+let currentUser: User | null = null;
 let ui: SperanzaUiController;
 
 const engine = new SperanzaEngine(canvas, {
@@ -28,12 +32,12 @@ const engine = new SperanzaEngine(canvas, {
   onOpenLootContainer: (container) => ui?.openLootSheet(container),
   onRaidFinished: (summary) => {
     lastSummary = summary;
-    applySummaryToProfile(summary);
-    ui.showDebrief(summary);
+    const newlyCompleted = applySummaryToProfile(summary);
+    ui.showDebrief(summary, newlyCompleted);
   }
 });
 
-function applySummaryToProfile(summary: RaidResultSummary): void {
+function applySummaryToProfile(summary: RaidResultSummary): string[] {
   profile.xp += summary.xpEarned;
   profile.level = Math.max(1, 1 + Math.floor(profile.xp / 1500));
   profile.arcKills += summary.arcKills;
@@ -42,11 +46,23 @@ function applySummaryToProfile(summary: RaidResultSummary): void {
   if (summary.outcome === 'EXTRACTED') {
     profile.raidsCompleted += 1;
     profile.stash.push(...summary.extractedLoot);
+    profile.stash = normalizeGridItems(profile.stash, STASH_COLS, STASH_ROWS);
   } else {
     profile.raidsKia += 1;
+    if (summary.insurancePayout > 0) {
+      profile.credits += summary.insurancePayout;
+    }
   }
-  profile.securePouch = summary.securedLoot.map((i) => ({ ...i, inSecurePouch: true }));
+  // Reset one-raid insurance flag after each deployment
+  profile.loadout.insured = false;
+  profile.securePouch = normalizeGridItems(
+    summary.securedLoot.map((i) => ({ ...i, inSecurePouch: true })),
+    POUCH_COLS,
+    POUCH_ROWS
+  );
+  const newlyCompleted = applyRaidSummaryToContracts(profile, summary);
   profile.updatedAt = new Date().toISOString();
+  return newlyCompleted;
 }
 
 ui = new SperanzaUiController(uiRoot, engine, profile, {
@@ -60,6 +76,7 @@ ui = new SperanzaUiController(uiRoot, engine, profile, {
   onSignIn: async () => {
     const res = await signInWithGoogle();
     if (res.user) {
+      currentUser = res.user;
       ui.setAuthState(res.user, 'Signed in to Speranza Cloud Vault.', null);
     } else if (res.popupBlocked) {
       ui.setAuthState(null, res.errorMessage || 'Popup blocked.', res.standaloneUrl || null);
@@ -69,20 +86,22 @@ ui = new SperanzaUiController(uiRoot, engine, profile, {
   },
   onSignOut: async () => {
     await signOutRaider();
+    currentUser = null;
     ui.setAuthState(null, 'Signed out. Session progress remains active until reload.', null);
   },
   onSaveToCloud: async () => {
     try {
       const res = await saveProfileToCloud(profile);
       if (res.saved) {
-        ui.setAuthState(res.user, 'Speranza Stash & Gunsmith synced to Cloud Vault.', null);
+        currentUser = res.user;
+        ui.setAuthState(res.user, 'Speranza Stash, Contracts & Gunsmith synced to Cloud Vault.', null);
       } else if (res.popupBlocked) {
-        ui.setAuthState(null, res.errorMessage || 'Sign-in required to save.', res.standaloneUrl || null);
+        ui.setAuthState(currentUser, res.errorMessage || 'Sign-in required to save.', res.standaloneUrl || null);
       } else if (res.errorMessage) {
-        ui.setAuthState(null, res.errorMessage, null);
+        ui.setAuthState(currentUser, res.errorMessage, null);
       }
     } catch (err) {
-      ui.setAuthState(null, err instanceof Error ? err.message : 'Cloud sync error.', null);
+      ui.setAuthState(currentUser, err instanceof Error ? err.message : 'Cloud sync error.', null);
     }
   },
   onReturnToHideoutAfterRaid: async (saveCloud: boolean) => {
@@ -97,6 +116,7 @@ ui = new SperanzaUiController(uiRoot, engine, profile, {
           );
           return;
         }
+        currentUser = res.user;
         await recordRaidLogToCloud({
           mapId: lastSummary.mapId,
           mode: lastSummary.mode,
@@ -107,9 +127,9 @@ ui = new SperanzaUiController(uiRoot, engine, profile, {
           rivalKills: lastSummary.rivalKills,
           trucesFormed: lastSummary.trucesFormed
         });
-        ui.setAuthState(res.user, 'Raid debrief & loot haul synced to Cloud Vault.', null);
+        ui.setAuthState(res.user, 'Raid debrief, contracts & loot haul synced to Cloud Vault.', null);
       } catch (err) {
-        ui.setAuthState(null, err instanceof Error ? err.message : 'Cloud save failed.', null);
+        ui.setAuthState(currentUser, err instanceof Error ? err.message : 'Cloud save failed.', null);
         return;
       }
     }
@@ -118,12 +138,8 @@ ui = new SperanzaUiController(uiRoot, engine, profile, {
   }
 });
 
-// Initialize Hideout 3D weapon bay immediately (zero login wall!)
 engine.enterHideoutMode(profile.loadout.weapon);
 
-let currentUser: import('firebase/auth').User | null = null;
-
-// Attach scoped Firebase Auth & Cloud Vault listener
 subscribeToCloudState({
   onAuthChange: (user) => {
     currentUser = user;

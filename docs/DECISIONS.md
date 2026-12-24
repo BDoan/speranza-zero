@@ -50,3 +50,9 @@ All major technical and game-design choices are logged here with rationale and t
 - **Status:** Accepted (Dec 2026)
 - **Context:** User requested saving everything—code, README, research, decisions, roadmap, Game Dev Bible, and handoffs—on GitHub and receiving notifications at every playable milestone.
 - **Decision:** Every milestone commits directly to `BDoan/speranza-zero`, updates `README.md` with the latest live URL and milestone status, appends an entry to `docs/HANDOFFS.md`, and verifies live gameplay before notifying the user.
+
+## ADR-009: Tap-to-Place 2D Grid Stash Tetris & Backward-Compatible Cloud Serialization
+- **Status:** Accepted (Dec 2026 — Milestone 2)
+- **Context:** Classic desktop drag-and-drop Tarkov inventory Tetris is finicky on mobile touchscreens where accidental drags scroll the page. Meanwhile, Milestone 2 adds Trader reputation, 8 active Contracts, Hideout station levels, Gear Insurance, and 2D item coordinates (`gx`, `gy`, `rotated`) on top of existing Milestone 1 Firestore cloud saves.
+- **Decision:** Implement a **Fold 7 touch-first Tap-to-Select + Highlight Valid Cells + Rotate 90° + Auto-Sort** 2D occupancy grid engine (`src/systems/stashGrid.ts`), and serialize all new Milestone 2 state inside the existing schema-validated `loadoutJson`, `stashJson`, and `hideoutJson` strings of `raiders/{raiderId}` with automatic legacy M1 migration via `normalizeGridItems` and `DEFAULT_HIDEOUT`.
+- **Consequences:** Zero friction on 8.0" unfolded and 6.5" cover screens, zero breaking changes for M1 players' cloud saves, and the existing 5/5 audited `firestore.rules` remain airtight without schema churn.

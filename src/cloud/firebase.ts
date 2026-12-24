@@ -22,7 +22,8 @@ import {
   where
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
-import { createDefaultProfile, RaiderProfileData, RaidLogEntry } from '../types/game';
+import { createDefaultProfile, DEFAULT_HIDEOUT, RaiderProfileData, RaidLogEntry } from '../types/game';
+import { normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from '../systems/stashGrid';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -162,6 +163,8 @@ function deserializeProfileDoc(data: Record<string, unknown>, uid: string): Raid
     const loadout = typeof data.loadoutJson === 'string' ? JSON.parse(data.loadoutJson) : fallback.loadout;
     const stashWrap = typeof data.stashJson === 'string' ? JSON.parse(data.stashJson) : { stash: fallback.stash, securePouch: fallback.securePouch };
     const hideout = typeof data.hideoutJson === 'string' ? JSON.parse(data.hideoutJson) : fallback.hideout;
+    const rawStash = Array.isArray(stashWrap.stash) ? stashWrap.stash : fallback.stash;
+    const rawPouch = Array.isArray(stashWrap.securePouch) ? stashWrap.securePouch : fallback.securePouch;
     return {
       ownerId: uid,
       callsign: typeof data.callsign === 'string' ? data.callsign : fallback.callsign,
@@ -173,9 +176,14 @@ function deserializeProfileDoc(data: Record<string, unknown>, uid: string): Raid
       arcKills: typeof data.arcKills === 'number' ? data.arcKills : 0,
       rivalEncounters: typeof data.rivalEncounters === 'number' ? data.rivalEncounters : 0,
       loadout: { ...fallback.loadout, ...loadout },
-      stash: Array.isArray(stashWrap.stash) ? stashWrap.stash : fallback.stash,
-      securePouch: Array.isArray(stashWrap.securePouch) ? stashWrap.securePouch : fallback.securePouch,
-      hideout: { ...fallback.hideout, ...hideout },
+      stash: normalizeGridItems(rawStash, STASH_COLS, STASH_ROWS),
+      securePouch: normalizeGridItems(rawPouch, POUCH_COLS, POUCH_ROWS),
+      hideout: {
+        ...DEFAULT_HIDEOUT,
+        ...hideout,
+        traderRep: { ...DEFAULT_HIDEOUT.traderRep, ...(hideout.traderRep || {}) },
+        contracts: Array.isArray(hideout.contracts) ? hideout.contracts : []
+      },
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString()
     };
   } catch {

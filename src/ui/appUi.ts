@@ -14,6 +14,25 @@ import { detectFormFactor } from '../controls/inputManager';
 import { HudTelemetry, SperanzaEngine } from '../engine/raidEngine';
 import { LootContainer } from '../world/damOverlook';
 import {
+  autoSortGrid,
+  canPlaceAt,
+  findFreePlacement,
+  getItemDims,
+  normalizeGridItems,
+  POUCH_COLS,
+  POUCH_ROWS,
+  STASH_COLS,
+  STASH_ROWS
+} from '../systems/stashGrid';
+import {
+  CONTRACTS,
+  CRAFT_RECIPES,
+  getContractState,
+  getTraderSellPrice,
+  incrementContractMetric,
+  TRADERS
+} from '../systems/hideoutData';
+import {
   AmmoId,
   BarrelId,
   BodyHealthState,
@@ -25,6 +44,7 @@ import {
   RaidLogEntry,
   RaidMode,
   RaidResultSummary,
+  TraderId,
   WeaponPlatformId
 } from '../types/game';
 
@@ -37,7 +57,7 @@ export interface UiActions {
   onReturnToHideoutAfterRaid: (saveCloud: boolean) => Promise<void>;
 }
 
-type HideoutTab = 'deploy' | 'gunsmith' | 'stash' | 'controls';
+type HideoutTab = 'deploy' | 'gunsmith' | 'stash' | 'traders' | 'workbench' | 'controls';
 
 function zoneColor(hp: number, max: number): string {
   if (hp <= 0) return '#3b1514';
@@ -81,6 +101,9 @@ export class SperanzaUiController {
   private user: User | null = null;
   private logs: RaidLogEntry[] = [];
   private activeTab: HideoutTab = 'deploy';
+  private activeTrader: TraderId = 'shani';
+  private selectedStashItemId: string | null = null;
+  private selectedStashZone: 'stash' | 'pouch' = 'stash';
   private selectedMode: RaidMode = 'pvpve';
   private viewMode: 'hideout' | 'raid' | 'debrief' = 'hideout';
   private cloudMessage: string | null = null;
@@ -88,10 +111,11 @@ export class SperanzaUiController {
   private showTouchControlsOverride: boolean | null = null;
 
   private openContainer: LootContainer | null = null;
+  private raidBagOpen = false;
   private raidSummary: RaidResultSummary | null = null;
+  private completedContractsLastRaid: string[] = [];
   private lastHud: HudTelemetry | null = null;
 
-  // Live Raid DOM refs (avoids tearing down touch listeners at 20Hz!)
   private raidHudMounted = false;
   private hudEls: Record<string, HTMLElement | null> = {};
   private toastTimeout: number | null = null;
@@ -102,11 +126,24 @@ export class SperanzaUiController {
     this.root = root;
     this.engine = engine;
     this.profile = initialProfile;
+    this.profile.stash = normalizeGridItems(this.profile.stash, STASH_COLS, STASH_ROWS);
+    this.profile.securePouch = normalizeGridItems(this.profile.securePouch, POUCH_COLS, POUCH_ROWS);
     this.actions = actions;
+
+    // Tab key opens mid-raid Tactical Bag & 2×2 Secure Pouch!
+    window.addEventListener('keydown', (e) => {
+      if (this.viewMode === 'raid' && e.code === 'Tab') {
+        e.preventDefault();
+        this.toggleRaidBagModal();
+      }
+    });
+
     this.render();
   }
 
   public setProfile(p: RaiderProfileData): void {
+    p.stash = normalizeGridItems(p.stash, STASH_COLS, STASH_ROWS);
+    p.securePouch = normalizeGridItems(p.securePouch, POUCH_COLS, POUCH_ROWS);
     this.profile = p;
     if (this.viewMode === 'hideout') {
       this.engine.updateShowcaseWeapon(p.loadout.weapon);
@@ -129,6 +166,7 @@ export class SperanzaUiController {
   public showRaidHud(): void {
     this.viewMode = 'raid';
     this.openContainer = null;
+    this.raidBagOpen = false;
     this.raidHudMounted = false;
     this.render();
   }
@@ -136,24 +174,36 @@ export class SperanzaUiController {
   public showHideout(): void {
     this.viewMode = 'hideout';
     this.openContainer = null;
+    this.raidBagOpen = false;
     this.raidSummary = null;
     this.raidHudMounted = false;
     this.engine.enterHideoutMode(this.profile.loadout.weapon);
     this.render();
   }
 
-  public showDebrief(summary: RaidResultSummary): void {
+  public showDebrief(summary: RaidResultSummary, newlyCompletedContracts: string[] = []): void {
     this.viewMode = 'debrief';
     this.raidSummary = summary;
+    this.completedContractsLastRaid = newlyCompletedContracts;
     this.openContainer = null;
+    this.raidBagOpen = false;
     this.raidHudMounted = false;
     this.render();
   }
 
   public openLootSheet(container: LootContainer): void {
     this.openContainer = container;
+    this.raidBagOpen = false;
     if (document.pointerLockElement) document.exitPointerLock();
-    this.renderLootModal();
+    this.renderRaidOverlayModal();
+  }
+
+  public toggleRaidBagModal(): void {
+    if (this.viewMode !== 'raid') return;
+    this.raidBagOpen = !this.raidBagOpen;
+    this.openContainer = null;
+    if (this.raidBagOpen && document.pointerLockElement) document.exitPointerLock();
+    this.renderRaidOverlayModal();
   }
 
   public showToast(msg: string): void {
@@ -195,6 +245,11 @@ export class SperanzaUiController {
     if (this.hudEls.compass) {
       this.hudEls.compass.textContent = `${String(hud.compassDeg).padStart(3, '0')}° ${headingCardinal(hud.compassDeg)}`;
     }
+    if (this.hudEls.extractBearings) {
+      this.hudEls.extractBearings.textContent = hud.extractionsInfo
+        .map((ex) => `${ex.shortName} ${ex.distM}m ${ex.cardinal}`)
+        .join(' · ');
+    }
     if (this.hudEls.timer) {
       this.hudEls.timer.textContent = formatClock(hud.timeRemainingSec);
       this.hudEls.timer.className = `raid-timer ${hud.timeRemainingSec < 90 ? 'urgent' : ''}`;
@@ -233,7 +288,6 @@ export class SperanzaUiController {
       if (hud.health.fractureArm) pills.push(`<span class="status-pill fracture">ARM FRACTURE</span>`);
       this.hudEls.statusPills.innerHTML = pills.join('');
     }
-
     if (this.hudEls.ammoNum) {
       this.hudEls.ammoNum.textContent = hud.reloading ? 'RLD' : `${hud.magAmmo}`;
     }
@@ -244,10 +298,9 @@ export class SperanzaUiController {
       const totalVal =
         hud.raidBackpack.reduce((s, i) => s + i.value, 0) +
         hud.securePouch.reduce((s, i) => s + i.value, 0);
-      this.hudEls.bagCount.textContent = `LOOT ${hud.raidBackpack.length + hud.securePouch.length} · ${totalVal.toLocaleString()} CR`;
+      this.hudEls.bagCount.textContent = `BAG ${hud.raidBackpack.length} · PCH ${hud.securePouch.length} (${totalVal.toLocaleString()} CR)`;
     }
 
-    // Reticle / ADS Scope Overlay
     if (this.hudEls.hipReticle && this.hudEls.holoReticle && this.hudEls.scopeOverlay) {
       const show4x = hud.adsActive && hud.opticId === 'scope4x';
       const showHolo = hud.adsActive && hud.opticId === 'holo';
@@ -256,7 +309,6 @@ export class SperanzaUiController {
       this.hudEls.hipReticle.style.display = !show4x && !showHolo ? 'block' : 'none';
     }
 
-    // Extraction & Channeling bars
     if (this.hudEls.extractBar) {
       if (hud.extractActiveName) {
         this.hudEls.extractBar.style.display = 'block';
@@ -279,7 +331,6 @@ export class SperanzaUiController {
       }
     }
 
-    // Nearby Interact Banner
     if (this.hudEls.interactBtn) {
       if (hud.nearbyPrompt) {
         this.hudEls.interactBtn.style.display = 'block';
@@ -289,7 +340,6 @@ export class SperanzaUiController {
       }
     }
 
-    // Virtual Thumbstick visual sync
     const sv = this.engine.input.stickVisual;
     if (this.hudEls.stickBase && this.hudEls.stickKnob) {
       if (sv.active) {
@@ -313,10 +363,65 @@ export class SperanzaUiController {
     }
   }
 
+  private renderPhysicalGrid(
+    items: LootItem[],
+    cols: number,
+    rows: number,
+    zone: 'stash' | 'pouch'
+  ): string {
+    const selectedItem =
+      this.selectedStashZone === zone ? items.find((i) => i.id === this.selectedStashItemId) || null : null;
+    const selDims = selectedItem ? getItemDims(selectedItem) : null;
+
+    let cellsHtml = '';
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const valid =
+          selectedItem && selDims
+            ? canPlaceAt(items, cols, rows, selDims.w, selDims.h, x, y, selectedItem.id)
+            : false;
+        cellsHtml += `<div class="tetris-cell ${valid ? 'place-valid' : ''}" data-grid-zone="${zone}" data-gx="${x}" data-gy="${y}" style="grid-column:${x + 1};grid-row:${y + 1};"></div>`;
+      }
+    }
+
+    const itemsHtml = items
+      .map((item) => {
+        const { w, h } = getItemDims(item);
+        const gx = item.gx ?? 0;
+        const gy = item.gy ?? 0;
+        const isSel = this.selectedStashItemId === item.id && this.selectedStashZone === zone;
+        return `
+          <div class="tetris-item rarity-${item.rarity} ${isSel ? 'selected' : ''}"
+               data-select-item="${item.id}" data-select-zone="${zone}"
+               style="grid-column:${gx + 1} / span ${w}; grid-row:${gy + 1} / span ${h};">
+            <div class="tetris-item-name">${item.name}</div>
+            <div class="tetris-item-val">
+              <span>${w}×${h}</span>
+              <span>${Math.round(item.value / 100) / 10}k</span>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    return `
+      <div class="tetris-board-wrap">
+        <div class="tetris-grid" style="grid-template-columns: repeat(${cols}, minmax(34px, 1fr)); grid-template-rows: repeat(${rows}, 38px);">
+          ${cellsHtml}
+          ${itemsHtml}
+        </div>
+      </div>
+    `;
+  }
+
   private renderHideout(): void {
     const stats = computeWeaponStats(this.profile.loadout.weapon);
     const ff = detectFormFactor();
     const formLabel = ff === 'fold-cover' ? 'FOLD 7 COVER MODE' : ff === 'fold-unfolded' ? 'FOLD 7 UNFOLDED' : 'DESKTOP / CROSS-PLAY';
+    const claimableCount = CONTRACTS.filter((c) => {
+      const st = getContractState(this.profile, c.id);
+      return !st.claimed && st.progress >= c.goal;
+    }).length;
 
     const authSection = this.user
       ? `<button id="btn-sync-cloud" class="btn btn-olive btn-sm">Sync Cloud Vault</button>
@@ -363,6 +468,10 @@ export class SperanzaUiController {
               <span class="opt-meta">Allied Raiders · Heavy ARCs</span>
             </button>
           </div>
+          <button id="btn-toggle-insure" class="opt-btn ${this.profile.loadout.insured ? 'selected' : ''}" style="margin-top:2px;">
+            <span class="opt-name">${this.profile.loadout.insured ? '✓ VITTORE GEAR INSURANCE ACTIVE' : 'Add Vittore Gear Insurance (1,500 CR)'}</span>
+            <span class="opt-meta">Recovers 3,200 CR salvage payout automatically if KIA Topside</span>
+          </button>
           <button id="btn-deploy" class="btn btn-primary" style="width:100%;padding:13px;font-size:15px;margin-top:4px;">
             DEPLOY TOPSIDE — ${this.selectedMode === 'ceasefire' ? 'CEASEFIRE PvE' : 'STANDARD PvPvE'}
           </button>
@@ -371,7 +480,7 @@ export class SperanzaUiController {
         <div class="card-block">
           <div class="section-heading"><span>Active Loadout Readiness</span><span>CLASS ${this.profile.loadout.armorClass} PLATE</span></div>
           <div style="font-family:var(--font-mono);font-size:12px;display:flex;flex-direction:column;gap:4px;">
-            <div><strong>Weapon:</strong> ${stats.name} (${AMMO_SPECS[this.profile.loadout.weapon.ammo].short})</div>
+            <div><strong>Weapon:</strong> ${stats.name} (${AMMO_SPECS[this.profile.loadout.weapon.ammo].short}${stats.pellets > 1 ? ` · ${stats.pellets} PELLETS` : ''})</div>
             <div><strong>Optic / Muzzle:</strong> ${OPTICS[this.profile.loadout.weapon.optic].label} · ${MUZZLES[this.profile.loadout.weapon.muzzle].label}</div>
             <div><strong>Energy Shield:</strong> Tier ${this.profile.loadout.shieldTier} (${this.profile.loadout.shieldTier === 1 ? 60 : this.profile.loadout.shieldTier === 2 ? 90 : 125} CAP)</div>
             <div><strong>Field Meds:</strong> ${this.profile.loadout.meds.shieldCell} Cells · ${this.profile.loadout.meds.tourniquet} TQ · ${this.profile.loadout.meds.splint} Splints · ${this.profile.loadout.meds.medkit} Medkits</div>
@@ -388,13 +497,13 @@ export class SperanzaUiController {
       const b = this.profile.loadout.weapon;
       leftContent = `
         <div class="card-block">
-          <div class="section-heading"><span>Platform Chassis</span><span>${stats.caliber}</span></div>
+          <div class="section-heading"><span>Platform Chassis (4 Platforms)</span><span>${stats.caliber}</span></div>
           <div class="option-grid">
             ${(Object.keys(PLATFORMS) as WeaponPlatformId[])
               .map(
                 (id) => `<button class="opt-btn ${b.platform === id ? 'selected' : ''}" data-slot="platform" data-val="${id}">
                   <span class="opt-name">${PLATFORMS[id].name}</span>
-                  <span class="opt-meta">${PLATFORMS[id].rpm} RPM · ${PLATFORMS[id].caliber}</span>
+                  <span class="opt-meta">${PLATFORMS[id].pellets > 1 ? `${PLATFORMS[id].pellets}× Buck` : `${PLATFORMS[id].rpm} RPM`} · ${PLATFORMS[id].caliber}</span>
                 </button>`
               )
               .join('')}
@@ -461,7 +570,7 @@ export class SperanzaUiController {
               .map(
                 (id) => `<button class="opt-btn ${b.mag === id ? 'selected' : ''}" data-slot="mag" data-val="${id}">
                   <span class="opt-name">${MAGS[id].label}</span>
-                  <span class="opt-meta">${MAGS[id].cap} Rds</span>
+                  <span class="opt-meta">${b.platform === 'kestrel12' ? Math.max(6, Math.round(MAGS[id].cap / 3)) : MAGS[id].cap} Rds</span>
                 </button>`
               )
               .join('')}
@@ -469,15 +578,118 @@ export class SperanzaUiController {
         </div>
       `;
     } else if (this.activeTab === 'stash') {
-      const pouchUsed = this.profile.securePouch.reduce((s, i) => s + i.w * i.h, 0);
+      const selArr = this.selectedStashZone === 'stash' ? this.profile.stash : this.profile.securePouch;
+      const selItem = selArr.find((i) => i.id === this.selectedStashItemId) || null;
+      const bestTrader: TraderId = selItem
+        ? (['shani', 'vittore', 'dottore'] as TraderId[]).sort(
+            (a, b) =>
+              getTraderSellPrice(selItem, b, this.profile.hideout.traderRep[b]) -
+              getTraderSellPrice(selItem, a, this.profile.hideout.traderRep[a])
+          )[0]
+        : 'shani';
+      const bestPrice = selItem
+        ? getTraderSellPrice(selItem, bestTrader, this.profile.hideout.traderRep[bestTrader])
+        : 0;
+
       leftContent = `
         <div class="card-block">
-          <div class="section-heading"><span>Armor &amp; Shield Quartermaster</span><span>${this.profile.credits.toLocaleString()} CR</span></div>
+          <div class="section-heading">
+            <span>Physical 8×6 Grid Stash Tetris</span>
+            <button id="btn-autosort-stash" class="btn btn-sm">Auto-Sort</button>
+          </div>
+          <div style="font-size:11px;color:var(--text-muted);">
+            Tap any item to select, rotate 90°, or tap any green-highlighted cell to pack it.
+          </div>
+          ${this.renderPhysicalGrid(this.profile.stash, STASH_COLS, STASH_ROWS, 'stash')}
+        </div>
+
+        ${
+          selItem
+            ? `
+          <div class="card-block" style="border-color:var(--accent-orange);">
+            <div class="section-heading">
+              <span style="color:var(--text-bone);">${selItem.name} (${getItemDims(selItem).w}×${getItemDims(selItem).h})</span>
+              <span style="color:var(--accent-amber);">${selItem.rarity.toUpperCase()}</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);">${selItem.description}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+              ${selItem.w !== selItem.h ? `<button id="btn-sel-rotate" class="btn btn-sm">Rotate 90°</button>` : ''}
+              ${
+                this.selectedStashZone === 'stash'
+                  ? `<button id="btn-sel-transfer" class="btn btn-olive btn-sm">Move to 2×2 Pouch</button>
+                     <button id="btn-sel-sell" class="btn btn-primary btn-sm">Sell to ${TRADERS[bestTrader].name} (+${bestPrice.toLocaleString()} CR)</button>`
+                  : `<button id="btn-sel-transfer" class="btn btn-sm">Move to 8×6 Stash</button>`
+              }
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        <div class="card-block">
+          <div class="section-heading"><span>2×2 Death-Proof Secure Pouch</span><span>SURVIVES KIA</span></div>
+          ${this.renderPhysicalGrid(this.profile.securePouch, POUCH_COLS, POUCH_ROWS, 'pouch')}
+        </div>
+      `;
+    } else if (this.activeTab === 'traders') {
+      const tr = TRADERS[this.activeTrader];
+      const rep = this.profile.hideout.traderRep[this.activeTrader] || 0;
+      const trTier = rep >= 50 ? 3 : rep >= 20 ? 2 : 1;
+      const traderContracts = CONTRACTS.filter((c) => c.trader === this.activeTrader);
+
+      leftContent = `
+        <div class="card-block">
+          <div class="section-heading"><span>Speranza Traders</span><span>REP LVL ${trTier} (${rep} REP)</span></div>
           <div class="option-grid">
-            <button class="opt-btn ${this.profile.loadout.armorClass === 3 ? 'selected' : ''}" data-buy="armor3">
-              <span class="opt-name">Class 3 Plate</span>
-              <span class="opt-meta">Standard · Free</span>
-            </button>
+            ${(['shani', 'vittore', 'dottore'] as TraderId[])
+              .map((tid) => {
+                const t = TRADERS[tid];
+                return `<button class="opt-btn ${this.activeTrader === tid ? 'selected' : ''}" data-trader="${tid}">
+                  <span class="opt-name">${t.name}</span>
+                  <span class="opt-meta">${this.profile.hideout.traderRep[tid] || 0} REP</span>
+                </button>`;
+              })
+              .join('')}
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);line-height:1.45;">
+            <strong style="color:var(--text-bone);">${tr.name} — ${tr.role}:</strong> ${tr.bio}
+          </div>
+        </div>
+
+        <div class="card-block">
+          <div class="section-heading"><span>Active Contracts — ${tr.name}</span><span>${traderContracts.length} TASKS</span></div>
+          ${traderContracts
+            .map((c) => {
+              const st = getContractState(this.profile, c.id);
+              const pct = Math.min(100, Math.round((st.progress / c.goal) * 100));
+              const ready = !st.claimed && st.progress >= c.goal;
+              return `
+                <div class="contract-card ${ready ? 'ready' : ''}">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <strong style="font-family:var(--font-display);font-size:13px;">${c.title}</strong>
+                    <span style="font-family:var(--font-mono);font-size:11px;color:var(--accent-amber);">+${c.rewardCredits.toLocaleString()} CR</span>
+                  </div>
+                  <div style="font-size:11px;color:var(--text-muted);">${c.objective}</div>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div class="stat-track" style="flex:1;"><div class="stat-fill ${ready ? 'olive' : ''}" style="width:${pct}%"></div></div>
+                    <span style="font-family:var(--font-mono);font-size:11px;">${st.progress}/${c.goal}</span>
+                  </div>
+                  ${
+                    st.claimed
+                      ? `<div style="font-family:var(--font-mono);font-size:10px;color:var(--accent-olive);">✓ CONTRACT COMPLETED &amp; CLAIMED</div>`
+                      : ready
+                        ? `<button class="btn btn-primary btn-sm" data-claim-contract="${c.id}">Claim +${c.rewardCredits.toLocaleString()} CR · +${c.rewardRep} REP</button>`
+                        : ''
+                  }
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+
+        <div class="card-block">
+          <div class="section-heading"><span>Vittore Quartermaster Direct Supply</span><span>${this.profile.credits.toLocaleString()} CR</span></div>
+          <div class="option-grid">
             <button class="opt-btn ${this.profile.loadout.armorClass === 4 ? 'selected' : ''}" data-buy="armor4">
               <span class="opt-name">Class 4 Ceramic</span>
               <span class="opt-meta">2,500 CR</span>
@@ -486,72 +698,74 @@ export class SperanzaUiController {
               <span class="opt-name">Class 5 Titan</span>
               <span class="opt-meta">5,500 CR</span>
             </button>
-          </div>
-          <div class="option-grid">
-            <button class="opt-btn ${this.profile.loadout.shieldTier === 2 ? 'selected' : ''}" data-buy="shield2">
-              <span class="opt-name">Shield Mk.II (90)</span>
-              <span class="opt-meta">Equipped / Free</span>
-            </button>
             <button class="opt-btn ${this.profile.loadout.shieldTier === 3 ? 'selected' : ''}" data-buy="shield3">
               <span class="opt-name">Shield Mk.III (125)</span>
               <span class="opt-meta">4,200 CR</span>
             </button>
             <button class="opt-btn" data-buy="restock_meds">
-              <span class="opt-name">Restock Meds</span>
-              <span class="opt-meta">1,200 CR Full Kit</span>
+              <span class="opt-name">Full Med Restock</span>
+              <span class="opt-meta">1,200 CR</span>
             </button>
           </div>
         </div>
+      `;
+    } else if (this.activeTab === 'workbench') {
+      const wbLvl = this.profile.hideout.workbenchLevel;
+      const medLvl = this.profile.hideout.medStationLevel;
+      const wbCost = wbLvl * 4500;
+      const medCost = medLvl * 4000;
 
+      leftContent = `
         <div class="card-block">
-          <div class="section-heading"><span>2×2 Death-Proof Secure Pouch</span><span>${pouchUsed}/4 SLOTS</span></div>
-          <div class="stash-grid-wrap">
-            ${
-              this.profile.securePouch.length
-                ? this.profile.securePouch
-                    .map(
-                      (item) => `
-                <div class="loot-tile rarity-${item.rarity}">
-                  <div class="loot-tile-head">
-                    <span class="loot-tile-name">${item.name}</span>
-                    <span class="loot-size-tag">${item.w}×${item.h}</span>
-                  </div>
-                  <div style="color:var(--accent-amber);font-family:var(--font-mono);">${item.value.toLocaleString()} CR</div>
-                  <div style="display:flex;gap:4px;margin-top:4px;">
-                    <button class="btn btn-sm" data-move-stash="${item.id}" style="flex:1;">To Stash</button>
-                  </div>
-                </div>`
-                    )
-                    .join('')
-                : `<div style="font-size:11px;color:var(--text-muted);">Secure Pouch empty. Items here survive KIA!</div>`
-            }
+          <div class="section-heading"><span>Hideout Stations</span><span>${this.profile.hideout.craftsCompleted} CRAFTS</span></div>
+          <div class="option-grid">
+            <div class="card-block" style="padding:8px;">
+              <div style="font-family:var(--font-display);font-weight:700;font-size:12px;">GUNSMITH BENCH LV.${wbLvl}</div>
+              <div style="font-size:10px;color:var(--text-muted);">Unlocks Class 5 Titan &amp; Shield Mk.III forging at Lv.2.</div>
+              ${
+                wbLvl < 3
+                  ? `<button id="btn-upg-wb" class="btn btn-sm" style="margin-top:4px;">Upgrade (${wbCost.toLocaleString()} CR)</button>`
+                  : `<span style="font-family:var(--font-mono);font-size:10px;color:var(--accent-olive);">MAX TIER</span>`
+              }
+            </div>
+            <div class="card-block" style="padding:8px;">
+              <div style="font-family:var(--font-display);font-weight:700;font-size:12px;">MED STATION LV.${medLvl}</div>
+              <div style="font-size:10px;color:var(--text-muted);">Unlocks Med-Isotope synthesis at Lv.2.</div>
+              ${
+                medLvl < 3
+                  ? `<button id="btn-upg-med" class="btn btn-sm" style="margin-top:4px;">Upgrade (${medCost.toLocaleString()} CR)</button>`
+                  : `<span style="font-family:var(--font-mono);font-size:10px;color:var(--accent-olive);">MAX TIER</span>`
+              }
+            </div>
           </div>
         </div>
 
         <div class="card-block">
-          <div class="section-heading"><span>Speranza Grid Stash (${this.profile.stash.length} Items)</span><button class="btn btn-sm" id="btn-donate-caravan">Donate 1 Core to Caravan</button></div>
-          <div class="stash-grid-wrap">
-            ${
-              this.profile.stash.length
-                ? this.profile.stash
-                    .map(
-                      (item) => `
-                <div class="loot-tile rarity-${item.rarity}">
-                  <div class="loot-tile-head">
-                    <span class="loot-tile-name">${item.name}</span>
-                    <span class="loot-size-tag">${item.w}×${item.h}</span>
-                  </div>
-                  <div style="color:var(--accent-amber);font-family:var(--font-mono);">${item.value.toLocaleString()} CR</div>
-                  <div style="display:flex;gap:4px;margin-top:4px;">
-                    <button class="btn btn-sm" data-sell="${item.id}" style="flex:1;">Sell</button>
-                    <button class="btn btn-sm" data-to-pouch="${item.id}" style="flex:1;">Pouch</button>
-                  </div>
-                </div>`
-                    )
-                    .join('')
-                : `<div style="font-size:11px;color:var(--text-muted);">Stash empty. Extract salvage from Dam Overlook!</div>`
-            }
-          </div>
+          <div class="section-heading"><span>Speranza Fabrication Recipes</span><span>USES STASH PARTS</span></div>
+          ${CRAFT_RECIPES.map((r) => {
+            const stationLvl = r.station === 'workbench' ? wbLvl : medLvl;
+            const locked = stationLvl < r.minLevel;
+            const hasMat =
+              r.requiredCount === 0 ||
+              this.profile.stash.filter((i) => (r.requiredCategory ? i.category === r.requiredCategory : true)).length >= r.requiredCount;
+            const canAfford = this.profile.credits >= r.costCredits;
+            const canCraft = !locked && hasMat && canAfford;
+            return `
+              <div class="contract-card ${canCraft ? 'ready' : ''}">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="font-family:var(--font-display);font-size:13px;">${r.title}</strong>
+                  <span style="font-family:var(--font-mono);font-size:11px;color:var(--accent-amber);">${r.costCredits.toLocaleString()} CR</span>
+                </div>
+                <div style="font-size:11px;color:var(--text-muted);">${r.subtitle}</div>
+                <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-bone);">
+                  Output: ${r.outputSummary}${r.requiredCount > 0 ? ` · Needs 1 ${r.requiredCategory?.replace('_', ' ').toUpperCase()} in Stash` : ''}
+                </div>
+                <button class="btn ${canCraft ? 'btn-primary' : ''} btn-sm" data-craft="${r.id}" ${canCraft ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'}>
+                  ${locked ? `Requires ${r.station === 'workbench' ? 'Workbench' : 'Med Station'} Lv.${r.minLevel}` : !hasMat ? 'Missing Stash Salvage' : !canAfford ? 'Insufficient Credits' : 'Fabricate Now'}
+                </button>
+              </div>
+            `;
+          }).join('')}
         </div>
       `;
     } else {
@@ -559,10 +773,10 @@ export class SperanzaUiController {
         <div class="card-block">
           <div class="section-heading"><span>Galaxy Z Fold 7 &amp; Cross-Control Guide</span><span>${formLabel}</span></div>
           <div style="font-size:12px;color:var(--text-muted);line-height:1.55;display:flex;flex-direction:column;gap:8px;">
-            <div><strong style="color:var(--text-bone);">Unfolded 8.0" Touch:</strong> Left-side floating thumbstick (push outer ring to sprint), right-side drag to look, lower-right thumb arc for Fire, ADS Optic Zoom, Dodge Roll, Reload, Quick Med, Ammo Swap, and Truce Signal.</div>
-            <div><strong style="color:var(--text-bone);">Gyroscope Fine-Aim:</strong> Toggle <em>GYRO</em> in raid for subtle tilt micro-aiming while zoomed into Holo or 4× scopes.</div>
-            <div><strong style="color:var(--text-bone);">Bluetooth / USB-C Gamepad:</strong> Automatically active (Backbone, GameSir, Xbox, PS5). Left Stick move, Right Stick look, RT Fire, LT ADS, B Roll, X Reload/Loot, Y Cycle Ammo, D-Pad Med/Truce/Mag-Check.</div>
-            <div><strong style="color:var(--text-bone);">Desktop KBM:</strong> Click viewport to lock pointer. <code>WASD</code> Move, <code>Shift</code> Sprint, <code>Space</code> Dodge Roll, <code>C</code> Crouch, <code>LMB</code> Fire, <code>RMB</code> ADS, <code>R</code> Reload, <code>T</code> Mag Check, <code>H</code> Smart Med, <code>Q</code> Cycle Ammo, <code>F</code> Loot/Extract, <code>G</code> Signal Truce.</div>
+            <div><strong style="color:var(--text-bone);">Unfolded 8.0" Touch:</strong> Left floating thumbstick (push outer ring to sprint), right touch-drag to look, drag-to-aim Fire trigger, ADS Optic Zoom, Dodge Roll, Reload, Quick Med, Ammo Swap, Truce Signal, and mid-raid <strong>BAG</strong> Secure Pouch swap!</div>
+            <div><strong style="color:var(--text-bone);">3D Orbital Gunsmith:</strong> Drag anywhere on the right-hand 3D weapon bay to orbit 360°, adjust zoom, or tap <strong>TEST FIRE</strong> to audition suppressed vs. unsuppressed audio.</div>
+            <div><strong style="color:var(--text-bone);">Bluetooth / USB-C Gamepad:</strong> Auto-detected (Backbone, GameSir, Xbox, PS5).</div>
+            <div><strong style="color:var(--text-bone);">Desktop KBM:</strong> <code>WASD</code> Move, <code>Shift</code> Sprint, <code>Space</code> Roll, <code>C</code> Crouch, <code>LMB</code> Fire, <code>RMB</code> ADS, <code>R</code> Reload, <code>T</code> Mag Check, <code>H</code> Smart Med, <code>Q</code> Ammo, <code>F</code> Loot/Extract, <code>G</code> Truce, <code>Tab</code> Mid-Raid Secure Pouch Bag.</div>
           </div>
           <button id="btn-toggle-touch-preview" class="btn btn-sm" style="margin-top:6px;">
             ${this.showTouchControlsOverride ? 'Touch Overlay: Forced ON' : 'Touch Overlay: Auto-Detect (Click to Force ON)'}
@@ -578,7 +792,7 @@ export class SperanzaUiController {
             <div class="brand-mark">SZ</div>
             <div>
               <h1 class="brand-title">SPERANZA ZERO</h1>
-              <div class="brand-sub">Bunker Hideout · ${formLabel} · ${this.profile.callsign}</div>
+              <div class="brand-sub">Bunker Hideout · M2 · ${formLabel}</div>
             </div>
           </div>
           <div class="topbar-meta">
@@ -592,29 +806,41 @@ export class SperanzaUiController {
         ${alertHtml}
 
         <nav class="hideout-tabs" role="tablist">
-          <button class="hideout-tab ${this.activeTab === 'deploy' ? 'active' : ''}" data-tab="deploy">Deploy Topside</button>
+          <button class="hideout-tab ${this.activeTab === 'deploy' ? 'active' : ''}" data-tab="deploy">Deploy</button>
           <button class="hideout-tab ${this.activeTab === 'gunsmith' ? 'active' : ''}" data-tab="gunsmith">3D Gunsmith</button>
-          <button class="hideout-tab ${this.activeTab === 'stash' ? 'active' : ''}" data-tab="stash">Grid Stash &amp; Rig</button>
-          <button class="hideout-tab ${this.activeTab === 'controls' ? 'active' : ''}" data-tab="controls">Fold 7 Controls</button>
+          <button class="hideout-tab ${this.activeTab === 'stash' ? 'active' : ''}" data-tab="stash">Grid Stash</button>
+          <button class="hideout-tab ${this.activeTab === 'traders' ? 'active' : ''}" data-tab="traders">Traders${claimableCount > 0 ? ` (${claimableCount}!)` : ''}</button>
+          <button class="hideout-tab ${this.activeTab === 'workbench' ? 'active' : ''}" data-tab="workbench">Workbench</button>
+          <button class="hideout-tab ${this.activeTab === 'controls' ? 'active' : ''}" data-tab="controls">Controls</button>
         </nav>
 
         <main class="hideout-body">
           <section class="panel-scroll">${leftContent}</section>
           <aside class="viewport-spacer">
-            <div style="align-self:flex-end;font-family:var(--font-mono);font-size:11px;color:var(--text-muted);background:rgba(14,16,19,0.7);padding:5px 10px;border-radius:6px;border:1px solid var(--border-steel);">
-              LIVE PROCEDURAL 3D WEAPON BAY
-            </div>
-            <div class="weapon-stage-hud">
-              <div class="section-heading" style="margin-bottom:8px;">
-                <span style="color:var(--text-bone);">${stats.name}</span>
-                <span style="color:var(--accent-orange);">${AMMO_SPECS[this.profile.loadout.weapon.ammo].short}</span>
+            <div id="orbit-stage-pad" class="orbit-stage-pad">
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+                <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);background:rgba(14,16,19,0.72);padding:5px 9px;border-radius:6px;border:1px solid var(--border-steel);">
+                  DRAG TO ORBIT 360°
+                </span>
+                <button id="btn-test-fire" class="btn btn-primary btn-sm">Test Fire SFX</button>
+                <button id="btn-reset-orbit" class="btn btn-sm">Auto-Spin</button>
               </div>
-              <div style="display:flex;flex-direction:column;gap:6px;">
-                <div class="stat-bar-row"><span>Flesh Dmg</span><div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, stats.fleshDamage)}%"></div></div><span>${stats.fleshDamage}</span></div>
-                <div class="stat-bar-row"><span>Armor Pen</span><div class="stat-track"><div class="stat-fill amber" style="width:${Math.min(100, stats.penPower * 1.8)}%"></div></div><span>${stats.penPower}</span></div>
-                <div class="stat-bar-row"><span>Shield Mult</span><div class="stat-track"><div class="stat-fill shield" style="width:${Math.min(100, stats.shieldMult * 50)}%"></div></div><span>${stats.shieldMult}×</span></div>
-                <div class="stat-bar-row"><span>Ergonomics</span><div class="stat-track"><div class="stat-fill olive" style="width:${stats.ergonomics}%"></div></div><span>${stats.ergonomics}</span></div>
-                <div class="stat-bar-row"><span>Noise Rad</span><div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, stats.noiseRadius)}%"></div></div><span>${stats.noiseRadius}m</span></div>
+              <div class="weapon-stage-hud">
+                <div class="section-heading" style="margin-bottom:8px;">
+                  <span style="color:var(--text-bone);">${stats.name}</span>
+                  <span style="color:var(--accent-orange);">${AMMO_SPECS[this.profile.loadout.weapon.ammo].short}</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <div class="stat-bar-row"><span>${stats.pellets > 1 ? 'Pellet Dmg' : 'Flesh Dmg'}</span><div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, stats.fleshDamage * (stats.pellets > 1 ? 4 : 1))}%"></div></div><span>${stats.pellets > 1 ? `${stats.fleshDamage}×${stats.pellets}` : stats.fleshDamage}</span></div>
+                  <div class="stat-bar-row"><span>Armor Pen</span><div class="stat-track"><div class="stat-fill amber" style="width:${Math.min(100, stats.penPower * 1.8)}%"></div></div><span>${stats.penPower}</span></div>
+                  <div class="stat-bar-row"><span>Shield Mult</span><div class="stat-track"><div class="stat-fill shield" style="width:${Math.min(100, stats.shieldMult * 50)}%"></div></div><span>${stats.shieldMult}×</span></div>
+                  <div class="stat-bar-row"><span>Ergonomics</span><div class="stat-track"><div class="stat-fill olive" style="width:${stats.ergonomics}%"></div></div><span>${stats.ergonomics}</span></div>
+                  <div class="stat-bar-row"><span>Noise Rad</span><div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, stats.noiseRadius)}%"></div></div><span>${stats.noiseRadius}m</span></div>
+                  <label style="display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:10px;color:var(--text-muted);margin-top:4px;">
+                    <span>INSPECT ZOOM</span>
+                    <input id="orbit-zoom-slider" type="range" min="1.6" max="3.3" step="0.05" value="2.55" style="flex:1;accent-color:var(--accent-orange);" />
+                  </label>
+                </div>
               </div>
             </div>
           </aside>
@@ -640,6 +866,20 @@ export class SperanzaUiController {
       });
     });
 
+    this.root.querySelector('#btn-toggle-insure')?.addEventListener('click', () => {
+      if (this.profile.loadout.insured) {
+        this.profile.loadout.insured = false;
+        this.profile.credits += 1500;
+      } else if (this.profile.credits >= 1500) {
+        this.profile.credits -= 1500;
+        this.profile.loadout.insured = true;
+      } else {
+        this.cloudMessage = 'Need 1,500 CR for Vittore Gear Insurance.';
+      }
+      this.actions.onProfileChanged(this.profile);
+      this.render();
+    });
+
     this.root.querySelector('#btn-deploy')?.addEventListener('click', () => {
       this.actions.onDeploy(this.selectedMode);
     });
@@ -648,12 +888,45 @@ export class SperanzaUiController {
     this.root.querySelector('#btn-sync-cloud')?.addEventListener('click', () => void this.actions.onSaveToCloud());
     this.root.querySelector('#btn-signout')?.addEventListener('click', () => void this.actions.onSignOut());
 
+    // 3D Orbital Gunsmith Touch/Mouse Drag Inspector
+    const orbitPad = this.root.querySelector<HTMLElement>('#orbit-stage-pad');
+    if (orbitPad) {
+      let dragPtr: number | null = null;
+      let lastX = 0;
+      let lastY = 0;
+      orbitPad.addEventListener('pointerdown', (e) => {
+        if ((e.target as HTMLElement).closest('button, input')) return;
+        dragPtr = e.pointerId;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        orbitPad.setPointerCapture(e.pointerId);
+      });
+      orbitPad.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== dragPtr) return;
+        this.engine.orbitShowcase(e.clientX - lastX, e.clientY - lastY);
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+      const endDrag = (e: PointerEvent) => {
+        if (e.pointerId === dragPtr) dragPtr = null;
+      };
+      orbitPad.addEventListener('pointerup', endDrag);
+      orbitPad.addEventListener('pointercancel', endDrag);
+    }
+
+    this.root.querySelector('#btn-test-fire')?.addEventListener('click', () => this.engine.testFireShowcase());
+    this.root.querySelector('#btn-reset-orbit')?.addEventListener('click', () => this.engine.resetShowcaseOrbit());
+    this.root.querySelector<HTMLInputElement>('#orbit-zoom-slider')?.addEventListener('input', (e) => {
+      const val = parseFloat((e.currentTarget as HTMLInputElement).value);
+      this.engine.setShowcaseZoom(4.9 - val);
+    });
+
     this.root.querySelector('#btn-toggle-touch-preview')?.addEventListener('click', () => {
       this.showTouchControlsOverride = !this.showTouchControlsOverride;
       this.render();
     });
 
-    // Gunsmith live slot swaps
+    // Gunsmith slots
     this.root.querySelectorAll<HTMLElement>('[data-slot]').forEach((el) => {
       el.addEventListener('click', () => {
         const slot = el.dataset.slot as keyof RaiderProfileData['loadout']['weapon'];
@@ -667,19 +940,169 @@ export class SperanzaUiController {
       });
     });
 
-    // Quartermaster purchases
+    // Physical 2D Grid Stash Tetris Events
+    this.root.querySelectorAll<HTMLElement>('[data-select-item]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = el.dataset.selectItem!;
+        const zone = el.dataset.selectZone as 'stash' | 'pouch';
+        if (this.selectedStashItemId === id && this.selectedStashZone === zone) {
+          this.selectedStashItemId = null;
+        } else {
+          this.selectedStashItemId = id;
+          this.selectedStashZone = zone;
+        }
+        this.render();
+      });
+    });
+
+    this.root.querySelectorAll<HTMLElement>('[data-grid-zone]').forEach((cell) => {
+      cell.addEventListener('click', () => {
+        if (!this.selectedStashItemId) return;
+        const zone = cell.dataset.gridZone as 'stash' | 'pouch';
+        if (zone !== this.selectedStashZone) return;
+        const gx = parseInt(cell.dataset.gx!, 10);
+        const gy = parseInt(cell.dataset.gy!, 10);
+        const list = zone === 'stash' ? this.profile.stash : this.profile.securePouch;
+        const cols = zone === 'stash' ? STASH_COLS : POUCH_COLS;
+        const rows = zone === 'stash' ? STASH_ROWS : POUCH_ROWS;
+        const item = list.find((i) => i.id === this.selectedStashItemId);
+        if (!item) return;
+        const dims = getItemDims(item);
+        if (canPlaceAt(list, cols, rows, dims.w, dims.h, gx, gy, item.id)) {
+          item.gx = gx;
+          item.gy = gy;
+          this.engine.audio.unlock();
+          this.engine.audio.playUiCue('magCheck');
+          this.actions.onProfileChanged(this.profile);
+          this.render();
+        }
+      });
+    });
+
+    this.root.querySelector('#btn-autosort-stash')?.addEventListener('click', () => {
+      this.profile.stash = autoSortGrid(this.profile.stash, STASH_COLS, STASH_ROWS);
+      this.selectedStashItemId = null;
+      this.engine.audio.unlock();
+      this.engine.audio.playUiCue('magCheck');
+      this.actions.onProfileChanged(this.profile);
+      this.render();
+    });
+
+    this.root.querySelector('#btn-sel-rotate')?.addEventListener('click', () => {
+      const list = this.selectedStashZone === 'stash' ? this.profile.stash : this.profile.securePouch;
+      const cols = this.selectedStashZone === 'stash' ? STASH_COLS : POUCH_COLS;
+      const rows = this.selectedStashZone === 'stash' ? STASH_ROWS : POUCH_ROWS;
+      const item = list.find((i) => i.id === this.selectedStashItemId);
+      if (!item) return;
+      const nextRot = !item.rotated;
+      const nextW = nextRot ? item.h : item.w;
+      const nextH = nextRot ? item.w : item.h;
+      if (canPlaceAt(list, cols, rows, nextW, nextH, item.gx ?? 0, item.gy ?? 0, item.id)) {
+        item.rotated = nextRot;
+      } else {
+        const free = findFreePlacement(list, cols, rows, nextW, nextH, item.id);
+        if (free) {
+          item.gx = free.gx;
+          item.gy = free.gy;
+          item.rotated = nextRot;
+        } else {
+          this.cloudMessage = 'Not enough adjacent space to rotate item 90°. Try Auto-Sort or move nearby items.';
+        }
+      }
+      this.actions.onProfileChanged(this.profile);
+      this.render();
+    });
+
+    this.root.querySelector('#btn-sel-transfer')?.addEventListener('click', () => {
+      if (!this.selectedStashItemId) return;
+      if (this.selectedStashZone === 'stash') {
+        const idx = this.profile.stash.findIndex((i) => i.id === this.selectedStashItemId);
+        if (idx === -1) return;
+        const item = this.profile.stash[idx];
+        const slot = findFreePlacement(this.profile.securePouch, POUCH_COLS, POUCH_ROWS, item.w, item.h);
+        if (!slot) {
+          this.cloudMessage = '2×2 Secure Pouch has no room for this footprint.';
+          this.render();
+          return;
+        }
+        this.profile.stash.splice(idx, 1);
+        this.profile.securePouch.push({ ...item, gx: slot.gx, gy: slot.gy, rotated: slot.rotated, inSecurePouch: true });
+        this.selectedStashZone = 'pouch';
+      } else {
+        const idx = this.profile.securePouch.findIndex((i) => i.id === this.selectedStashItemId);
+        if (idx === -1) return;
+        const item = this.profile.securePouch[idx];
+        const slot = findFreePlacement(this.profile.stash, STASH_COLS, STASH_ROWS, item.w, item.h);
+        if (!slot) {
+          this.cloudMessage = '8×6 Grid Stash is full. Sell an item or Auto-Sort first.';
+          this.render();
+          return;
+        }
+        this.profile.securePouch.splice(idx, 1);
+        this.profile.stash.push({ ...item, gx: slot.gx, gy: slot.gy, rotated: slot.rotated, inSecurePouch: false });
+        this.selectedStashZone = 'stash';
+      }
+      this.actions.onProfileChanged(this.profile);
+      this.render();
+    });
+
+    this.root.querySelector('#btn-sel-sell')?.addEventListener('click', () => {
+      if (!this.selectedStashItemId || this.selectedStashZone !== 'stash') return;
+      const idx = this.profile.stash.findIndex((i) => i.id === this.selectedStashItemId);
+      if (idx === -1) return;
+      const item = this.profile.stash[idx];
+      const bestTrader: TraderId = (['shani', 'vittore', 'dottore'] as TraderId[]).sort(
+        (a, b) =>
+          getTraderSellPrice(item, b, this.profile.hideout.traderRep[b]) -
+          getTraderSellPrice(item, a, this.profile.hideout.traderRep[a])
+      )[0];
+      const payout = getTraderSellPrice(item, bestTrader, this.profile.hideout.traderRep[bestTrader]);
+      this.profile.credits += payout;
+      this.profile.hideout.traderRep[bestTrader] = (this.profile.hideout.traderRep[bestTrader] || 0) + 2;
+      this.profile.stash.splice(idx, 1);
+      this.selectedStashItemId = null;
+      this.cloudMessage = `Sold ${item.name} to ${TRADERS[bestTrader].name} for +${payout.toLocaleString()} CR (+2 REP).`;
+      this.actions.onProfileChanged(this.profile);
+      this.render();
+    });
+
+    // Traders & Contracts
+    this.root.querySelectorAll<HTMLElement>('[data-trader]').forEach((el) => {
+      el.addEventListener('click', () => {
+        this.activeTrader = el.dataset.trader as TraderId;
+        this.render();
+      });
+    });
+
+    this.root.querySelectorAll<HTMLElement>('[data-claim-contract]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const id = el.dataset.claimContract!;
+        const def = CONTRACTS.find((c) => c.id === id);
+        const entry = this.profile.hideout.contracts.find((c) => c.id === id);
+        if (!def || !entry || entry.claimed || entry.progress < def.goal) return;
+        entry.claimed = true;
+        this.profile.credits += def.rewardCredits;
+        this.profile.xp += def.rewardXp;
+        this.profile.level = Math.max(1, 1 + Math.floor(this.profile.xp / 1500));
+        this.profile.hideout.traderRep[def.trader] = (this.profile.hideout.traderRep[def.trader] || 0) + def.rewardRep;
+        this.cloudMessage = `Contract Claimed (${TRADERS[def.trader].name}): +${def.rewardCredits.toLocaleString()} CR, +${def.rewardXp} XP, +${def.rewardRep} REP!`;
+        this.actions.onProfileChanged(this.profile);
+        this.render();
+      });
+    });
+
+    // Quartermaster direct purchases
     this.root.querySelectorAll<HTMLElement>('[data-buy]').forEach((el) => {
       el.addEventListener('click', () => {
         const buy = el.dataset.buy;
-        if (buy === 'armor3') this.profile.loadout.armorClass = 3;
-        else if (buy === 'armor4' && this.profile.credits >= 2500) {
+        if (buy === 'armor4' && this.profile.credits >= 2500) {
           this.profile.credits -= 2500;
           this.profile.loadout.armorClass = 4;
         } else if (buy === 'armor5' && this.profile.credits >= 5500) {
           this.profile.credits -= 5500;
           this.profile.loadout.armorClass = 5;
-        } else if (buy === 'shield2') this.profile.loadout.shieldTier = 2;
-        else if (buy === 'shield3' && this.profile.credits >= 4200) {
+        } else if (buy === 'shield3' && this.profile.credits >= 4200) {
           this.profile.credits -= 4200;
           this.profile.loadout.shieldTier = 3;
         } else if (buy === 'restock_meds' && this.profile.credits >= 1200) {
@@ -691,78 +1114,66 @@ export class SperanzaUiController {
       });
     });
 
-    // Sell / Secure Pouch transfers
-    this.root.querySelectorAll<HTMLElement>('[data-sell]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const id = el.dataset.sell!;
-        const idx = this.profile.stash.findIndex((i) => i.id === id);
-        if (idx !== -1) {
-          this.profile.credits += this.profile.stash[idx].value;
-          this.profile.stash.splice(idx, 1);
-          this.actions.onProfileChanged(this.profile);
-          this.render();
-        }
-      });
-    });
-
-    this.root.querySelectorAll<HTMLElement>('[data-to-pouch]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const id = el.dataset.toPouch!;
-        const idx = this.profile.stash.findIndex((i) => i.id === id);
-        if (idx === -1) return;
-        const item = this.profile.stash[idx];
-        const used = this.profile.securePouch.reduce((s, i) => s + i.w * i.h, 0);
-        if (used + item.w * item.h > 4) {
-          this.cloudMessage = 'Secure Pouch full (2×2 / 4 slots max). Move an item back to Stash first.';
-          this.render();
-          return;
-        }
-        this.profile.stash.splice(idx, 1);
-        this.profile.securePouch.push({ ...item, inSecurePouch: true });
-        this.actions.onProfileChanged(this.profile);
-        this.render();
-      });
-    });
-
-    this.root.querySelectorAll<HTMLElement>('[data-move-stash]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const id = el.dataset.moveStash!;
-        const idx = this.profile.securePouch.findIndex((i) => i.id === id);
-        if (idx !== -1) {
-          const item = this.profile.securePouch.splice(idx, 1)[0];
-          item.inSecurePouch = false;
-          this.profile.stash.push(item);
-          this.actions.onProfileChanged(this.profile);
-          this.render();
-        }
-      });
-    });
-
-    this.root.querySelector('#btn-donate-caravan')?.addEventListener('click', () => {
-      const idx = this.profile.stash.findIndex((i) => i.category === 'arc_core');
-      if (idx !== -1) {
-        this.profile.stash.splice(idx, 1);
-        this.profile.hideout.caravanParts += 1;
-        this.profile.xp += 300;
-        if (this.profile.hideout.caravanParts >= this.profile.hideout.caravanGoal) {
-          this.profile.hideout.expeditionsCompleted += 1;
-          this.profile.hideout.caravanParts = 0;
-          this.profile.credits += 12000;
-          this.cloudMessage = 'CARAVAN EXPEDITION COMPLETE! +12,000 CR & Expedition Prestige +1!';
-        }
+    // Workbench Upgrades & Crafting
+    this.root.querySelector('#btn-upg-wb')?.addEventListener('click', () => {
+      const cost = this.profile.hideout.workbenchLevel * 4500;
+      if (this.profile.credits >= cost && this.profile.hideout.workbenchLevel < 3) {
+        this.profile.credits -= cost;
+        this.profile.hideout.workbenchLevel += 1;
+        this.cloudMessage = `Gunsmith Workbench upgraded to Level ${this.profile.hideout.workbenchLevel}!`;
         this.actions.onProfileChanged(this.profile);
         this.render();
       } else {
-        this.cloudMessage = 'Need an ARC Core item in Stash to contribute to your Expedition Caravan.';
+        this.cloudMessage = `Need ${cost.toLocaleString()} CR to upgrade Gunsmith Workbench.`;
         this.render();
       }
+    });
+
+    this.root.querySelector('#btn-upg-med')?.addEventListener('click', () => {
+      const cost = this.profile.hideout.medStationLevel * 4000;
+      if (this.profile.credits >= cost && this.profile.hideout.medStationLevel < 3) {
+        this.profile.credits -= cost;
+        this.profile.hideout.medStationLevel += 1;
+        this.cloudMessage = `Med Station upgraded to Level ${this.profile.hideout.medStationLevel}!`;
+        this.actions.onProfileChanged(this.profile);
+        this.render();
+      } else {
+        this.cloudMessage = `Need ${cost.toLocaleString()} CR to upgrade Med Station.`;
+        this.render();
+      }
+    });
+
+    this.root.querySelectorAll<HTMLElement>('[data-craft]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const recipe = CRAFT_RECIPES.find((r) => r.id === el.dataset.craft);
+        if (!recipe) return;
+        const stationLvl = recipe.station === 'workbench' ? this.profile.hideout.workbenchLevel : this.profile.hideout.medStationLevel;
+        if (stationLvl < recipe.minLevel || this.profile.credits < recipe.costCredits) return;
+
+        if (recipe.requiredCount > 0) {
+          const matIdx = this.profile.stash.findIndex((i) =>
+            recipe.requiredCategory ? i.category === recipe.requiredCategory : true
+          );
+          if (matIdx === -1) return;
+          this.profile.stash.splice(matIdx, 1);
+        }
+
+        this.profile.credits -= recipe.costCredits;
+        const outcomeMsg = recipe.applyEffect(this.profile);
+        this.profile.stash = normalizeGridItems(this.profile.stash, STASH_COLS, STASH_ROWS);
+        this.profile.hideout.craftsCompleted += 1;
+        const newlyDone = incrementContractMetric(this.profile, 'crafts', 1);
+        this.cloudMessage = newlyDone.length ? `${outcomeMsg} Contract Ready: ${newlyDone.join(', ')}` : outcomeMsg;
+        this.engine.audio.unlock();
+        this.engine.audio.playUiCue('shieldUp');
+        this.actions.onProfileChanged(this.profile);
+        this.render();
+      });
     });
   }
 
   private mountRaidHud(): void {
-    const showTouch =
-      this.showTouchControlsOverride === true ||
-      detectFormFactor() !== 'desktop';
+    const showTouch = this.showTouchControlsOverride === true || detectFormFactor() !== 'desktop';
 
     this.root.innerHTML = `
       <div id="damage-vignette" class="damage-vignette"></div>
@@ -796,14 +1207,20 @@ export class SperanzaUiController {
             </div>
           </div>
 
-          <div class="compass-bar">
-            <span id="hud-compass" class="compass-deg">000° N</span>
-            <span id="hud-timer" class="raid-timer">12:00</span>
-            <span id="hud-kills" style="color:var(--text-muted);font-size:11px;">ARC 0 · RIVAL 0</span>
-            <span id="hud-fps" style="color:var(--text-dim);font-size:10px;">60 FPS</span>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+            <div class="compass-bar">
+              <span id="hud-compass" class="compass-deg">000° N</span>
+              <span id="hud-timer" class="raid-timer">12:00</span>
+              <span id="hud-kills" style="color:var(--text-muted);font-size:11px;">ARC 0 · RIVAL 0</span>
+              <span id="hud-fps" style="color:var(--text-dim);font-size:10px;">60 FPS</span>
+            </div>
+            <div class="compass-bar" style="padding:3px 10px;">
+              <span id="hud-extract-bearings" class="extract-bearings">ALPHA · BRAVO</span>
+            </div>
           </div>
 
           <div class="interactive" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+            <button id="btn-raid-bag" class="btn btn-olive btn-sm">BAG [TAB]</button>
             <button id="btn-raid-gyro" class="btn btn-sm">${this.engine.input.gyroEnabled ? 'GYRO ON' : 'GYRO'}</button>
             <button id="btn-raid-mute" class="btn btn-sm">${this.engine.audio.isMuted() ? 'UNMUTE' : 'SFX'}</button>
             <button id="btn-raid-fs" class="btn btn-sm">FULL</button>
@@ -823,12 +1240,12 @@ export class SperanzaUiController {
             <span id="hud-ammo-meta" style="font-size:11px;color:var(--text-muted);">/150 · FMJ</span>
           </div>
           <div style="border-left:1px solid var(--border-steel);padding-left:12px;font-size:11px;color:var(--accent-amber);" id="hud-bag-count">
-            LOOT 0 · 0 CR
+            BAG 0 · PCH 0
           </div>
           ${
             !showTouch
               ? `<div style="border-left:1px solid var(--border-steel);padding-left:12px;font-size:10px;color:var(--text-muted);">
-                  CLICK LOCK · WASD · RMB ADS · SPACE ROLL · H MED · Q AMMO · G TRUCE · F LOOT
+                  WASD · RMB ADS · SPACE ROLL · H MED · Q AMMO · G TRUCE · F LOOT · TAB POUCH
                 </div>`
               : ''
           }
@@ -878,6 +1295,7 @@ export class SperanzaUiController {
       staminaFill: this.root.querySelector('#hud-stam-fill'),
       statusPills: this.root.querySelector('#hud-status-pills'),
       compass: this.root.querySelector('#hud-compass'),
+      extractBearings: this.root.querySelector('#hud-extract-bearings'),
       timer: this.root.querySelector('#hud-timer'),
       kills: this.root.querySelector('#hud-kills'),
       fps: this.root.querySelector('#hud-fps'),
@@ -891,7 +1309,7 @@ export class SperanzaUiController {
       stickKnob: this.root.querySelector('#stick-knob')
     };
 
-    // Wire Top HUD Buttons
+    this.root.querySelector('#btn-raid-bag')?.addEventListener('click', () => this.toggleRaidBagModal());
     this.root.querySelector('#btn-raid-gyro')?.addEventListener('click', async (ev) => {
       const enabled = await this.engine.input.toggleGyro();
       (ev.currentTarget as HTMLElement).textContent = enabled ? 'GYRO ON' : 'GYRO';
@@ -903,22 +1321,17 @@ export class SperanzaUiController {
       (ev.currentTarget as HTMLElement).textContent = next ? 'UNMUTE' : 'SFX';
     });
     this.root.querySelector('#btn-raid-fs')?.addEventListener('click', () => {
-      if (!document.fullscreenElement) {
-        void document.documentElement.requestFullscreen?.();
-      } else {
-        void document.exitFullscreen?.();
-      }
+      if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.();
+      else void document.exitFullscreen?.();
     });
     this.root.querySelector('#btn-raid-abort')?.addEventListener('click', () => this.engine.abortToHideout());
     this.hudEls.interactBtn?.addEventListener('click', () => this.engine.triggerInteract());
 
-    // Wire Fold 7 Multi-Touch Controls
     if (showTouch) {
       const stickEl = this.root.querySelector<HTMLElement>('#touch-stick-zone')!;
       const lookEl = this.root.querySelector<HTMLElement>('#touch-look-zone')!;
       this.engine.input.attachTouchZones(stickEl, lookEl);
 
-      // Fire button also allows drag-to-aim while holding fire!
       const fireBtn = this.root.querySelector<HTMLElement>('#t-btn-fire')!;
       let firePtr: number | null = null;
       let fLast = { x: 0, y: 0 };
@@ -954,7 +1367,6 @@ export class SperanzaUiController {
         this.engine.input.state.ads = !this.engine.input.state.ads;
         adsBtn.classList.toggle('active', this.engine.input.state.ads);
       });
-
       this.root.querySelector('#t-btn-roll')?.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         this.engine.input.state.dodgePressed = true;
@@ -979,13 +1391,94 @@ export class SperanzaUiController {
     if (this.lastHud) this.updateRaidHud(this.lastHud);
   }
 
-  private renderLootModal(): void {
+  private renderRaidOverlayModal(): void {
     const slot = this.root.querySelector('#loot-modal-slot');
     if (!slot) return;
+
+    if (this.raidBagOpen && this.lastHud) {
+      const bag = this.lastHud.raidBackpack;
+      const pouch = this.lastHud.securePouch;
+      slot.innerHTML = `
+        <div class="modal-backdrop" id="loot-backdrop">
+          <div class="modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-family:var(--font-display);font-size:16px;font-weight:700;text-transform:uppercase;">Tactical Rig &amp; 2×2 Secure Pouch</div>
+                <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">Lock mythic salvage in your 2×2 Secure Pouch so it survives KIA!</div>
+              </div>
+              <button id="btn-close-loot" class="btn btn-sm">Resume</button>
+            </div>
+            <div class="card-block">
+              <div class="section-heading"><span>2×2 Death-Proof Secure Pouch (${pouch.length} items)</span></div>
+              <div class="stash-grid-wrap">
+                ${
+                  pouch.length
+                    ? pouch
+                        .map(
+                          (item) => `
+                    <div class="loot-tile rarity-${item.rarity}">
+                      <div class="loot-tile-head"><span class="loot-tile-name">${item.name}</span><span class="loot-size-tag">${item.w}×${item.h}</span></div>
+                      <div style="color:var(--accent-amber);font-family:var(--font-mono);">${item.value.toLocaleString()} CR</div>
+                      <button class="btn btn-sm" data-raid-pouch-to-bag="${item.id}" style="margin-top:4px;">Move to Bag</button>
+                    </div>`
+                        )
+                        .join('')
+                    : `<div style="font-size:11px;color:var(--text-muted);">Secure Pouch empty.</div>`
+                }
+              </div>
+            </div>
+            <div class="card-block">
+              <div class="section-heading"><span>Raid Backpack (${bag.length} items — lost on KIA)</span></div>
+              <div class="stash-grid-wrap">
+                ${
+                  bag.length
+                    ? bag
+                        .map(
+                          (item) => `
+                    <div class="loot-tile rarity-${item.rarity}">
+                      <div class="loot-tile-head"><span class="loot-tile-name">${item.name}</span><span class="loot-size-tag">${item.w}×${item.h}</span></div>
+                      <div style="color:var(--accent-amber);font-family:var(--font-mono);">${item.value.toLocaleString()} CR</div>
+                      <button class="btn btn-olive btn-sm" data-raid-bag-to-pouch="${item.id}" style="margin-top:4px;">Lock in Pouch</button>
+                    </div>`
+                        )
+                        .join('')
+                    : `<div style="font-size:11px;color:var(--text-muted);">Backpack empty. Search crates or ARC wreckage!</div>`
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      slot.querySelector('#btn-close-loot')?.addEventListener('click', () => {
+        this.raidBagOpen = false;
+        this.renderRaidOverlayModal();
+      });
+      slot.querySelector('#loot-backdrop')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) {
+          this.raidBagOpen = false;
+          this.renderRaidOverlayModal();
+        }
+      });
+      slot.querySelectorAll<HTMLElement>('[data-raid-bag-to-pouch]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.engine.moveRaidBagToPouch(b.dataset.raidBagToPouch!);
+          this.renderRaidOverlayModal();
+        });
+      });
+      slot.querySelectorAll<HTMLElement>('[data-raid-pouch-to-bag]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.engine.moveRaidPouchToBag(b.dataset.raidPouchToBag!);
+          this.renderRaidOverlayModal();
+        });
+      });
+      return;
+    }
+
     if (!this.openContainer) {
       slot.innerHTML = '';
       return;
     }
+
     const c = this.openContainer;
     slot.innerHTML = `
       <div class="modal-backdrop" id="loot-backdrop">
@@ -1026,24 +1519,24 @@ export class SperanzaUiController {
 
     slot.querySelector('#btn-close-loot')?.addEventListener('click', () => {
       this.openContainer = null;
-      this.renderLootModal();
+      this.renderRaidOverlayModal();
     });
     slot.querySelector('#loot-backdrop')?.addEventListener('click', (e) => {
       if (e.target === e.currentTarget) {
         this.openContainer = null;
-        this.renderLootModal();
+        this.renderRaidOverlayModal();
       }
     });
     slot.querySelectorAll<HTMLElement>('[data-grab-bag]').forEach((b) => {
       b.addEventListener('click', () => {
         this.engine.grabItemFromContainer(c.id, b.dataset.grabBag!, false);
-        this.renderLootModal();
+        this.renderRaidOverlayModal();
       });
     });
     slot.querySelectorAll<HTMLElement>('[data-grab-pouch]').forEach((b) => {
       b.addEventListener('click', () => {
         this.engine.grabItemFromContainer(c.id, b.dataset.grabPouch!, true);
-        this.renderLootModal();
+        this.renderRaidOverlayModal();
       });
     });
   }
@@ -1093,10 +1586,29 @@ export class SperanzaUiController {
             </div>
           </div>
 
+          ${
+            s.insurancePayout > 0
+              ? `<div class="card-block" style="border-color:var(--accent-olive);">
+                   <div style="font-family:var(--font-mono);font-size:12px;color:var(--accent-olive);">
+                     ✓ VITTORE INSURANCE RECOVERY: +${s.insurancePayout.toLocaleString()} CR credited to your Speranza balance!
+                   </div>
+                 </div>`
+              : ''
+          }
+
+          ${
+            this.completedContractsLastRaid.length > 0
+              ? `<div class="card-block" style="border-color:var(--accent-amber);">
+                   <div class="section-heading"><span>Trader Contracts Ready to Claim!</span></div>
+                   <div style="font-size:12px;color:var(--text-bone);">${this.completedContractsLastRaid.join(' · ')}</div>
+                 </div>`
+              : ''
+          }
+
           <div class="card-block">
             <div class="section-heading"><span>Secured Salvage</span><span>+${s.xpEarned} XP</span></div>
             <div style="font-size:12px;color:var(--text-muted);">
-              ${isExt ? `Extracted <strong>${s.extractedLoot.length}</strong> backpack items + <strong>${s.securedLoot.length}</strong> Secure Pouch items.` : `Backpack lost on Topside. Your <strong>${s.securedLoot.length}</strong> Secure Pouch items survived!`}
+              ${isExt ? `Extracted <strong>${s.extractedLoot.length}</strong> backpack items (packed into your 8×6 Grid Stash) + <strong>${s.securedLoot.length}</strong> Secure Pouch items.` : `Backpack lost on Topside. Your <strong>${s.securedLoot.length}</strong> Secure Pouch items survived!`}
             </div>
           </div>
 

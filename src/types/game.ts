@@ -1,4 +1,4 @@
-export type WeaponPlatformId = 'carbine74' | 'vesper9' | 'ferro308';
+export type WeaponPlatformId = 'carbine74' | 'vesper9' | 'ferro308' | 'kestrel12';
 export type OpticId = 'iron' | 'holo' | 'scope4x';
 export type MuzzleId = 'flash' | 'comp' | 'suppressor';
 export type BarrelId = 'compact' | 'standard' | 'precision';
@@ -9,6 +9,7 @@ export type RaidMode = 'pvpve' | 'ceasefire';
 export type BodyZone = 'head' | 'thorax' | 'stomach' | 'leftArm' | 'rightArm' | 'leftLeg' | 'rightLeg';
 export type LootRarity = 'common' | 'rare' | 'epic' | 'mythic';
 export type LootCategory = 'arc_core' | 'weapon_part' | 'medical' | 'intel' | 'valuable';
+export type TraderId = 'shani' | 'vittore' | 'dottore';
 
 export interface WeaponBuild {
   platform: WeaponPlatformId;
@@ -24,6 +25,7 @@ export interface ComputedWeaponStats {
   caliber: string;
   rpm: number;
   fireInterval: number;
+  pellets: number;
   fleshDamage: number;
   penPower: number;
   shieldMult: number;
@@ -49,6 +51,9 @@ export interface LootItem {
   rarity: LootRarity;
   w: number;
   h: number;
+  gx?: number;
+  gy?: number;
+  rotated?: boolean;
   value: number;
   description: string;
   inSecurePouch?: boolean;
@@ -83,6 +88,13 @@ export interface RaiderLoadout {
   armorClass: 2 | 3 | 4 | 5;
   shieldTier: 1 | 2 | 3;
   meds: MedPouch;
+  insured?: boolean;
+}
+
+export interface ContractProgress {
+  id: string;
+  progress: number;
+  claimed: boolean;
 }
 
 export interface HideoutState {
@@ -92,6 +104,9 @@ export interface HideoutState {
   caravanGoal: number;
   expeditionsCompleted: number;
   storyStage: number;
+  traderRep: Record<TraderId, number>;
+  contracts: ContractProgress[];
+  craftsCompleted: number;
 }
 
 export interface RaiderProfileData {
@@ -125,6 +140,16 @@ export interface RaidLogEntry {
   createdAt: string;
 }
 
+export interface RaidEventMetrics {
+  arcKills: number;
+  waspRotorsBroken: number;
+  leaperKilled: boolean;
+  rivalKills: number;
+  suppressedKills: number;
+  trucesFormed: number;
+  cratesSearched: number;
+}
+
 export interface RaidResultSummary {
   outcome: 'EXTRACTED' | 'KIA';
   mapId: string;
@@ -137,6 +162,8 @@ export interface RaidResultSummary {
   rivalKills: number;
   trucesFormed: number;
   xpEarned: number;
+  insurancePayout: number;
+  metrics: RaidEventMetrics;
   causeOfDeath?: string;
 }
 
@@ -253,6 +280,18 @@ export const LOOT_TEMPLATES: Omit<LootItem, 'id'>[] = [
   }
 ];
 
+export const DEFAULT_HIDEOUT: HideoutState = {
+  workbenchLevel: 1,
+  medStationLevel: 1,
+  caravanParts: 2,
+  caravanGoal: 12,
+  expeditionsCompleted: 0,
+  storyStage: 1,
+  traderRep: { shani: 0, vittore: 0, dottore: 0 },
+  contracts: [],
+  craftsCompleted: 0
+};
+
 export function createDefaultProfile(ownerId = 'local_session'): RaiderProfileData {
   return {
     ownerId,
@@ -281,24 +320,19 @@ export function createDefaultProfile(ownerId = 'local_session'): RaiderProfileDa
         tourniquet: 2,
         splint: 2,
         medkit: 2
-      }
+      },
+      insured: false
     },
     stash: [
-      { ...LOOT_TEMPLATES[0], id: 'init_1' },
-      { ...LOOT_TEMPLATES[2], id: 'init_2' },
-      { ...LOOT_TEMPLATES[6], id: 'init_3' }
+      { ...LOOT_TEMPLATES[0], id: 'init_1', gx: 0, gy: 0, rotated: false },
+      { ...LOOT_TEMPLATES[2], id: 'init_2', gx: 1, gy: 0, rotated: false },
+      { ...LOOT_TEMPLATES[6], id: 'init_3', gx: 3, gy: 0, rotated: false },
+      { ...LOOT_TEMPLATES[7], id: 'init_4', gx: 4, gy: 0, rotated: false }
     ],
     securePouch: [
-      { ...LOOT_TEMPLATES[4], id: 'pouch_1', inSecurePouch: true }
+      { ...LOOT_TEMPLATES[4], id: 'pouch_1', gx: 0, gy: 0, rotated: false, inSecurePouch: true }
     ],
-    hideout: {
-      workbenchLevel: 1,
-      medStationLevel: 1,
-      caravanParts: 2,
-      caravanGoal: 12,
-      expeditionsCompleted: 0,
-      storyStage: 1
-    },
+    hideout: { ...DEFAULT_HIDEOUT, traderRep: { ...DEFAULT_HIDEOUT.traderRep }, contracts: [] },
     updatedAt: new Date().toISOString()
   };
 }

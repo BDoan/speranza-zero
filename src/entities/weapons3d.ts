@@ -13,7 +13,14 @@ export function buildProceduralWeapon(build: WeaponBuild): ProceduralWeaponRig {
   const gunmetal = new THREE.MeshStandardMaterial({ color: '#2a2f36', roughness: 0.42, metalness: 0.78 });
   const darkPolymer = new THREE.MeshStandardMaterial({ color: '#1a1d21', roughness: 0.72, metalness: 0.22 });
   const accentWoodOrTan = new THREE.MeshStandardMaterial({
-    color: build.platform === 'carbine74' ? '#7b4f32' : build.platform === 'ferro308' ? '#8c7e65' : '#3a424d',
+    color:
+      build.platform === 'carbine74'
+        ? '#7b4f32'
+        : build.platform === 'ferro308'
+          ? '#8c7e65'
+          : build.platform === 'kestrel12'
+            ? '#4a5a44'
+            : '#3a424d',
     roughness: 0.65,
     metalness: 0.12
   });
@@ -28,21 +35,22 @@ export function buildProceduralWeapon(build: WeaponBuild): ProceduralWeaponRig {
   });
 
   // Receiver
-  const recLen = build.platform === 'ferro308' ? 0.48 : build.platform === 'vesper9' ? 0.3 : 0.4;
-  const recHeight = build.platform === 'vesper9' ? 0.085 : 0.095;
-  const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.065, recHeight, recLen), gunmetal);
+  const recLen = build.platform === 'ferro308' ? 0.48 : build.platform === 'vesper9' ? 0.3 : build.platform === 'kestrel12' ? 0.44 : 0.4;
+  const recHeight = build.platform === 'vesper9' ? 0.085 : build.platform === 'kestrel12' ? 0.115 : 0.095;
+  const recWidth = build.platform === 'kestrel12' ? 0.084 : 0.065;
+  const receiver = new THREE.Mesh(new THREE.BoxGeometry(recWidth, recHeight, recLen), gunmetal);
   receiver.position.set(0, 0, 0);
   root.add(receiver);
 
   // Handguard
-  const hgLen = build.platform === 'vesper9' ? 0.16 : 0.28;
-  const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.072, hgLen), accentWoodOrTan);
+  const hgLen = build.platform === 'vesper9' ? 0.16 : build.platform === 'kestrel12' ? 0.32 : 0.28;
+  const handguard = new THREE.Mesh(new THREE.BoxGeometry(recWidth + 0.005, 0.078, hgLen), accentWoodOrTan);
   handguard.position.set(0, -0.005, -(recLen * 0.5 + hgLen * 0.45));
   root.add(handguard);
 
   // Stock
   const stockLen = build.platform === 'vesper9' ? 0.2 : 0.28;
-  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.095, stockLen), accentWoodOrTan);
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.1, stockLen), accentWoodOrTan);
   stock.position.set(0, -0.025, recLen * 0.5 + stockLen * 0.48);
   root.add(stock);
 
@@ -55,13 +63,22 @@ export function buildProceduralWeapon(build: WeaponBuild): ProceduralWeaponRig {
   // Barrel length from Gunsmith build
   const barrelLen = build.barrel === 'compact' ? 0.16 : build.barrel === 'precision' ? 0.44 : 0.28;
   const barrelStartZ = -(recLen * 0.5 + hgLen * 0.85);
+  const barrelRadius = build.platform === 'kestrel12' ? 0.022 : 0.015;
   const barrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.014, 0.016, barrelLen, 10),
+    new THREE.CylinderGeometry(barrelRadius, barrelRadius + 0.002, barrelLen, 10),
     gunmetal
   );
   barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.012, barrelStartZ - barrelLen * 0.5);
+  barrel.position.set(0, 0.015, barrelStartZ - barrelLen * 0.5);
   root.add(barrel);
+
+  // Under-barrel gas/shell tube for Kestrel-12 tactical shotgun
+  if (build.platform === 'kestrel12') {
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, barrelLen * 0.88, 10), darkPolymer);
+    tube.rotation.x = Math.PI / 2;
+    tube.position.set(0, -0.024, barrelStartZ - barrelLen * 0.44);
+    root.add(tube);
+  }
 
   // Muzzle Attachment
   let muzzleEndZ = barrelStartZ - barrelLen;

@@ -13,7 +13,7 @@ const distDir = path.join(__dirname, 'dist');
 app.disable('x-powered-by');
 
 app.get('/healthz', (_req, res) => {
-  res.status(200).json({ ok: true, service: 'speranza-zero', milestone: 'M1' });
+  res.status(200).json({ ok: true, service: 'speranza-zero', milestone: 'M2' });
 });
 
 app.use(

@@ -2,7 +2,7 @@
 
 > **A 100% pure-code procedural 3D browser extraction shooter fusing *ARC Raiders*' kinetic retro-futurist survival with *Escape from Tarkov*'s lethal gunsmithing, ballistics, limb medicine, and grid-stash mastery—engineered natively for the Samsung Galaxy Z Fold 7.**
 
-![Status](https://img.shields.io/badge/Milestone-M1%20Live%20Playable-16a34a)
+![Status](https://img.shields.io/badge/Milestone-M2%20Live%20Playable-16a34a)
 ![Engine](https://img.shields.io/badge/Engine-Procedural%20WebGL2%20%2F%20Three.js-0284c7)
 ![Assets](https://img.shields.io/badge/Assets-100%25%20Pure%20Code-16a34a)
 ![Target](https://img.shields.io/badge/Target-Galaxy%20Z%20Fold%207%20(120Hz)-7c3aed)
@@ -11,15 +11,15 @@
 
 ## Live Playable Checkpoint
 
-> **Play Milestone 1 Right Now on Galaxy Z Fold 7 or Desktop:**
+> **Play Milestone 2 Right Now on Galaxy Z Fold 7 or Desktop:**
 > **https://speranza-zero-152217429270.us-east1.run.app**
 
 | Milestone | Status | Playable URL | What's Playable |
 | :--- | :--- | :--- | :--- |
 | **M0 — Studio Bootstrap** | ✅ Complete | — | Repo, Research Dossier, Game Dev Bible, ADRs, Roadmap, Handoff Ledger, GCP/Firebase Infra |
-| **M1 — Topside Combat Vertical Slice** | ✅ **Live Playable** | [Play M1 Live](https://speranza-zero-152217429270.us-east1.run.app) | Procedural 3D Italian Ruin (*Dam Overlook*), 3rd-Person OTS + 1st-Person Tarkov ADS Optic Toggle, Modular 3D Gunsmith, AP/Flesh/EMP Ballistics, Shield + 7-Zone Limb Meds, Procedural IK *Tick*, *Wasp* (breakable rotors), & *Leaper* (breakable legs + rear weakpoint) ARCs, Autonomous Rival AI Raiders (with Truce diplomacy + *Ceasefire* PvE mode), 10 Loot Crates, 2 Ascender Extraction Pads, Web Audio Spatial Soundscape, Fold 7 Touch/Gyro/Gamepad Controls, Cloud-Synced Speranza Vault |
-| **M2 — Deep Tarkov Fusion** | 📋 Next Up | — | Drag-and-Drop Grid Stash Tetris, Speranza Hideout Workbench Crafting, 3 Traders & Contracts, Orbital 3D Weapon Inspector |
-| **M3 — Living Rust Belt** | 📋 Planned | — | *Bastion* & *Firefly* Boss Hunts, Dynamic Weather (*Cold Snap* / *Hurricane*), Rival Squad Comms Wheel, Rotating *Ceasefire* Events |
+| **M1 — Topside Combat Vertical Slice** | ✅ Complete | [Play Live](https://speranza-zero-152217429270.us-east1.run.app) | Procedural 3D Italian Ruin (*Dam Overlook*), 3rd-Person OTS + 1st-Person Tarkov ADS Optic Toggle, Modular 3D Gunsmith, AP/Flesh/EMP Ballistics, Shield + 7-Zone Limb Meds, Procedural IK *Tick*, *Wasp* (breakable rotors), & *Leaper* (breakable legs + rear weakpoint) ARCs, Autonomous Rival AI Raiders (with Truce diplomacy + *Ceasefire* PvE mode), 10 Loot Crates, 2 Ascender Extraction Pads, Web Audio Spatial Soundscape, Fold 7 Controls, Cloud Vault |
+| **M2 — Deep Tarkov Fusion** | ✅ **Live Playable** | [Play M2 Live](https://speranza-zero-152217429270.us-east1.run.app) | True 2D Physical **8×6 Grid Stash Tetris** + **2×2 Secure Pouch** (tap-to-place, 90° rotate, auto-sort, mid-raid Bag-to-Pouch swap), **3 Speranza Traders** (*Shani, Vittore, Dottore*) with Rep & 8 live multi-stage Contracts, **Hideout Workbench & Med Station** upgrades + crafting, **KESTREL-12** 8-pellet combat shotgun, **360° Orbital 3D Gunsmith** drag-inspect + Test-Fire SFX, **Vittore Gear Insurance**, and live **ALPHA/BRAVO Extraction Distance Bearings** |
+| **M3 — Living Rust Belt** | 📋 Next Up | — | *Bastion* & *Firefly* Boss Hunts, Dynamic Weather (*Cold Snap* / *Hurricane*), Rival Squad Comms Wheel, Rotating *Ceasefire* Events |
 | **M4 — Endgame & 120Hz Polish** | 📋 Planned | — | 3 Full Procedural Maps (*Dam Overlook, Buried Plaza, Pendola Pass*), Caravan Expeditions Prestige, 4 Irreversible Story Endings (*Savior, Survivor, Debtor, Fallen*), Fold 7 Cover-Screen Companion & PWA |
 
 ---

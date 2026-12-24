@@ -29,12 +29,13 @@
 ---
 
 ## Milestone 2 — Deep Tarkov Fusion: *Grid Stash Tetris, Hideout Workbench & Traders*
-- **Status:** 📋 Planned
+- **Status:** ✅ Complete & Live (Dec 23, 2026) — `https://speranza-zero-152217429270.us-east1.run.app`
 - **Deliverables:**
-  - Drag-and-drop physical **Grid Stash Tetris** (`10×12` stash + backpack + `2×2` Secure Pouch with rotate-on-tap for Fold 7 touch)
-  - **Speranza Hideout Workbench:** Multi-tier crafting (forge AP/EMP ammo, suppressors, medkits, and Shield Capacitors from salvaged ARC cores)
-  - **Traders & Contract System:** 3 Speranza Traders (*Shani — Intel/ARC*, *Vittore — Armorer*, *Dottore — MedTech*) with reputation tiers, insurance returns, and multi-stage contracts
-  - **Procedural Gunsmith 2.0:** Interactive 3D orbital weapon inspection viewer (pinch/drag on Fold 7 to inspect your custom build)
+  - True physical 2D **Grid Stash Tetris** (`8×6` Stash + `2×2` Death-Proof Secure Pouch) with tap-to-place collision highlights, 90° rotation, Auto-Sort Tetris packer, and mid-raid `BAG [TAB]` Secure Pouch transfer (`src/systems/stashGrid.ts`)
+  - **Speranza Hideout Workbench & Med Station:** Multi-tier station upgrades (Lv 1 → Lv 3) and 6 salvage crafting recipes (*EMP Ion Charge Kit*, *Class 4 Ceramic*, *Class 5 Titan + Shield Mk.III*, *Caravan Bulkhead*, *Trauma Bundle*, *Med-Isotope Synthesis*) (`src/systems/hideoutData.ts`)
+  - **3 Speranza Traders & Multi-Stage Contracts:** *Shani* (ARC Recon), *Vittore* (Armorer & Gear Insurance), and *Dottore* (MedTech) with Reputation tiers, category payout bonuses (+20–25%), and 8 auto-tracked Contracts
+  - **Procedural Gunsmith 2.0:** 360° touch/mouse **Orbital 3D Weapon Inspection Viewer**, zoom slider, live **Test-Fire SFX** dry-audition, and the 4th platform: ***KESTREL-12*** 8-pellet combat shotgun
+  - **Tactical HUD Upgrade:** Live compass distance & cardinal bearings to Ascender ALPHA & BRAVO extraction pads
 
 ---
 

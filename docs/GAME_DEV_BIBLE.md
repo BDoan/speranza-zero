@@ -90,11 +90,16 @@ Weapons are assembled in real time from modular procedural 3D sub-meshes (receiv
 
 | Slot | Options (M1 → M2) | Mechanical + Visual Impact |
 | :--- | :--- | :--- |
-| **Platform** | *Carbine-74* (5.45 balanced), *Vesper-9* (high-RPM SMG), *Ferro-308* (hard-hitting DMR) | Base fire rate, recoil curve, silhouette |
+| **Platform** | *Carbine-74M* (5.45 balanced), *Vesper-9* (high-RPM SMG), *Ferro-308* (hard-hitting DMR), ***Kestrel-12*** (12-Gauge 8-pellet semi-auto combat shotgun) | Base fire rate, pellet cloud, recoil curve, silhouette |
 | **Optic** | Iron Sights · Reflex Holo · 4× Tactical Scope | Changes ADS zoom, reticle overlay, and ergonomics |
-| **Muzzle** | Standard Flash Hider · Compensator (-22% recoil) · Tactical Suppressor (-65% AI hearing radius + muffled synth audio) | Directly alters Web Audio gunshot synthesis & AI aggro distance! |
+| **Muzzle** | Standard Flash Hider · Compensator (-24% recoil) · Tactical Suppressor (-65% AI hearing radius + muffled synth audio) | Directly alters Web Audio gunshot synthesis & AI aggro distance! |
 | **Barrel** | Compact CQB (+ADS speed) · Standard · Long Precision (+velocity & tighter spread) | Alters procedural barrel mesh length & ballistics |
 | **Magazine** | 20-rd Light (+ergo) · 30-rd Standard · 45-rd Drum (-ergo, sustained fire) | Alters mag mesh, reload speed, and ammo capacity |
+
+### 4.1 Speranza Economy: Grid Stash Tetris, Traders & Workbench (M2)
+- **Physical 2D Grid Stash (`8×6`) & Death-Proof Secure Pouch (`2×2`):** Items occupy spatial cells (`1×1`, `1×2`, `2×1`, `2×2`), rotate 90° on tap, auto-pack via Tetris sorting, and can be transferred mid-raid via the Tactical Rig (`BAG` / `Tab`) overlay.
+- **3 Speranza Traders:** **Shani** (+20% ARC Cores/Intel, aerial/apex hunting contracts), **Vittore** (+20% Weapon Parts/Valuables, Class 4/5 armor supply, **1,500 CR Gear Insurance** returning 3,200 CR on KIA), and **Dottore** (+25% Medical Isotopes, Truce & survival contracts).
+- **Hideout Workbench & Med Station (Lv 1–3):** Upgrade stations to forge EMP-Ion kits, Class 4/5 Titan rigs, Shield Mk.III capacitors, Caravan Expedition modules, and Med-Isotope vials directly from Topside salvage.
 
 ---
 
