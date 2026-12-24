@@ -220,7 +220,7 @@ export const LOOT_TEMPLATES: Omit<LootItem, 'id'>[] = [
   { templateId: 'gold_chronograph', name: 'Gold Chronograph', category: 'valuable', rarity: 'epic', w: 1, h: 1, value: 1950, description: "Runs eleven minutes slow. Nobody has the heart to set it." },
   { templateId: 'orbital_blackbox', name: 'Telemetry Tape', category: 'intel', rarity: 'mythic', w: 1, h: 2, value: 3600, description: "Where the machines come down, and when." },
   { templateId: 'line_drawings', name: 'First Line Drawings', category: 'intel', rarity: 'mythic', w: 2, h: 1, value: 4200, description: "How the first cable was hung. Cresta would build a second one." },
-  { templateId: 'leaper_gyro_core', name: 'Mauler Heart', category: 'arc_core', rarity: 'mythic', w: 2, h: 2, value: 5200, description: "Leans into every turn, even on a table." },
+  { templateId: 'leaper_gyro_core', name: 'Mauler Heart', category: 'arc_core', rarity: 'mythic', w: 2, h: 2, value: 3800, description: "Leans into every turn, even on a table." },
   { templateId: 'bastion_reactor', name: 'Bulwark Reactor', category: 'arc_core', rarity: 'mythic', w: 2, h: 2, value: 9500, description: "Would light Cresta until your grandchildren are old." }
 ];
 

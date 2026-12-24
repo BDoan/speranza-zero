@@ -221,6 +221,19 @@
   color: var(--dim);
 }
 
+.choice.flat button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.choice.flat .ic {
+  margin: 0;
+  width: 21px;
+  height: 21px;
+}
+
 .hint.warn {
   color: var(--yellow);
 }
@@ -718,6 +731,26 @@
   height: 32px;
 }
 
+/* ---------------------------------------------------------------- a question first */
+
+.asking {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: rgba(8, 14, 15, 0.7);
+  z-index: 4;
+}
+
+.asking .panel {
+  width: min(460px, 100%);
+}
+
+.asking .piece {
+  min-height: 62px;
+}
+
 /* ---------------------------------------------------------------- short messages */
 
 .toasts {
@@ -818,9 +851,22 @@
     gap: 18px;
   }
 
+  .face {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
   .face img {
-    aspect-ratio: 2.4;
+    width: 84px;
+    aspect-ratio: 1;
     object-position: 50% 24%;
+  }
+
+  .face div {
+    position: static;
+    padding: 0;
+    background: none;
   }
 
   .choice.tabs button {
@@ -891,6 +937,18 @@
     min-height: 40px;
   }
 
+  .home .ready header,
+  .home .ready h3 {
+    display: none;
+  }
+
+  .kit {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 3px;
+    padding: 7px 10px 8px;
+  }
+
   .debrief h2 {
     font-size: 24px;
   }
@@ -902,6 +960,11 @@
   .stash .grid {
     --cell: 40px;
   }
+
+  .face img {
+    aspect-ratio: 2.3;
+    object-position: 50% 26%;
+  }
 }
 
 /* ---------------------------------------------------------------- hints for the first raids */
@@ -909,10 +972,10 @@
 .hintline {
   position: absolute;
   left: 50%;
-  bottom: 2.6%;
-  transform: translate(-50%, 8px);
+  top: 112px;
+  transform: translate(-50%, -8px);
   width: max-content;
-  max-width: 70%;
+  max-width: 64%;
   padding: 8px 18px 9px;
   border-radius: 8px;
   background: rgba(8, 14, 15, 0.72);
@@ -929,6 +992,11 @@
 .hintline.show {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+[data-shape='tall'] .hintline {
+  top: 212px;
+  max-width: 86%;
 }
 
 /* While a sheet is open the thumbs have nothing to do behind it. */

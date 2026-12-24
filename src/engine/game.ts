@@ -2,24 +2,25 @@ import * as THREE from 'three';
 import { Nav } from '../ai/nav';
 import { assets } from '../assets/loader';
 import { Sound } from '../audio/sound';
-import { loadOptions, loadTuning, options } from '../config/tuning';
+import { loadOptions, loadTuning, options, saveOptions, tuningText } from '../config/tuning';
 import { Input } from '../controls/input';
 import { GunRack } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
 import { freeKit, insurePrice } from '../systems/armory';
-import { comeHome, forgetLocal, loadLocal, storeLocal } from '../systems/saveGame';
-import { createDefaultProfile, RaiderProfileData, RaidMode, RaidResultSummary, TraderId, WeatherCondition } from '../types/game';
+import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
+import { createDefaultProfile, RaiderProfileData, RaidMode, RaidResultSummary, WeatherCondition } from '../types/game';
+import { el, money } from '../ui/dom';
 import { CloudState, Home } from '../ui/home';
 import { RaidHud } from '../ui/raidHud';
 import { RaidSheets } from '../ui/raidSheets';
 import { SettingsActions } from '../ui/settings';
 import { loadProps } from '../world/props';
 import { Valley } from '../world/valley';
-import { repair } from '../systems/saveGame';
 import { Lobby } from './lobby';
 import { Raid } from './raid';
-import { Detail, Stage } from './stage';
+import { chipName, Meter } from './meter';
+import { Detail, DETAIL, Stage } from './stage';
 
 type Mode = 'loading' | 'home' | 'raid';
 
@@ -38,6 +39,7 @@ export class Game {
   public readonly hud: RaidHud;
   public readonly sheets: RaidSheets;
   public readonly home: Home;
+  public readonly meter = new Meter();
   public mode: Mode = 'loading';
   public raid: Raid | null = null;
   public profile: RaiderProfileData;
@@ -59,6 +61,10 @@ export class Game {
   private cloudState: CloudState = { name: null, text: '', busy: false, off: import.meta.env.VITE_NO_CLOUD === '1' };
   private lock: { release(): Promise<void> } | null = null;
   private finished: { s: RaidResultSummary; wait: number } | null = null;
+  private speed = el('div.speed', { hidden: true });
+  /** A cloud save that came in during a raid. */
+  private arrived: RaiderProfileData | null = null;
+  private choosing = false;
 
   constructor(private host: HTMLElement) {
     loadTuning();
@@ -70,8 +76,17 @@ export class Game {
     this.stage.exposure = 1.55;
     this.input = new Input(this.stage.renderer.domElement);
     this.hud = new RaidHud(host, this.input);
+    this.stage.onDetail = (d) => {
+      options.autoDetail = d;
+      saveOptions();
+      this.valley.setDetail(DETAIL[d].shadow, DETAIL[d].grass);
+    };
+    this.meter.onSecond = () => {
+      if (options.speed) this.speed.textContent = `${this.meter.fps.toFixed(0)} fps · ${Math.round(this.meter.late * 100)} % late · script ${this.meter.script.toFixed(1)} ms · ${this.stage.size} · ${this.stage.detail}`;
+    };
     const act: SettingsActions = {
       input: this.input,
+      report: () => this.report(),
       apply: () => this.applyOptions(),
       movePads: () => this.hud.edit(() => (this.mode === 'raid' ? this.sheets.again() : this.home.refresh())),
       forgetPads: () => this.hud.forget(),
@@ -94,6 +109,7 @@ export class Game {
       fullscreen: () => this.fullscreen(true),
       wipe: () => this.wipe()
     });
+    host.append(this.speed);
     this.input.onButton = (id) => {
       if (this.mode !== 'raid' || !this.raid) return;
       if (id === 'bag' && this.raid.player.alive) this.sheets.bag();
@@ -133,6 +149,8 @@ export class Game {
     show();
     this.valley = valley;
     this.rack = rack;
+    const d = DETAIL[this.stage.detail];
+    valley.setDetail(d.shadow, d.grass);
     this.scene.add(valley.group);
     this.scene.environment = valley.environment;
     await breathe();
@@ -182,9 +200,17 @@ export class Game {
     this.last = performance.now();
     const frame = (t: number): void => {
       requestAnimationFrame(frame);
+      // 60 pictures a second keep the phone cool: a 120 Hz screen shows every second one.
+      if (!options.fast && t - this.last < 1000 / 60 - 3) return;
       const dt = Math.min(0.25, Math.max(0, (t - this.last) / 1000));
       this.last = t;
-      if (!this.manual) this.step(dt, true);
+      if (this.manual) return;
+      const begin = performance.now();
+      this.step(dt, true);
+      const goal = options.fast ? 1 / 90 : 1 / 48;
+      this.meter.tick(dt, performance.now() - begin, goal);
+      // Fewer dots do not help when it is the script that takes too long.
+      if (options.detail === 'auto' && this.meter.script < goal * 700) this.stage.pace(dt, goal);
     };
     requestAnimationFrame(frame);
     if (!this.cloudState.off) setTimeout(() => void this.watchCloud(), 1200);
@@ -211,7 +237,6 @@ export class Game {
     if (!draw || this.mode === 'loading') return;
     this.stage.render(this.scene, this.camera, this.raid?.time ?? performance.now() / 1000);
     this.valley.afterRender();
-    if (options.detail === 'auto') this.stage.pace(dt);
   }
 
   private raidStep(dt: number): void {
@@ -292,6 +317,7 @@ export class Game {
       this.raid = this.makeRaid(weather, mode);
       this.mode = 'raid';
       this.paused = false;
+      this.meter.begin();
       this.hud.show(true);
       this.hud.tips(this.profile);
       this.input.setActive(true);
@@ -314,6 +340,11 @@ export class Game {
     void this.logRaid(s);
     this.lobby.enter('clear');
     this.home.after(h);
+    if (this.arrived) {
+      const p = this.arrived;
+      this.arrived = null;
+      this.merge(p);
+    }
     void this.lock?.release().catch(() => undefined);
     this.lock = null;
   }
@@ -347,13 +378,28 @@ export class Game {
 
   private applyOptions(): void {
     this.sound.apply();
-    const d: Detail = options.detail === 'auto' ? 'high' : options.detail;
-    if (d !== this.stage.detail) this.stage.setDetail(d);
-    else if (options.detail !== 'auto' && this.stage.scale !== 1) {
+    this.speed.hidden = !options.speed;
+    const d: Detail = options.detail === 'auto' ? options.autoDetail : options.detail;
+    if (d !== this.stage.detail) {
+      this.stage.setDetail(d);
+      this.valley?.setDetail(DETAIL[d].shadow, DETAIL[d].grass);
+    } else if (options.detail !== 'auto' && this.stage.scale !== 1) {
       this.stage.scale = 1;
       this.stage.resize();
     }
     this.hud?.fit(true);
+  }
+
+  /** What to tell whoever works on the game: how it runs here, and what was changed by feel. */
+  private report(): string {
+    const s = this.stage;
+    return [
+      tuningText(),
+      '',
+      `Picture: ${s.size} on ${window.innerWidth}×${window.innerHeight} at ${+(window.devicePixelRatio || 1).toFixed(2)}, ${options.detail === 'auto' ? 'auto, now ' : ''}${s.detail} ${Math.round(s.scale * 100)} %${options.fast ? ', 120 wanted' : ''}`,
+      `Speed: ${this.meter.summary()}`,
+      `Chip: ${chipName(s.renderer.getContext())}`
+    ].join('\n');
   }
 
   private fullscreen(asked: boolean): void {
@@ -427,23 +473,42 @@ export class Game {
     });
   }
 
-  /** The cloud holds a save too: the newer one of the same player wins. */
+  /** The cloud holds a save too. Two games of one player: the newer one. Two different games: the player says which. */
   private merge(p: RaiderProfileData): void {
-    const mine = this.touched && (this.profile.ownerId === p.ownerId || this.profile.raidsCompleted + this.profile.raidsKia > 0);
-    if (mine && Date.parse(this.profile.updatedAt) >= Date.parse(p.updatedAt)) {
-      this.profile.ownerId = p.ownerId;
-      this.cloudWait = 0.5;
+    if (this.mode !== 'home') {
+      this.arrived = p;
       return;
     }
-    if (this.mode === 'raid') return;
-    this.profile = repair(p);
-    this.touched = true;
-    this.save();
-    this.home.refresh();
+    const mine = this.profile;
+    const begun = (x: RaiderProfileData): boolean => x.xp > 0 || x.raidsCompleted + x.raidsKia > 0;
+    const keepMine = (): void => {
+      mine.ownerId = p.ownerId;
+      this.changed();
+      this.cloudWait = 0.5;
+    };
+    const takeCloud = (): void => {
+      this.profile = repair(p);
+      this.touched = true;
+      this.save();
+      this.home.refresh();
+    };
+    if (mine.ownerId === p.ownerId) return Date.parse(mine.updatedAt) >= Date.parse(p.updatedAt) ? keepMine() : takeCloud();
+    if (!begun(mine)) return takeCloud();
+    if (!begun(p)) return keepMine();
+    this.choosing = true;
+    const line = (x: RaiderProfileData): string => `Level ${levelOf(x.xp)}, ${money(x.credits)} tokens, ${x.raidsCompleted} raids survived`;
+    this.home.ask('TWO SAVED GAMES', 'This phone and the cloud each hold a game of yours. Which one do you want to go on with? The other one is replaced.', [
+      { label: 'THE ONE ON THIS PHONE', sub: line(mine) },
+      { label: 'THE ONE FROM THE CLOUD', sub: line(p) }
+    ], (n) => {
+      this.choosing = false;
+      if (n === 0) keepMine();
+      else takeCloud();
+    });
   }
 
   private async push(): Promise<void> {
-    if (!this.cloudState.name) return;
+    if (!this.cloudState.name || this.choosing || this.arrived) return;
     const c = await this.module();
     try {
       await c?.saveProfileToCloud(this.profile);
@@ -481,5 +546,3 @@ export class Game {
     this.say('');
   }
 }
-
-export type { TraderId };

@@ -1,15 +1,14 @@
 import { computeWeaponStats } from '../combat/ballistics';
 import { GAME } from '../config/names';
 import { FreeArea, LobbyView } from '../engine/lobby';
-import { add, buy, equip, fillMeds, fillPrice, freeKit, Gear, gear, GearKind, gearOf, insurePrice, kitWorth, MED_FULL, MED_NAME, MED_PRICE, medsWorth, owned, put, rebuy, rebuyPrice, worn } from '../systems/armory';
-import { bestOffer, claim, CATEGORY_NAME, CONTRACTS, CRAFT_RECIPES, getContractState, giveLinePart, LINE, offerFor, sell, stationPrice, STATION_TOP, takeFor, TRADERS } from '../systems/hideoutData';
-import { Homecoming, levelOf } from '../systems/saveGame';
+import { buy, equip, fillMeds, fillPrice, freeKit, Gear, gear, GearKind, gearOf, insurePrice, kitWorth, MED_FULL, MED_NAME, MED_PRICE, medsWorth, owned, put, rebuy, rebuyPrice, worn } from '../systems/armory';
+import { bestOffer, claim, CATEGORY_NAME, CONTRACTS, CRAFT_RECIPES, getContractState, giveLinePart, incrementContractMetric, LINE, offerFor, sell, stationPrice, STATION_TOP, takeFor, TRADERS } from '../systems/hideoutData';
+import { Homecoming, levelOf, levelShare } from '../systems/saveGame';
 import { cells, normalizeGridItems, pack, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from '../systems/stashGrid';
-import { incrementContractMetric } from '../systems/hideoutData';
 import { LootItem, MedPouch, RaiderLoadout, RaiderProfileData, RaidMode, TraderId, WeatherCondition } from '../types/game';
 import { clock, el, esc, money } from './dom';
 import { icon, lootIcon } from './icons';
-import { button, choice, grid, progress, row, toggle } from './parts';
+import { button, choice, fades, grid, progress, row, toggle } from './parts';
 import { controlRows, moreRows, SettingsActions, tunePanel } from './settings';
 
 export type Tab = 'raid' | 'gear' | 'stash' | 'town' | 'settings';
@@ -51,10 +50,20 @@ const SLOTS: [GearKind, string, string][] = [
 ];
 
 const NOTE = {
-  clear: 'Clear sight, far shots.',
-  cold_snap: 'You freeze outside. Warm up under roofs and at fires.',
-  hurricane: 'They see less and hear less. So do you.'
+  clear: 'Clear sight and far shots.',
+  cold_snap: 'More loot. You freeze outside: warm up under roofs and at fires.',
+  hurricane: 'The most loot. They see and hear less, and so do you.'
 } as const;
+
+const FATES: Record<string, string> = {
+  'giving up': 'You gave up.',
+  'missing the last lift': 'The last lift went up without you.',
+  'blood loss': 'You bled out. Bandages stop it.',
+  'the fire': 'The fire got you. Rolling puts it out.',
+  'the cold': 'You froze. Warm up under roofs and at fires.',
+  'the valley': 'The valley got you.'
+};
+const fate = (how?: string): string => (how ? (FATES[how] ?? `Taken down by ${how}.`) : 'You did not make it.');
 
 const coins = (n: number): string => `<span class="coin">${icon('token')}${money(n)}</span>`;
 
@@ -134,6 +143,35 @@ export class Home {
     setTimeout(() => t.remove(), 3200);
   }
 
+  /** A question that has to be answered before anything else. */
+  public ask(title: string, text: string, answers: { label: string; sub: string }[], done: (n: number) => void): void {
+    this.root.querySelector('.asking')?.remove();
+    const box = el(
+      'div.asking',
+      {},
+      el(
+        'section.panel',
+        {},
+        el('header', {}, el('h2', {}, title)),
+        el(
+          'div.stack',
+          {},
+          el('p.hint', {}, text),
+          ...answers.map((a, n) => {
+            const b = el('button.piece', { 'data-answer': n, click: () => {
+              this.a.click('equip');
+              box.remove();
+              done(n);
+            } });
+            b.innerHTML = `<span>${esc(a.label)}<small>${esc(a.sub)}</small></span>`;
+            return b;
+          })
+        )
+      )
+    );
+    this.root.append(box);
+  }
+
   /** Where the figure can stand. */
   public free(): FreeArea {
     const w = window.innerWidth;
@@ -156,14 +194,14 @@ export class Home {
     this.root.classList.toggle('after', !!this.back);
     this.drawBar();
     this.drawNav();
-    this.a.view(this.back ? 'wide' : this.tab === 'gear' ? 'gun' : this.tab === 'raid' ? 'person' : 'wide');
+    const onBody = this.slot === 'armor' || this.slot === 'shield' || this.slot === 'meds';
+    this.a.view(this.back ? 'wide' : this.tab === 'gear' ? (onBody ? 'person' : 'gun') : this.tab === 'raid' ? 'person' : 'wide');
     this.a.dress(this.shownKit());
     const page = this.back ? this.afterPage(this.back) : { raid: () => this.raidPage(), gear: () => this.gearPage(), stash: () => this.stashPage(), town: () => this.townPage(), settings: () => this.settingsPage() }[this.tab]();
     this.main.replaceChildren(page);
-    if (same) {
-      const s = this.main.querySelector('.scroll');
-      if (s) s.scrollTop = keep;
-    }
+    const s = this.main.querySelector<HTMLElement>('.scroll');
+    if (s && same) s.scrollTop = keep;
+    fades(s ?? this.main.querySelector<HTMLElement>('.rows'));
   }
 
   private shownKit(): RaiderLoadout {
@@ -178,7 +216,7 @@ export class Home {
 
   private drawBar(): void {
     const p = this.a.profile();
-    const share = (p.xp % 1500) / 1500;
+    const share = levelShare(p.xp);
     this.bar.replaceChildren();
     const mark = el('div.mark');
     mark.innerHTML = `${icon('lift')}<b>${GAME.title}</b>`;
@@ -254,33 +292,12 @@ export class Home {
             : null
         ];
     return el(
-      'section.panel.side',
+      'section.panel.side.ready',
       {},
       el('header', {}, el('h2', {}, GAME.map.toUpperCase())),
       el(
         'div.scroll.stack',
         {},
-        el('h3', {}, 'WEATHER'),
-        choice<WeatherCondition>(
-          [
-            { id: 'clear', label: 'CLEAR', icon: 'sun' },
-            { id: 'cold_snap', label: 'FROST', icon: 'frost', sub: 'more loot' },
-            { id: 'hurricane', label: 'STORM', icon: 'storm', sub: 'most loot' }
-          ],
-          () => this.weather,
-          (v) => {
-            this.weather = v;
-            this.a.click();
-            this.a.weather(v);
-            this.draw();
-          }
-        ),
-        el('p.hint', {}, NOTE[this.weather]),
-        el('h3', {}, 'OTHER LIFTERS'),
-        choice<RaidMode>([{ id: 'pvpve', label: 'ARMED', sub: 'most shoot first' }, { id: 'ceasefire', label: 'PEACEFUL', sub: 'only machines hunt you' }], () => this.mode, (v) => {
-          this.mode = v;
-          this.a.click();
-        }),
         el('h3', {}, 'WHAT YOU CARRY'),
         el(
           'div.kits',
@@ -293,7 +310,28 @@ export class Home {
           const ok = rebuy(p);
           if (ok) p.hideout.kit = 'own';
           return ok;
-        }) : null
+        }) : null,
+        el('h3', {}, 'WEATHER'),
+        choice<WeatherCondition>(
+          [
+            { id: 'clear', label: 'CLEAR', icon: 'sun' },
+            { id: 'cold_snap', label: 'FROST', icon: 'frost' },
+            { id: 'hurricane', label: 'STORM', icon: 'storm' }
+          ],
+          () => this.weather,
+          (v) => {
+            this.weather = v;
+            this.a.click();
+            this.a.weather(v);
+            this.draw();
+          },
+          '.flat'
+        ),
+        el('p.hint', {}, NOTE[this.weather]),
+        toggle('Peaceful lifters', () => this.mode === 'ceasefire', (v) => {
+          this.mode = v ? 'ceasefire' : 'pvpve';
+          this.a.click();
+        }, 'Only machines hunt you')
       ),
       button('GO DOWN', () => this.a.deploy(this.weather, this.mode), '.go.big.down', 'lift')
     );
@@ -342,7 +380,7 @@ export class Home {
       this.slot = 'meds';
       this.draw();
     } });
-    meds.innerHTML = `${icon('heal')}<span><small>MEDICINE</small>${(Object.keys(MED_NAME) as (keyof MedPouch)[]).map((k) => `${p.loadout.meds[k]} ${MED_NAME[k].toLowerCase()}`).slice(0, 2).join(', ')}, …</span>`;
+    meds.innerHTML = `${icon('heal')}<span><small>MEDICINE</small>${(Object.keys(MED_NAME) as (keyof MedPouch)[]).map((k) => `${p.loadout.meds[k]} ${p.loadout.meds[k] === 1 ? MED_NAME[k].toLowerCase().slice(0, -1) : MED_NAME[k].toLowerCase()}`).slice(0, 2).join(', ')}, …</span>`;
     return el(
       'section.panel.side.gear',
       {},
@@ -738,9 +776,9 @@ export class Home {
       el(
         'div.scroll.stack',
         {},
-        h.won ? null : el('p.how', {}, s.causeOfDeath ? `Taken down by ${s.causeOfDeath}.` : 'You did not make it.'),
+        h.won ? null : el('p.how', {}, fate(s.causeOfDeath)),
         facts,
-        el('div.xp', {}, el('span', {}, `LEVEL ${levelOf(h.xpAfter)}`), progress((h.xpAfter % 1500) / 1500), el('b', {}, `+${money(s.xpEarned)}`)),
+        el('div.xp', {}, el('span', {}, `LEVEL ${levelOf(h.xpAfter)}`), progress(levelShare(h.xpAfter)), el('b', {}, `+${money(s.xpEarned)}`)),
         up > 0 ? el('p.news', {}, `You reached level ${levelOf(h.xpAfter)}. The valley will send more after you.`) : null,
         ...h.jobs.map((j) => el('p.news', {}, `Job done: ${j}. The pay waits in ${GAME.town}.`)),
         h.gear.length ? el('h3', {}, 'NEW IN YOUR ARMORY') : null,
@@ -782,5 +820,3 @@ export class Home {
     );
   }
 }
-
-void add;

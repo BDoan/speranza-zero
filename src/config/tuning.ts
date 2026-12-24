@@ -88,11 +88,17 @@ export interface Options {
   leftHanded: boolean;
   haptics: boolean;
   detail: 'auto' | 'low' | 'medium' | 'high';
+  /** What AUTO found right for this phone the last time. */
+  autoDetail: 'low' | 'medium' | 'high';
+  /** Up to 120 pictures a second instead of 60. */
+  fast: boolean;
+  /** A line with speed numbers on the screen. */
+  speed: boolean;
   volume: number;
   music: number;
 }
 
-export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, haptics: true, detail: 'auto', volume: 0.9, music: 0.6 };
+export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, haptics: true, detail: 'auto', autoDetail: 'high', fast: false, speed: false, volume: 0.9, music: 0.6 };
 
 const OPT = 'sz_options_v1';
 

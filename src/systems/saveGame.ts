@@ -33,6 +33,7 @@ export function repair(p: RaiderProfileData): RaiderProfileData {
   if (!out.callsign || out.callsign === 'RAIDER-07') out.callsign = d.callsign;
   out.stash = normalizeGridItems(cleanItems(p.stash), STASH_COLS, STASH_ROWS);
   out.securePouch = normalizeGridItems(cleanItems(p.securePouch), POUCH_COLS, POUCH_ROWS);
+  out.level = levelOf(out.xp);
   giveWorn(out);
   checkWorn(out);
   out.hideout.kit ??= 'free';
@@ -66,7 +67,20 @@ export function forgetLocal(): void {
   }
 }
 
-export const levelOf = (xp: number): number => Math.max(1, 1 + Math.floor(xp / 1500));
+/** Experience a level begins at: 1,500 for the second, and every one after it takes 500 more. */
+const beginsAt = (level: number): number => (level - 1) * 1500 + (level - 1) * (level - 2) * 250;
+
+export function levelOf(xp: number): number {
+  let l = 1;
+  while (xp >= beginsAt(l + 1)) l++;
+  return l;
+}
+
+/** How much of the way to the next level is done, 0..1. */
+export function levelShare(xp: number): number {
+  const l = levelOf(xp);
+  return (xp - beginsAt(l)) / (beginsAt(l + 1) - beginsAt(l));
+}
 
 /** What a raid changed at home, for the page after it. */
 export interface Homecoming {

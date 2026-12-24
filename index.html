@@ -53,6 +53,7 @@
         margin: 0 0 14px;
         font-weight: 600;
         opacity: 0.86;
+        text-wrap: balance;
       }
       .loading .way {
         width: min(340px, 74vw);
@@ -81,6 +82,17 @@
         background: #ff7a36;
         color: #1c0f07;
         font: inherit;
+      }
+      @media (min-aspect-ratio: 1/1) {
+        .loading {
+          justify-items: start;
+          text-align: left;
+          padding: 0 30px max(6vh, 24px);
+          background-position: 50% 34%;
+        }
+        .loading::before {
+          background: linear-gradient(64deg, rgba(8, 14, 15, 0.9) 8%, rgba(8, 14, 15, 0) 62%);
+        }
       }
       .loading.gone {
         opacity: 0;

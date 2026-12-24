@@ -331,6 +331,17 @@ export class Valley {
     return out.setRGB(at(0), at(1), at(2));
   }
 
+  /** How fine the shadows are and how much grass grows. */
+  public setDetail(shadow: number, grass: number): void {
+    const s = this.sun.shadow;
+    if (s.mapSize.x !== shadow) {
+      s.mapSize.set(shadow, shadow);
+      s.map?.dispose();
+      s.map = null;
+    }
+    this.plants?.setDetail(grass);
+  }
+
   public setWeather(w: WeatherCondition, scene: THREE.Scene): void {
     this.weather = w;
     const u = this.sky.material.uniforms;
@@ -377,7 +388,7 @@ export class Valley {
     const t = (weatherUniforms.uTime.value += dt);
     const s = this.sun;
     // Whole steps of one shadow dot, or edges would crawl while walking.
-    const texel = 72 / 2048;
+    const texel = 72 / s.shadow.mapSize.x;
     const f = Valley.f.copy(focus);
     camera.getWorldDirection(Valley.d);
     f.x += Valley.d.x * 14;

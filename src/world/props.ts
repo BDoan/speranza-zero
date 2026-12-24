@@ -38,6 +38,8 @@ export class Prop {
       if (!material) {
         material = (m.material as THREE.MeshStandardMaterial).clone();
         material.name = 'prop';
+        // The strip lamp in the cabin hangs right over the camera: soft and warm, not a white hole.
+        if (kind === 'cabin') material.emissive.multiply(new THREE.Color(0.42, 0.33, 0.22));
         material.onBeforeCompile = (s) => entityShading(s, this.light);
         material.customProgramCacheKey = () => 'entity-prop';
       }

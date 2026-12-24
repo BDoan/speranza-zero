@@ -43,6 +43,11 @@ export class Stage {
   private slow = 0;
   private quick = 0;
   private wait = 3;
+  /** Smooth seconds before a richer picture is tried. Grows when that did not last. */
+  private patience = 12;
+  private raised = 0;
+  /** The picture became simpler or richer by itself. */
+  public onDetail: ((d: Detail) => void) | null = null;
 
   constructor(parent: HTMLElement) {
     const r = new THREE.WebGLRenderer({ antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' });
@@ -221,26 +226,50 @@ export class Stage {
     this.pass(this.grade, null);
   }
 
-  /** Lowers the resolution in steps when frames take too long, and brings it back when there is room. */
-  public pace(dt: number): void {
+  /**
+   * Keeps the game smooth on its own: first with fewer dots, then with simpler shadows and less grass. When
+   * there has been time to spare for a while it goes back up. `goal` is how long a frame may take.
+   */
+  public pace(dt: number, goal: number): void {
     if (dt > 0.25) return;
     this.wait -= dt;
-    const late = dt > 1 / 48;
-    this.slow = this.slow * 0.97 + (late ? 0.03 : 0);
-    this.quick = dt < 1 / 56 ? this.quick + dt : Math.max(0, this.quick - dt * 4);
+    this.raised += dt;
+    this.slow = this.slow * 0.97 + (dt > goal ? 0.03 : 0);
+    this.quick = dt <= goal ? this.quick + dt : Math.max(0, this.quick - dt * 6);
     if (this.wait > 0) return;
-    if (this.slow > 0.45 && this.scale > 0.62) {
-      this.scale = Math.max(0.6, this.scale - 0.1);
-      this.wait = 2.5;
-      this.slow = 0;
+    const order: Detail[] = ['low', 'medium', 'high'];
+    const at = order.indexOf(this.detail);
+    if (this.slow > 0.4) {
+      if (this.raised < 20) this.patience = Math.min(240, this.patience * 2.5);
+      if (this.scale > 0.71) this.setScale(this.scale - 0.1);
+      else if (at > 0) this.change(order[at - 1], 1);
+      else if (this.scale > 0.56) this.setScale(this.scale - 0.1);
+      this.wait = 2;
+      this.slow = this.quick = 0;
+    } else if (this.quick > this.patience) {
+      if (this.scale < 1) this.setScale(this.scale + 0.1);
+      else if (at < 2) this.change(order[at + 1], 0.8);
+      else return;
+      this.raised = 0;
+      this.wait = 4;
       this.quick = 0;
-      this.resize();
-    } else if (this.quick > 14 && this.scale < 1) {
-      this.scale = Math.min(1, this.scale + 0.1);
-      this.wait = 6;
-      this.quick = 0;
-      this.resize();
     }
+  }
+
+  private setScale(k: number): void {
+    this.scale = Math.max(0.5, Math.min(1, Math.round(k * 10) / 10));
+    this.resize();
+  }
+
+  private change(d: Detail, scale: number): void {
+    this.setDetail(d);
+    this.setScale(scale);
+    this.onDetail?.(d);
+  }
+
+  /** The size of the picture in dots. */
+  public get size(): string {
+    return `${this.w}×${this.h}`;
   }
 
   public dispose(): void {

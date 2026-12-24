@@ -98,6 +98,13 @@ export function choice<T extends string>(items: { id: T; label: string; icon?: s
   return box;
 }
 
+/** The lower edge of a list fades while there is more to see below it. Call it once the list is on the page. */
+export function fades(list: HTMLElement | null): void {
+  if (!list) return;
+  list.onscroll = () => void list.classList.toggle('cut', list.scrollHeight - list.scrollTop - list.clientHeight > 8);
+  list.dispatchEvent(new Event('scroll'));
+}
+
 export function progress(share: number, cls = ''): HTMLElement {
   return el(`div.bar${cls}`, {}, el('i', { style: `transform:scaleX(${Math.max(0, Math.min(1, share)).toFixed(3)})` }));
 }

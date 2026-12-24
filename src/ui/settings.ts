@@ -1,7 +1,7 @@
 import { Input } from '../controls/input';
-import { Dial, options, saveOptions, saveTuning, T, tuningText } from '../config/tuning';
+import { Dial, options, saveOptions, saveTuning, T } from '../config/tuning';
 import { el } from './dom';
-import { button, choice, slider, toggle } from './parts';
+import { button, choice, fades, slider, toggle } from './parts';
 
 export interface SettingsActions {
   input: Input;
@@ -10,6 +10,8 @@ export interface SettingsActions {
   movePads(): void;
   forgetPads(): void;
   click(kind?: string): void;
+  /** Speed and changed numbers as text. */
+  report(): string;
 }
 
 const pct = (v: number): string => `${Math.round(v * 100)} %`;
@@ -55,8 +57,25 @@ export function moreRows(a: SettingsActions): HTMLElement[] {
     toggle('Calm camera', () => options.shakeOff, set('shakeOff'), 'No shaking, less kick'),
     slider('Sound', () => options.volume, set('volume'), 0, 1, 0.05, pct),
     slider('Music', () => options.music, set('music'), 0, 1, 0.05, pct),
-    el('div.field', {}, el('span', {}, 'Picture'), choice([{ id: 'auto', label: 'AUTO' }, { id: 'low', label: 'LOW' }, { id: 'medium', label: 'MIDDLE' }, { id: 'high', label: 'HIGH' }], () => options.detail, set('detail')))
+    el('div.field', {}, el('span', {}, 'Picture'), choice([{ id: 'auto', label: 'AUTO' }, { id: 'low', label: 'LOW' }, { id: 'medium', label: 'MIDDLE' }, { id: 'high', label: 'HIGH' }], () => options.detail, set('detail'))),
+    toggle('120 pictures a second', () => options.fast, set('fast'), 'Smoother, but the phone gets warmer'),
+    toggle('Show speed numbers', () => options.speed, set('speed'), 'A small line at the top of the screen'),
+    copyButton('COPY A SPEED REPORT', a)
   ];
+}
+
+/** Puts the report on the clipboard, to paste into a chat. */
+function copyButton(label: string, a: SettingsActions, cls = ''): HTMLElement {
+  const b = button(label, () => {
+    a.click();
+    const done = (ok: boolean): void => {
+      b.querySelector('span')!.textContent = ok ? 'COPIED' : 'COULD NOT COPY';
+      setTimeout(() => (b.querySelector('span')!.textContent = label), 1600);
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(a.report()).then(() => done(true), () => done(false));
+    else done(false);
+  }, cls, 'copy');
+  return b;
 }
 
 /** Every number behind the feel of the game, on sliders. */
@@ -82,17 +101,10 @@ export function tunePanel(a: SettingsActions, close: () => void): HTMLElement {
           }, d.min, d.max, d.step, undefined, d.start)
         )
     );
+    body.scrollTop = 0;
+    if (body.isConnected) fades(body);
   };
-  const copy = button('COPY', () => {
-    const text = tuningText();
-    a.click();
-    const done = (ok: boolean): void => {
-      copy.querySelector('span')!.textContent = ok ? 'COPIED' : 'COULD NOT COPY';
-      setTimeout(() => (copy.querySelector('span')!.textContent = 'COPY'), 1600);
-    };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
-    else done(false);
-  }, '', 'copy');
+  const copy = copyButton('COPY', a);
   const box = el(
     'section.panel.tune',
     {},

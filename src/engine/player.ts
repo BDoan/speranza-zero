@@ -592,6 +592,7 @@ export class Player implements Target {
     if (c.roll && this.rollWait <= 0 && this.stamina >= 18 && !this.leg) {
       this.roll = ROLL;
       this.rollWait = ROLL + 0.12;
+      this.burn = 0;
       this.stamina -= 24;
       this.breath = 0.7;
       this.stopTask();

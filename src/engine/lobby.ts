@@ -132,7 +132,7 @@ export class Lobby {
       this.pos.set(CASE.x - 0.02 + sway * 0.4, g + 1.72, CASE.z + 0.78);
       v0.set(CASE.x, g + 0.62, CASE.z);
       // The case fills the width of the free area.
-      const wide = 1.36;
+      const wide = 1.2;
       const d = this.pos.distanceTo(v0);
       fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max((wide * H) / free.w, (0.8 * H) / free.h) / 2 / d));
     } else {

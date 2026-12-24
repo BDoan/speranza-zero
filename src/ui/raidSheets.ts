@@ -4,7 +4,7 @@ import { cells, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
 import { LootBox } from '../world/loot';
 import { el, esc, money } from './dom';
 import { icon, lootIcon } from './icons';
-import { button, grid, row } from './parts';
+import { button, fades, grid, row } from './parts';
 import { controlRows, SettingsActions, tunePanel } from './settings';
 
 type Open = { kind: 'loot'; box: LootBox } | { kind: 'bag' } | { kind: 'pause' } | { kind: 'tune' } | null;
@@ -87,6 +87,7 @@ export class RaidSheets {
           this.draw();
         })
       );
+    fades(this.host.querySelector<HTMLElement>('.rows'));
   }
 
   private room(r: Raid): HTMLElement {
