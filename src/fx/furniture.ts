@@ -125,17 +125,25 @@ export class Furniture {
   private stuff: Stuff;
   private now = 0;
   private said = new Map<string, number>();
-  private box = new THREE.Box3();
+  private boxes: THREE.Box3[] = [];
   /** How much larger than life everything is drawn, so that one still sees across a hall that it was a sock. */
   private big = 1;
 
   constructor(
     private fx: Effects,
-    house: House,
+    houses: House[],
     private room: { ground(x: number, z: number, y: number): number; light(at: THREE.Vector3, amb: THREE.Color, glow: THREE.Color): void },
     private play: (sound: string, at: THREE.Vector3, volume: number, rate: number) => void
   ) {
+    for (const house of houses) this.fill(house);
+    this.stuff = new Stuff({ ...room, sight: (p, d, max) => fx.sight(p, d, max) });
+    this.stuff.onHop = (kind, at, speed, times) => this.hop(kind, at, speed, times);
+    fx.group.add(this.stuff.group);
+  }
+
+  private fill(house: House): void {
     const { pieces, boxes, rows } = house.data;
+    const box = new THREE.Box3();
     for (const [kind, x, y, z, qx, qy, qz, qw, size] of rows) {
       const parts = PARTS.get(pieces[kind]);
       if (!parts) continue;
@@ -152,12 +160,14 @@ export class Furniture {
         parts: parts.map(([is, from = min.y, to = max.y, deep = max.z]) => ({ is, hits: 0, min: min.clone().setY(Math.max(min.y, from)).subScalar(0.03), max: max.clone().setY(Math.min(max.y, to)).setZ(Math.min(max.z, deep)).addScalar(0.03) })),
         ready: 0
       });
-      this.box.expandByPoint(mid);
+      box.expandByPoint(mid);
     }
-    this.box.expandByScalar(3);
-    this.stuff = new Stuff({ ...room, sight: (p, d, max) => fx.sight(p, d, max) });
-    this.stuff.onHop = (kind, at, speed, times) => this.hop(kind, at, speed, times);
-    fx.group.add(this.stuff.group);
+    this.boxes.push(box.expandByScalar(3));
+  }
+
+  /** Is this place in one of the houses? */
+  private within(p: THREE.Vector3): boolean {
+    return this.boxes.some((b) => b.containsPoint(p));
   }
 
   public update(dt: number): void {
@@ -182,7 +192,7 @@ export class Furniture {
 
   /** A bullet has flown from one place to another. The first pieces on its way answer, no more than `most`. */
   public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2): void {
-    if (!this.box.containsPoint(to) && !this.box.containsPoint(from)) return;
+    if (!this.within(to) && !this.within(from)) return;
     const way = a0.subVectors(to, from);
     const long = way.length();
     if (long < 0.01) return;
@@ -218,7 +228,7 @@ export class Furniture {
 
   /** Something has gone off here. `size` 1 is a blast of five metres. */
   public blast(at: THREE.Vector3, size: number): void {
-    if (!this.box.containsPoint(at)) return;
+    if (!this.within(at)) return;
     const wide = 1 + 3.2 * size;
     const from = at.clone();
     const near = this.pieces

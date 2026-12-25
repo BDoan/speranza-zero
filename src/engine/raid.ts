@@ -185,7 +185,7 @@ export class Raid implements Arena {
     this.fx = new Effects((x, z, y) => this.solids.height(x, z, y));
     this.fx.sight = (p, d, max) => this.solids.ray(p.x, p.y, p.z, d.x, d.y, d.z, max)?.dist ?? max;
     this.scene.add(this.fx.group);
-    this.fx.furniture = new Furniture(this.fx, valley.house, { ground: (x, z, y) => this.solids.height(x, z, y), light: (at, amb, glow) => valley.lightAt(at, amb, glow) }, (id, at, volume, rate) => sound.play(id, at, volume, rate));
+    this.fx.furniture = new Furniture(this.fx, valley.houses, { ground: (x, z, y) => this.solids.height(x, z, y), light: (at, amb, glow) => valley.lightAt(at, amb, glow) }, (id, at, volume, rate) => sound.play(id, at, volume, rate));
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
     this.skill = Math.min(1.45, 1 + 0.06 * (setup.rank - 1));
@@ -233,12 +233,12 @@ export class Raid implements Arena {
       if (!pod && Math.random() < 0.12) box.loot();
       this.boxes.push(box);
     });
-    this.boxes.push(...searchable(valley.house, this, rich));
+    for (const h of valley.houses) this.boxes.push(...searchable(h, this, rich));
     this.weather(root);
     this.wind = sound.loop('wind');
     this.river = sound.loop('water');
     for (const b of valley.data.braziers) this.fires.push({ p: new THREE.Vector3(...b), size: 0 });
-    for (const [x, y, z, size] of valley.house.data.fires) this.fires.push({ p: new THREE.Vector3(x, y, z), size });
+    for (const h of valley.houses) for (const [x, y, z, size] of h.data.fires) this.fires.push({ p: new THREE.Vector3(x, y, z), size });
     for (const f of this.fires) if (f.size) nav.shun(f.p, burns(f.size) + 0.1);
     this.crackle = [sound.loop('fire'), sound.loop('fire')];
     sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
@@ -914,7 +914,7 @@ export class Raid implements Arena {
     f.watched = watched;
     const lost = this.time - f.glimpsed > 0.5;
     // In the sun one can see the shadow of somebody round the corner.
-    f.body.visible = !lost || (far < 26 && !this.valley.house.bounds.containsPoint(f.pos));
+    f.body.visible = !lost || (far < 26 && !this.valley.inside(f.pos));
     const size = f.reach / (far * this.wide);
     if (f.step < NEAR.length && size < NEAR[f.step] * 0.92) f.step++;
     else if (f.step > 0 && size > NEAR[f.step - 1] * 1.08) f.step--;
@@ -1105,13 +1105,14 @@ export class Raid implements Arena {
     this.shelterWait -= dt;
     if (this.shelterWait <= 0) {
       this.shelterWait = 0.3;
-      const { house, data } = this.valley;
-      const room = house.place(p.pos);
+      const { data } = this.valley;
+      const home = this.valley.inside(p.pos);
+      const room = home?.place(p.pos) ?? null;
       const hut = data.shelters.find((q) => Math.abs(p.pos.x - q[0]) < q[2] && Math.abs(p.pos.z - q[1]) < q[3]);
       const lift = data.stations.find((q) => Math.hypot(p.pos.x - q.center[0], p.pos.z - q.center[2]) < 6);
       this.shelter = room ?? (lift ? `LIFT ${lift.sign}` : hut ? hut[4] : null);
       // The roof garden has a name but no roof.
-      this.dry = room ? house.floor(p.pos.y) < 6 : !!this.shelter;
+      this.dry = room ? home!.roofed(p.pos.y) : !!this.shelter;
       this.sound.around(this.dry && !this.ride ? this.walls(p.pos) : null);
       p.hidden = false;
       if (p.crouched) for (const b of this.valley.data.bushes) if (Math.hypot(p.pos.x - b[0], p.pos.z - b[2]) < 0.95 * b[3] + 0.35) p.hidden = true;

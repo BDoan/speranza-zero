@@ -177,7 +177,8 @@ def vault(w):
             for t in polys(g):
                 for f in shapely.constrained_delaunay_triangles(t).geoms:
                     c = list(f.exterior.coords)[:3]
-                    if not f.exterior.is_ccw:
+                    # Seen from below.
+                    if f.exterior.is_ccw:
                         c.reverse()
                     faces.append([p.lerp(q, (s - s0) / (s1 - s0)) + Vector((x, 0, 0)) for x, s in c])
     smooth(w, faces, 'concrete', PALE)
@@ -190,11 +191,11 @@ def vault(w):
         faces = []
         for i in range(ARC):
             (y0, z0), (y1, z1), (Y, H), (V, U) = inner[i], inner[i + 1], outer[i], outer[i + 1]
-            faces.append([(a, y0, z0), (b, y0, z0), (b, y1, z1), (a, y1, z1)])
+            faces.append([(a, y1, z1), (b, y1, z1), (b, y0, z0), (a, y0, z0)])
             if a > X0:
-                faces.append([(a, Y, H), (a, y0, z0), (a, y1, z1), (a, V, U)])
+                faces.append([(a, V, U), (a, y1, z1), (a, y0, z0), (a, Y, H)])
             if b < X1:
-                faces.append([(b, y0, z0), (b, Y, H), (b, V, U), (b, y1, z1)])
+                faces.append([(b, y1, z1), (b, V, U), (b, Y, H), (b, y0, z0)])
         smooth(w, faces, 'plaster', IVORY)
     w.tile = 1.0
     # Eyes of the lake: a steel ring, thick glass, and light that comes down through the water.
@@ -823,7 +824,7 @@ def main():
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles; by zone',
           [sum(size[names[r[0]]] for r in rows if r[9] == z) for z in range(9)], flush=True)
     write_json(f'{out}/power.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'mains': d.mains, 'cases': d.cases, 'fires': d.fires,
-                                     'loose': d.loose, 'swaps': d.swaps, 'parts': plan.parts(), 'ways': plan.ways(), 'places': plan.places(), 'rooms': plan.rooms()})
+                                     'loose': d.loose, 'swaps': d.swaps, 'shut': plan.shut(), 'parts': plan.parts(), 'ways': plan.ways(), 'places': plan.places(), 'rooms': plan.rooms()})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/power.raw.blend', compress=False, relative_remap=False)
 

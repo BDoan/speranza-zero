@@ -80,6 +80,7 @@ export interface Mark {
   boxes: number;
   cyls: number;
   floors: number;
+  storeys: number;
 }
 
 export interface RayHit {
@@ -150,6 +151,12 @@ export class Solids {
     if (this.floors[index]) this.floors[index].on = on;
   }
 
+  /** Lifts or lowers a storey: the platform of a freight lift. */
+  public moveStorey(index: number, y: number): void {
+    const s = this.storeys[index];
+    if (s) s.y0 = s.y1 = y;
+  }
+
   private cover(x0: number, x1: number, z0: number, z1: number, put: (cell: number) => void): void {
     const a = Math.max(0, Math.floor((x0 + EDGE) / CELL));
     const b = Math.min(CELLS - 1, Math.floor((x1 + EDGE) / CELL));
@@ -190,17 +197,19 @@ export class Solids {
 
   /** Remembers what is solid now, so that a raid can take its own things away again. */
   public mark(): Mark {
-    return { boxes: this.boxes.length, cyls: this.cyls.length, floors: this.floors.length };
+    return { boxes: this.boxes.length, cyls: this.cyls.length, floors: this.floors.length, storeys: this.storeys.length };
   }
 
   public release(m: Mark): void {
     this.boxes.length = Math.min(this.boxes.length, m.boxes);
     this.cyls.length = Math.min(this.cyls.length, m.cyls);
     this.floors.length = Math.min(this.floors.length, m.floors);
+    this.storeys.length = Math.min(this.storeys.length, m.storeys);
     for (let i = 0; i < this.boxCells.length; i++) {
       this.boxCells[i] = this.boxCells[i].filter((b) => b < m.boxes);
       this.cylCells[i] = this.cylCells[i].filter((b) => b < m.cyls);
       this.floorCells[i] = this.floorCells[i].filter((b) => b < m.floors);
+      this.storeyCells[i] = this.storeyCells[i].filter((b) => b < m.storeys);
     }
   }
 

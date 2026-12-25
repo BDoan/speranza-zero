@@ -17,7 +17,7 @@ import { loadMachines } from '../src/entities/robots';
 import { loadFire } from '../src/fx/sheet';
 import { createDefaultProfile, RaidResultSummary, WeaponPlatformId } from '../src/types/game';
 import { loadProps, Prop, PropKind } from '../src/world/props';
-import { newEntityLight } from '../src/world/materials';
+import { newEntityLight, weatherUniforms } from '../src/world/materials';
 import { Valley } from '../src/world/valley';
 import { Input } from '../src/controls/input';
 import { RaidHud } from '../src/ui/raidHud';
@@ -48,7 +48,7 @@ let nav: Nav;
 let rack: GunRack;
 
 const test = {
-  THREE, scene, camera, stage, errors, T, options, Rival, Bot, AVERAGE, ROOKIE, input, hud, sound,
+  THREE, scene, camera, stage, errors, T, options, weather: weatherUniforms, Rival, Bot, AVERAGE, ROOKIE, input, hud, sound,
   /** The raid screen is drawn and kept up to date. */
   screen: false,
   bot: null as Bot | null,

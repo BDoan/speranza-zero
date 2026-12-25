@@ -25,7 +25,7 @@ export interface HouseData {
   places: [number, number, number, number, number, string, number?][];
   /** The rooms beside the open hall, the same on every floor: least and greatest x and z. */
   rooms: [number, number, number, number][];
-  /** Light round people. The first grid that holds a place counts. */
+  /** Light round people. The last grid that holds a place counts: finer ones lie inside the first. */
   people: Grid[];
   /** It has lamps that only burn when the mains are on. */
   main: boolean;
@@ -33,6 +33,8 @@ export interface HouseData {
   loose?: Record<string, number>;
   /** Pieces that take turns, by name: the row that stands there at first, and the other. */
   swaps?: Record<string, [number, number]>;
+  /** What stops people and shots while a gate is shut, by name: a box for Solids. */
+  shut?: Record<string, number[]>;
   /** A house that is cut into parts, because one never sees more than a few of them, and the openings between them. */
   parts?: Part[];
   ways?: Way[];
@@ -111,26 +113,27 @@ export class House {
   /** Those that somebody has broken: back in their places with the next raid. */
   private broken = new Set<number>();
 
-  private constructor(public readonly data: HouseData, private light: Lamplight[]) {
+  private constructor(public readonly name: string, public readonly data: HouseData, private light: Lamplight[]) {
     this.group.name = 'house';
     for (const [x0, z0, x1, z1, y, , tall = 5] of data.places) this.bounds.union(new THREE.Box3(new THREE.Vector3(x0, y - 1, z0), new THREE.Vector3(x1, y + tall - 1, z1)));
     if (data.parts && data.ways) this.sight = new Sight(data.parts, data.ways);
   }
 
-  public static async load(path: string, stack: SurfaceStack, aniso: number): Promise<House> {
-    const data = await assets.json<HouseData>(`${path}/house.json`);
+  /** `name`: its folder in the game's files. */
+  public static async load(name: string, stack: SurfaceStack, aniso: number): Promise<House> {
+    const data = await assets.json<HouseData>(`${name}/house.json`);
     const [shell, kit, light, sun, lamp, main, signs, pieces, people] = await Promise.all([
-      assets.model(`${path}/shell.glb`),
-      assets.model(`${path}/kit.glb`),
-      assets.texture(`${path}/light.webp`, { srgb: true, channel: 1 }),
-      assets.texture(`${path}/sun.webp`, { red: true, channel: 1 }),
-      assets.texture(`${path}/lamp.webp`, { srgb: true, channel: 1 }),
-      data.main ? assets.texture(`${path}/main.webp`, { srgb: true, channel: 1 }) : undefined,
-      assets.texture(`${path}/signs.webp`, { srgb: true, aniso }),
-      assets.pixels(`${path}/pieces.png`),
-      assets.pixels(`${path}/people.png`)
+      assets.model(`${name}/shell.glb`),
+      assets.model(`${name}/kit.glb`),
+      assets.texture(`${name}/light.webp`, { srgb: true, channel: 1 }),
+      assets.texture(`${name}/sun.webp`, { red: true, channel: 1 }),
+      assets.texture(`${name}/lamp.webp`, { srgb: true, channel: 1 }),
+      data.main ? assets.texture(`${name}/main.webp`, { srgb: true, channel: 1 }) : undefined,
+      assets.texture(`${name}/signs.webp`, { srgb: true, aniso }),
+      assets.pixels(`${name}/pieces.png`),
+      assets.pixels(`${name}/people.png`)
     ]);
-    const h = new House(data, readPeople(people, data));
+    const h = new House(name, data, readPeople(people, data));
     const baked: Baked = { light, sun, lamp, main };
     const wall = buildingMaterial(stack, baked);
     const looks: Record<string, THREE.Material> = { decal: decalMaterial(signs, baked), iron: ironMaterial(signs, baked), water: lakeMaterial() };
@@ -372,6 +375,11 @@ export class House {
     return Math.max(0, Math.min(floors - 1, Math.floor((y - y0 + 0.9) / step)));
   }
 
+  /** Is there a roof over somebody at this height? Only the hotel's garden has none. */
+  public roofed(y: number): boolean {
+    return !!this.sight || this.floor(y) < this.data.people[0][4] - 1;
+  }
+
   /** The name of the room or floor somebody is in, or null outside. */
   public place(p: { x: number; y: number; z: number }): string | null {
     for (const [x0, z0, x1, z1, y, name, tall = 3.4] of this.data.places) if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y > y - 0.9 && p.y < y + tall - 0.9) return name;
@@ -398,9 +406,10 @@ export class House {
    * Both in the units of the light pictures.
    */
   public lightAt(at: { x: number; y: number; z: number }, sky: THREE.Color, lamp: THREE.Color): number {
-    for (const l of this.light) {
+    for (let g = this.light.length - 1; g >= 0; g--) {
+      const l = this.light[g];
       const [x0, z0, nx, nz, floors, y0, step, wide] = l.grid;
-      const edge = Math.min(at.x - x0, x0 + nx * wide - at.x, at.z - z0, z0 + nz * wide - at.z, at.y - y0 + 1.6, y0 + floors * step + 9 * Number(!this.sight) - at.y);
+      const edge = Math.min(at.x - x0, x0 + nx * wide - at.x, at.z - z0, z0 + nz * wide - at.z, at.y - y0 + 1.6, y0 + floors * step + 9 - at.y);
       if (edge <= 0) continue;
       const u = Math.max(0, Math.min(nx - 1.001, (at.x - x0) / wide - 0.5));
       const v = Math.max(0, Math.min(nz - 1.001, (z0 + nz * wide - at.z) / wide - 0.5));
@@ -422,7 +431,9 @@ export class House {
       lamp.setRGB(get(l.lamp, 0), get(l.lamp, 1), get(l.lamp, 2));
       const on = l.main ? mainsAt(at.x) : 0;
       if (on) for (const [o, c] of (['r', 'g', 'b'] as const).entries()) lamp[c] += get(l.main!, o) * on;
-      return Math.min(1, edge);
+      // Under the dam no daylight mixes in, except behind its doors.
+      const [, z1, , n, , , , w1] = this.light[0].grid;
+      return Math.max(0, Math.min(1, this.sight?.part(at) ? z1 + n * w1 - at.z : edge));
     }
     return 0;
   }

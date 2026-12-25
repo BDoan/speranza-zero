@@ -24,6 +24,7 @@ def kit(d):
     D('high_lamp', p.high_lamp)
     D('cage_lamp', p.cage_lamp)
     D('red_lamp', p.red_lamp)
+    D('white_lamp', lambda w: p.red_lamp(w, 'mains', p.MILK))
     D('cabinet', f.switch_cabinet, (.90, .46, 2.0))
     D('cabinet_open', lambda w: f.switch_cabinet(w, state='open'), (.90, .46, 2.0))
     D('server_rack', f.server_rack, (.60, .90, 2.0))
@@ -61,6 +62,7 @@ def kit(d):
     D('light_bulb_open', lambda w: p.light_bulb(w, False))
     D('fan', p.fan)
     D('platform', p.platform)
+    D('call_box', p.call_box)
     D('gate', p.gate)
     D('gate_open', lambda w: p.gate(w, True))
     D('bars', p.bars)
@@ -130,7 +132,9 @@ def nave(d):
         w.decal(f'n{n}', 1.5, (x + 2.4, 88.3, 0), (0, 0, 1), up=(0, 1, 0))
     w.decal('n3', 1.5, (9, 88.3, 0), (0, 0, 1), up=(0, 1, 0))
     d.put('crane', 9, 91, 8.45, 90)
+    # Whoever shoots at its hook brings it down.
     d.put('rotor', 9, 93, 2.98, 12)
+    d.loose['rotor'] = len(d.rows) - 1
     for i in range(8):
         for y in (85.5, 96.5):
             high(d, -31.5 + 9 * i, y)
@@ -499,8 +503,11 @@ def shafts(d):
     for name, x, y, z in (('below', 36.62, 81.3, 0), ('above', 36.98, 81.0, CREST)):
         d.put('gate', x, y, z, 90, solid=False)
         d.swaps[name] = d.swap(len(d.rows) - 1, 'gate_open')
-    d.main(x1 - .5, (y0 + y1) / 2, 6.0, MILKY, 10, 12)
-    d.main(x1 - .5, (y0 + y1) / 2, 16.0, MILKY, 10, 12)
+    for z in (6.4, 15.6, CREST - 1.2):
+        d.wall('white_lamp', 'E', x1, (y0 + y1) / 2 - 1, z, solid=False)
+        d.main(x1 - 1.1, (y0 + y1) / 2 - 1, z, MILKY, 9, 12)
+    d.wall('call_box', 'E', 36, 83.7, 1.35, solid=False)
+    d.wall('call_box', 'E', x0 - .4, 83.2, CREST + 1.35, solid=False)
     w.zone = 5
     x0, y0, x1, y1 = SHAFT[0], 88, SHAFT[0] + 10, 98
     # The solids are those of the open door; the game shuts it.

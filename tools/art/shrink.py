@@ -1,6 +1,6 @@
 """Puts the pictures of all surfaces into the game's folder, the heavy ones made lighter.
 
-    python shrink.py <tex> <game asset folder>      reads <tex>/<name>_c|n|d.webp, writes tex/ and hotel/signs.webp
+    python shrink.py <tex> <game asset folder>      reads <tex>/<name>_c|n|d.webp, writes tex/ and the signs of the houses
 """
 import os
 import shutil
@@ -10,6 +10,7 @@ from PIL import Image
 
 OUTDOORS = ('concrete', 'plate', 'corrugated', 'steel', 'stone', 'tiles', 'planks', 'plaster', 'cliff', 'asphalt', 'soil', 'grass', 'gravel')
 INDOORS = ('marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture')
+HOUSES = ('hotel', 'power')
 MOST = 230 * 1024       # bumps, and colours of natural ground, larger than this get saved again
 ROUGH = ('soil', 'grass', 'gravel', 'cliff')       # nobody can tell a pebble from the next
 
@@ -27,7 +28,6 @@ def light(path, out, size=None):
 
 def main(tex, game):
     os.makedirs(f'{game}/tex', exist_ok=True)
-    os.makedirs(f'{game}/hotel', exist_ok=True)
     total = 0
     for name in OUTDOORS + INDOORS:
         for e in 'cnd':
@@ -45,7 +45,9 @@ def main(tex, game):
             total += os.path.getsize(b)
             if os.path.getsize(b) != os.path.getsize(a):
                 print(f'{name + '_' + e:12} {os.path.getsize(a) // 1024:4} -> {os.path.getsize(b) // 1024:4} KB')
-    shutil.copyfile(f'{tex}/hotel_c.webp', f'{game}/hotel/signs.webp')
+    for house in HOUSES:
+        os.makedirs(f'{game}/{house}', exist_ok=True)
+        shutil.copyfile(f'{tex}/{house}_c.webp', f'{game}/{house}/signs.webp')
     print('all surfaces', total // 1024, 'KB')
 
 

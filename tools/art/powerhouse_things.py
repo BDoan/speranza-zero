@@ -63,10 +63,10 @@ def sheet_disc(w, r, z, mat, tint, seg=18):
 
 
 @piece
-def red_lamp(w):
-    """A lamp behind bars that runs on its own battery. Wall piece, middle at z = 0."""
+def red_lamp(w, mat='lamp', tint=rgb('#ff4326')):
+    """A lamp behind bars that runs on its own battery. Wall piece, middle at z = 0. mat 'mains': it needs the main switch."""
     bx(w, 'iron', (.17, .04, .30), (0, -.02, 0), LACQUER, .01)
-    w.lathe([(.055, -.11), (.062, -.08), (.062, .06), (.045, .10), (0, .115)], 9, m=T(0, -.105, -.01), mat='lamp', tint=rgb('#ff4326'), lit=False)
+    w.lathe([(.055, -.11), (.062, -.08), (.062, .06), (.045, .10), (0, .115)], 9, m=T(0, -.105, -.01), mat=mat, tint=tint, lit=False)
     bx(w, 'metal', (.15, .14, .03), (0, -.105, -.13), STEEL, .006)
     for a in (-60, 0, 60):
         c, s = math.sin(math.radians(a)) * .085, -.105 - math.cos(math.radians(a)) * .085
@@ -347,6 +347,17 @@ def platform(w):
     w.lathe([(0, -.035), (.035, 0), (0, .035)], 8, m=T(1.27, -1.35, 1.32), mat='paint', tint=SIGNAL)
     for i, c in enumerate(('#58e08a', '#ff4326')):
         bx(w, 'mains', (.02, .06, .06), (1.405, -1.42 + i * .14, 1.0), rgb(c), 0, lit=False)
+
+
+@piece
+def call_box(w):
+    """Two buttons that call the freight lift, and a lamp over them. Wall piece, middle at z = 0."""
+    bx(w, 'paint', (.22, .10, .40), (0, -.05, 0), SUN, .012)
+    bx(w, 'iron', (.17, .012, .27), (0, -.104, -.045), LACQUER, 0)
+    for z, c in ((.02, GREEN), (-.10, BLOOD)):
+        w.lathe([(.048, 0), (.048, .012), (.038, .03), (0, .03)], 10, m=T(0, -.108, z) @ R(90, 'X'), mat='enamel', tint=c)
+    w.lathe([(.034, 0), (.034, .02), (.018, .045), (0, .05)], 9, m=T(0, -.10, .145) @ R(90, 'X'), mat='mains', tint=rgb('#58e08a'), lit=False)
+    w.tube([(0, -.05, .20), (0, -.05, 1.3)], .018, 5, mat='metal', tint=STEEL, cap=False)
 
 
 @piece

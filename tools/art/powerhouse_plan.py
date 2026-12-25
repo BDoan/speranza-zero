@@ -2,10 +2,11 @@
 where light is measured for people. Rectangles are written in the axes of the tools and turned into those of the game."""
 from dam import CONTROL, CREST, DOOR, EAST, GATE, HALL, HOLE, SHAFT, TOWER, UP, WEST
 
-VALLEY = -1
+VALLEY = 0
 NAVE, CELLAR, CREW, OFFICE, STRONG, STAIRS, LIFT, TUNNEL = range(1, 9)
 X0, Y0, X1, Y1 = HALL
 DEEP = -6.0
+METAL = 1
 VAULT = (SHAFT[0], 88, SHAFT[0] + 10, 98)
 W = (-56, 79)                                                               # the corner from which the crew's rooms are measured
 ROOMS = {'corridor': (0, 5, 19, 8), 'workshop': (0, 0, 12, 5), 'canteen': (0, 8, 8, 19), 'bunks': (8, 8, 14, 14), 'washroom': (14, 8, 19, 14), 'stores': (8, 14, 19, 19)}
@@ -62,9 +63,17 @@ def rooms():
     return [[r[0], -r[3], r[2], -r[1]] for r in (*ROOMS.values(), (GUARD[0], 71, GUARD[2], 87))]
 
 
+def shut():
+    """What stands in the way while a door is shut: a box as in the list of the solid things (middle, half sizes, turn, surface, blocks).
+    Shots go through the bars of the lift's gates."""
+    lift = (SHAFT[1] + SHAFT[3]) / 2
+    return {'below': [36.6, 1.8, -lift, .12, 1.8, 1.8, 0, METAL, 2], 'above': [37.0, CREST + 1.1, -lift + .3, .12, 1.1, 1.8, 0, METAL, 2], 'vault': [36.1, 1.8, -92, .15, 1.8, 2.0, 0, METAL, 3]}
+
+
 # Where light round people is measured, on squares of so many metres: least x and y, squares along x and y, floors, height of the lowest, from floor to floor, metres.
+# The last one is the road on top of the dam.
 PEOPLE = [dict(x0=-64, y0=71, nx=56, ny=17, z0=-6.0, step=5.6, levels=3, wide=2), dict(x0=-44, y0=79, nx=7, ny=5, z0=0.0, step=2.4, levels=10, wide=1),
-          dict(x0=37, y0=79, nx=5, ny=5, z0=0.0, step=4.8, levels=6, wide=1)]
+          dict(x0=37, y0=79, nx=5, ny=5, z0=0.0, step=4.8, levels=6, wide=1), dict(x0=-46, y0=73, nx=46, ny=6, z0=CREST, step=4, levels=1, wide=2)]
 
 
 def lakes():

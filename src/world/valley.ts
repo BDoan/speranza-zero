@@ -149,6 +149,11 @@ export class Valley {
     };
   }
 
+  /** The house somebody is in, if any. */
+  public inside(p: THREE.Vector3): House | null {
+    return this.houses.find((h) => h.bounds.containsPoint(p)) ?? null;
+  }
+
   /** Call after every rendered frame. */
   public afterRender(): void {
     if (this.camera) showShades(this.camera, false);
