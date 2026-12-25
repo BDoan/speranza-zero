@@ -154,3 +154,34 @@ export function thunderclap(fx: Effects, at: THREE.Vector3, dir: THREE.Vector3):
 export function steam(fx: Effects, at: THREE.Vector3): void {
   fx.smoke(at, 0.22, 0.85, 0.2);
 }
+
+/** A kettle lets go: a bang of steam where the feet were. */
+export function vent(fx: Effects, at: THREE.Vector3, feet: THREE.Vector3): void {
+  fx.glow(at, 0.9, '#dff2ff', 1.2, 0.1);
+  for (let i = 0; i < 9; i++) {
+    const w = (i / 9) * 6.283;
+    a0.set(feet.x + Math.sin(w) * 0.4, feet.y + rnd(0.1, 0.4), feet.z + Math.cos(w) * 0.4);
+    fx.smoke(a0, rnd(1.1, 1.7), 1.5, 0.55);
+  }
+  fx.ring(b0.copy(feet).setY(feet.y + 0.12), 1.4, '#e6f4ff', 0.32, 0.8);
+  fx.dust(feet, 1.3, 7, '#c9c4ba');
+}
+
+/** …and what comes out of one of its nozzles on the way up. Call it for every picture. */
+export function jet(fx: Effects, at: THREE.Vector3, down: THREE.Vector3): void {
+  fx.line(at, b0.copy(at).addScaledVector(down, rnd(0.35, 0.5)), '#eaf6ff', 0.09, 2.2, 0.6, 0);
+  for (let i = 0; i < 3; i++) {
+    const far = rnd(0.05, 0.95);
+    a0.copy(at).addScaledVector(down, far);
+    a0.x += rnd(-0.12, 0.12) * far;
+    a0.z += rnd(-0.12, 0.12) * far;
+    fx.glow(a0, 0.16 + 0.3 * far, '#dcecf8', 0.55 - 0.3 * far, 0.16);
+  }
+  fx.smoke(a0, rnd(0.7, 1.2), 1.5, 0.4);
+}
+
+/** Yellow ones. */
+export function feathers(fx: Effects, at: THREE.Vector3): void {
+  for (let i = 0; i < 12; i++) fx.chip(at, a0.set(rnd(-2.6, 2.6), rnd(1.4, 5), rnd(-2.6, 2.6)), rnd(0.05, 0.09), 0.006, rnd(0.018, 0.03), i % 4 ? '#ffd21f' : '#fff0a0', rnd(1.2, 2));
+  fx.star(at, 1.3, '#ffe27a', 0.35);
+}

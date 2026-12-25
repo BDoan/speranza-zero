@@ -919,6 +919,12 @@
   grid-column: span 3;
 }
 
+/* Four go two by two. */
+.home .slots > :first-child:nth-last-child(4),
+.home .slots > :first-child:nth-last-child(4) ~ .slot {
+  grid-column: span 3;
+}
+
 .home .slot small {
   font: 700 12px/1 var(--head);
   letter-spacing: 0.07em;
@@ -1083,6 +1089,15 @@
 .home .piece.on .coin,
 .home .piece.on .is {
   color: #b23e05;
+}
+
+/* What the shop has to say about the piece that is looked at. */
+.home .piece q {
+  display: block;
+  margin-top: 4px;
+  color: #a33703;
+  font: italic 600 14px/1.25 var(--body);
+  quotes: none;
 }
 
 /* Dots: how many are there of how many. */

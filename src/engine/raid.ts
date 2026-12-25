@@ -8,17 +8,19 @@ import { makeWarden, Warden } from '../ai/wardens';
 import { Loop, Sound } from '../audio/sound';
 import { Arsenal } from '../combat/arsenal';
 import { fits, GUNS } from '../combat/ballistics';
+import { Kit } from '../combat/kit';
 import { Shots, ShotSpec } from '../combat/shots';
 import { Damage, enemies, firstTarget, HitResult, Target } from '../combat/targets';
 import { GAME, WARDEN } from '../config/names';
 import { T } from '../config/tuning';
 import { GunRack } from '../entities/guns';
 import { MachineKind } from '../entities/robots';
+import { Worn } from '../entities/worn';
 import { Effects } from '../fx/effects';
-import { gear, gearItem } from '../systems/armory';
-import { cells, pack, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
+import { gear, gearItem, keyOf } from '../systems/armory';
+import { cells, pack } from '../systems/stashGrid';
 import { LootItem, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
-import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY, LIFT_WAIT } from '../world/lift';
+import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
 import { heartOf, LootBox, Scrap } from '../world/loot';
 import { Mark, Solids, Surface } from '../world/solids';
 import { Valley } from '../world/valley';
@@ -27,8 +29,6 @@ import { Controls, MED_INFO, Player } from './player';
 import { Stage } from './stage';
 
 export const RAID_SECONDS = 720;
-export const BAG_COLS = 6;
-export const BAG_ROWS = 4;
 /** Seconds of the ride down at the start. */
 const RIDE_IN = 8.2;
 /** Metres above the sea: the floor of the valley. */
@@ -90,6 +90,7 @@ export class Raid implements Arena {
   private entry!: Lift;
   private shots = new Shots(this, (gun, light) => this.rack.thrown(gun, light));
   public readonly arsenal: Arsenal;
+  public readonly kit: Kit;
   private dropped = new Scrap(this);
   private director: Director;
   private squads: Squad[] = [];
@@ -144,6 +145,7 @@ export class Raid implements Arena {
     this.weaponName = this.player.stats.name;
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
     this.arsenal = new Arsenal(this, (d, t, r) => this.seenHit(d, t, r));
+    this.kit = new Kit(this, (text, kind) => this.events.onFeed(text, kind));
     this.wirePlayer();
     this.shots.onBurst = (s, at) => this.arsenal.burst(s, at);
     this.shots.onWhizz = (p) => sound.play('whizz', p, 0.8, rnd(0.85, 1.2));
@@ -389,13 +391,16 @@ export class Raid implements Arena {
     this.dropped.drop(p, n, kind);
   }
 
-  public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild): void {
+  public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn: Worn = {}): void {
     const box = new LootBox('bag', `${owner.toUpperCase()}'S PACK`, p, Math.random() * 6, this, 1);
     // What they carried is there to be taken: the gun, or a part of it.
     const on = (['optic', 'muzzle', 'barrel', 'mag'] as const).filter((k) => fits(gun.platform, k)).map((k) => `${k}:${gun[k]}`);
     const parts = [`gun:${gun.platform}`, ...on].filter((k) => gear(k)!.price > 0);
     if (gear(parts[0])?.kind === 'gun' && Math.random() < 0.5) box.items.unshift(gearItem(parts[0]));
     else if (parts.length && Math.random() < 0.8) box.items.unshift(gearItem(parts[Math.floor(Math.random() * parts.length)]));
+    // Now and then something they wore as well.
+    const clothes = Object.values(worn).map(keyOf).filter((k) => gear(k)?.price);
+    if (clothes.length && Math.random() < 0.3) box.items.unshift(gearItem(clothes[Math.floor(Math.random() * clothes.length)]));
     this.boxes.push(box);
   }
 
@@ -524,6 +529,15 @@ export class Raid implements Arena {
 
   // ------------------------------------------------------------------ loot
 
+  /** Places across and down: the backpack decides. */
+  public get bagSize(): readonly [number, number] {
+    return this.player.perks.bag;
+  }
+
+  public get pocketSize(): readonly [number, number] {
+    return this.player.perks.pocket;
+  }
+
   private takeScrap(kind: string, p: THREE.Vector3): void {
     const worth = { skitter: 25, shrike: 45, cinder: 55, wrecker: 45, mauler: 80, bulwark: 130 }[kind as MachineKind] ?? 25;
     this.scrap += worth;
@@ -549,7 +563,7 @@ export class Raid implements Arena {
 
   /** Finds room for something in the bag or in the inner pocket. */
   private stow(item: LootItem, toPouch: boolean): boolean {
-    const full = toPouch ? pack([...this.pouch, item], POUCH_COLS, POUCH_ROWS) : pack([...this.bag, item], BAG_COLS, BAG_ROWS);
+    const full = toPouch ? pack([...this.pouch, item], ...this.pocketSize) : pack([...this.bag, item], ...this.bagSize);
     if (!full) {
       this.sound.play('deny', null, 0.6);
       return false;
@@ -668,6 +682,7 @@ export class Raid implements Arena {
     this.enemies(dt);
     this.shots.update(dt);
     this.arsenal.update(dt);
+    this.kit.update(dt);
     this.dropped.update(dt, p.pos, p.alive);
     for (const b of this.boxes) b.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
@@ -839,7 +854,8 @@ export class Raid implements Arena {
   private callLift(l: Lift): void {
     const p = this.player;
     p.start('CALLING THE LIFT', 1.3, () => {
-      l.call();
+      l.call(p.perks.lift);
+      this.kit.called();
       this.noise(l.beacon, 78, p, 'lift');
       this.director.onLift(l);
     }, 1.3);
@@ -862,7 +878,7 @@ export class Raid implements Arena {
     }
     if (Math.random() < dt * 0.4) this.gustGoal = Math.random();
     this.gust += (this.gustGoal - this.gust) * (1 - Math.exp(-0.7 * dt));
-    if (this.began && !this.ride && p.alive) {
+    if (this.began && !this.ride && p.alive && !p.perks.dry) {
       if (w === 'cold_snap') {
         const warm = this.shelter || this.fires.some((f) => f.p.distanceTo(p.pos) < 5.5);
         this.frost = THREE.MathUtils.clamp(this.frost + (warm ? -15 : 1.9) * dt, 0, 100);
@@ -971,7 +987,7 @@ export class Raid implements Arena {
     const med = p.nextMed();
     h.med = med ? { id: med, label: MED_INFO[med].label, n: p.meds[med], urgent: p.bleed > 0 || p.hp < 45 } : null;
     h.task = p.task ? { label: p.task.label, share: 1 - p.task.left / p.task.long } : this.closing > 0 ? { label: 'DOORS CLOSING', share: 1 - this.closing / LIFT_SHUT } : null;
-    h.bag = { n: cells(this.bag), cap: BAG_COLS * BAG_ROWS, worth: this.worth() };
+    h.bag = { n: cells(this.bag), cap: this.bagSize[0] * this.bagSize[1], worth: this.worth() };
     h.talk = this.began && p.alive && !!this.talker();
     h.frost = this.frost;
     h.shelter = this.shelter;
@@ -1033,7 +1049,7 @@ export class Raid implements Arena {
 
   /** How long until the lift is there, leaves, or has shut its doors. */
   private due(l: Lift): HudState['goal'] {
-    if (l.state === 'coming') return { state: 'coming', lift: l.name, left: l.eta(), share: 1 - l.eta() / LIFT_WAIT };
+    if (l.state === 'coming') return { state: 'coming', lift: l.name, left: l.eta(), share: 1 - l.eta() / l.wait };
     if (l.state === 'closing') return { state: 'closing', lift: l.name, left: this.closing, share: 1 - this.closing / LIFT_SHUT };
     const left = this.last ? this.left : Math.max(0, LIFT_STAY - l.time);
     return { state: 'open', lift: l.name, left, share: Math.min(1, left / LIFT_STAY) };
@@ -1058,6 +1074,7 @@ export class Raid implements Arena {
     this.dropped.dispose();
     this.shots.dispose();
     this.arsenal.dispose();
+    this.kit.dispose();
     this.player.dispose();
     this.fx.dispose();
     this.wind.stop();

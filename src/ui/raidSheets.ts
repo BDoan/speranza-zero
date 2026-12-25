@@ -1,7 +1,7 @@
 import { options } from '../config/tuning';
-import { BAG_COLS, BAG_ROWS, Raid, VALLEY } from '../engine/raid';
+import { Raid, VALLEY } from '../engine/raid';
 import { MED_INFO, MedId } from '../engine/player';
-import { cells, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
+import { cells } from '../systems/stashGrid';
 import { LootItem } from '../types/game';
 import { LootBox } from '../world/loot';
 import { clock, el, esc, money } from './dom';
@@ -10,10 +10,6 @@ import { button, fades, grid, row } from './parts';
 import { controlRows, SettingsActions, tunePanel } from './settings';
 
 type Open = { kind: 'loot'; box: LootBox } | { kind: 'bag' } | { kind: 'pause' } | { kind: 'tune' } | null;
-
-/** Squares across and down. */
-const BAG = [BAG_COLS, BAG_ROWS] as const;
-const POCKET = [POUCH_COLS, POUCH_ROWS] as const;
 
 const MEDS: Record<MedId, string> = { bandage: 'bandage', tourniquet: 'strap', splint: 'bone', medkit: 'heal', shieldCell: 'cell' };
 
@@ -146,7 +142,7 @@ export class RaidSheets {
 
   private room(r: Raid): HTMLElement {
     const n = cells(r.bag);
-    const cap = BAG[0] * BAG[1];
+    const cap = r.bagSize[0] * r.bagSize[1];
     const s = el(`span.room${n >= cap || this.refused ? '.full' : ''}`);
     s.innerHTML = `${n}<i>/${cap}</i>`;
     return s;
@@ -168,10 +164,10 @@ export class RaidSheets {
       el('header', {}, el('i.mk'), el('h2', {}, 'BAG'), this.room(r), el('span.worth', {}, money(r.worth()))),
       el(
         // A strongbox of a pocket has no room beside the bag.
-        `div.pack${POCKET[0] > 2 ? '.broad' : ''}`,
-        { style: `--n:${BAG[0]}` },
-        grid(r.bag, ...BAG, { ...opts, cls: this.refused ? '.full' : '' }),
-        el('div.pocket', {}, el('h3', {}, 'INNER POCKET'), grid(r.pouch, ...POCKET, { ...opts, cls: '.safe' })),
+        `div.pack${r.pocketSize[0] > 2 ? '.broad' : ''}`,
+        { style: `--n:${r.bagSize[0]}` },
+        grid(r.bag, ...r.bagSize, { ...opts, cls: this.refused ? '.full' : '' }),
+        el('div.pocket', {}, el('h3', {}, 'INNER POCKET'), grid(r.pouch, ...r.pocketSize, { ...opts, cls: '.safe' })),
         item ? this.about(r, item) : el(`p.tip${this.refused ? '.warn' : ''}`, {}, this.refused ? 'No room for that. Drop something, or put it in your pocket.' : 'What is in the pocket comes home even if you do not. Tap a thing to move or drop it.')
       )
     );

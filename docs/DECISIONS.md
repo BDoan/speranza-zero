@@ -178,3 +178,17 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   Enemies have no bars over their heads, only the one that is being shot at has one at the top.
 - **Consequences:** Whatever is added to the screen has to say where it goes on three shapes. Thin lines and signs are drawn on
   one canvas, words are HTML; nothing is blurred, so the phone keeps its strength for the valley.
+
+## ADR-025: Gear changes what you do, not only how long you last
+- **Status:** Accepted (25 December 2026; the owner asked for more unique gear, and to see on the character what is worn).
+- **Context:** There was one row of vests, each better and dearer than the last, and helmets came with them. Whoever had the
+  money wore the best one; whoever had not was simply worse off.
+- **Decision:** Helmet, vest and backpack are three places. Four plain vests still trade money for protection. Every other piece
+  does one thing no other piece does, and pays for it with weight, room or thinner armor. No piece needs a button of its own:
+  what it does happens by itself or through something the player does anyway, such as rolling, healing, calling the lift. Shapes come from
+  things everybody knows (a bathtub duck, a stove, a phone, a sink), so that a piece is known at a glance on a small screen.
+  Numbers are data (`perks.ts`), behaviour is one class (`kit.ts`), looks are one table (`worn.ts`).
+- **Consequences:** All pieces together, near and far, are 3.6 MB; the file they replace was 2 MB. A set is drawn as one mesh with
+  one material, so it costs no more to draw than the old vest. The best kit is now a matter of plan and taste, which makes the
+  balance harder to judge by numbers alone.
+
