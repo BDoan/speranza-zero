@@ -245,6 +245,10 @@ export class Rival extends Foe {
     this.arena.say(this, line);
   }
 
+  public talk(seconds: number): void {
+    this.person.talk(seconds);
+  }
+
   /** On the way through the valley, without a care. */
   public get idle(): boolean {
     return this.alive && this.mode === 'patrol';

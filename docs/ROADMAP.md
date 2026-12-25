@@ -28,8 +28,8 @@ get wide (ADR-031).
 4. Music, voices, sounds and effects are new, rooms sound like rooms, the hotel's furniture answers when it is shot, and a storm carries
    the circus through the valley. Next come 103 more jokes that wait for their recordings, and furniture that is gone afterwards.
 5. Everybody has a look, a personality and a voice, and the town talks back. So do The Concierge and the Bellhop. A stranded
-   circus lives round the station, talks to whoever taps it, and throws whoever comes home alive into the air, on the beat. Next
-   comes a voice for The Foreman.
+   circus lives round the station, talks to whoever taps it, and throws whoever comes home alive into the air, on the beat. The
+   Foreman of the machine hall has his voice, too. Next could come an album of everybody one has met.
 
 ## Then: more art
 - A second look for each Warden.

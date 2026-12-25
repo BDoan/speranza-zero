@@ -1,11 +1,23 @@
 import * as THREE from 'three';
 import type { Sound } from '../audio/sound';
 import type { Speech } from '../audio/voices';
-import { Line, script, STAFF_VOICES, voiceOf, VOICES } from '../config/lines';
+import type { Target } from '../combat/targets';
+import { cardOf, Line, script, VOICES } from '../config/lines';
 import { nextNames } from '../config/names';
 import type { HudState } from '../engine/hud';
 import type { Solids } from '../world/solids';
-import type { Rival, Squad } from './rival';
+import { Rival, Squad } from './rival';
+
+/** Somebody with a voice of their own: a rival, or a machine with a job. */
+export interface Talker extends Target {
+  /** Lines, voice and card are found by this name. */
+  readonly call: string;
+  eye(out: THREE.Vector3): THREE.Vector3;
+  /** The mouth, or whatever they have got instead, moves for so many seconds. 0: they break off. */
+  talk?(seconds: number): void;
+}
+
+export const talks = (t: Target | null): t is Talker => !!t && 'call' in t;
 
 interface Rule {
   /** The heavier line is heard first, and somebody breaks off a lighter one for it. */
@@ -16,6 +28,8 @@ interface Rule {
   late: number;
   /** Does not wait until others have finished. */
   rude?: boolean;
+  /** Whoever is too far away hears it from the loudspeakers in the ceiling. */
+  everywhere?: boolean;
 }
 
 const ONCE = Infinity;
@@ -34,42 +48,57 @@ const RULES: Record<Line, Rule> = {
   lost: { weight: 3, rest: 45, late: 2.5 },
   load: { weight: 2, rest: 50, late: 0.6 },
   look: { weight: 2, rest: 30, late: 1 },
+  angry: { weight: 6.5, rest: 60, late: 1.5, rude: true },
+  vault: { weight: 6.5, rest: ONCE, late: 3, rude: true, everywhere: true },
+  count: { weight: 6, rest: 20, late: 1.5, rude: true },
+  bare: { weight: 6, rest: 20, late: 2, rude: true },
+  power: { weight: 5, rest: ONCE, late: 6, everywhere: true },
+  hat: { weight: 5, rest: ONCE, late: 5 },
   push: { weight: 2, rest: 40, late: 0.8 },
   flank: { weight: 2, rest: 40, late: 0.8 },
   chat0: { weight: 1, rest: ONCE, late: 1 },
   chat1: { weight: 1, rest: ONCE, late: 1 },
-  back: { weight: 1, rest: ONCE, late: 3 }
+  back: { weight: 1, rest: ONCE, late: 3 },
+  idle0: { weight: 1, rest: 180, late: 1 },
+  idle1: { weight: 1, rest: 180, late: 1 },
+  idle2: { weight: 1, rest: 180, late: 1 },
+  idle3: { weight: 1, rest: 180, late: 1 }
 };
 
 /** Farther away nobody is understood, and what they say is not written on the screen either. */
 const EARSHOT = 40;
 /** Those who are unwatched are overheard from this far. */
 const EAVESDROP = 30;
-/** From how far one gets to know somebody. */
+/** From how far one gets to know somebody of the size of a person. */
 const SIGHT = 34;
+const PERSON = 1.25;
 /** Quiet after a line, before the next one that can wait. */
 const BREATH = 1.2;
 const LOUD = 2.6;
 
 const v0 = new THREE.Vector3();
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
+const pair = (a: Talker, b: Talker): boolean => a instanceof Rival && b instanceof Rival && a.squad === b.squad;
 
 /**
- * What the rivals say, to you and to each other. Everybody has lines and a voice of their own; here it is decided who
- * gets a word in: never two at once unless it cannot wait, and nobody tells the same joke twice.
+ * What the rivals say, to you and to each other, and what a machine with a job has to say about that. Everybody has lines
+ * and a voice of their own; here it is decided who gets a word in: never two at once unless it cannot wait, and nobody
+ * tells the same joke twice.
  */
 export class Chatter {
   private time = 0;
-  private talking: { who: Rival; line: Line; end: number; speech: Speech | null }[] = [];
-  private waiting: { who: Rival; line: Line; until: number }[] = [];
+  /** Everybody in the valley who has a voice. */
+  private here: Talker[] = [];
+  private talking: { who: Talker; line: Line; end: number; speech: Speech | null }[] = [];
+  private waiting: { who: Talker; line: Line; until: number }[] = [];
   /** When somebody last said a line, or began to. */
   private said = new Map<string, number>();
   private quiet = 0;
   private chatWait = between(3, 8);
   private answer: { who: Rival; at: number } | null = null;
   /** Whose card has been shown, and since when somebody without one is in view. */
-  private shown = new Set<Rival>();
-  private seen = new Map<Rival, number>();
+  private shown = new Set<Talker>();
+  private seen = new Map<Talker, number>();
   private cardWait = 0;
   private turn = 0;
   private round = 0;
@@ -85,18 +114,18 @@ export class Chatter {
     private onMeet: (name: string) => number
   ) {}
 
-  public say(who: Rival, line: Line): void {
+  public say(who: Talker, line: Line): void {
     // "Who are you?" makes sense once. After that they get to the point.
     if (line === 'meet' && this.ago(who, 'meet') < ONCE) line = 'fight';
     const rule = RULES[line];
     if (this.ago(who, line) < rule.rest || !script(who.call)[line]) return;
-    if (line !== 'won' && who.pos.distanceTo(this.ear) > EARSHOT) return;
+    if (line !== 'won' && !rule.everywhere && who.pos.distanceTo(this.ear) > EARSHOT) return;
     this.waiting = this.waiting.filter((w) => w.who !== who || RULES[w.line].weight > rule.weight);
     this.waiting.push({ who, line, until: this.time + rule.late });
     this.next();
   }
 
-  private ago(who: Rival, line: Line): number {
+  private ago(who: Talker, line: Line): number {
     const at = this.said.get(`${who.call}/${line}`);
     return at === undefined ? Infinity : this.time - at;
   }
@@ -112,7 +141,7 @@ export class Chatter {
   }
 
   /** Whether somebody can say this now. */
-  private free(who: Rival, line: Line): boolean {
+  private free(who: Talker, line: Line): boolean {
     const { weight, rude } = RULES[line];
     let others = 0;
     for (const t of this.talking) {
@@ -121,14 +150,14 @@ export class Chatter {
       } else {
         others++;
         // A pair never talks at the same time, except in need.
-        if (!rude && (weight < 5 || t.who.squad === who.squad)) return false;
+        if (!rude && (weight < 5 || pair(t.who, who))) return false;
       }
     }
     if (rude) return others < 3;
     return others < 2 && !this.sound.quips.talking && (weight >= 5 || this.time > this.quiet);
   }
 
-  private speak(who: Rival, line: Line): void {
+  private speak(who: Talker, line: Line): void {
     const own = this.talking.find((t) => t.who === who);
     if (own) this.hush(own);
     this.said.set(`${who.call}/${line}`, this.time);
@@ -138,22 +167,24 @@ export class Chatter {
     // Without their voice one hears that somebody speaks into a radio, and reads what.
     if (!secs) this.sound.play('radio', who.pos, 0.6, between(0.85, 1.15));
     const long = secs || 1.2 + text.length * 0.045;
-    this.talking.push({ who, line, end: this.time + long, speech: secs ? cast.say(who.call, line, who.pos, LOUD) : null });
+    const near = who.pos.distanceTo(this.ear) < EAVESDROP;
+    const above = !near && !!RULES[line].everywhere;
+    this.talking.push({ who, line, end: this.time + long, speech: secs ? cast.say(who.call, line, above ? null : who.pos, above ? 0.8 : LOUD) : null });
     this.quiet = Math.max(this.quiet, this.time + long + BREATH);
-    if (who.pos.distanceTo(this.ear) < EAVESDROP) this.sound.quips.hush(long);
-    who.person.talk(long);
+    if (near || above) this.sound.quips.hush(long);
+    who.talk?.(long);
     this.hud.caption(who, text, long);
     if (line === 'meet' && this.watched(who)) this.card(who);
   }
 
-  private hush(t: { who: Rival; speech: Speech | null }): void {
+  private hush(t: { who: Talker; speech: Speech | null }): void {
     t.speech?.stop();
-    t.who.person.talk(0);
+    t.who.talk?.(0);
     this.talking = this.talking.filter((x) => x !== t);
   }
 
   /** `real`: seconds, also while the world holds its breath. */
-  public update(real: number, squads: readonly Squad[], camera: THREE.PerspectiveCamera, awake: boolean): void {
+  public update(real: number, all: readonly Target[], squads: readonly Squad[], camera: THREE.PerspectiveCamera, awake: boolean): void {
     this.time += real;
     for (const t of [...this.talking]) {
       if (this.time > t.end) this.talking.splice(this.talking.indexOf(t), 1);
@@ -161,15 +192,16 @@ export class Chatter {
     }
     this.next();
     this.eye = camera;
-    this.fetch(squads);
+    this.here = all.filter((t): t is Talker => t.alive && talks(t));
+    this.fetch();
     if (!awake) return;
     this.chat(real, squads);
-    this.look(real, squads, camera.position);
+    this.look(real, camera.position);
   }
 
   /** The voices of those who are here, and of those who come next. One name in every picture. */
-  private fetch(squads: readonly Squad[]): void {
-    const names = [...squads.flatMap((q) => q.members.map((m) => m.call)), ...nextNames(3)];
+  private fetch(): void {
+    const names = [...this.here.map((t) => t.call), ...nextNames(3)];
     void this.sound.cast.fetch(names[this.round++ % names.length]);
   }
 
@@ -200,15 +232,14 @@ export class Chatter {
   }
 
   /** Those who mean well say hello first, and whoever comes into view for the first time gets a card. */
-  private look(real: number, squads: readonly Squad[], from: THREE.Vector3): void {
+  private look(real: number, from: THREE.Vector3): void {
     this.cardWait -= real;
-    const all = squads.flatMap((q) => q.alive());
-    if (!all.length) return;
+    if (!this.here.length) return;
     // One of them in every picture is enough.
-    const r = all[this.turn++ % all.length];
+    const r = this.here[this.turn++ % this.here.length];
     const d = r.pos.distanceTo(this.ear);
-    if (d > SIGHT || (this.shown.has(r) && r.team !== 'neutral')) return;
-    if (r.team === 'neutral' && r.idle && !r.squad.truce && d < 13 && this.ago(r, 'meet') === Infinity && this.clear(from, r)) this.say(r, 'meet');
+    if (d > this.sight(r) || (this.shown.has(r) && r.team !== 'neutral')) return;
+    if (r instanceof Rival && r.team === 'neutral' && r.idle && !r.squad.truce && d < 13 && this.ago(r, 'meet') === Infinity && this.clear(from, r)) this.say(r, 'meet');
     if (this.shown.has(r)) return;
     const inView = this.watched(r);
     const since = inView ? (this.seen.get(r) ?? this.time) : Infinity;
@@ -217,31 +248,36 @@ export class Chatter {
     if (this.time - since > 0.3 && this.cardWait <= 0 && !this.hud.meeting) this.card(r);
   }
 
+  /** The bigger, the farther. */
+  private sight(who: Talker): number {
+    return SIGHT * Math.min(1.5, Math.max(1, who.reach / PERSON));
+  }
+
   /** Whether the player sees this face, big enough to be curious. */
-  private watched(who: Rival): boolean {
+  private watched(who: Talker): boolean {
     const camera = this.eye;
     if (!camera) return false;
     who.eye(v0);
-    if (v0.distanceTo(camera.position) > SIGHT * (50 / camera.fov)) return false;
+    if (v0.distanceTo(camera.position) > this.sight(who) * (50 / camera.fov)) return false;
     v0.project(camera);
     return v0.z < 1 && Math.abs(v0.x) < 0.9 && Math.abs(v0.y) < 0.85 && this.clear(camera.position, who);
   }
 
-  private clear(from: THREE.Vector3, who: Rival): boolean {
+  private clear(from: THREE.Vector3, who: Talker): boolean {
     who.eye(v0);
     return this.solids.clear(from.x, from.y, from.z, v0.x, v0.y, v0.z);
   }
 
-  private card(who: Rival): void {
-    const voice = voiceOf(who.call);
-    if (this.shown.has(who) || !voice) return;
+  private card(who: Talker): void {
+    const card = cardOf(who.call);
+    if (this.shown.has(who) || !card) return;
     this.shown.add(who);
-    const job = STAFF_VOICES[who.call]?.job;
+    const { tag, job } = card;
     const first = !job && !this.known.has(who.call);
     const n = first ? this.onMeet(who.call) : 0;
     const long = first || job ? 4 : 2.8;
     this.cardWait = long + 0.5;
-    this.hud.meeting = { who, name: who.call, tag: voice.tag, note: job ?? (first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : 'YOU AGAIN'), age: 0, long, room: null };
+    this.hud.meeting = { who, name: who.call, tag, note: job ?? (first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : 'YOU AGAIN'), age: 0, long, room: null };
   }
 
   public dispose(): void {
