@@ -21,6 +21,8 @@ plays on a computer, with keyboard and mouse or with a gamepad.
 | Helmets | Backpacks | A leap with the Kettle |
 | ![The Grand Hotel seen from the road, one corner torn open](docs/pictures/hotel.jpg) | ![The hall of the hotel: pillars, a red carpet, a machine on the grand stairs](docs/pictures/hall.jpg) | ![Two lifters sit at a table under a lamp](docs/pictures/camp.jpg) |
 | The Grand Hotel | Its hall | The camp on floor 1 |
+| ![The dam from above: a road on top, a lift station at the lake](docs/pictures/dam.jpg) | ![The machine hall with its lamps on: generators, a crane, a painted sun](docs/pictures/machine-hall.jpg) | ![A giant machine with a tiny yellow hard hat](docs/pictures/foreman.jpg) |
+| Stillwater Dam | The machine hall inside it | The Foreman |
 | ![A golden statuette on a small stage, behind a bus](docs/pictures/stage.jpg) | ![Notes fly from a trombone on a rifle](docs/pictures/trombone.jpg) | ![A clown springs out of the magazine](docs/pictures/clown.jpg) |
 | Good Seats: seen through a bus | The Trombone | The Jack-in-the-box |
 | ![Somebody runs through the sky under a cocktail umbrella](docs/pictures/umbrella.jpg) | ![A barbecue as a gun, with a marshmallow in front](docs/pictures/barbecue.jpg) | ![A beam with rings of light in front of the dam](docs/pictures/lighthouse.jpg) |

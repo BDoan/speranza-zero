@@ -47,7 +47,18 @@ the first version, "Speranza Zero", oldest first.
 - Test tools: `dev/raid.html`, then `test.raid.works`, `test.valley().works`, and `test.load(false)` to try a raid before the hall has arrived.
 
 ### Checked
-@@CHECKED@@
+- 114 raids by the bot in the hall, on ranks 1, 2 and 4, and 18 in the hotel: no errors, nobody falls out of the world.
+  In calm raids it comes home, on the highest rank it mostly does not. 28,000 climbs over furniture and railings, nobody trapped.
+- The story of the switch from start to end: hat, warning, fight, robbery, clock from six to seven, lamps out and on again, lift 4 dead, called,
+  ridden home with, and dead again in the next raid. The freight lift with everybody on it, up and down: nobody falls off. The
+  rotor falls with and without light, kills what stands below, can be walked on, and hangs again in the next raid.
+- 270 random views from inside, each drawn whole and as the game draws it: what is left out cannot be seen. All rooms looked at with the
+  final light.
+- 1,500 ways between random places, up and down through all floors: one is given up (17 of 600 before ADR-043).
+- 18 to 160 draw calls and 65,000 to 570,000 triangles in the hall with 59 enemies awake, up to 176 and 770,000 in the control room, which
+  sees the valley and the hall. Measured without a graphics card, so nothing about speed.
+- Download of the real build: 22.2 MB up to the title, 33.9 MB in a raid; the hall is 1.7 MB of that, plus its share of surfaces.
+- A raid that starts before the hall has arrived: it appears when it is there.
 - **Not checked:** real speed, heat and brightness on the phone.
 
 ## Handoff #031: Things to throw sound real, and a band for the disco
