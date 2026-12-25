@@ -389,6 +389,9 @@ export class Game {
 
   private resize(): void {
     this.stage.resize();
+    // The town sets this every frame; in a raid nothing else does when the phone is folded or turned.
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
     this.hud.fit();
     this.lobby?.settle();
     if (this.mode === 'home') this.home.refresh();
