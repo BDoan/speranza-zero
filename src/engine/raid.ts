@@ -481,7 +481,7 @@ export class Raid implements Arena {
     p.onFired = (dir, muzzle) => {
       this.arsenal.fired(dir, muzzle);
       this.oddities.fired(dir, muzzle);
-      this.banter.fired();
+      this.banter.fired(dir);
     };
     p.onSpend = () => this.oddities.forgets();
     p.onLoading = () => this.oddities.loading();

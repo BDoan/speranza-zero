@@ -132,6 +132,7 @@ export class Oddities {
   public forgets(): boolean {
     if (!this.on.has('bowl') || Math.random() > FORGETS) return false;
     this.arena.sound.play('blub', null, 0.5, rnd(0.9, 1.2));
+    this.arena.sound.quips.say('bowl', 0.5);
     this.bits.bubbles(this.magazine(e), 7);
     this.once('bowl', 'The fish forgot to count that one');
     return true;
@@ -232,6 +233,7 @@ export class Oddities {
       this.scorch(dir, muzzle);
     }
     if (this.on.has('cosy')) puff(fx, muzzle, dir);
+    if (this.on.has('candles') && this.met) sound.quips.say('candles', 0.4);
     if (this.on.has('trombone')) this.play(muzzle);
     if (this.on.has('jack')) this.wind(p.mag);
     this.met = false;
@@ -273,6 +275,7 @@ export class Oddities {
     const st = this.me.stats;
     for (const { t, d } of this.before(this.me, muzzle, dir, BREATH.far, BREATH.wide)) {
       this.burn(t, st.fleshDamage * GUNS[this.me.loadout.weapon.platform].pellets * BREATH.share * (1 - 0.4 * (d / BREATH.far)), way);
+      this.arena.sound.quips.say('breath', 0.5);
       if (t.alive) this.burning.set(t.id, { t, left: BREATH.long, wait: 0.3 });
     }
   }
@@ -368,6 +371,7 @@ export class Oddities {
     p.hp = Math.min(p.maxHp, p.hp + bite);
     p.person.gun?.odd?.feed();
     this.arena.sound.play('munch', null, 0.5, rnd(0.95, 1.08));
+    this.arena.sound.quips.say('lunch', 0.5);
     crumbs(this.arena.fx, p.person.head(e));
     if (p.hp > before) this.once('lunch', 'Lunch is served: a reload heals you a little');
   }
@@ -382,11 +386,14 @@ export class Oddities {
       this.bits.coins(this.magazine(e), worth > 200 ? 14 : 6);
       this.me.person.gun?.odd?.feed();
       this.once('pig', 'The pig pays for every kill');
+      this.arena.sound.quips.say('pig', 0.6);
     }
     if (this.stage.has(t.id)) {
       this.arena.sound.play('applause', null, 0.55);
       roses(this.arena.fx, t.center(e));
+      this.arena.sound.quips.say('bravo', 0.8);
     }
+    if (this.on.has('cosy')) this.arena.sound.quips.say('cosy', 0.5);
   }
 
   // ------------------------------------------------------------------ the Weathercock and Good Seats
@@ -419,6 +426,7 @@ export class Oddities {
     if (ahead > 0.5 && A.solids.clear(e.x, e.y, e.z, this.prey.x, this.prey.y, this.prey.z)) return;
     this.crow = COCK.rest;
     A.sound.play('cock', null, 0.42, rnd(0.95, 1.06));
+    A.sound.quips.say('cock', 1.5);
     this.once('cock', 'The cock crows: somebody is close, and you cannot see them');
   }
 
