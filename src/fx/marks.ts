@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import { atlas, Tile } from './sprites';
 
 const MAX = 160;
+/** Corners along each side of a mark: with so many it can lie over bumps. */
+const SIDE = 4;
+const CORNERS = SIDE * SIDE;
 
 const mat = new THREE.Matrix4();
 const quat = new THREE.Quaternion();
 const turn = new THREE.Quaternion();
 const front = new THREE.Vector3(0, 0, 1);
+const up = new THREE.Vector3(0, 1, 0);
 const at = new THREE.Vector3();
 const box = new THREE.Vector3();
 
@@ -34,7 +38,7 @@ function markMaterial(): THREE.ShaderMaterial {
       uNow: { value: 0 }
     },
     vertexShader: /* glsl */ `
-      attribute vec4 iLook;
+      attribute vec4 iLook, aColumn, iRow0, iRow1, iRow2, iRow3;
       uniform float uNow;
       varying vec2 vUv;
       varying float vHeat, vAway;
@@ -43,12 +47,13 @@ function markMaterial(): THREE.ShaderMaterial {
         vUv = ( tile + vec2( uv.x, 1.0 - uv.y ) * .97 + .015 ) * .25;
         float t = max( 0.0, uNow - iLook.y );
         vHeat = iLook.z * exp( -3.0 * t / iLook.w );
-        vec4 p = modelViewMatrix * instanceMatrix * vec4( position, 1.0 );
+        vec4 row = uv.y > .8 ? iRow0 : uv.y > .5 ? iRow1 : uv.y > .2 ? iRow2 : iRow3;
+        vec4 p = modelViewMatrix * instanceMatrix * vec4( position.xy, dot( row, aColumn ), 1.0 );
         vAway = length( p.xyz );
         gl_Position = projectionMatrix * p;
-        // Big ones reach through the bumps of the ground.
-        float pull = .16 * length( instanceMatrix[0].xyz );
-        if ( pull > .1 && p.z < -.5 ) {
+        // Big ones reach through the smallest bumps, but not over anybody's feet.
+        float pull = .035 * length( instanceMatrix[0].xyz );
+        if ( pull > .03 && p.z < -.5 ) {
           vec4 f = projectionMatrix * vec4( p.xyz * ( 1.0 - min( .5, pull / - p.z ) ), 1.0 );
           gl_Position.z = f.z / f.w * gl_Position.w;
         }
@@ -81,11 +86,19 @@ function markMaterial(): THREE.ShaderMaterial {
 export class Marks {
   public readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private look: THREE.InstancedBufferAttribute;
+  /** How high each corner of each mark lies above its middle, in sizes of the mark. */
+  private bumps = new Float32Array(MAX * CORNERS);
+  private lie: THREE.InstancedInterleavedBuffer;
   private next = 0;
   private now = 0;
 
   constructor() {
-    const g = new THREE.PlaneGeometry(1, 1);
+    const g = new THREE.PlaneGeometry(1, 1, SIDE - 1, SIDE - 1);
+    const column = new Float32Array(CORNERS * SIDE);
+    for (let k = 0; k < CORNERS; k++) column[k * SIDE + (k % SIDE)] = 1;
+    g.setAttribute('aColumn', new THREE.BufferAttribute(column, SIDE));
+    this.lie = new THREE.InstancedInterleavedBuffer(this.bumps, CORNERS, 1);
+    for (let r = 0; r < SIDE; r++) g.setAttribute(`iRow${r}`, new THREE.InterleavedBufferAttribute(this.lie, SIDE, r * SIDE));
     // Picture, when it was made, how hot it was, how long that lasts.
     this.look = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
     g.setAttribute('iLook', this.look);
@@ -98,6 +111,21 @@ export class Marks {
 
   /** `heat` 0..1.2: how brightly it glows at first; `cool`: seconds until that is over. */
   public add(p: THREE.Vector3, normal: THREE.Vector3, size: number, tile: Tile, heat = 0, cool = 1): void {
+    this.bumps.fill(0, this.next * CORNERS, (this.next + 1) * CORNERS);
+    this.put(p, normal, size, tile, heat, cool);
+  }
+
+  /** Lays a big one over the bumps of the ground, like a cloth. `height`: how high the ground is there. */
+  public drape(p: THREE.Vector3, size: number, tile: Tile, heat: number, cool: number, height: (x: number, z: number) => number): void {
+    const from = this.next * CORNERS;
+    this.put(p, up, size, tile, heat, cool);
+    for (let k = 0; k < CORNERS; k++) {
+      at.set((k % SIDE) / (SIDE - 1) - 0.5, 0.5 - Math.floor(k / SIDE) / (SIDE - 1), 0).applyMatrix4(mat);
+      this.bumps[from + k] = (height(at.x, at.z) - p.y) / size;
+    }
+  }
+
+  private put(p: THREE.Vector3, normal: THREE.Vector3, size: number, tile: Tile, heat: number, cool: number): void {
     const i = this.next;
     this.next = (i + 1) % MAX;
     this.mesh.count = Math.max(this.mesh.count, i + 1);
@@ -107,7 +135,7 @@ export class Marks {
     this.mesh.setMatrixAt(i, mat);
     this.mesh.instanceMatrix.needsUpdate = true;
     this.look.setXYZW(i, tile, this.now, heat, cool);
-    this.look.needsUpdate = true;
+    this.look.needsUpdate = this.lie.needsUpdate = true;
   }
 
   public update(dt: number): void {
