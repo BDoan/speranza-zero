@@ -23,7 +23,8 @@ get wide (ADR-031).
 1. What the owner finds: feel (TUNE), speed (speed report), anything that breaks.
 2. Gear: six unusual guns, helmets, vests and backpacks to pick one by one, and 13 attachments with a trick each are in the game.
    Next come four more guns: silent bolts to pick up again, rivets that go off together, flames, one charged shot through everything.
-3. Menus, title and raid screen are new. Next comes playing with mouse and keyboard on a PC.
+3. Menus, title and raid screen are new, on the phone and on a computer, and somebody new is led through the first raid. Next come a
+   map to unfold during a raid and a look back at the way one took.
 4. Music, voices, sounds and effects are new, and rooms sound like rooms. Next come 103 more jokes that wait for their recordings.
 5. Everybody has a look, a personality and a voice, and the town talks back. So do The Concierge and the Bellhop. Next come people around the station.
 

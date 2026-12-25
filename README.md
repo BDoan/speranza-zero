@@ -21,6 +21,8 @@ plays on a computer, with keyboard and mouse or with a gamepad.
 | The Grand Hotel | Its hall | The camp on floor 1 |
 | ![A golden statuette on a small stage, behind a bus](docs/pictures/stage.jpg) | ![Notes fly from a trombone on a rifle](docs/pictures/trombone.jpg) | ![A clown springs out of the magazine](docs/pictures/clown.jpg) |
 | Good Seats: seen through a bus | The Trombone | The Jack-in-the-box |
+| ![The menu on a computer, with a plate YOUR FIRST RAID](docs/pictures/pc-menu.jpg) | ![The raid on a computer: keys instead of buttons](docs/pictures/pc-raid.jpg) | ![The stash on a computer, every thing with its name](docs/pictures/pc-stash.jpg) |
+| On a computer: before the first raid | Down in the valley | The stash |
 
 All pictures are taken in the game.
 
@@ -61,7 +63,7 @@ gone, but a free kit always waits at the station.
 | Aim | Tap AIM once; tap again to stop, or hold it |
 | Shoot | FIRE (drag while holding to keep aiming) |
 | Heal, open, talk, call the lift | A button appears when there is something to do |
-| Over a wall, a fence, a sofa | Sprint against it, or roll |
+| Over a wall, a fence, a sofa | Sprint against it, or roll: the button turns light and shows an arrow over a block when that will take you over |
 | Search a case | LOOK INSIDE, then tap what you want, or TAKE ALL. Your left thumb still walks; a tap beside the sheet shuts it |
 | Bag | Top right: tap a medicine to use it, tap a thing to drop it or to put it into the inner pocket, which always comes home |
 
@@ -73,7 +75,7 @@ same menu puts every number behind the feel of the game on sliders, and COPY giv
 | What | Key |
 | :--- | :--- |
 | Walk, sprint | W A S D or the arrows, Shift |
-| Roll, crouch | Space, C |
+| Roll or climb over something, crouch | Space, C |
 | Look, shoot, aim | Mouse, left button, right button |
 | Reload | R |
 | Open a case, take all of it, call a lift, get in | E |
@@ -81,6 +83,7 @@ same menu puts every number behind the feel of the game on sliders, and COPY giv
 | Bag | Tab |
 | Wave to a rival | G |
 | Pause | Esc or P |
+| In the menus | Q and E turn the pages, Enter goes down, Esc goes back |
 
 The raid screen shows these keys instead of buttons. CHANGE KEYS in the pause menu gives every one of them another key or
 button of the mouse, and beside it are the speed of the mouse, also while aiming, and whether aiming, sprinting and crouching

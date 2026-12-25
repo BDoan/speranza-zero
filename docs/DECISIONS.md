@@ -308,3 +308,14 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Half a megabyte more to download and 17 MB more memory, but 52 clips fewer to compute at every start. So far only
   a machine has judged them, and no person. Whoever adds a sound looks for a recording first.
 
+## ADR-035: The first raid is led by one line, not by a lesson
+- **Status:** Accepted (25 December 2026).
+- **Context:** The owner wants to show the game to friends. Somebody new sees a valley, twelve minutes on a clock, and nothing that says
+  what to do. Similar games put a lesson in front, with pages to tap away, or let people fail until they look it up. A lesson has to be
+  kept in step with a game that changes every day, and it makes everybody wait who only wants to look around.
+- **Decision:** The first raid is a real one, with the free kit. A single sentence on the raid screen names the next thing to do, and
+  changes when it is done: open a case, call a lift. A yellow sign hangs on the nearest case. From the call on, the lift's own card
+  says the rest, as in every raid. On a computer the menu explains beforehand in three steps what a raid is about. Nothing stops the
+  game and nothing has to be confirmed.
+- **Consequences:** It cannot go out of date on its own, because it only reads what the raid knows anyway. It teaches the way home and
+  not how to fight: that remains to be found out. It returns after every death until somebody has come home once.

@@ -5,6 +5,42 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #021: The menus on a computer, and the first raid
+- **Date:** 25 December 2026
+- **What it is:** the menus have keys and use a wide window: pages at the top in the middle, names on the things in the stash, a title
+  screen with a camera place of its own. Somebody who has never come home is led through the first raid by one line, on the phone too.
+  The roll button shows when it climbs. New loading pictures with the hotel. Why the first raid is like this: ADR-035.
+- **Repaired:** since the hotel came in (#018) a raid did not start with ten of the 6,115 guns one can build, for example a Sawtooth
+  with its iron sight. A rival with one of them was enough. `simplify()` of meshoptimizer refuses to be asked for more triangles than a
+  shape has; `fewer()` in `src/engine/detail.ts` now asks for no more than there are.
+
+### Where things are
+- `src/ui/home.ts`, `key()`: the keys of the menus. They press buttons, nothing else: Enter the one with the class `enter`, Esc `.back`.
+  A new page gets both by giving its buttons these classes. `menuKey()` in `src/ui/caps.ts` draws the key, only with a keyboard.
+- `src/ui/pages/raid.ts`, `first()`: the plate YOUR FIRST RAID. On the phone the figure needs that place, so it is missing there.
+- `src/engine/raid.ts`: `setup.first` is true until somebody has come home once. `h.lead` is the step (`case`, then `lift`), and
+  `wayToCase()` hangs the yellow sign on the nearest case. A place with a goal of its own (`h.goal`) switches the steps off.
+- `src/ui/raid/cards.ts`, `lead()`: the words.
+- `src/engine/player.ts`: `climbs` is looked up every 0.15 seconds with the same `wayOver()` that the roll takes, so the sign cannot lie.
+- `src/engine/lobby.ts`: four camera places for the title. `index.html` has a still of each: `public/cover.webp` (unfolded),
+  `cover-tall.webp`, `cover-wide.webp`, `cover-pc.webp`.
+
+### Good to know
+- When the valley around the station changes, the four stills need renewing. The title comes to life out of them, so they have to match
+  it: open `/?still&title` in the four shapes, set `game.lobby.time = 0` and `game.lobby.ride = 100`, take a few steps with
+  `game.step(1 / 60, true)`, and save what is on the canvas.
+- After a click no button keeps the focus on a computer, or Enter would press it again.
+
+### Checked
+- In full Chromium with nothing but real keys and mouse moves, from the title to the menu after it: two raids won at 1920 × 1080, one
+  lost at 1366 × 768. Enter leads down again, and after coming home the steps are gone. For the two that were won the player could not
+  die and whatever came close fell by itself: they show that the way works, not how hard it is.
+- 25 presses of the menu keys. All menu pages in four sizes of window, the title in seven, the first raid in five.
+- All 6,115 guns are put together without an error, and a raid with the Sawtooth starts.
+- On the phone nothing has moved: 6,506 buttons and texts in four shapes compared with the version before. The touch tests went
+  through, one raid won and one lost among them.
+- **Not checked:** a real computer, a real gamepad, Firefox and Safari, and how somebody new gets on with it.
+
 ## Handoff #020: Real steps, doors and weather, and rooms that echo
 - **Date:** 25 December 2026
 - **What it is:** 44 sounds that the game used to compute are recordings now: feet, reloading, silenced guns, doors, chests, bandages,

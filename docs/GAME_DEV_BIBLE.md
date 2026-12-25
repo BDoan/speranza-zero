@@ -233,8 +233,14 @@ The middle stays free, and what matters most is where the eyes are already.
 - **In the valley:** a dot on every case that nobody has opened, and a sign on the thing within reach.
 
 Five buttons are always there: FIRE, AIM, ROLL, CROUCH, RELOAD with your gun above its ammunition. HEAL, OPEN / CALL / GET IN
-and TALK come when they make sense. Bag and pause sit in the top corner. Every button can be moved, resized and made paler,
-separately for the inner screen, the cover screen held sideways and held upright.
+and TALK come when they make sense. ROLL turns cream and shows an arrow over a block while something stands in front that it would
+take you over; with a keyboard SPACE CLIMB appears. Bag and pause sit in the top corner. Every button can be moved, resized and made paler, separately for the inner screen,
+the cover screen held sideways and held upright.
+
+**The first raid** is led by one line, and by nothing else. A plate in the menu says in three steps what a raid is about. Down in the
+valley a single sentence stands where one looks anyway, and changes with what has been done: open a case, call a lift, get in. A yellow
+sign hangs on the nearest case until one has been opened. Nothing stops, nothing has to be tapped away, and whoever does something
+else first is left alone. Whoever has come home once never sees any of it again.
 
 **Cases and the bag** lie side by side, so that you see what still fits. The case is under the thumb that opened it: a second
 tap on the same spot is TAKE ALL. What is in it comes to light one after the other, and next to each thing is how much room
@@ -245,6 +251,9 @@ goes on meanwhile, and you can walk; a tap beside the sheet closes it. Only the 
 their keys, health at the bottom left, and the key for a thing is written on the thing: E OPEN. Somebody who has never been down
 sees all keys on the ride. The screen follows what was used last: touch it and the buttons are back, press a key or push the
 mouse and the keys are, and a gamepad brings its own signs. On big windows everything grows, so that it can be read from a chair.
+
+The menus have keys as well: Q and E turn the pages, Enter goes down, Esc goes back one step. The pages hang at the top in the
+middle, where a wide window has room, and things in the stash carry their names, because a mouse pointer covers less than a thumb.
 
 A mouse aims better than a thumb, so it gets less help: nothing slows it down, pulls it or shoots by itself, and only 30
 percent of the bend that carries a near miss onto an enemy. The slider AIM HELP changes that share. The raid waits when the
