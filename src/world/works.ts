@@ -139,6 +139,8 @@ export class Works {
     const h = this.house;
     h.turn('vault', open);
     this.raid.solids.setBox(this.valley.gates.vault, open ? 0 : 3);
+    const [x0, z0, x1, z1, y] = h.data.places.find((p) => p[5] === 'STRONG ROOM')!;
+    this.raid.nav.close({ x0: x0 - 1.2, z0, x1, z1, y }, !open);
     if (open) h.sight!.shut.delete('vault');
     else h.sight!.shut.add('vault');
   }

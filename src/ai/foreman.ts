@@ -17,6 +17,9 @@ const TELLS = 16;
 /** Seconds he looks at a bare head until he starts to count, and until he is done. */
 const COUNTS = 5.5;
 const ENOUGH = 11;
+/** So much damage he takes for an accident, and forgets so much of it every second. */
+const STRAYS = 160;
+const FORGIVES = 14;
 /** Metres in which it is worth saying something. */
 const HEARD = 24;
 
@@ -40,6 +43,10 @@ export class Foreman extends Bulwark {
   private rests = false;
   /** Seconds he has been looking at a bare head. */
   private patience = 0;
+  /** What stray shots of the player would have done to him; it wears off. Too much of it is no accident. */
+  private strays = 0;
+  /** Seconds he goes on looking at whoever has hit him. */
+  private startled = 0;
   /** He has nothing to complain about any more. */
   private content = false;
   private sees = false;
@@ -121,6 +128,11 @@ export class Foreman extends Bulwark {
     const far = this.pos.distanceTo(p.pos);
     this.quiet -= dt;
     this.lookWait -= dt;
+    this.strays = Math.max(0, this.strays - dt * FORGIVES);
+    if (this.startled > 0) {
+      this.startled -= dt;
+      if (this.startled <= 0 && !this.patience) this.machine.mood(BUSY);
+    }
     if (this.lookWait <= 0) {
       this.lookWait = 0.2;
       this.eye(v0);
@@ -136,7 +148,7 @@ export class Foreman extends Bulwark {
       this.last = (this.last + 1 + Math.floor(Math.random() * 3)) % 4;
       this.say(`idle${this.last}` as Line);
     }
-    if (this.patience > 0 && this.sees) {
+    if ((this.patience > 0 || this.startled > 0) && this.sees) {
       this.stop();
       this.yaw = turnTo(this.yaw, Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z), 0.7 * dt);
     } else super.patrol(dt);
@@ -171,8 +183,18 @@ export class Foreman extends Bulwark {
 
   public hurt(d: Damage): HitResult {
     if (this.calm) {
+      const shrug: HitResult = { dealt: 0, feel: 'plate', killed: false };
       // What others do to each other round him is none of his business.
-      if (d.from !== this.yard.player) return { dealt: 0, feel: 'plate', killed: false };
+      if (d.from !== this.yard.player) return shrug;
+      this.strays += d.amount;
+      if (this.strays < STRAYS) {
+        if (this.startled <= 0) {
+          this.machine.mood(WARNS);
+          this.say('stray');
+        }
+        this.startled = 2.4;
+        return shrug;
+      }
       this.provoke('hurt');
     }
     const half = this.maxHp / 2;

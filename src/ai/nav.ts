@@ -22,8 +22,12 @@ const SLIM = 0.6;
 const NARROW = 1.35;
 /** And through a fire. */
 const HOT = 8;
-/** From how many far corners the ways are measured. */
-const CORNERS = 5;
+/** From how many far corners the ways are measured: enough that every cellar and every top floor has one of its own. */
+const CORNERS = 12;
+/** A little haste: of many equal ways across open ground the search follows one, not all. */
+const HASTE = 1.15;
+/** Places it looks at before it gives up. */
+const MOST = 12000;
 /** Someone standing needs this much room above the floor. */
 const TALL = 1.8;
 /** Is the middle of a square blocked, one stands a little beside it, where there is most room: doors and lanes need not lie on the grid. */
@@ -94,6 +98,8 @@ export class Nav {
   private readonly key: Float32Array;
   /** Places where something burns. */
   private readonly hot: Uint8Array;
+  /** Places behind a door that is shut. */
+  private readonly away: Uint8Array;
 
   constructor(private solids: Solids) {
     const square: number[] = [];
@@ -132,6 +138,7 @@ export class Nav {
     this.done = new Uint32Array(n);
     this.key = new Float32Array(n);
     this.hot = new Uint8Array(n);
+    this.away = new Uint8Array(n);
     this.build();
   }
 
@@ -142,6 +149,16 @@ export class Nav {
       const x = X0 + (c % W) + 0.5 - p.x;
       const z = Z0 + Math.floor(c / W) + 0.5 - p.z;
       if (x * x + z * z < r * r && Math.abs(this.high[k] - p.y) < 1) this.hot[k] = 1;
+    }
+  }
+
+  /** The door to a room is shut (or open again): until then nobody makes up their mind to go there. */
+  public close(r: Area, shut: boolean): void {
+    const p = Nav.p;
+    for (let k = 0; k < this.count; k++) {
+      if (Math.abs(this.high[k] - r.y) >= STOREY) continue;
+      this.place(k, p);
+      if (p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1) this.away[k] = shut ? 1 : 0;
     }
   }
 
@@ -596,7 +613,7 @@ export class Nav {
     let best = start;
     let bestLeft = guess(start);
     let steps = 0;
-    while (this.heap.length && steps++ < 8000) {
+    while (this.heap.length && steps++ < MOST) {
       const k = this.popHeap();
       if (this.done[k] === run) continue;
       this.done[k] = run;
@@ -629,8 +646,7 @@ export class Nav {
         this.stamp[o] = run;
         this.g[o] = g;
         this.from[o] = k;
-        // A little haste: of many equal ways across open ground it follows one, not all.
-        this.pushHeap(o, g + guess(o) * 1.08);
+        this.pushHeap(o, g + guess(o) * HASTE);
       }
     }
     const cells: number[] = [];
@@ -758,7 +774,7 @@ export class Nav {
     this.around(near, Math.ceil(reach), (k) => {
       // Only squares right beside something, on this storey.
       const r = this.room[k];
-      if (r < 0.7 || r > 1.5) return;
+      if (r < 0.7 || r > 1.5 || this.away[k]) return;
       this.place(k, p);
       if (Math.abs(p.y - near.y) > STOREY * 1.6) return;
       const d = Math.hypot(p.x - near.x, p.z - near.z);
@@ -786,7 +802,7 @@ export class Nav {
     for (let i = 0; i < 24; i++) {
       p.set(r.x0 + Math.random() * (r.x1 - r.x0), r.y, r.z0 + Math.random() * (r.z1 - r.z0));
       const k = this.at(p);
-      if (land[k] && Math.abs(this.high[k] - r.y) < STOREY) return this.place(k, p);
+      if (land[k] && !this.away[k] && Math.abs(this.high[k] - r.y) < STOREY) return this.place(k, p);
     }
     return this.snap(p.set((r.x0 + r.x1) / 2, r.y, (r.z0 + r.z1) / 2), wide);
   }
@@ -803,7 +819,7 @@ export class Nav {
       let k = this.at(p);
       const stack = this.stacks.get(this.square[k]);
       if (stack && Math.random() < 0.2) k = stack[Math.floor(Math.random() * stack.length)];
-      if (this.land(wide)[k]) return this.place(k, p);
+      if (this.land(wide)[k] && !this.away[k]) return this.place(k, p);
     }
     return this.snap(p.copy(near), wide);
   }

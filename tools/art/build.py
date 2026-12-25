@@ -85,6 +85,17 @@ class World(Kit):
         a = self.space.to_euler('XYZ').z + math.radians(yaw)
         self.floors.append([p.x, p.y, size[0] / 2, size[1] / 2, a, p.z + z0, p.z + (z0 if z1 is None else z1)] + ([] if thick is None else [thick, kind]))
 
+    def crawl(self, a, b, width, kind=METAL, tall=1.8):
+        """Keeps feet out from under the low end of open stairs from a up to b: standing up there would put a head through the steps."""
+        a, b = Vector(a), Vector(b)
+        d, up = b - a, b.z - a.z
+        k = max(3, round(up / .4))
+        for i in range(1, k):
+            high = up * i / k - .12
+            if high < tall:
+                p = a.lerp(b, (i + .5) / k)
+                self.solid((math.hypot(d.x, d.y) / k, width, high), (p.x, p.y, a.z + high / 2), math.degrees(math.atan2(d.y, d.x)), kind, 2)
+
     # ------------------------------------------------------------ meshes
     def add(self, bm, mat=None, node=None, m=None, sharp=38, smooth=True, bone=None, tint=None, uv=None, turn=False, lit=None):
         mat = mat or self.mat

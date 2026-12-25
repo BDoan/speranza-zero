@@ -495,6 +495,7 @@ def steps(w, a, b, width, n, tint=SUN, walls=(1, 1)):
         w.b('plate', (L / n + .03, width - .06, .05), (p.x, p.y, a.z + (b.z - a.z) * (i + 1) / n - .025), yaw, tint=IRON, bevel=0, solid=False)
     m = (a + b) / 2
     w.floor((L, width), (m.x, m.y), a.z, b.z, yaw, thick=.2, kind=METAL)
+    w.crawl(a, b, width - .1)
     for s, on in ((1, walls[0]), (-1, walls[1])):
         o = left * s * (width / 2 - .03)
         w.beam('plate', a + o + Z * .02, b + o - Z * .14, .06, .30, tint=tint)

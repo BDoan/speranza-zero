@@ -7,6 +7,7 @@ import { enemies } from '../src/combat/targets';
 import { Controls } from '../src/engine/player';
 import { Raid } from '../src/engine/raid';
 import { cells } from '../src/systems/stashGrid';
+import { Lift } from '../src/world/lift';
 import { LootBox } from '../src/world/loot';
 
 const eye = new THREE.Vector3();
@@ -34,6 +35,8 @@ const clearTo = (r: Raid, f: Foe): boolean => {
 
 export class Bot {
   public goal = 'loot';
+  /** The lift it wants to go home with. */
+  private ride: Lift | null = null;
   public log: string[] = [];
   public stats = { shots: 0, fights: 0, fightTime: 0, taken: 0, crowd: 0 };
   /** Quiet seconds before each fight. */
@@ -148,7 +151,7 @@ export class Bot {
       const g = GUNS[p.loadout.weapon.platform];
       // A lamp has to be held until it is bright: the trigger stays down while the aim still finds its way.
       const near = g.fires === 'beam' && p.spun < 0.9 ? 0.4 : 0.05;
-      c.fire = (p.assist.on || (Math.abs(dy) < near && Math.abs(dp) < near)) && d < g.auto * 1.15;
+      c.fire = !p.assist.held && (p.assist.on || (Math.abs(dy) < near && Math.abs(dp) < near)) && d < g.auto * 1.15;
       if (c.fire) this.stats.shots += dt;
       this.bored -= dt;
       if (this.bored < 0 && r.gadgets.left && !p.busy && !p.isReloading && d > 5 && d < 17 && Math.abs(dy) < 0.15) {
@@ -222,7 +225,9 @@ export class Bot {
       this.wait = 0;
       this.walk(r, c, b.pos, dt);
     } else {
-      const l = [...r.lifts].sort((a, b) => a.center.distanceTo(p.pos) - b.center.distanceTo(p.pos))[0];
+      // Makes up its mind once: between two that are equally far away it would walk to and fro.
+      if (this.ride?.dead) this.ride = null;
+      const l = (this.ride ??= r.lifts.filter((q) => !q.dead).sort((a, b) => a.center.distanceTo(p.pos) - b.center.distanceTo(p.pos))[0]);
       if (l.canCall()) {
         if (l.lever.distanceTo(p.pos) < 2) {
           if (r.hud.prompt) c.use = true;

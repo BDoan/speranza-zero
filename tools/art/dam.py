@@ -151,6 +151,7 @@ def face_stairs(w):
             a, b = i / 4, (i + 1) / 4
             w.solid(((x1 - x0) / 4, .08, UP / 4 + 1.0), (x0 + (x1 - x0) * (a + b) / 2, y + s * .62, UP * a + (UP / 4 + 1.0) / 2), 0, METAL, 2)
     w.floor((x1 - x0, 1.16), ((x0 + x1) / 2, y), 0, UP, thick=.2, kind=METAL)
+    w.crawl((x0, y, 0), (x1, y, UP), 1.1)
     # The landing before the door.
     a, b, back = x1, DOOR + 1.3, front(UP) + .1
     w.b('steel', (b - a, back - 69.1, .06), ((a + b) / 2, (back + 69.1) / 2, UP - .03), bevel=0, solid=False)
