@@ -138,7 +138,8 @@ def build(tex, fine=False):
     w.use_nodes = True
     b = w.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value, b.inputs['Roughness'].default_value = (.03, .07, .06, 1), .06
-    grid_mesh('water', np.array([(-26, 59, -.75), (26, 59, -.75), (26, 72, -.75), (-26, 72, -.75)], float), np.array([[0, 1, 2, 3]]), w, False)
+    for name, x, y0, y1, z in (('water', 26, 59, 72, -.75), ('lake', 130, 83.6, 300, ground.LAKE)):
+        grid_mesh(name, np.array([(-x, y0, z), (x, y0, z), (x, y1, z), (-x, y1, z)], float), np.array([[0, 1, 2, 3]]), w, False)
     return close
 
 
