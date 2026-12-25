@@ -12,6 +12,8 @@ import { FILM, Stage } from './stage';
 /** The size of a gun's picture, and of one of a single piece. */
 const W = 512;
 const H = 176;
+/** The cards of the armory show this many lines in the middle of a gun's picture. */
+const CARD = 150;
 const SMALL = { w: 208, h: 168 };
 /** Only what is on this layer gets into the picture. */
 const LAYER = 5;
@@ -172,7 +174,7 @@ export class Pictures {
     const mid = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     // A short gun looks shorter than a long one, but not lost.
-    const half = Math.max((size.z * 0.68 + 1.02 * 0.32) / 2, (size.y * W) / H / 2) * 1.04;
+    const half = Math.max((size.z * 0.68 + 1.02 * 0.32) / 2, (size.y * W) / CARD / 2) * 1.04;
     this.cam.left = -half;
     this.cam.right = half;
     this.cam.top = (half * H) / W;

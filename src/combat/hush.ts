@@ -26,6 +26,8 @@ const NEAR = 2.4;
 const ARM = 1.9;
 /** So many metres up nobody is seen any more. */
 const SKY = 46;
+/** Under a ceiling: the smallest umbrella that still carries somebody, and seconds until they are gone from there. */
+const INDOORS = { size: 3.6, stays: 11 };
 /** The player's bolts that may lie about. */
 const MOST = 24;
 /** The paper is printed already: these only make each of them a little different. */
@@ -59,6 +61,7 @@ interface Ride {
   /** Where it ends, in metres above the sea; and whether that is a ceiling. */
   end: number;
   roof: boolean;
+  size: number;
   color: THREE.Color;
   phase: number;
 }
@@ -233,22 +236,25 @@ export class Hush implements Trick {
 
   // ------------------------------------------------------------------ leaving by air
 
-  /** People and small machines go up. What is too heavy stays, and so does whoever has a low ceiling. */
+  /** People and small machines go up, to the ceiling if there is one. What is too heavy stays. */
   private lift(foe: Foe): void {
     const A = this.A.arena;
     const person = personOf(foe);
     const kind = (foe as { machine?: Machine }).machine?.kind;
     if (!person && kind !== 'skitter' && kind !== 'wrecker') return;
-    const tall = (person ? 1.5 : 0.7) + LONG * SIZE.lifts;
-    const roof = A.solids.ray(foe.pos.x, foe.pos.y + 0.9, foe.pos.z, 0, 1, 0, SKY + tall);
-    const room = roof ? 0.9 + roof.dist - tall : SKY;
-    if (room < 0.45) return;
+    const neck = person ? 1.5 : 0.7;
+    const roof = A.solids.ray(foe.pos.x, foe.pos.y + 0.9, foe.pos.z, 0, 1, 0, SKY);
+    const high = roof ? 0.9 + roof.dist : SKY;
+    // In a room it is a smaller one, so that there is some way up.
+    const size = Math.max(INDOORS.size, Math.min(SIZE.lifts, (high - neck - 0.7) / LONG));
+    const room = roof ? high - neck - LONG * size : SKY;
+    if (room < 0.3) return;
     foe.carried = true;
     foe.vel.set(0, 0, 0);
     // The gun goes on the back: one needs both hands now, and the legs run on for a while.
     person?.stand();
     if (person) person.stowed = true;
-    this.rides.push({ foe, t: 0, end: foe.pos.y + room, roof: !!roof, color: new THREE.Color(PAPER[Math.floor(Math.random() * PAPER.length)]), phase: rnd(0, 6.28) });
+    this.rides.push({ foe, t: 0, end: foe.pos.y + room, roof: !!roof, size, color: new THREE.Color(PAPER[Math.floor(Math.random() * PAPER.length)]), phase: rnd(0, 6.28) });
     A.sound.play('carried', foe.pos, 0.9, rnd(0.94, 1.06));
     this.A.word('carried', 0.7);
   }
@@ -257,22 +263,24 @@ export class Hush implements Trick {
   private ride(r: Ride, dt: number): boolean {
     const A = this.A.arena;
     const f = r.foe;
+    const person = personOf(f);
+    const root = person?.root ?? (f as unknown as { machine: Machine }).machine.root;
+    // Cleared away while it was on its way.
+    if (!root.parent) return true;
     r.t += dt;
     if (f.pos.y < r.end) {
       f.pos.y = Math.min(r.end, f.pos.y + 3.8 * share((r.t - 0.25) / 1.4) * dt);
       f.pos.x += Math.sin(r.t * 0.8 + r.phase) * 0.45 * share(r.t - 0.5) * dt;
       f.pos.z += Math.cos(r.t * 0.63 + r.phase) * 0.45 * share(r.t - 0.5) * dt;
       A.solids.push(f.pos, 0.4, 1.8);
-    } else if (!r.roof) {
-      A.fx.star(f.pos, 3.4, '#fff6de', 0.7);
-      A.sound.play('tink', null, 0.35, 1.7);
+    } else if (!r.roof || r.t > INDOORS.stays) {
+      f.center(c);
+      A.fx.star(c, r.roof ? 1.6 : 3.4, '#fff6de', 0.7);
+      A.sound.play('tink', r.roof ? c : null, r.roof ? 0.7 : 0.35, 1.7);
       f.deadFor = 99;
       return true;
     }
-    if (f.deadFor > 60) return true;
     // Hangs by the collar, and swings.
-    const person = personOf(f);
-    const root = person?.root ?? (f as unknown as { machine: Machine }).machine.root;
     if (person) person.bone('neck_01', c).applyMatrix4(m4.copy(root.matrixWorld).invert());
     else c.set(0, 0.62, 0);
     const swing = share(r.t);
@@ -284,7 +292,7 @@ export class Hush implements Trick {
     root.position.copy(to).sub(c.applyEuler(root.rotation));
     const open = spring(share((r.t - 0.04) / 0.28));
     q.setFromEuler(e.set(a * 1.3, r.phase + r.t * 0.5, b * 1.3)).multiply(UPRIGHT);
-    this.show(to, q, SIZE.lifts * open, 1, r.color);
+    this.show(to, q, r.size * open, 1, r.color);
     if (Math.random() < dt * 7) farewell(A.fx, to);
     return false;
   }
@@ -333,7 +341,7 @@ export class Hush implements Trick {
     this.opened.end();
     if (near < Infinity && (this.lightWait -= dt) <= 0) {
       this.lightWait = 0.1;
-      A.light(n, this.light.uAmb.value);
+      A.light(n, this.light);
     }
   }
 

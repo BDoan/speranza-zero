@@ -175,9 +175,11 @@ export function sweep(fx: Effects, at: THREE.Vector3, dir: THREE.Vector3, k: num
   const c = Math.cos(turn);
   const s = Math.sin(turn);
   c0.set(0, 0, 0).addScaledVector(side, c).addScaledVector(up, s);
-  const long = 0.34 + 1.5 * k * k;
-  for (const x of [1, -1]) fx.line(at, a0.copy(at).addScaledVector(c0, long * x), '#ffe3a0', 0.1 + 0.2 * k, 0.9 + 3.6 * k, 0.45 + 0.4 * k, 0);
-  fx.glow(at, 0.26 + 1.1 * k, '#ffdc90', 1.2 + 4 * k, 0);
+  const long = 0.34 + 1.7 * k * k;
+  // Short arms over long ones, so that the light gets lost in the air instead of ending in an edge.
+  for (const x of [1, -1])
+    for (const l of [1, 0.74, 0.5, 0.28]) fx.line(a0.copy(at).addScaledVector(c0, long * l * x), at, '#ffe3a0', (0.1 + 0.2 * k) * (0.6 + 0.4 * l), 0.8 + 2.6 * k, (0.14 + 0.16 * k) * (1.5 - l), 0);
+  fx.glow(at, 0.24 + 0.62 * k, '#ffdc90', 1.2 + 2.4 * k, 0);
   if (k < 0.05) return;
   // It drinks up the light round it.
   if (Math.random() < dt * 60 * k) {
@@ -194,11 +196,13 @@ export function beam(fx: Effects, from: THREE.Vector3, to: THREE.Vector3, bad = 
   if (d < 0.1) return;
   const dir = c0.subVectors(to, from).divideScalar(d).clone();
   const [warm, glow] = bad ? ['#ff9a6a', '#ff3a1a'] : ['#fff0c0', '#ffae42'];
-  fx.line(from, to, '#fffdf4', 0.4, 10, 1, 0.17);
-  fx.line(from, to, warm, 1.15, 4, 0.8, 0.36);
-  fx.line(from, to, glow, 3, 1.2, 0.55, 0.55);
-  fx.put(from, null, { life: 0.3, size: 3, grow: 1.5, color: warm, bright: 8, light: 1, tile: Tile.Burst });
-  fx.put(from, null, { life: 0.34, size: 7, color: glow, bright: 2.6, light: 1, tile: Tile.Flare, turn: 0 });
+  fx.line(from, to, '#fffdf4', 0.36, 9, 1, 0.2);
+  fx.line(from, to, warm, 0.95, 3, 0.75, 0.38);
+  fx.line(from, to, glow, 2.2, 1, 0.5, 0.55);
+  // The flash at the lamp stays small: whoever fires wants to see what became of it.
+  fx.put(from, null, { life: 0.12, size: 1, grow: 0.7, color: warm, bright: 3.4, light: 1, tile: Tile.Burst });
+  fx.put(from, null, { life: 0.3, size: 0.4, grow: 1.5, color: glow, bright: 1.6, light: 1, tile: Tile.Shock });
+  fx.put(from, null, { life: 0.34, size: 5, color: glow, bright: 1.7, light: 1, tile: Tile.Flare, turn: 0 });
   // Rings of light run after it, and dust shines where it went.
   const near = Math.min(d, 48);
   const rings = Math.round(4 + 8 * fx.much);

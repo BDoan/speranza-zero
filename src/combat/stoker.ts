@@ -19,7 +19,7 @@ const PATCH = { r: 1.15, damage: 16, long: 3.6, most: 14, apart: 1 };
 /** Fire bites this often, in seconds. */
 const BITE = 0.3;
 /** The marshmallow: how much of it is done in a second, from where to where it is golden, and what it is good for. */
-const MALLOW = { rate: 0.3, from: 0.48, to: 0.86, heals: 10 };
+const MALLOW = { rate: 0.3, from: 0.48, to: 0.86, heals: 15 };
 /** Once it burns, everything burns better. */
 const HOTTER = 1.22;
 /** The roar is one sound for so many seconds. */

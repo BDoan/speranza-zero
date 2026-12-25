@@ -186,7 +186,7 @@ export class Riveter implements Trick {
     this.many.end();
     if (this.list.length && (this.lightWait -= dt) <= 0) {
       this.lightWait = 0.1;
-      A.arena.light(this.list[this.list.length - 1].at, this.light.uAmb.value);
+      A.arena.light(this.list[this.list.length - 1].at, this.light);
     }
   }
 

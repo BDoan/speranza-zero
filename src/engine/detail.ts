@@ -70,7 +70,9 @@ export function refine(g: THREE.BufferGeometry): boolean {
   const step = STEPS[all.length - 1];
   if (!step) return true;
   const from = all[all.length - 1];
-  const [index] = tool.simplify(new Uint32Array(from.index!.array), spread(g, corners(g)), 3, Math.round((all[0].index!.count / 3) * step[0]) * 3, step[1], ['ErrorAbsolute', 'Prune', 'Permissive']);
+  // Never more than there are: the tool takes that badly.
+  const most = Math.min(from.index!.count, Math.round((all[0].index!.count / 3) * step[0]) * 3);
+  const [index] = tool.simplify(new Uint32Array(from.index!.array), spread(g, corners(g)), 3, most, step[1], ['ErrorAbsolute', 'Prune', 'Permissive']);
   const simple = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(g.attributes)) simple.setAttribute(name, a);
   simple.morphAttributes = g.morphAttributes;
@@ -141,7 +143,8 @@ export function rough(shapes: THREE.BufferGeometry[], most: number, error: numbe
   const total = parts.reduce((n, p) => n + p.index.length, 0);
   let count = 0;
   for (const p of parts) {
-    if (works) p.index = new Uint32Array(tool.simplify(p.index, p.loose, 3, Math.floor((most * p.index.length) / total) * 3, error, ['ErrorAbsolute', 'Prune', 'Permissive'])[0]);
+    const left = Math.min(p.index.length, Math.floor((most * p.index.length) / total) * 3);
+    if (works) p.index = new Uint32Array(tool.simplify(p.index, p.loose, 3, left, error, ['ErrorAbsolute', 'Prune', 'Permissive'])[0]);
     count += p.index.length;
   }
   const index = new Uint32Array(count);

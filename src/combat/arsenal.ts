@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Arena } from '../ai/arena';
 import { Foe } from '../ai/foe';
-import { About, MOMENTS } from '../audio/quips';
+import type { About } from '../audio/quips';
 import { Loop } from '../audio/sound';
 import { T } from '../config/tuning';
 import type { Player } from '../engine/player';
@@ -138,8 +138,8 @@ export class Arsenal {
   }
 
   /** The lifter has something to say about it. */
-  public word(about: string, after = 0): void {
-    if (about in MOMENTS) this.arena.sound.quips.say(about as About, after);
+  public word(about: About, after = 0): void {
+    this.arena.sound.quips.say(about, after);
   }
 
   private get gun(): WeaponPlatformId {

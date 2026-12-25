@@ -299,6 +299,12 @@ export class Rival extends Foe {
     if (this.mode === 'fight') this.say('load');
   }
 
+  /** How near it comes when it pushes. A flame does not reach far. */
+  private get close(): number {
+    const g = GUNS[this.gunId()];
+    return g.fires === 'flame' ? g.reach * 0.65 : 11;
+  }
+
   private decide(t: Track): void {
     const A = this.arena;
     const nav = A.nav;
@@ -322,7 +328,7 @@ export class Rival extends Foe {
     }
     const holding = mates.some((m) => m.act === 'peek' || m.act === 'hide');
     const weak = t.target === A.player && (A.player as Target & { busy?: boolean }).busy;
-    if ((weak && d < 24 && Math.random() < 0.7) || (t.unseen > 2.4 && Math.random() < 0.6)) {
+    if ((this.close < 11 && d > this.close) || (weak && d < 24 && Math.random() < 0.7) || (t.unseen > 2.4 && Math.random() < 0.6)) {
       this.say('push');
       this.setAct('push');
       return;
@@ -419,7 +425,7 @@ export class Rival extends Foe {
           this.face(t.last, 8, dt);
           this.shoot(dt, t, 1.5);
         }
-        if (there || (t.visible && d < 11 && this.actTime > 1.2) || this.actTime > 7) {
+        if (there || (t.visible && d < (this.act === 'push' ? this.close : 11) && this.actTime > 1.2) || this.actTime > 7) {
           this.stand.copy(this.pos);
           this.setAct(t.visible ? 'peek' : 'none');
         }

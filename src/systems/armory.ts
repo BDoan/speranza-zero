@@ -33,6 +33,10 @@ export const GEAR: Gear[] = [
   g('gun', 'cloudburst', GUN_NAMES.cloudburst, 6900, 'Lobs canisters over walls. Aim to see where they land.', 'Tonight: scattered showers. Then scattered everybody.'),
   g('gun', 'livewire', GUN_NAMES.livewire, 8200, 'Lightning that jumps from one enemy to the next.', 'Voids every warranty within thirty meters.'),
   g('gun', 'millrace', GUN_NAMES.millrace, 8900, 'A hundred and twenty rounds, once the barrels turn.', 'The first hundred are warning shots.'),
+  g('gun', 'hush', GUN_NAMES.hush, 3400, 'Silent bolts with little umbrellas. Pick them up again.', 'Everybody gets a little umbrella. Some get carried away.'),
+  g('gun', 'riveter', GUN_NAMES.riveter, 5400, 'Rivets stay in. When the alarm goes off, so do they, all at once.', 'Every rivet is a complaint. They are all processed together.'),
+  g('gun', 'stoker', GUN_NAMES.stoker, 6600, 'Flames over everybody up close. Let go while the marshmallow is golden.', 'Kiss the cook. From a distance.'),
+  g('gun', 'breakwater', GUN_NAMES.breakwater, 12500, 'Hold until the lamp is bright. The light goes through walls and everybody.', 'It warned ships for ninety years. It is done warning.'),
   g('optic', 'iron', 'Iron sights', 0, 'Light, nothing in the way.', 'Two bits of metal and a lot of hope.'),
   g('optic', 'holo', 'Red dot', 1200, 'Clear aim, a little closer.', 'Put the dot on the problem.'),
   g('optic', 'scope4x', 'Long scope', 3600, 'Sees across the valley. Slow to raise.', 'See who hates you from much farther away.'),
@@ -335,7 +339,11 @@ const FINDS: [string, number][] = [
   ['gun:sawtooth', 0.6],
   ['gun:cloudburst', 0.6],
   ['gun:livewire', 0.4],
-  ['gun:millrace', 0.4]
+  ['gun:millrace', 0.4],
+  ['gun:hush', 1],
+  ['gun:riveter', 0.7],
+  ['gun:stoker', 0.6],
+  ['gun:breakwater', 0.25]
 ];
 
 export function findGear(): LootItem {

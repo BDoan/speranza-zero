@@ -1253,7 +1253,7 @@ export class Raid implements Arena {
     h.scoped = p.scoped;
     h.on = p.assist.on;
     h.gauge = this.arsenal.gauge ?? this.oddities.gauge;
-    h.signs = this.kit.signs;
+    h.signs = [...this.kit.signs, ...this.oddities.signs];
     h.spread = Math.tan(p.spread) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     h.left = this.left;
     h.yaw = p.yaw;

@@ -92,19 +92,19 @@ export const GUNS: Record<WeaponPlatformId, GunSpec> = {
     holds: 120, spare: 3, spinUp: 0.65, up: 'millrace-up', walk: 0.62, noise: 96, foe: { hit: 6, burst: [18, 30], rest: 1.7, like: 17 }
   },
   hush: {
-    rpm: 62, pellets: 1, damage: 135, spread: 0.006, recoil: 0.5, handling: 70, reload: 2.4, reach: 90, takes: ['optic'], odd: ['optic'], fires: 'dart', auto: 45,
+    rpm: 70, pellets: 1, damage: 150, spread: 0.006, recoil: 0.5, handling: 70, reload: 2.4, reach: 90, takes: ['optic'], odd: ['optic'], fires: 'dart', auto: 45,
     holds: 5, spare: 3, speed: 70, noise: 10, quiet: true, pen: 50, shield: 0.8, shell: 1.2, foe: { hit: 26, burst: [1, 1], rest: 2, like: 22 }
   },
   riveter: {
-    rpm: 330, pellets: 1, damage: 30, spread: 0.02, recoil: 0.7, handling: 66, reload: 2.3, reach: 40, takes: ['mag'], fires: 'bullet', auto: 45,
+    rpm: 330, pellets: 1, damage: 34, spread: 0.02, recoil: 0.7, handling: 66, reload: 2.3, reach: 40, takes: ['mag'], fires: 'bullet', auto: 45,
     holds: { mag20: 18, mag30: 24, drum45: 36 }, spare: 5, caseless: true, noise: 60, foe: { hit: 7, burst: [4, 6], rest: 1.6, like: 14 }
   },
   stoker: {
-    rpm: 600, pellets: 1, damage: 26, spread: 0.02, recoil: 0.05, handling: 50, reload: 2.8, reach: 9, takes: ['mag'], fires: 'flame', auto: 8.5,
+    rpm: 600, pellets: 1, damage: 40, spread: 0.02, recoil: 0.05, handling: 50, reload: 2.8, reach: 10, takes: ['mag'], fires: 'flame', auto: 9.5,
     holds: { mag20: 70, mag30: 100, drum45: 150 }, spare: 3, walk: 0.86, noise: 40, foe: { hit: 3, burst: [8, 14], rest: 1.6, like: 6 }
   },
   breakwater: {
-    rpm: 60, pellets: 1, damage: 420, spread: 0, recoil: 3, handling: 36, reload: 3.4, reach: 120, takes: ['optic'], odd: ['optic'], fires: 'beam', auto: 60,
+    rpm: 60, pellets: 1, damage: 460, spread: 0, recoil: 3, handling: 36, reload: 3.4, reach: 120, takes: ['optic'], odd: ['optic'], fires: 'beam', auto: 60,
     holds: 4, spare: 3, spinUp: 1.2, walk: 0.6, kickback: 4, noise: 100, pen: 70, shield: 1, shell: 1.2, foe: { hit: 45, burst: [1, 1], rest: 3.4, like: 24 }
   }
 };

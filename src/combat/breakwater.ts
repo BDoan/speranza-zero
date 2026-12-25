@@ -6,12 +6,15 @@ import { beam, breached, sweep, threat } from '../fx/household';
 import { Surface } from '../world/solids';
 import type { Arsenal } from './arsenal';
 import { GUNS } from './ballistics';
-import { Damage, enemies, rayShape, Target } from './targets';
+import { Damage, enemies, firstTarget, rayShape, Target } from './targets';
 import { personOf, Trick } from './trick';
 
 /** What is left of the light behind every wall, and how many walls it goes through. */
 const WALL = 0.85;
 const WALLS = 6;
+/** The places on a body, the hardest first. The light goes through all of them, and the softest one counts. */
+const SOFT = ['shield', 'leg', 'body', 'rotor', 'head', 'weak'];
+const soft = (zone: string): number => SOFT.findIndex((x) => zone.startsWith(x));
 /** Whoever stands in it reels: seconds, metres a second along the beam, and up. */
 const REELS = { seconds: 0.9, push: 7, up: 4 };
 /** A rival's lamp: seconds until it goes off, and how long before that it stops following. */
@@ -49,14 +52,19 @@ export class Breakwater implements Trick {
     const p = A.me;
     const st = p.stats;
     A.begin(p, muzzle, from);
-    A.meant(way, eye, 1e4, GUNS.breakwater.reach, to);
+    const { reach } = GUNS.breakwater;
+    if (!A.meant(way, eye, 1e4, reach, to)) {
+      // A wall is no aim for it: whoever stands behind it on the same line is, or else a place some way off.
+      const met = firstTarget(A.arena.targets, eye, way, reach, (t) => t === p, 0.1);
+      to.copy(eye).addScaledVector(way, met ? met.dist : Math.max(20, to.distanceTo(eye)));
+    }
     dir.subVectors(to, from);
     if (dir.length() > 1.5) dir.normalize();
     else dir.copy(way);
     let met = 0;
     let killed = 0;
     let through = false;
-    const walls = this.shine(from, dir, GUNS.breakwater.reach, p, to, (t, zone, at, force, behind) => {
+    const walls = this.shine(from, dir, reach, p, to, (t, zone, at, force, behind) => {
       const d: Damage = { amount: st.fleshDamage * T.damage.v * force * A.arena.oddities.boost(t), dir: dir.clone(), point: at, zone, from: p, kind: 'bullet', pen: st.penPower, shield: st.shieldMult, armor: st.arcArmorMult };
       const r = t.hurt(d);
       A.seen(d, t, r);
@@ -92,13 +100,12 @@ export class Breakwater implements Trick {
       const along = c.dot(way);
       if (along < -t.reach || along - t.reach > far || c.lengthSq() - along * along > (t.reach + 0.2) ** 2) continue;
       let best = Infinity;
-      let zone = 'body';
+      let zone = '';
       for (const s of t.shapes()) {
         const d = rayShape(start, way, s, far, 0.16);
-        if (d >= 0 && d < best) {
-          best = d;
-          zone = s.zone;
-        }
+        if (d < 0) continue;
+        best = Math.min(best, d);
+        if (!zone || soft(s.zone) > soft(zone)) zone = s.zone;
       }
       if (best < Infinity) row.push({ t, zone, d: best });
     }
@@ -147,7 +154,9 @@ export class Breakwater implements Trick {
     const { reach, foe } = GUNS.breakwater;
     if (a.t < THEIRS.charge) {
       const wall = A.solids.ray(muzzle.x, muzzle.y, muzzle.z, dir.x, dir.y, dir.z, reach);
-      threat(A.fx, muzzle, to.copy(muzzle).addScaledVector(dir, wall ? wall.dist : reach), a.t / THEIRS.charge);
+      // It ends at whom it follows. Once it stands still it shows all of the way.
+      const far = Math.min(wall ? wall.dist : reach, a.t < THEIRS.charge - THEIRS.locked ? muzzle.distanceTo(a.at) : reach);
+      threat(A.fx, muzzle, to.copy(muzzle).addScaledVector(dir, far), a.t / THEIRS.charge);
       sweep(A.fx, muzzle, dir, a.t / THEIRS.charge, a.t * 11, dt);
       return false;
     }
