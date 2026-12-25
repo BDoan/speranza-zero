@@ -36,13 +36,13 @@ Sounds
   A record that is spun back: the samples of Sonic Pi.
   Trombone: VSCO 2 Community Edition by Sam Gossner and Versilian Studios.
   (all CC0 1.0)
-  Many of the hotel's things, of the dam's machines, of what a storm carries and
-  of what one can throw: earshot by Leon Lin (MIT License, see below), made from
-  CC0 recordings by AO-SoundPawz, BigSoundBank (Joseph Sardin), BlueSiren,
-  Breviceps, Capashen, coalcon, crharvey12, DJT4NN3R, florianreichelt,
-  freesoundjon01, Joao_Janz, Karoryfer Samples, Kenney, Kinoton, Lightnessko,
-  Mrguff, ohrpilot, OZØNA, qubodup, richwise, Sadiquecat, SoundsExciting,
-  Streety and Versilian Studios.
+  Many of the hotel's things, whole and broken, of the dam's machines, of what a
+  storm carries and of what one can throw: earshot by Leon Lin (MIT License, see
+  below), made from CC0 recordings by AO-SoundPawz, BenjaminNelan, BigSoundBank
+  (Joseph Sardin), BlueSiren, Breviceps, Capashen, coalcon, crharvey12, DJT4NN3R,
+  florianreichelt, freesoundjon01, Joao_Janz, Karoryfer Samples, Kenney, Kinoton,
+  Lightnessko, lorenzgillner, Mrguff, ohrpilot, OZØNA, qubodup, richwise,
+  Sadiquecat, SoundsExciting, Streety, thatkellytrna and Versilian Studios.
   The disco band, the music box, the harp, the celesta and the sleigh bells:
   Fluid R3 GM by Frank Wen and friends (MIT License, see below).
 

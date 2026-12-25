@@ -12,7 +12,7 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `prowl-a`, `prowl-b`, `brass-sneak`, `circus-sneak` | Nobody has seen you | 620 KB |
 | `brass-hunted`, `circus-hunted`, `brass-fight`, `circus-fight` | Somebody looks for you; somebody has found you | 583 KB |
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
-| `sounds.ogg`, `sounds.json` | 174 recorded sounds in 343 takes, one after another, and where each begins. Twelve of them go round and round: wind, rain, the river, fire, the motor of the lift, a generator, a turbine, music for a lift, a music box, a disco, the hum of the Live Wire and the motor of the Millrace | 2148 KB |
+| `sounds.ogg`, `sounds.json` | 189 recorded sounds in 379 takes, one after another, and where each begins. Twelve of them go round and round: wind, rain, the river, fire, the motor of the lift, a generator, a turbine, music for a lift, a music box, a disco, the hum of the Live Wire and the motor of the Millrace | 2316 KB |
 | `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own. 103 more are written and wait for their recordings | 1115 KB |
 | `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,270 lines, and the "Hip, hip, hooray!" of all five | 5.1 MB, 58 to 118 KB each |
 
@@ -41,6 +41,9 @@ attachments, are computed until their recordings are in (`householdClips.ts`, `o
   walls 3 m away are a room, 9 m a hall. A new building needs nothing for that but a roof and a name.
 - **Furniture** (`HEARD` in `src/fx/furniture.ts`): what the hotel's things sound like when they are shot, 22 sounds. The radio plays
   our own song through a tin loudspeaker (`tin()` in `mix.py`), so a new song means mixing again.
+- **Furniture that breaks** (`ruins()` in `mix.py`) has 15 more. Parts that land: `land-wood`, `land-metal`, `land-soft`, `land-glass` and `on-sand`. Things that
+  give way: `break-wood`, `break-metal`, `nail` and `picture-falls`, `door-creaks` and `door-falls`, `chain-snaps` and `chandelier-falls`. What takes off:
+  `foam` and `takes-off`. A chair is a dozen parts, so `Ruins` lets only a few of them be heard.
 - **What a storm carries by** (`src/fx/gale.ts`) has seven sounds of its own, `gale-*`: a ball that bounces and one that loses its air, cloth,
   the tent, a balloon, and the bell and the wheel of a unicycle.
 - **The machine hall in the dam** has ten sounds before it is open: `main-switch`, `lamps-on` (once for each row of lamps), `vault`,
@@ -128,6 +131,9 @@ him from getting on one's nerves (`Quips.say()`):
 | Things to throw: `chirp-robin`, `clap-group`, `duck-quack`, `ice-crack`, `ice-cubes`, `knock-hollow`, `pop-mouth`, `step-powder` | earshot, from CC0 recordings by BigSoundBank, BlueSiren, florianreichelt, Mrguff, OZØNA and Versilian Studios | MIT, as above |
 | `cork-pop`, `wood-block` | the same package, computed by earshot | MIT, as above |
 | Leftovers: `chainsaw`, `freewheel`, `fridge-hum`, `grinder`, `heart-beat`, `kettle-whistle`, `stream`, `vacuum-cleaner`, `whoosh-low`, `whoosh-spin`, `wings-flap` | earshot, from CC0 recordings by AO-SoundPawz, BigSoundBank (Joseph Sardin), Capashen, crharvey12, DJT4NN3R, Kinoton, ohrpilot and Sadiquecat | MIT, as above |
+| Furniture that breaks: `drain-gurgle`, `drink-pour`, `drop-sack`, `floor-creak`, `hammer-drop`, `impact-slam`, `knock-table`, `land-wood`, `metal-drop`, `nail-drop`, `plate-break`, `rocket-launch`, `slam-door`, `step-floorboard`, `trap-snap`, `waves-sand` | earshot, from CC0 recordings by BenjaminNelan, BigSoundBank (Joseph Sardin), Capashen, DJT4NN3R, Kenney, Kinoton, lorenzgillner, qubodup, Sadiquecat and thatkellytrna | MIT, as above |
+| `break-glass`, `break-rock`, `hit-wood`, `land-soft` | the same package, computed by earshot | MIT, as above |
+| `glass-heavy-*`, `glass-light-*`, `tin-*`; `dig`, `hammer-crack`, `hammer-hit`, `smash-*` | Kenney: Impact Sounds; npm `game-sound-effects` 0.2.5 | CC0 1.0 |
 | `bird-1`, `bird-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
 | `ice-1` to `ice-4`, `squish-3` to `squish-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
 | Strings, brass, bass, guitar, drums, music box, harp, celesta (`band-*`), single notes taken out by `bank.py` | Fluid R3 GM by Frank Wen and friends, from Ubuntu's package `fluid-soundfont-gm` | MIT, its text is in `public/licences.txt` |
