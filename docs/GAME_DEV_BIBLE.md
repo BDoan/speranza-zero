@@ -54,8 +54,8 @@ beside it.
 - **Settings**: the cog in the corner.
 
 The bar below is a cable with a small cabin that rides to the page you are on. GO DOWN shuts the orange doors of the cabin
-over the whole screen, the metres count down from 2,140, and the doors open on the ride, which counts on to 1,480. The same doors bring you
-home. After a raid the town stands there to greet you, or your crate stands there without you.
+over the whole screen, the metres count down from 2,140, and the doors open on the ride, which counts on to 1,480. The same
+doors bring you home. After a raid the town stands there to greet you, or your crate stands there without you.
 
 ## 4. Fighting
 
@@ -81,7 +81,9 @@ home. After a raid the town stands there to greet you, or your crate stands ther
 | Bulwark | 4,200 | Walks slowly, two gun pods and a mortar | Shoot off the pods, keep moving |
 
 **Rivals** come alone or in pairs, hostile, careful or friendly. They take cover, flank, throw grenades, heal, call to
-each other and carry real loot. TALK offers a truce to those who are not shooting yet.
+each other and carry real loot. TALK offers a truce to those who are not shooting yet. There are 48 of them, each with a
+name, body, face and clothes of their own, so the same name is always the same person. A band on the left arm tells the
+squad's mood: red shoots, green is friendly.
 
 **Difficulty** follows the player's level: enemies aim a little better, hit a little harder and there are more of them
 (bigger groups from levels 2, 3, 4 and 6). With the free kit a careful player comes home nearly always at level 1, and about every

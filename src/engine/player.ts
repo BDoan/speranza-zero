@@ -8,7 +8,8 @@ import { AimAssist } from '../combat/aimAssist';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { buzz, options, T } from '../config/tuning';
 import { GunRack } from '../entities/guns';
-import { outfitFor, Person } from '../entities/people';
+import { yourLook } from '../entities/look';
+import { Outfit, Person } from '../entities/people';
 import { Shape } from '../entities/robots';
 import { AmmoId, ComputedWeaponStats, MedPouch, LifterLoadout } from '../types/game';
 import { BLOCKS_EYES, BLOCKS_SHOTS } from '../world/solids';
@@ -166,9 +167,9 @@ export class Player implements Target {
     private arena: Arena,
     rack: GunRack,
     public readonly loadout: LifterLoadout,
-    dyes: Parameters<typeof outfitFor>[1] = {}
+    dyes: Partial<Outfit> = {}
   ) {
-    this.person = new Person(outfitFor(loadout.armorClass, dyes), true);
+    this.person = new Person({ ...yourLook(loadout.armorClass), ...dyes }, true);
     this.stats = computeWeaponStats(loadout.weapon);
     this.gun = GUNS[loadout.weapon.platform];
     this.person.hold(rack.assemble(loadout.weapon, this.person.light));

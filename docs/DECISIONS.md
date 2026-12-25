@@ -155,7 +155,20 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** 0.4 MB more to download. A new kind of gear, a new gun or a new trader shows up in the menus by itself.
   Whoever changes the station or the road in front of it has to look at the camera places in `src/engine/lobby.ts`.
 
-## ADR-023: The raid screen leaves the middle free
+## ADR-023: One wardrobe, everybody cut to measure
+- **Status:** Accepted (25 December 2026; the owner asked for people that each look unique).
+- **Context:** Rivals, traders and the player wore the same figure in other colours. A finished model for each of 50 people
+  would be a download of 100 MB or more, and random mixing makes crowds that look alike again.
+- **Decision:** One file with bodies, heads, hair and clothes in grey, all made on the same body. The game puts one person
+  together from it when they are needed: shape of body and face from a few dozen amounts, pieces, dyes, prints, paint. The
+  result is one mesh and one material, as cheap to draw as before. The cast is written by hand, one line for each person, so
+  that everybody has one thing to be known by from afar, and Mara always looks like Mara.
+- **Consequences:** 1.6 MB for the whole wardrobe, however many people there are. The old figure left the gear file, which
+  got 1.6 MB smaller, so the download hardly grew. Making a person takes some 20 milliseconds, too long for one picture, so
+  the next rivals are dressed bit by bit before anybody meets them (`dressAhead()` in `src/ai/rival.ts`).
+  Clothes from elsewhere have to be fitted to the common body in `tools/art/folk_clothes.py` before they can be used.
+
+## ADR-024: The raid screen leaves the middle free
 - **Status:** Accepted (25 December 2026; the owner asked for a HUD that feels like that of similar games).
 - **Context:** Health was a small bar in a corner, the lifts were only marked in the valley, a pick-up was a line of text, and a
   case opened a list that did not show the bag. On a phone the corners are under the thumbs.

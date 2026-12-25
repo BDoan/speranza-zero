@@ -67,18 +67,19 @@ class Human:
         refs = a['refs'].reshape(-1, 3)
         w = a['weights'].reshape(-1, 3)
         off = a['offsets'].reshape(-1, 3).astype(np.float64)
-        if meta.get('scale'):
-            for ax in range(3):
-                v1, v2, d = meta['scale'][ax]
-                off[:, ax] *= abs(self.pos[int(v1), ax] - self.pos[int(v2), ax]) / d
+        for ax, s in enumerate(meta.get('scale') or ()):
+            if s:
+                off[:, ax] *= abs(self.pos[int(s[0]), ax] - self.pos[int(s[1]), ax]) / s[2]
         pos = (self.pos[refs] * w[:, :, None]).sum(1) + off
-        sizes = a['faceSizes'] if 'faceSizes' in a else None
-        fv, fu = a['faceVerts'].reshape(-1, 4), a['faceUVs'].reshape(-1, 4)
-        faces, fuv = [], []
-        for i in range(len(fv)):
-            n = int(sizes[i]) if sizes is not None else 4
-            faces.append(tuple(int(x) for x in fv[i][:n]))
-            fuv.append(tuple(int(x) for x in fu[i][:n]))
+        # Most files pad every face to four corners; a few store the corners back to back.
+        sizes = a['faceSizes'].tolist() if 'faceSizes' in a else [4] * (len(a['faceVerts']) // 4)
+        fv, fu = a['faceVerts'].tolist(), a['faceUVs'].tolist()
+        padded = len(fv) == 4 * len(sizes)
+        faces, fuv, o = [], [], 0
+        for n in sizes:
+            faces.append(tuple(fv[o:o + n]))
+            fuv.append(tuple(fu[o:o + n]))
+            o += 4 if padded else n
         return {'meta': meta, 'pos': pos, 'faces': faces, 'face_uvs': fuv,
                 'uvs': a['uvs'].reshape(-1, 2), 'refs': refs, 'weights': w,
                 'delete': a['deleteVerts'].astype(np.int64) if 'deleteVerts' in a else np.zeros(0, int)}

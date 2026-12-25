@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { outfitFor, Outfit, Person } from '../entities/people';
+import { lookOf, yourLook } from '../entities/look';
+import { Habit, Person } from '../entities/people';
 import { Gun, GunRack } from '../entities/guns';
 import { LifterLoadout, TraderId, WeatherCondition } from '../types/game';
 import { newEntityLight } from '../world/materials';
@@ -25,17 +26,19 @@ export interface FreeArea {
 const STAND = new THREE.Vector3(-0.6, 0, 56.5);
 const CASE = new THREE.Vector3(0.82, 0, 56.0);
 
-const FOLK: Record<TraderId, Outfit> = {
-  shani: { pieces: ['body', 'goggles', 'scarf', 'hood'], worn: { vest: 'harness' }, jacket: '#b5563c', pack: '#6d7a68', head: '#e6d3ad' },
-  vittore: { pieces: ['body', 'mask', 'goggles', 'scarf'], worn: { helmet: 'helmet', vest: 'pads' }, jacket: '#6c7466', pack: '#a8763e', head: '#8d9a8c' },
-  dottore: { pieces: ['body', 'mask', 'scarf', 'hood'], worn: { vest: 'harness' }, jacket: '#d9d6c8', pack: '#4f8f86', head: '#cfe0dc' }
+/** Who stands there, what they do all day, and what they do when somebody comes home alive. Their looks: `src/entities/look.ts`. */
+const FOLK: Record<TraderId, { name: string; habit: Habit; cheer: Habit }> = {
+  shani: { name: 'Odile', habit: 'phone', cheer: 'dance' },
+  vittore: { name: 'Bram', habit: 'arms', cheer: 'call' },
+  dottore: { name: 'Dr. Seva', habit: 'talk', cheer: 'dance' }
 };
 
 /** Where they stand under the station roof, and which way they look (0 = away from the valley). */
 const PLACE: Record<TraderId, [number, number, number]> = { shani: [-2.05, 65.3, Math.PI + 0.3], vittore: [0.55, 67.2, Math.PI - 0.1], dottore: [2.1, 65.0, Math.PI - 0.42] };
 
-/** Under the roof there is little light. The people get this much more of it, so that their clothes can be seen. */
+/** Under the roof there is little light. Things and people get this much more of it, so that clothes and faces can be seen. */
 const ROOF = 1.5;
+const FACES = 2.2;
 
 /** Where they wait when somebody comes home. */
 const WELCOME: Record<TraderId, [number, number, number]> = { shani: [-1.5, 67.35, Math.PI - 0.25], vittore: [1.0, 67.75, Math.PI + 0.2], dottore: [2.35, 66.5, Math.PI + 0.5] };
@@ -127,10 +130,10 @@ export class Lobby {
     private stage: Stage
   ) {
     this.ground = valley.solids.height(STAND.x, STAND.z);
-    this.person = new Person(outfitFor(2), true);
+    this.person = new Person(yourLook(2), true);
     this.person.root.position.set(STAND.x, this.ground, STAND.z);
     valley.lightAt(STAND, this.person.light.uAmb.value);
-    this.rider = new Person(outfitFor(2), true);
+    this.rider = new Person(yourLook(2), true);
     this.box.root.position.set(CASE.x, valley.solids.height(CASE.x, CASE.z), CASE.z);
     this.box.root.rotation.y = 0.18;
     valley.lightAt(CASE, this.box.light.uAmb.value);
@@ -175,8 +178,9 @@ export class Lobby {
   private who(id: TraderId): Person {
     let p = this.folk.get(id);
     if (!p) {
-      p = new Person(FOLK[id], true);
+      p = new Person(lookOf(FOLK[id].name), true);
       this.stand(p, PLACE[id]);
+      p.habit(FOLK[id].habit);
       this.group.add(p.root);
       this.folk.set(id, p);
     }
@@ -186,7 +190,7 @@ export class Lobby {
   private stand(p: Person, [x, z, turn]: [number, number, number]): void {
     p.root.position.set(x, this.floor, z);
     p.root.rotation.y = turn;
-    this.valley.lightAt(p.root.position, p.light.uAmb.value).multiplyScalar(ROOF);
+    this.valley.lightAt(p.root.position, p.light.uAmb.value).multiplyScalar(FACES);
   }
 
   /** Makes everybody ready, so that nothing stutters when they are first seen. */
@@ -238,7 +242,7 @@ export class Lobby {
     const gunKey = JSON.stringify(l.weapon);
     if (this.worn && !this.worn.startsWith(`[${gunKey}`)) this.drop = 1;
     this.worn = key;
-    this.person.wear(outfitFor(l.armorClass));
+    this.person.wear(yourLook(l.armorClass));
     this.person.hold(this.rack.assemble(l.weapon, this.person.light));
     this.gun?.group.removeFromParent();
     this.gun = this.rack.assemble(l.weapon, this.gunLight);
@@ -252,7 +256,11 @@ export class Lobby {
     if (view === this.view) return;
     this.view = view;
     this.since = 0;
-    if (TOWN.has(view)) for (const [id, p] of this.folk) this.stand(p, (view === 'alive' ? WELCOME : PLACE)[id]);
+    if (TOWN.has(view))
+      for (const [id, p] of this.folk) {
+        this.stand(p, (view === 'alive' ? WELCOME : PLACE)[id]);
+        p.habit(view === 'alive' ? FOLK[id].cheer : FOLK[id].habit);
+      }
     if (view === 'title') {
       this.ride = RIDE.from;
       this.fresh = true;
@@ -409,13 +417,13 @@ export class Lobby {
     if (r.root.visible) {
       if (this.kit && this.riderWorn !== this.worn) {
         this.riderWorn = this.worn;
-        r.wear(outfitFor(this.kit.armorClass));
+        r.wear(yourLook(this.kit.armorClass));
         r.hold(this.rack.assemble(this.kit.weapon, r.light));
       }
       if (v === 'alive') {
         r.root.position.set(-0.1, this.floor, 66.5);
         r.root.rotation.set(0, Math.PI + this.turn, 0);
-        this.valley.lightAt(r.root.position, r.light.uAmb.value).multiplyScalar(ROOF);
+        this.valley.lightAt(r.root.position, r.light.uAmb.value).multiplyScalar(FACES);
       } else {
         const c = this.cabin.root;
         r.root.position.set(-0.35, 0.02, 0.15).applyEuler(c.rotation).add(c.position);
@@ -537,8 +545,8 @@ export class Lobby {
     const ctx = g.getContext('2d')!;
     const src = this.stage.renderer.domElement;
     let i = 0;
-    for (const [id, outfit] of Object.entries(FOLK) as [TraderId, Outfit][]) {
-      const who = new Person(outfit, true);
+    for (const id of Object.keys(FOLK) as TraderId[]) {
+      const who = new Person(lookOf(FOLK[id].name), true);
       const at = v0.set(STAND.x + i * 0.4, this.ground, STAND.z).clone();
       who.root.position.copy(at);
       who.root.rotation.y = 0.45 - i * 0.32;

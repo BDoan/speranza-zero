@@ -37,7 +37,17 @@ export const GUN_NAMES = {
   millrace: 'MILLRACE'
 } as const;
 
-const FIRST = ['Mara', 'Ilse', 'Bruno', 'Tove', 'Osk', 'Ludo', 'Petra', 'Anselm', 'Rike', 'Joss', 'Nico', 'Hedda', 'Vik', 'Lenz', 'Sanna', 'Corin'];
-let turn = Math.floor(Math.random() * FIRST.length);
-/** A call name for a rival. */
-export const callName = (): string => FIRST[turn++ % FIRST.length];
+/** Everybody who goes down into the valley. What they look like is written in `src/entities/look.ts`. */
+export const LIFTERS = [
+  'Mara', 'Ilse', 'Bruno', 'Tove', 'Osk', 'Ludo', 'Petra', 'Anselm', 'Rike', 'Joss', 'Nico', 'Hedda', 'Vik', 'Lenz', 'Sanna', 'Corin',
+  'Amaya', 'Zuri', 'Noor', 'Yun', 'Greta', 'Oona', 'Dalia', 'Suri', 'Imani', 'Wanda', 'Mei', 'Carla', 'Signe', 'Tamsin', 'Ngozi', 'Runa',
+  'Vesna', 'Otto', 'Kofi', 'Haru', 'Emil', 'Idris', 'Tadeo', 'Sven', 'Baptiste', 'Goran', 'Jin', 'Mato', 'Ulf', 'Casimir', 'Dario', 'Femi'
+];
+const order = LIFTERS.map((name) => ({ name, at: Math.random() }))
+  .sort((a, b) => a.at - b.at)
+  .map((x) => x.name);
+let turn = 0;
+/** A call name for a rival. Everybody has had a turn before the first one comes back. */
+export const callName = (): string => order[turn++ % order.length];
+/** Those who come next. */
+export const nextNames = (n: number): string[] => Array.from({ length: n }, (_, i) => order[(turn + i) % order.length]);
