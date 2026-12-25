@@ -5,6 +5,64 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #018: The Grand Hotel
+- **Date:** 25 December 2026
+- **What it is:** the first huge building: seven floors, 824 pieces of furniture, 31 things to search and up to 25 inhabitants on the
+  west side of the valley. With it came everything that floors need: stairs, falling, ways through the house for enemies,
+  light indoors, and a picture that leaves out what nobody can see. What happens on each floor: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md),
+  section 2. Why like this: ADR-031 to ADR-033.
+- **New to install:** `meshoptimizer`. Run `npm install` before the next build.
+
+### Where things are
+- `src/world/house.ts` (`House`): puts the furniture into its rooms, lights it, draws only the parts of the house that are near, and
+  knows the name of every room.
+  `RANGE`, `ROOMS` and `CORRIDORS` say from how far each part shows, `SIMPLE` from how far with fewer triangles.
+- `src/world/surfaces.ts`: all surfaces of the valley and the hotel in one stack of pictures. Every corner of a mesh carries the number of its
+  surface, so a floor with everything on it is one draw call. A new surface goes to the end of `KINDS`, here and in `tools/art/build.py`.
+- `src/world/solids.ts`: floors have a thickness (`thick`), and bullets, feet and eyes have solids of their own (`BLOCKS_…`).
+- `src/ai/nav.ts`: squares of 1 m on as many storeys as there are, with stairs, doors and drops. `leads()` tells whether a kind of
+  enemy can get somewhere at all, `shun` keeps everybody out of fires.
+- `src/ai/tenants.ts` (`Tenants`): who lives on which floor, and what each of them does until the player shows up.
+- `src/engine/vault.ts`, `Player.brink()`: diving over things, and stopping at an edge.
+- `src/engine/detail.ts`: fewer triangles for what is far away, rough shapes for the shadows. People, machines, guns and buildings
+  use it by themselves.
+- `src/world/loot.ts`: anything in the hotel's list `cases` can be opened, with a door that turns or a drawer that slides.
+- `Raid.show()` and `sees()`: whoever walls hide is not drawn.
+- `tools/art/world.sh`: builds everything, from the plans to the files in `public/assets`.
+
+### How to make another building
+1. A script like `hotel.py`: plans painted with letters on a grid of metres, a list that says what each letter is, and calls to
+   `rooms.py` for walls, doors, windows and stairs. Solids come out by themselves.
+2. Furniture with `Dressing` (`dressing.py`): `put('sofa', x, y, z, turn)`, or `wall('bed', 'N', …)` for something with its back to a wall,
+   and `lamp()`, `fire()` and `case()`. The pieces are in `furnish.py`, `furniture.py` and `fittings.py`. The machines for the hall in the
+   dam are there already.
+3. `world.sh … shapes rough put`, and look at it in `dev/raid.html`. When nothing moves any more: `fine put`.
+4. Light and lamps come in pictures of the building's own, so it needs its own `Baked` and its own zones in `House`.
+5. Who lives there: a list like the one in `tenants.ts`.
+
+### Good to know
+- Everything in the hotel is written in its own metres: x from the back to the front, y from south to north, z from the lobby floor up.
+  In the game that is x − 71, z = −(y + 11), height + 0.45. A storey is 3.4 m.
+- What fits through a door: `wide` in `wardens.ts` is half of the room that a machine needs. Skitters, flying machines and people go through
+  every door, a Wrecker needs 1.6 m, a Bulwark 3.4 m. The great portal and the grand stairs let everything in.
+- Whoever stands on another floor counts as far away, for ears, noises and the voices (`apart()` in `senses.ts`).
+- Light on people indoors comes from a grid of points on each floor (`people.png`), light on furniture from the corners of its box (`pieces.png`).
+- Rooms are darker than they look: the picture gets brighter as the eyes get used to it (`Stage.eyes`). Set it to 1 for test pictures.
+- The camera looks past posts and bars, but not through walls. In narrow rooms it moves closer.
+- A new piece of furniture that is thin or taller than a person needs an own solid, or the camera and bullets go through it.
+- Stand-ins: The Concierge and the Bellhop wear clothes of the wardrobe (`STAFF` in `look.ts`) and have no voices yet.
+
+### Checked
+- Every room and every case can be reached. Every kind of enemy finds its way in and out, or knows that it does not fit.
+- 24 robot raids that start inside the house and search it from the hall to the roof: home alive 14 times. Six whole raids from the lift: 3 times.
+  No faults, nobody stuck.
+- About 24,000 dives over everything low in the valley: nobody ended in a wall or fell out of the world. 61 deadly edges: nobody fell
+  walking, everybody could jump.
+- Six raids of 100 seconds in which 35 lines of sight were drawn to every enemy at every step: nobody who could be seen was missing
+  for longer than a quarter of a second.
+- With 41 enemies in the valley: 105 to 228 draw calls, 430,000 to 770,000 triangles.
+- **Not checked:** real speed, heat and brightness on the phone.
+
 ## Handoff #017: Mouse and keyboard
 - **Date:** 25 December 2026
 - **What it is:** the raid can be played on a computer: the mouse turns the view without end, every action has a key that can be

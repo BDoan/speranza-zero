@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assets } from '../assets/loader';
 import { fits, fitted, isOdd, oddOn, PartKind, plainly } from '../combat/ballistics';
+import { refine, rough, shade } from '../engine/detail';
 import { OddId, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight, entityShading } from '../world/materials';
 import { OddMoves } from './oddParts';
@@ -70,6 +71,8 @@ const share = (x: number, a: number, b: number): number => Math.min(1, Math.max(
 /** One finished gun. The muzzle points along -Z; the origin is where the grip meets the receiver. */
 export class Gun {
   public readonly group = new THREE.Group();
+  /** Everything that is drawn of it. */
+  public readonly meshes: THREE.Mesh[] = [];
   public readonly muzzle = new THREE.Vector3();
   /** 0..1: how fast the turning parts turn. Whoever holds the gun keeps setting it; left alone it runs out. */
   public spin = 0;
@@ -105,13 +108,18 @@ export class Gun {
     const paints = new Set<THREE.Material>();
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
-      m.castShadow = !SMALL.includes(m.name);
       m.receiveShadow = true;
-      if (m.isMesh) paints.add(m.material as THREE.Material);
+      if (!m.isMesh) return;
+      paints.add(m.material as THREE.Material);
+      this.meshes.push(m);
     });
     paints.delete(body.material as THREE.Material);
     // Whoever throws the gun away only knows its body.
     (body.material as THREE.Material).addEventListener('dispose', () => paints.forEach((m) => m.dispose()));
+    for (const m of this.meshes) {
+      while (!refine(m.geometry));
+      if (m !== bolt && m !== mag && m.geometry !== NONE && !SMALL.includes(m.name)) m.add(shade(darkOf(m.geometry)));
+    }
   }
 
   public fired(): void {
@@ -226,6 +234,14 @@ function shelf(scene: THREE.Object3D): Shelf {
 }
 
 const pictures = (m: THREE.MeshStandardMaterial): THREE.Texture[] => [...new Set([m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.emissiveMap])].filter((t) => t !== null);
+
+/** What throws the shadow of a gun, for every shape that has been put together. */
+const darks = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function darkOf(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  let d = darks.get(g);
+  if (!d) darks.set(g, (d = rough([g], 400, 0.02)));
+  return d;
+}
 
 const NONE = new THREE.BufferGeometry();
 const NOWHERE = new THREE.Vector3();

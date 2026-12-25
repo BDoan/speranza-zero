@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Arena } from '../ai/arena';
 import { Feet, PULL } from '../world/fall';
+import { findVault, onVault, Vault } from './vault';
 import { weatherUniforms } from '../world/materials';
 import { angleBetween, rnd, turnTo } from '../ai/foe';
 import { AMMO_SPECS, computeWeaponStats, fits, GUNS, GunSpec } from '../combat/ballistics';
@@ -15,7 +16,7 @@ import { Shape } from '../entities/robots';
 import { wornOf } from '../entities/worn';
 import { jet, vent } from '../fx/arsenal';
 import { AmmoId, ComputedWeaponStats, MedPouch, LifterLoadout } from '../types/game';
-import { BLOCKS_EYES, BLOCKS_SHOTS } from '../world/solids';
+import { BLOCKS_EYES } from '../world/solids';
 
 /** What the thumbs ask for in one frame. */
 export interface Controls {
@@ -94,8 +95,8 @@ const OVER = 2;
 const FAN = 0.0225;
 /** A landing faster than this hurts: about three and a half metres down. */
 const HARD = 12.4;
-/** What the camera cannot look through. */
-const SEES = BLOCKS_SHOTS | BLOCKS_EYES;
+/** Metres down from which that happens. */
+const SHEER = HARD ** 2 / (2 * PULL);
 
 const v0 = new THREE.Vector3();
 const v1 = new THREE.Vector3();
@@ -152,6 +153,8 @@ export class Player implements Target {
   public quiet = 99;
   /** Nothing can hurt for this many seconds. */
   public safe = 0;
+  /** Stands at an edge and does not go over it. */
+  public brink = false;
   /** Machines take the player for one of theirs. */
   public masked = false;
   public deadFor = 0;
@@ -206,6 +209,9 @@ export class Player implements Target {
   private fast = 0;
   private flash = 0;
   private lightWait = 0;
+  /** How far the eyes have got used to a dark room: 1 outdoors, more inside. */
+  public eyes = 1;
+  private eyesGoal = 1;
   private triggered = false;
   private emptyFor = 0;
   /** Seconds that the kettle goes on blowing. */
@@ -615,11 +621,15 @@ export class Player implements Target {
     this.lightWait -= dt;
     if (this.lightWait <= 0) {
       this.lightWait = 0.1;
-      const l = p.light.uAmb.value;
-      this.arena.light(this.pos, l);
+      const all = this.arena.light(this.pos, p.light);
+      const sky = p.light.uAmb.value.g;
+      const lamps = all - sky;
       const roof = !!this.arena.solids.ray(this.pos.x, this.pos.y + 1.7, this.pos.z, 0, 1, 0, 7);
-      this.dark = roof && l.g < (this.dark ? 0.52 : 0.42);
+      this.dark = roof && sky + lamps * 3 < (this.dark ? 0.52 : 0.42);
+      this.eyesGoal = 1 + 0.8 * (1 - THREE.MathUtils.smoothstep(sky + Math.min(0.8, lamps) * 0.4, 0.14, 0.5));
     }
+    // Eyes get used to the dark slowly and to daylight fast.
+    this.eyes += (this.eyesGoal - this.eyes) * (1 - Math.exp((this.eyesGoal > this.eyes ? -1.3 : -3) * dt));
     this.strapLamp(dt);
     this.camera(dt, camera);
   }
@@ -628,7 +638,7 @@ export class Player implements Target {
   private strapLamp(dt: number): void {
     this.lamp += ((this.dark && this.alive && !this.car ? 1 : 0) - this.lamp) * (1 - Math.exp(-5 * dt));
     const u = weatherUniforms;
-    u.uLampCol.value.setRGB(1, 0.84, 0.62).multiplyScalar(this.lamp < 0.02 ? 0 : 5.4 * this.lamp);
+    u.uLampCol.value.setRGB(1, 0.84, 0.62).multiplyScalar(this.lamp < 0.02 ? 0 : (9 * this.lamp) / this.eyes);
     if (this.lamp < 0.02) return;
     const cp = Math.cos(this.pitch);
     u.uLampDir.value.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch) - 0.08, -Math.cos(this.yaw) * cp).normalize();
@@ -717,7 +727,11 @@ export class Player implements Target {
     if (!sprint && c.moveY < 0) top *= 1 + c.moveY * 0.18;
     // A little stick is a slow walk.
     const share = push < 0.12 ? 0 : push > 0.8 ? 1 : 0.3 + (push - 0.12) * 1.03;
-    if (c.roll && this.rollWait <= 0 && this.stamina >= 18 && !this.leg) {
+    const toX = push > 0.15 ? mx : fx;
+    const toZ = push > 0.15 ? mz : fz;
+    if (c.roll && this.rollWait <= 0 && this.getOver(toX, toZ, SHEER)) {
+      // Something low was in the way: over it instead of against it.
+    } else if (c.roll && this.rollWait <= 0 && this.stamina >= 18 && !this.leg) {
       this.roll = ROLL;
       this.rollWait = ROLL + 0.12;
       this.burn = 0;
@@ -725,8 +739,7 @@ export class Player implements Target {
       this.breath = 0.7;
       this.stopTask();
       this.cancelReload();
-      if (push > 0.15) this.rollDir.set(mx, 0, mz);
-      else this.rollDir.set(fx, 0, fz);
+      this.rollDir.set(toX, 0, toZ);
       this.person.act_('roll', ROLL + 0.08);
       A.sound.play('roll', null, 0.6);
       A.noise(this.pos, 7, this, 'steps');
@@ -735,7 +748,12 @@ export class Player implements Target {
       if (this.perks.leap && !this.feet.falling) this.leap();
     }
     this.rollWait -= dt;
-    if (this.roll > 0) {
+    const over = this.over;
+    if (over) {
+      this.roll -= dt;
+      const k = over.to.distanceTo(over.from) / over.secs;
+      this.vel.set(this.rollDir.x * k, 0, this.rollDir.z * k);
+    } else if (this.roll > 0) {
       this.roll -= dt;
       const t = 1 - Math.max(0, this.roll) / ROLL;
       const v = (T.rollDist.v / ROLL) * 1.6 * (1 - 0.75 * t);
@@ -748,11 +766,23 @@ export class Player implements Target {
       this.vel.x += (mx * want - this.vel.x) * k;
       this.vel.z += (mz * want - this.vel.z) * k;
     }
-    this.pos.x += this.vel.x * dt;
-    this.pos.z += this.vel.z * dt;
     const s = A.solids;
-    s.push(this.pos, 0.34, this.crouched || this.roll > 0 ? 1.1 : 1.75);
-    for (const o of A.targets) {
+    const wasX = this.pos.x;
+    const wasZ = this.pos.z;
+    if (over) {
+      onVault(over, Math.min(1, 1 - Math.max(0, this.roll) / over.secs), this.pos);
+      this.feet.stop();
+      if (this.roll <= 0) this.over = null;
+    } else {
+      this.pos.x += this.vel.x * dt;
+      this.pos.z += this.vel.z * dt;
+      s.push(this.pos, 0.34, this.crouched || this.roll > 0 ? 1.1 : 1.75);
+      // Running straight against something for a moment takes him over it.
+      const went = (this.pos.x - wasX) * mx + (this.pos.z - wasZ) * mz;
+      this.against = sprint && !this.feet.falling && went < T.jog.v * 0.35 * dt ? this.against + dt : 0;
+      if (this.against > 0.1 && this.against < 0.3) this.getOver(mx, mz, 1.3);
+    }
+    if (!this.over) for (const o of A.targets) {
       if (o === this || !o.alive) continue;
       const r = ((o as { spec?: { radius: number } }).spec?.radius ?? 0.36) + 0.34;
       const dx = this.pos.x - o.pos.x;
@@ -763,7 +793,8 @@ export class Player implements Target {
       this.pos.x += (dx / d) * (r - d) * 0.5;
       this.pos.z += (dz / d) * (r - d) * 0.5;
     }
-    const hit = this.feet.step(this.pos, s.height(this.pos.x, this.pos.z, this.pos.y), dt, 18);
+    this.brink = !over && !sprint && this.roll <= 0 && !this.feet.falling && this.holdBack(wasX, wasZ);
+    const hit = this.over ? 0 : this.feet.step(this.pos, s.height(this.pos.x, this.pos.z, this.pos.y), dt, 18);
     if (hit) this.landed(hit);
 
     // ---- breath
@@ -827,6 +858,52 @@ export class Player implements Target {
         A.sound.play('heart', null, 0.7 - this.hp * 0.012);
       }
     }
+  }
+
+  /** Gets over something low right ahead, if there is a way that ends no more than `drop` metres farther down. */
+  private getOver(dx: number, dz: number, drop: number): boolean {
+    if (this.over || this.roll > 0 || this.feet.falling || this.leg) return false;
+    const A = this.arena;
+    const v = findVault(A.solids, A.nav, this.pos, dx, dz, drop);
+    if (!v) return false;
+    this.over = v;
+    this.against = 0;
+    this.roll = v.secs;
+    this.rollWait = v.secs + 0.1;
+    this.rollDir.set(dx, 0, dz);
+    this.stamina = Math.max(0, this.stamina - 8 * this.perks.effort);
+    this.breath = 0.5;
+    this.stopTask();
+    this.person.act_('roll', v.secs + 0.1);
+    A.sound.play('roll', null, 0.5);
+    A.noise(this.pos, 7, this, 'steps');
+    buzz(10);
+    return true;
+  }
+  /** On the way over something, and for how many seconds he has been running against it. */
+  private over: Vault | null = null;
+  private against = 0;
+
+  /**
+   * Nobody walks over an edge by accident when the fall would hurt: he stops there, or goes along it.
+   * Running and rolling take him over. Says if there was such an edge between the place before and this one.
+   */
+  private holdBack(x0: number, z0: number): boolean {
+    const { x, y, z } = this.pos;
+    const s = this.arena.solids;
+    const d = Math.hypot(x - x0, z - z0);
+    if (d < 1e-5) return false;
+    // The same a step further on, so that a gap between two boards is no edge.
+    const deep = (ax: number, az: number, ux: number, uz: number): boolean =>
+      y - s.height(ax, az, y) > SHEER && y - s.height(ax + ux * 0.3, az + uz * 0.3, y) > SHEER;
+    if (!deep(x, z, (x - x0) / d, (z - z0) / d)) return false;
+    if (!deep(x, z0, Math.sign(x - x0), 0)) this.pos.z = z0;
+    else if (!deep(x0, z, 0, Math.sign(z - z0))) this.pos.x = x0;
+    else {
+      this.pos.x = x0;
+      this.pos.z = z0;
+    }
+    return true;
   }
 
   /** Came down on a floor, at this many metres per second. */
@@ -949,7 +1026,7 @@ export class Player implements Target {
     const sprint = this.person.sprinting ? 1 : 0;
     const wantSide = THREE.MathUtils.lerp(T.camSide.v, 0.46, a) * (1 - dead);
     let side = wantSide;
-    const hs = s.ray(v0.x, v0.y, v0.z, right.x, 0, right.z, wantSide + 0.25, SEES);
+    const hs = s.ray(v0.x, v0.y, v0.z, right.x, 0, right.z, wantSide + 0.25, BLOCKS_EYES);
     if (hs) side = Math.max(0.05, hs.dist - 0.25);
     this.side += (side - this.side) * (1 - Math.exp(-(side < this.side ? 30 : 8) * dt));
     v1.copy(v0).addScaledVector(right, this.side);
@@ -958,7 +1035,7 @@ export class Player implements Target {
     for (const [ox, oy] of [[0, 0], [0.16, 0.1], [-0.16, 0.1], [0, -0.16]]) {
       v2.copy(v1).addScaledVector(right, ox);
       v2.y += oy;
-      const h = s.ray(v2.x, v2.y, v2.z, -fwd.x, -fwd.y, -fwd.z, wantBack + 0.2, SEES);
+      const h = s.ray(v2.x, v2.y, v2.z, -fwd.x, -fwd.y, -fwd.z, wantBack + 0.2, BLOCKS_EYES);
       if (h) back = Math.min(back, Math.max(0.3, h.dist - 0.2));
     }
     this.back += (back - this.back) * (1 - Math.exp(-(back < this.back ? 40 : 7) * dt));

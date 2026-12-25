@@ -258,3 +258,40 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Styles must not use the size of the window (`vw`, `vh`), and code has to ask `src/ui/scale.ts` where things
   are. Text is drawn at its real size, so growing costs no sharpness. Full screen and the mouse need a click, so a raid that starts
   without one shows CLICK TO GO ON and waits.
+
+## ADR-031: Hand-made places, packed with big buildings
+- **Status:** Accepted (25 December 2026; the owner asked for huge buildings and big maps, and chose maps packed with big
+  buildings over wide open country).
+- **Context:** A map can be made by hand or by a program that makes a new one each time. Places made by a program all feel the
+  same after a while, and nobody learns them. On a phone, distance is also the most expensive thing to draw.
+- **Decision:** Places are made by hand and stay the same. Loot, enemies, goals and weather change each raid. Maps grow upwards
+  and inwards before they grow wide: first the Grand Hotel with seven floors, then the hall inside the dam, then a larger valley.
+  A building is a floor plan painted on a grid of metres; a script turns it into walls, doors, stairs and the simple solids for
+  feet, bullets and eyes (`tools/art/rooms.py`). Furniture is a kit: each piece is stored once and copied when the game loads.
+  Every floor has its own story, its own light and its own company, and the higher, the worse (`src/ai/tenants.ts`).
+- **Consequences:** All surfaces of the world, 23 of them, are one stack of pictures, so a floor with its furniture is one draw call.
+  Each building brings its own pictures of stored light, about 3 to 4 MB with everything. Enemies, noises and the search for ways
+  had to learn about storeys: somebody one floor up is far away, even when they stand right above.
+
+## ADR-032: What is indoors only exists when somebody is near
+- **Status:** Accepted (25 December 2026).
+- **Context:** The hotel has 824 pieces of furniture and up to 25 inhabitants. All of it at once is too much for the phone, and nobody
+  can see more than two floors at a time.
+- **Decision:** Furniture is drawn by part of the building and by floor, only when the camera is near. Inhabitants come in one at a
+  time while the player walks towards them, always out of sight, and are neither drawn nor moved while walls hide them and
+  nothing concerns them. The eyes get used to the dark: the picture gets brighter indoors, as in life.
+- **Consequences:** A full house costs little more than the open valley. Whoever adds a floor has to say which part of the building
+  its furniture belongs to (`zone`), and who lives there.
+
+## ADR-033: The phone makes its own simple shapes
+- **Status:** Accepted (25 December 2026).
+- **Context:** With the hotel a big fight reached 1.5 million triangles, half of them for the picture of the shadows. People alone
+  are 8,000 to 15,000 each, and most of them stand far away or behind walls. Simple versions made by the tools would be one more
+  thing that every thread has to make for every piece, and more to download.
+- **Decision:** The game makes them itself while it loads (`src/engine/detail.ts`, with the simplifier of meshoptimizer). A step is only
+  another list of triangles on the same corners, so it needs no picture, no bones and hardly any memory of its own. The
+  shadow of a person, a machine, a gun or a building comes from a rough shape that nobody ever sees. Who has nothing in sight,
+  checked along nine lines, is not drawn at all.
+- **Consequences:** Between 430,000 and 770,000 triangles instead of up to 1.5 million, with 41 enemies in the valley. New models
+  get all of it without anybody doing anything. It takes about 6 thousandths of a second for a person and half a second for all
+  furniture, once. Whoever adds something that shows people through walls has to make them visible again, as `Curtains` does.

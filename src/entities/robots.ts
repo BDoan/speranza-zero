@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { assets } from '../assets/loader';
 import { EntityLight, entityShading, newEntityLight } from '../world/materials';
 import { plainGeometry } from './guns';
+import { detailReady, draw, hide, refine, rough, shade } from '../engine/detail';
 
 export type MachineKind = 'skitter' | 'shrike' | 'cinder' | 'wrecker' | 'mauler' | 'bulwark';
 
@@ -98,6 +99,8 @@ const SHAPES: Record<MachineKind, [string, [number, number, number], [number, nu
 
 interface Ready {
   geometry: THREE.BufferGeometry;
+  /** What throws the shadow. */
+  shade: THREE.BufferGeometry;
   material: THREE.MeshStandardMaterial;
   file: PartsFile;
   /** Bone names in the order the geometry counts them, with parent and place. */
@@ -110,6 +113,7 @@ export async function loadMachines(): Promise<void> {
   if (ready.size) return;
   const kinds = Object.keys(MACHINES) as MachineKind[];
   const [files, ...models] = await Promise.all([assets.json<Record<MachineKind, PartsFile>>('robots/robots.json'), ...kinds.map((k) => assets.model(`robots/${k}.glb`))]);
+  await detailReady;
   kinds.forEach((kind, n) => {
     const file = files[kind];
     const scene = models[n].scene;
@@ -146,7 +150,10 @@ export async function loadMachines(): Promise<void> {
       else add(name, parent, at, g);
     }
     const material = (meshes.values().next().value as THREE.Mesh).material as THREE.MeshStandardMaterial;
-    ready.set(kind, { geometry: mergeGeometries(list)!, material, file, bones });
+    const geometry = mergeGeometries(list)!;
+    geometry.userData.parts = true;
+    while (!refine(geometry));
+    ready.set(kind, { geometry, shade: rough([geometry], 2200, 0.03), material, file, bones });
   });
 }
 
@@ -185,6 +192,8 @@ export class Machine {
   public air = 0;
   /** Opens the wrecker's shell. */
   public open = 0;
+  /** Flyers tuck in their fans to fit through doors: 0..1. */
+  public fold = 0;
   public spin = 0;
   /** 0..1 how much the glow has woken up; colour is set with mood(). */
   public glow = 1;
@@ -202,6 +211,9 @@ export class Machine {
   private shove = new THREE.Vector3();
   private shoveSpeed = new THREE.Vector3();
   private blades = 0;
+  private folded = 0;
+  /** Where the fans sit when they are spread. */
+  private fans: THREE.Vector3[] = [];
   private roll = new THREE.Quaternion();
   private side = 0;
   private time = Math.random() * 10;
@@ -230,6 +242,7 @@ export class Machine {
       o.name = b.name;
       o.position.copy(b.at);
       this.bones.set(b.name, o);
+      if (b.name.startsWith('rotor')) this.fans.push(b.at);
       return o;
     });
     const inner = new THREE.Group();
@@ -238,9 +251,10 @@ export class Machine {
     this.mesh = new THREE.SkinnedMesh(r.geometry, m);
     this.mesh.bind(new THREE.Skeleton(list, list.map(() => new THREE.Matrix4())), new THREE.Matrix4());
     this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, this.build.height * 0.7, 0), this.build.sphere);
-    this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
-    this.root.add(inner, this.mesh);
+    const dark = shade(r.shade, this.mesh.skeleton) as THREE.SkinnedMesh;
+    dark.boundingSphere = this.mesh.boundingSphere;
+    this.root.add(inner, this.mesh, dark);
     this.root.rotation.order = 'YXZ';
     if (r.file.hips) {
       r.file.hips.forEach((h, i) => {
@@ -321,11 +335,14 @@ export class Machine {
     b.quaternion.setFromEuler(e0);
     b.position.y = Math.sin(this.time * 2.1) * 0.05 * alive;
     this.blades += dt * 46 * alive * (0.4 + 0.6 * this.glow);
+    this.folded = damp(this.folded, this.fold, 6, dt);
     for (let i = 0; i < 4; i++) {
       const r = this.bones.get(`rotor${i}`);
       if (!r) break;
+      const at = this.fans[i];
+      r.position.set(at.x * (1 - 0.36 * this.folded), at.y + 0.06 * this.folded, at.z);
       if (!this.broken.has(`rotor${i}`)) {
-        e0.set(this.tilt.x * 0.9, 0, this.tilt.z * 0.9);
+        e0.set(this.tilt.x * 0.9, 0, this.tilt.z * 0.9 + Math.sign(at.x) * 1.05 * this.folded);
         r.quaternion.setFromEuler(e0);
       }
       this.bones.get(`blade${i}`)!.rotation.y = this.blades * (i % 2 ? -1 : 1) + i;
@@ -508,6 +525,12 @@ export class Machine {
       o.r = this.broken.has(part) ? 0 : S[i][3] * this.build.scale;
     }
     return this.shapes;
+  }
+
+  /** How it is drawn: 0 with every triangle, higher steps with fewer; `hidden` leaves out all but its shadow. */
+  public detail(step: number, hidden = false): void {
+    draw(this.mesh, step);
+    hide(this.mesh, hidden);
   }
 
   public dispose(): void {

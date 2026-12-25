@@ -1,0 +1,329 @@
+import * as THREE from 'three';
+import { assets } from '../assets/loader';
+import { HAND_LIGHT, LIGHT_TOP, SHARED, WEATHER, weatherUniforms } from './materials';
+
+/**
+ * Every surface of the valley lies in one stack of pictures, and every corner of a wall carries the number
+ * of its surface. So a whole floor of a house, with its furniture, is one thing to draw.
+ * The order is the one of KINDS in tools/art/build.py.
+ */
+export const KINDS = [
+  'concrete', 'plate', 'corrugated', 'steel', 'stone', 'tiles', 'planks', 'plaster', 'cliff', 'asphalt',
+  'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass'
+] as const;
+type Kind = (typeof KINDS)[number];
+
+/** Pictures only the ground uses. They lie on top of the others. */
+const EARTH = ['soil', 'grass', 'gravel'] as const;
+type Earth = (typeof EARTH)[number];
+
+/**
+ * paint: how the corner colour is used. 0 follows the red channel of the data picture (paint worn off to rust), 1 colours everything.
+ * avg: average brightness, for large slow changes that hide the repeats. 0 for sheets where every spot is a different thing.
+ */
+const LOOK: Partial<Record<Kind, { paint: 0 | 1; avg: number }>> = {
+  concrete: { paint: 0, avg: 0.25 },
+  plate: { paint: 0, avg: 0.43 },
+  corrugated: { paint: 0, avg: 0.31 },
+  steel: { paint: 0, avg: 0.13 },
+  stone: { paint: 1, avg: 0.21 },
+  tiles: { paint: 1, avg: 0.12 },
+  planks: { paint: 1, avg: 0.175 },
+  plaster: { paint: 0, avg: 0.41 },
+  cliff: { paint: 1, avg: 0.2 },
+  asphalt: { paint: 0, avg: 0.115 },
+  marble: { paint: 1, avg: 0 },
+  carpet: { paint: 0, avg: 0 },
+  paper: { paint: 0, avg: 0 },
+  panel: { paint: 1, avg: 0 },
+  glaze: { paint: 0, avg: 0 },
+  parquet: { paint: 1, avg: 0 },
+  fittings: { paint: 0, avg: 0 },
+  furniture0: { paint: 0, avg: 0 },
+  furniture1: { paint: 0, avg: 0 }
+};
+/** Things without a picture share a white one. */
+const WHITE = KINDS.indexOf('plain');
+const LAYERS = WHITE + 1 + EARTH.length;
+const SIZE = 1024;
+const FINE = 512;
+
+/** Left and right half of the furniture sheet are two surfaces. */
+const HALVES: Partial<Record<Kind | Earth, [string, 0 | 1]>> = { furniture0: ['furniture', 0], furniture1: ['furniture', 1] };
+/** Sheets of different things keep their places in finer steps than tiles do (`numbered` in tools/art/hotel_out.py). */
+const SHEET_FROM = KINDS.indexOf('fittings');
+const TILE_STEP = 1 / 512;
+const SHEET_STEP = 1 / 16384;
+
+export const OUTDOORS: readonly (Kind | Earth)[] = [...KINDS.slice(0, 10), ...EARTH];
+export const INDOORS: readonly (Kind | Earth)[] = KINDS.slice(10, WHITE);
+
+/** Where a surface lies in the stack. */
+export const layerOf = (k: Kind | Earth): number => (KINDS.includes(k as Kind) ? Math.min(KINDS.indexOf(k as Kind), WHITE) : WHITE + 1 + EARTH.indexOf(k as Earth));
+
+/** The stack: colour, normal (two channels) and data (paint mask, roughness, metal) of every surface. */
+export class SurfaceStack {
+  public readonly color: THREE.DataArrayTexture;
+  public readonly normal: THREE.DataArrayTexture;
+  public readonly data: THREE.DataArrayTexture;
+  public readonly uniforms: Record<string, { value: unknown }>;
+
+  constructor(private renderer: THREE.WebGLRenderer, aniso: number) {
+    this.color = empty(SIZE, THREE.RGBAFormat, true, aniso);
+    this.normal = empty(SIZE, THREE.RGFormat, false, aniso);
+    this.data = empty(FINE, THREE.RGBAFormat, false, 2);
+    for (const t of [this.color, this.normal, this.data]) {
+      renderer.initTexture(t);
+      // From here on the small versions are drawn once, when all pictures are in (shrink).
+      t.generateMipmaps = false;
+    }
+    const kind = KINDS.map((k) => {
+      const l = LOOK[k];
+      const special = k === 'lamp' ? 1 : k === 'glass' ? 2 : 0;
+      return new THREE.Vector4(layerOf(k), l?.avg ?? 0, l?.paint ?? 1, special);
+    });
+    this.uniforms = { uColorA: { value: this.color }, uNormalA: { value: this.normal }, uDataA: { value: this.data }, uKind: { value: kind } };
+    this.put(this.color, WHITE, flat(SIZE, 255, 255, 255));
+    this.put(this.normal, WHITE, flat(SIZE, 128, 128, 255));
+    this.put(this.data, WHITE, flat(FINE, 255, 217, 0));
+  }
+
+  /** Loads surfaces into their layers. */
+  public async load(kinds: readonly (Kind | Earth)[]): Promise<void> {
+    await Promise.all(
+      kinds.map(async (k) => {
+        const [name, half] = HALVES[k] ?? [k, undefined];
+        const layer = layerOf(k);
+        const get = async (to: THREE.DataArrayTexture, end: string, size: number) => this.put(to, layer, await assets.picture(`tex/${name}_${end}.webp`, size, half));
+        await Promise.all([get(this.color, 'c', SIZE), get(this.normal, 'n', SIZE), EARTH.includes(k as Earth) ? null : get(this.data, 'd', FINE)]);
+      })
+    );
+    for (const t of [this.color, this.normal, this.data]) this.shrink(t);
+  }
+
+  private put(to: THREE.DataArrayTexture, layer: number, im: ImageBitmap | HTMLCanvasElement): void {
+    const from = new THREE.Texture(im as unknown as HTMLImageElement);
+    from.flipY = false;
+    from.format = to.format;
+    this.renderer.copyTextureToTexture(from, to, null, new THREE.Vector3(0, 0, layer));
+    if ('close' in im) im.close();
+  }
+
+  /** Makes the small versions of all layers. */
+  private shrink(t: THREE.DataArrayTexture): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    this.renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, (this.renderer.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture);
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    this.renderer.state.unbindTexture();
+  }
+}
+
+/** Room for a stack of pictures that arrive one by one. */
+function empty(size: number, format: THREE.PixelFormat, srgb: boolean, aniso: number): THREE.DataArrayTexture {
+  const t = new THREE.DataArrayTexture(null, size, size, LAYERS);
+  t.format = format;
+  t.type = THREE.UnsignedByteType;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = aniso;
+  t.unpackAlignment = 4;
+  t.generateMipmaps = true;
+  t.source.dataReady = false;
+  t.needsUpdate = true;
+  return t;
+}
+
+function flat(size: number, r: number, g: number, b: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d')!;
+  x.fillStyle = `rgb(${r},${g},${b})`;
+  x.fillRect(0, 0, size, size);
+  return c;
+}
+
+export interface Baked {
+  light: THREE.Texture;
+  sun: THREE.Texture;
+  /** The light of lamps, where a building has its own picture for it. */
+  lamp?: THREE.Texture;
+}
+
+const FRAGMENT_HEAD = /* glsl */ `
+#include <common>
+#define SHELTER smoothstep( .10, .26, bakedSky.g )
+uniform float uLamps;
+varying vec2 vTile;
+vec3 surfaceData, bakedSky, bakedLamp;
+float bakedSun;
+#ifdef SHEET
+  uniform sampler2D uSheet;
+#else
+  uniform mediump sampler2DArray uColorA, uNormalA, uDataA;
+  uniform vec4 uKind[ ${KINDS.length} ];
+  vec4 kind;
+  mat3 tileFrame( vec3 eye, vec3 n, vec2 uv ) {
+    vec3 q0 = dFdx( eye ), q1 = dFdy( eye );
+    vec2 s0 = dFdx( uv ), s1 = dFdy( uv );
+    vec3 a = cross( q1, n ), b = cross( n, q0 );
+    vec3 t = a * s0.x + b * s1.x, v = a * s0.y + b * s1.y;
+    float d = max( dot( t, t ), dot( v, v ) );
+    float k = d == 0.0 ? 0.0 : inversesqrt( d );
+    return mat3( t * k, v * k, n );
+  }
+#endif
+#ifdef PIECES
+  varying vec4 vSky;
+  varying vec3 vGlow;
+#else
+  uniform sampler2D uSunMask;
+  #ifdef LAMPS
+    uniform sampler2D uLampMap;
+  #endif
+#endif
+${SHARED}`;
+
+const FRAGMENT_MAP = /* glsl */ `
+vec3 paint = pow( vColor.rgb, vec3( 2.2 ) );
+#ifdef PIECES
+  bakedSky = vSky.rgb;
+  bakedLamp = vGlow;
+  bakedSun = vSky.a;
+#else
+  bakedSky = texture2D( lightMap, vLightMapUv ).rgb;
+  bakedSun = texture2D( uSunMask, vLightMapUv ).r;
+  #ifdef LAMPS
+    bakedLamp = texture2D( uLampMap, vLightMapUv ).rgb;
+  #else
+    bakedLamp = vec3( 0.0 );
+  #endif
+#endif
+#ifdef SHEET
+  diffuseColor *= texture2D( uSheet, vTile );
+  #ifdef CUT
+    if ( diffuseColor.a < .42 ) discard;
+    diffuseColor.a = 1.0;
+    surfaceData = vec3( 0.0, .55, .5 );
+  #else
+    surfaceData = vec3( 0.0, .8, 0.0 );
+  #endif
+  diffuseColor.rgb *= paint;
+#else
+  kind = uKind[ int( vColor.a * 255.0 + .5 ) ];
+  vec3 at = vec3( vTile, kind.x );
+  surfaceData = texture( uDataA, at ).rgb;
+  diffuseColor.rgb = texture( uColorA, at ).rgb;
+  if ( kind.y > 0.0 ) {
+    float macro = texture( uColorA, vec3( vTile * .125 + .37, kind.x ) ).g * .6 + texture( uColorA, vec3( vTile * .0625 + .11, kind.x ) ).g * .4;
+    diffuseColor.rgb *= clamp( .52 + .48 * macro / kind.y, .6, 1.4 );
+  }
+  diffuseColor.rgb *= mix( vec3( 1.0 ), paint, max( surfaceData.r, kind.z ) );
+  if ( kind.w > 1.5 ) { diffuseColor.rgb = vec3( .0116, .0185, .0222 ); surfaceData = vec3( 0.0, .12, .25 ); }
+  else if ( kind.w > .5 ) totalEmissiveRadiance += paint * 3.2 * uLamps;
+#endif
+`;
+
+const FRAGMENT_NORMAL = /* glsl */ `
+#ifndef SHEET
+  vec3 bump = vec3( texture( uNormalA, at ).rg * 2.0 - 1.0, 0.0 );
+  bump.z = sqrt( max( 0.0, 1.0 - dot( bump.xy, bump.xy ) ) );
+  normal = normalize( tileFrame( - vViewPosition, normal, vTile ) * bump );
+#endif
+${WEATHER}`;
+
+const FRAGMENT_LIGHT = /* glsl */ `
+// Even the darkest corner keeps a little light, in a storm too: the screen is small and often in the sun.
+vec3 skyLight = max( bakedSky * ${(Math.PI * LIGHT_TOP).toFixed(4)} * uBaked, vec3( .23, .25, .28 ) );
+irradiance += skyLight;
+vec3 lampLight = bakedLamp * ${LIGHT_TOP.toFixed(2)} * uLamps;
+irradiance += lampLight * PI;
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+  // Deep in a house shiny things mirror the room, which is about as bright as the light that falls on them.
+  radiance += mix( skyLight * RECIPROCAL_PI, getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ), smoothstep( .015, .17, dot( bakedSky, vec3( .333 ) ) ) );
+  // Lamps are mirrored only roughly: as if they came from everywhere, more so from above.
+  radiance += lampLight * ( .55 + .45 * inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ).y );
+#endif
+`;
+
+function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sheet?: THREE.Texture): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ name, vertexColors: true, lightMap: baked?.light ?? null });
+  const defines: Record<string, string> = {};
+  if (!baked) defines.PIECES = '';
+  if (baked?.lamp) defines.LAMPS = '';
+  if (sheet) defines.SHEET = '';
+  if (name === 'iron') defines.CUT = '';
+  m.defines = { ...m.defines, ...defines };
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, weatherUniforms, stack?.uniforms);
+    if (sheet) shader.uniforms.uSheet = { value: sheet };
+    if (baked) shader.uniforms.uSunMask = { value: baked.sun };
+    if (baked?.lamp) shader.uniforms.uLampMap = { value: baked.lamp };
+    const step = sheet ? SHEET_STEP.toString() : `( abs( color.a * 255.0 - ${(SHEET_FROM + 1).toFixed(1)} ) < 1.5 ? ${SHEET_STEP} : ${TILE_STEP} )`;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vWPos;\nvarying vec2 vTile;
+         #ifdef PIECES
+           attribute vec4 sky;
+           attribute vec4 glow;
+           varying vec4 vSky;
+           varying vec3 vGlow;
+         #endif`
+      )
+      .replace(
+        '#include <fog_vertex>',
+        `#include <fog_vertex>\n vWPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n vTile = uv * ${step};
+         #ifdef PIECES
+           vSky = vec4( pow( sky.rgb, vec3( 2.2 ) ), sky.a );
+           vGlow = pow( glow.rgb, vec3( 2.2 ) );
+         #endif`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', FRAGMENT_HEAD)
+      .replace('#include <map_fragment>', FRAGMENT_MAP)
+      .replace('#include <color_fragment>', '')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = surfaceData.g;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = surfaceData.b;')
+      .replace('#include <normal_fragment_maps>', FRAGMENT_NORMAL)
+      .replace(
+        '#include <lights_fragment_begin>',
+        THREE.ShaderChunk.lights_fragment_begin.replace(
+          'getDirectionalLightInfo( directionalLight, directLight );',
+          'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= bakedSun;'
+        )
+      )
+      .replace('#include <lights_fragment_maps>', FRAGMENT_LIGHT)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAND_LIGHT}`);
+  };
+  m.customProgramCacheKey = () => `building ${Object.keys(defines).join(' ')}`;
+  return m;
+}
+
+/** Walls, roofs, stairs: everything a building is made of. */
+export const buildingMaterial = (stack: SurfaceStack, baked: Baked): THREE.MeshStandardMaterial => build('building', stack, baked);
+
+/** Furniture. It carries its light at its corners (`sky`, `glow`) instead of in a picture. */
+export const pieceMaterial = (stack: SurfaceStack): THREE.MeshStandardMaterial => build('piece', stack, null);
+
+/** Signs, paint marks and stains that lie on other surfaces. */
+export function decalMaterial(sheet: THREE.Texture, baked: Baked): THREE.MeshStandardMaterial {
+  const m = build('decal', null, baked, sheet);
+  m.transparent = true;
+  m.depthWrite = false;
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = -2;
+  m.polygonOffsetUnits = -2;
+  return m;
+}
+
+/** Wrought iron: a picture with holes, seen from both sides. */
+export function ironMaterial(sheet: THREE.Texture, baked: Baked): THREE.MeshStandardMaterial {
+  const m = build('iron', null, baked, sheet);
+  m.side = THREE.DoubleSide;
+  return m;
+}
+
+/** Water, glass and lamps throw no shadow: which corners belong to them. */
+export const seeThrough = (g: THREE.BufferGeometry, corner: number): boolean => g.getAttribute('color').getW(corner) * 255 > WHITE + 0.5;

@@ -11,8 +11,10 @@ export const enum Surface {
 
 export const BLOCKS_SHOTS = 1;
 export const BLOCKS_FEET = 2;
-/** Only holds the camera back: windows and signs of the cabin. */
+/** Holds the camera back. Everything that stops shots does so too, except posts and bars: it looks past them. */
 export const BLOCKS_EYES = 4;
+/** Thinner than this (half its width, in metres) is a post or a bar. */
+const SLIM = 0.12;
 
 export interface SolidData {
   boxes: number[][];
@@ -166,7 +168,7 @@ export class Solids {
     const cos = Math.cos(yaw);
     const sin = Math.sin(yaw);
     const i = this.boxes.length;
-    this.boxes.push({ x, y, z, hx, hy, hz, cos, sin, kind, block, reach: Math.hypot(hx, hz), mark: 0 });
+    this.boxes.push({ x, y, z, hx, hy, hz, cos, sin, kind, block: Solids.eyes(block, hx, hy, hz), reach: Math.hypot(hx, hz), mark: 0 });
     const ex = Math.abs(cos) * hx + Math.abs(sin) * hz + 0.05;
     const ez = Math.abs(sin) * hx + Math.abs(cos) * hz + 0.05;
     this.cover(x - ex, x + ex, z - ez, z + ez, (c) => this.boxCells[c].push(i));
@@ -175,9 +177,15 @@ export class Solids {
 
   public addCylinder(x: number, y: number, z: number, r: number, h: number, kind: Surface, block = 3): number {
     const i = this.cyls.length;
-    this.cyls.push({ x, y, z, r, h, kind, block, mark: 0 });
+    this.cyls.push({ x, y, z, r, h, kind, block: Solids.eyes(block, r, h, r), mark: 0 });
     this.cover(x - r, x + r, z - r, z + r, (c) => this.cylCells[c].push(i));
     return i;
+  }
+
+  /** Adds the camera to what a thing blocks, unless it is slim both ways. */
+  private static eyes(block: number, a: number, b: number, c: number): number {
+    const slim = Number(a < SLIM) + Number(b < SLIM) + Number(c < SLIM) > 1;
+    return block & BLOCKS_SHOTS && !slim ? block | BLOCKS_EYES : block;
   }
 
   /** Remembers what is solid now, so that a raid can take its own things away again. */
@@ -198,7 +206,8 @@ export class Solids {
 
   /** Opens or closes a box: a door, a cabin that arrives. */
   public setBox(index: number, block: number): void {
-    if (this.boxes[index]) this.boxes[index].block = block;
+    const b = this.boxes[index];
+    if (b) b.block = Solids.eyes(block, b.hx, b.hy, b.hz);
   }
 
   /** Height of the bare ground. */

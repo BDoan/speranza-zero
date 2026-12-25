@@ -5,6 +5,7 @@ import { Shape } from '../entities/robots';
 import { Feet, PULL } from '../world/fall';
 import { EntityLight } from '../world/materials';
 import { Arena } from './arena';
+import { Area } from './nav';
 import { SenseSpec, Senses, Track } from './senses';
 
 let ids = 10;
@@ -57,8 +58,17 @@ export abstract class Foe implements Target {
   public track: Track | null = null;
   public home = new THREE.Vector3();
   public roam = 16;
+  /** Those who live in a house keep to their own floor as long as nobody disturbs them. */
+  public post: Area | null = null;
   /** Seconds since it died. */
   public deadFor = 0;
+  /** When something of it could last be seen. */
+  public glimpsed = -1;
+  /** Which part that was, and whether it was where the camera looks. */
+  public inSight = 0;
+  public watched = false;
+  /** How simple it is drawn: 0 with every triangle. */
+  public step = 0;
   public stunned = 0;
   /** While this lasts it slides on, and its own feet do little. */
   private thrown = 0;
@@ -94,12 +104,16 @@ export abstract class Foe implements Target {
   }
 
   public abstract readonly reach: number;
+  /** The model in the scene. */
+  public abstract get body(): THREE.Object3D;
   public abstract center(out: THREE.Vector3): THREE.Vector3;
   public abstract aimAt(out: THREE.Vector3): THREE.Vector3;
   public abstract eye(out: THREE.Vector3): THREE.Vector3;
   public abstract shapes(): Shape[];
   /** The looks: move the model to where the enemy is. */
   public abstract draw(dt: number): void;
+  /** How it is drawn: higher steps with fewer triangles; `hidden` leaves out all but its shadow. */
+  public abstract detail(step: number, hidden: boolean): void;
   protected abstract fight(dt: number, t: Track): void;
   protected abstract patrol(dt: number): void;
   protected abstract entityLight(): EntityLight;
@@ -124,6 +138,12 @@ export abstract class Foe implements Target {
     return this;
   }
 
+  /** Takes up its pose at once, before anybody has looked. */
+  public pose(): void {
+    this.arena.light(this.pos, this.entityLight());
+    for (let i = 0; i < 3; i++) this.draw(0.5);
+  }
+
   public update(dt: number): void {
     if (!this.alive) {
       this.deadFor += dt;
@@ -141,7 +161,7 @@ export abstract class Foe implements Target {
     this.lightWait -= dt;
     if (this.lightWait <= 0) {
       this.lightWait = 0.12;
-      this.arena.light(this.pos, this.entityLight().uAmb.value);
+      this.arena.light(this.pos, this.entityLight());
     }
     this.draw(dt);
   }
@@ -216,6 +236,11 @@ export abstract class Foe implements Target {
 
   protected pace(): number {
     return 3;
+  }
+
+  /** Where to stroll next: so many metres from a place, or anywhere on its post. */
+  protected stroll(from: THREE.Vector3, min: number, max: number, wide = this.spec.wide): THREE.Vector3 {
+    return this.post ? this.arena.nav.within(this.post, wide) : this.arena.nav.somewhere(from, min, max, wide);
   }
 
   /** Walks towards a place, round everything in between. True when it is there. */

@@ -2,33 +2,39 @@
 
 Every step ends with something to play. The newest state is in [HANDOFFS.md](HANDOFFS.md).
 
-## Now: one really good fight (first checkpoint of Last Lift Out)
-- **Status:** built on a branch, waiting for the owner to play it. The live site does not change until they approve.
+## Done: one really good fight (first checkpoint of Last Lift Out)
+- **Status:** the owner played it, liked it, and it is on the live site since 24 December 2026.
 - New look: real models, the valley with stored light, weather, effects. One map: Stillwater Dam.
 - Enemies that see, hear, warn, flank, take cover and fight each other. Six Wardens, computer-run rivals.
 - New gun feel: the gun in view while aiming, recoil, hits that show, aim help, optional auto-fire.
 - The whole loop: ride down, search, fight, call the lift, ride home, sell, buy, go again. Free kit, own gear, insurance.
 - New menus, five buttons, progress saved on the device, a picture that adjusts itself to the phone.
 
-## Next: after the first play on the phone
+## Now: a valley full of big buildings
+The owner wants a full game: huge buildings, more of everything, and a lot of fun. Maps get packed with big buildings before they
+get wide (ADR-031).
+1. **The Grand Hotel**: done. Seven floors, each with its own company, see the [game bible](GAME_DEV_BIBLE.md).
+2. **The machine hall inside the dam**: a cavern behind the two orange doors, with turbines, a crane and a way up to the crest.
+3. **Goals that change each raid**, so that there is always a reason to go somewhere else.
+4. **A larger valley**, about 300 by 260 m, with streets between the buildings.
+5. **New maps**, about 400 by 400 m, each packed with big buildings: the town below the dam first, then the pass in the snow.
+
+## Next to it: everything else a full game needs
 1. What the owner finds: feel (TUNE), speed (speed report), anything that breaks.
 2. Gear: six unusual guns, helmets, vests and backpacks to pick one by one, and 13 attachments with a trick each are in the game.
    Next come four more guns: silent bolts to pick up again, rivets that go off together, flames, one charged shot through everything.
-3. Menus and title screen are new. Next comes the raid screen: health, ammunition, compass and pick-ups in the same look.
-4. Music, voice, sounds and effects are new. Next come rooms that sound like rooms, with the first big buildings.
-5. Less to draw where the phone needs it: lighter clothes for people far away, fewer triangles in big fights.
+3. Menus, title and raid screen are new. Next comes playing with mouse and keyboard on a PC.
+4. Music, voices, sounds and effects are new. Next come rooms that sound like rooms, now that there is a hotel.
+5. Everybody has a look, a personality and a voice, and the town talks back. Next come The Concierge and the Bellhop.
 
 ## Then: more art
-- A second look for each Warden, more to find inside the buildings.
+- A second look for each Warden.
 - Wind in trees and cloth, water in the basin, better snow and rain on surfaces.
 
 ## Then: reasons to go down again
 - Spawns, cases and weather that change more from raid to raid; events in the valley.
 - Jobs with a story: Odile, Bram and Dr. Seva want different things.
 - Wardens that grow with the player, one big hunt per week.
-
-## Then: more places
-- A second map (the town below the dam) and a third (the pass in the snow), each with its own light and its own Warden.
 
 ---
 

@@ -71,6 +71,7 @@ def bath(k):
 HALLWAY = Finish(('marble', None), [(2.0, 'panel', WOODY), (None, 'paper', rgb('#d9c08a'))], ('plaster', CEIL), rail=('panel', WOODY), crown=('plaster', TRIM), zone=HALL)
 VOID = Finish(None, [(None, 'paper', rgb('#d9c08a'))], ('plaster', CEIL), crown=('plaster', TRIM), zone=HALL, floored=False)
 CORE = Finish(None, [(None, 'paper', rgb('#d9c08a'))], None, zone=HALL, floored=False)
+FOOT = Finish(('marble', None), [(None, 'paper', rgb('#d9c08a'))], None, zone=HALL)
 SERVICE = Finish(('glaze', rgb('#a9b0a4')), [(1.5, 'glaze', rgb('#d5ddd2')), (None, 'plaster', CEIL)], ('plaster', CEIL), zone=SIDE)
 BALLROOM = Finish(('parquet', None), [(1.0, 'panel', LIGHTWOOD), (None, 'paper', rgb('#b9615c'))], ('plaster', CEIL), rail=('panel', LIGHTWOOD), zone=SIDE)
 BALLVOID = Finish(None, [(None, 'paper', rgb('#b9615c'))], ('plaster', CEIL), crown=('plaster', TRIM), zone=SIDE, floored=False)
@@ -101,13 +102,32 @@ ROOMS = {
     'A': (0, 30, 7, 36), 'B': (7, 30, 13, 36), 'C': (15, 30, 20, 36), 'D': (0, 24, 5, 30), 'E': (15, 27, 20, 30), 'F': (15, 21, 20, 27), 'G': (0, 18, 5, 24),
     'H': (15, 15, 20, 21), 'I': (0, 12, 5, 18), 'J': (15, 9, 20, 15), 'K': (0, 9, 5, 12), 'L': (0, 0, 7, 9), 'M': (7, 0, 14, 9), 'N': (14, 0, 20, 9),
 }
+
+# What the screen calls the place somebody walks into: storey, rectangle, name. Special rooms first, then whole floors.
+PLACES = [
+    (0, (0, 0, 13, 9), 'BALLROOM'), (1, (0, 0, 13, 9), 'BALLROOM'), (0, (13, 0, 20, 9), 'HOTEL BAR'), (0, (0, 30, 13, 36), 'KITCHEN'), (0, (15, 30, 20, 36), 'OFFICE'),
+    (1, (0, 24, 5, 30), 'LIBRARY'), (1, (0, 30, 13, 36), 'RESTAURANT'), (1, (15, 30, 20, 36), 'CARD ROOM'), (1, (13, 0, 20, 9), 'SMOKING ROOM'),
+    (2, ROOMS['M'], 'COMMAND POST'), (5, ROOMS['L'], 'PRESIDENTIAL SUITE'), (5, ROOMS['M'], 'PRESIDENTIAL SUITE'),
+    *[(k, (0, 0, W, H), name) for k, name in enumerate(('HOTEL LOBBY', 'GALLERY', 'FLOOR 1 · THE CAMP', 'FLOOR 2 · BURNT OUT', 'FLOOR 3 · THE NEST', 'FLOOR 4 · THE SUITES', 'ROOF GARDEN'))]]
+
+
+def rooms():
+    """The rooms beside the open hall, the same on every floor: least and greatest x and z in the game. Their furniture is drawn room by room."""
+    return [[X0 + x0, -Y0 - y1, X0 + x1, -Y0 - y0] for x0, y0, x1, y1 in ROOMS.values()]
+
+
+def places():
+    return [[X0 + x0, -Y0 - y1, X0 + x1, -Y0 - y0, round(BASE + S * k, 2), name] for k, (x0, y0, x1, y1), name in PLACES]
+
+
 BATHS = {'A': (0, 30, 3, 33), 'B': (10, 30, 13, 32), 'C': (18, 33, 20, 36), 'D': (3, 24, 5, 27), 'F': (15, 21, 17, 24), 'G': (3, 18, 5, 21), 'H': (15, 15, 17, 18),
          'I': (3, 15, 5, 18), 'J': (15, 9, 17, 12), 'L': (0, 6, 3, 9), 'M': (11, 6, 14, 9)}
 # Doors to the corridor and to the bath: axis, line, middle.
 DOORS = {'A': ('x', 30, 5.5), 'B': ('y', 13, 34.5), 'C': ('y', 15, 31.5), 'D': ('y', 5, 28.5), 'E': ('y', 15, 28.5), 'F': ('y', 15, 25.5), 'G': ('y', 5, 22.5),
          'H': ('y', 15, 19.5), 'I': ('y', 5, 13.5), 'J': ('y', 15, 13.5), 'K': ('y', 5, 10.5), 'L': ('x', 9, 5.5), 'M': ('x', 9, 9.5), 'N': ('x', 9, 14.5)}
-WET = {'A': ('x', 33, 1.5), 'B': ('x', 32, 11.5), 'C': ('y', 18, 34.0), 'D': ('x', 27, 4.0), 'F': ('x', 24, 16.0), 'G': ('x', 21, 4.0), 'H': ('x', 18, 16.0),
-       'I': ('x', 15, 4.0), 'J': ('x', 12, 16.0), 'L': ('x', 6, 1.5), 'M': ('x', 6, 12.5)}
+# (Enemies find their way on squares of a metre: a door lets them through where the middle of a square lies well inside it.)
+WET = {'A': ('x', 33, 1.5), 'B': ('x', 32, 11.5), 'C': ('y', 18, 34.5), 'D': ('x', 27, 3.55), 'F': ('x', 24, 16.45), 'G': ('x', 21, 3.55), 'H': ('x', 18, 16.45),
+       'I': ('x', 15, 3.55), 'J': ('x', 12, 16.45), 'L': ('x', 6, 1.5), 'M': ('x', 6, 12.5)}
 OPENED = {2: 'BFHIJKMN', 3: 'DFGHMN', 4: 'ABCGILN', 5: 'AFJLMN'}
 
 
@@ -117,11 +137,11 @@ def plans():
     for c, *r in (('l', 0, 9, 20, 12), ('l', 5, 12, 20, 24), ('l', 5, 24, 7, 30), ('l', 7, 24, 13, 26), ('l', 13, 24, 20, 30), ('s', 7, 26, 13, 30), ('g', 0, 12, 5, 18),
                   ('m', 0, 18, 5, 24), ('w', 0, 24, 5, 30), ('K', 0, 30, 13, 36), ('c', 13, 30, 15, 36), ('O', 15, 30, 20, 36), ('B', 0, 0, 13, 9), ('a', 13, 0, 20, 9)):
         g.paint(c, *r)
-    g.finish = {'l': HALLWAY, 's': CORE, 'g': OFFICE, 'm': SERVICE, 'w': SERVICE, 'K': SERVICE, 'c': SERVICE, 'O': OFFICE, 'B': BALLROOM, 'a': BAR}
+    g.finish = {'l': HALLWAY, 's': FOOT, 'g': OFFICE, 'm': SERVICE, 'w': SERVICE, 'K': SERVICE, 'c': SERVICE, 'O': OFFICE, 'B': BALLROOM, 'a': BAR}
     g.open('lc')
     p = b.storey(S)
     for c, *r in (('l', 0, 9, 20, 12), ('l', 0, 12, 5, 24), ('l', 5, 24, 7, 30), ('l', 7, 24, 13, 26), ('l', 13, 24, 20, 30), ('.', 5, 12, 20, 24), ('s', 7, 26, 13, 30),
-                  ('W', 0, 24, 5, 30), ('D', 0, 30, 13, 36), ('c', 13, 30, 15, 36), ('G', 15, 30, 20, 36), ('V', 0, 0, 13, 9), ('a', 13, 0, 20, 9)):
+                  ('W', 0, 24, 5, 30), ('D', 0, 30, 13, 36), ('c', 13, 30, 15, 36), ('G', 15, 30, 20, 36), ('V', 0, 0, 13, 9), ('a', 13, 0, 20, 9), ('l', 5, 22, 7, 24)):
         p.paint(c, *r)
     p.finish = {'l': Finish(('parquet', rgb('#d8c4b0')), HALLWAY.walls, ('plaster', CEIL), rail=('panel', WOODY), crown=('plaster', TRIM), zone=HALL), '.': VOID, 's': CORE, 'W': OFFICE,
                 'D': DINING, 'c': Finish(('carpet', rgb('#a8332e')), HALLWAY.walls, ('plaster', CEIL), rail=('panel', WOODY), zone=HALL), 'G': CARDS, 'V': BALLVOID, 'a': BAR}
@@ -313,8 +333,8 @@ def window(w, side, o, kind, blind, rng, gable=False):
         elif kind in ('gate', 'hall'):
             # Tall arched windows of iron; the lower part of the gates stands open or is gone.
             r = wd / 2
-            lo = 2.75 if kind == 'gate' else 2.6
-            n = 4
+            lo = 3.35 if wd > 3 else 2.75 if kind == 'gate' else 2.6
+            n = 6 if wd > 3 else 4
             for i in range(n + 1):
                 x = -r + wd * i / n
                 top = ht - r + math.sqrt(max(0, r * r - x * x))
@@ -376,7 +396,8 @@ def facade(w, b, sides, rng):
     todo = []
     for s in B3:
         if 13 < s < 23:
-            todo.append((E_, 0, s, 'gate', 2.2, 0, 5.7, True))
+            if s in (13.5, 22.5):
+                todo.append((E_, 0, s, 'gate', 2.2, 0, 5.7, True))
         else:
             todo += [(E_, 0, s, 'arch', 1.5, .75, 2.1, True), (E_, 1, s, 'gal', 1.4, .8, 1.95, True)]
         for k in range(2, 6):
@@ -397,6 +418,7 @@ def facade(w, b, sides, rng):
             if 9 < s < 12 and k > 1:
                 continue
             todo.append((W_, k, s, 'arch' if k == 0 else 'gal' if k == 1 else 'sash', 1.2, .8, 1.75 if k > 1 else 1.95, k < 2))
+    todo.append((E_, 0, 18.0, 'gate', 3.8, 0, 5.6, True))         # the portal: even the great machines fit through
     todo.append((W_, 1, 18.0, 'gal', 3.0, .75, 2.15, True))
     for s in (2.5, 5.5, 9.5):
         for k in range(0, 6):
@@ -407,7 +429,7 @@ def facade(w, b, sides, rng):
         todo += [(N_, k, 8.5, 'sash', 1.2, .8, 1.75, False), (N_, k, 11.5, 'sash', 1.2, .8, 1.75, False)]
     for k in range(0, 6):
         todo.append((N_, k, 16.75, 'arch' if k == 0 else 'gal' if k == 1 else 'sash', 1.2, .8, 1.75 if k > 1 else 1.95, k < 2))
-        todo.append((N_, k, 14.0, 'fire', 1.3, 0, 2.25, False))
+        todo.append((N_, k, 14.0, 'fire', 1.8, 0, 2.25, False))
     made = []
     for side, k, s, kind, wd, sill, ht, arch in todo:
         st = b.storeys[k]
@@ -422,7 +444,7 @@ def facade(w, b, sides, rng):
         made.append((side, o, kind, blind, k))
         b.openings.append(o)
     # A gap in the parapet for the fire stairs.
-    gap = Opening('x', H, 14.0, TOP, 1.5, 1.4, d0=0, d1=.5, jamb=('plaster', TRIM))
+    gap = Opening('x', H, 14.0, TOP, 1.8, 1.4, d0=0, d1=.5, jamb=('plaster', TRIM))
     N_.holes.append(gap)
     b.openings.append(gap)
     gap.reveal(w, floor=TOP)
@@ -479,6 +501,9 @@ def facade(w, b, sides, rng):
     for side, o, kind, blind, k in made:
         w.zone = OUT
         o.reveal(w, floor=o.walk if o.sill - o.walk < .05 else None)
+        if k and not blind and o.sill - o.walk < .05:
+            q = side.p(o.at, 0, .28)
+            w.floor((.6, o.width) if side.axis == 'y' else (o.width, .6), (q.x, q.y), o.walk, thick=.3, kind=STONE)
         if kind == 'fire':
             window_fire(w, side, o, blind)
             continue
@@ -536,8 +561,8 @@ def build(tex, mats):
 def inner(b):
     """Doors between the rooms."""
     wide = dict(jamb=('panel', WOODY))
-    b.door('x', 9, 3.5, 0, 2.0, 2.7, arch=True, **wide)
-    b.door('x', 9, 9.5, 0, 2.0, 2.7, arch=True, **wide)
+    b.door('x', 9, 3.5, 0, 2.8, 2.85, arch=True, **wide)
+    b.door('x', 9, 9.5, 0, 2.8, 2.85, arch=True, **wide)
     b.door('x', 9, 16.5, 0, 2.0, 2.7, arch=True, **wide)
     b.door('y', 13, 4.5, 0, 1.6, 2.4)
     b.door('y', 5, 13.5, 0)
@@ -548,7 +573,7 @@ def inner(b):
     b.door('y', 15, 33.5, 0)
     b.door('x', 30, 17.5, 0)
     z = S
-    b.door('x', 30, 6.0, z, 1.6, 2.4, **wide)
+    b.door('x', 30, 5.95, z, 1.7, 2.4, **wide)
     b.door('y', 13, 32.5, z)
     b.door('y', 5, 27.5, z)
     b.door('y', 15, 32.5, z)
@@ -563,10 +588,15 @@ def inner(b):
             b.door(axis, c, at, S * k, {'M': 1.6, 'N': .84}.get(n, 1.1), 2.25)
             if n in WET:
                 axis, c, at = WET[n]
-                b.door(axis, c, at, S * k, 1.0, 2.15)
-    b.door('y', 7, 3.0, S * 5, 1.6, 2.4, arch=True, **wide)      # between the two rooms of the suite
-    b.door('y', 7, 25.0, TOP, 1.3, 2.25)
-    b.door('y', 13, 25.0, TOP, 1.3, 2.25)
+                b.door(axis, c, at, S * k, 1.0 if n in 'ABCLM' else .9, 2.15)
+    b.door('y', 7, 3.0, S * 5, 1.8, 2.4, arch=True, **wide)      # between the two rooms of the suite
+    b.door('y', 7, 24.8, TOP, 1.4, 2.25)
+    b.door('y', 13, 24.8, TOP, 1.4, 2.25)
+    # The stairwell: an arch for each flight, and the lift between them.
+    for k in range(6):
+        b.door('x', 26, 8.0, S * k, 1.8, 2.75, arch=True, **wide)
+        b.door('x', 26, 12.0, S * k, 1.8, 2.75, arch=True, **wide)
+        b.door('x', 26, 10.0, S * k, 1.3, 2.2, jamb=('plaster', TRIM))
 
 
 CAMERAS = {
@@ -588,7 +618,7 @@ def main():
     print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles; by zone',
           [sum(size[names[r[0]]] for r in rows if r[9] == z) for z in range(8)], flush=True)
-    write_json(f'{out}/hotel.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'cases': d.cases, 'fires': d.fires})
+    write_json(f'{out}/hotel.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'cases': d.cases, 'fires': d.fires, 'places': places(), 'rooms': rooms()})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/hotel.raw.blend', compress=False, relative_remap=False)
 
