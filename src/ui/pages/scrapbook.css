@@ -521,6 +521,7 @@
   padding-bottom: 2px;
   color: #2a4a92;
   font: 700 18px/0.92 var(--hand);
+  text-wrap: balance;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }

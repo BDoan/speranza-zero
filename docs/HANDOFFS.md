@@ -43,6 +43,7 @@ the first version, "Speranza Zero", oldest first.
 - With keys and mouse on a PC: Q and E turn the pages of the menus, the arrows turn the album, Esc goes back one step, and no key reaches the page behind.
 - Looked at in 728 × 536 and 360 × 640 as well, and on a PC from 900 × 700 to 2560 × 1080.
 - One whole raid with real keys and a real mouse, one won and one lost by touch, and the finished website as well as the copy for the private page.
+- Found on the way: when the phone runs out of memory, the message about it lay over the letters of the title on the cover screen. Repaired in `index.html`.
 - **Not checked:** the real phone, Firefox and Safari. Whether the hints help is a guess.
 
 ## Handoff #039: They want their guns back
