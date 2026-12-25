@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { BLOCKS_SHOTS, Solids } from '../world/solids';
 
 const X0 = -72;
-const Z0 = -60;
+const Z0 = -104;
 const W = 144;
-const H = 132;
+const H = 176;
 const DIRS = 16;
 /** The eight neighbours of a square: four beside it, then four across the corners. */
 const DX = [1, -1, 0, 0, 1, 1, -1, -1];

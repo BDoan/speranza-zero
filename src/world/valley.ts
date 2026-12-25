@@ -3,6 +3,7 @@ import { assets } from '../assets/loader';
 import { detailReady, rough, shade, showShades } from '../engine/detail';
 import { WeatherCondition } from '../types/game';
 import { House, standing } from './house';
+import { OPEN_AIR } from './sight';
 import { SolidData, Solids, Surface } from './solids';
 import { backdropMaterial, EntityLight, groundMaterial, installHaze, LIGHT_TOP, SUN_DIR, weatherUniforms } from './materials';
 import { buildPlants, Plants } from './plants';
@@ -32,19 +33,28 @@ export interface LevelData extends SolidData {
   spawn: [number, number, number];
 }
 
+/** The lake behind the dam: metres above the floor of the valley. */
+const LAKE = 20.3;
+/** Zones of the machine hall (tools/art/powerhouse.py) that no ray of the sun gets into: the hall, its cellar, the strong room. */
+const SUNLESS = [1, 2, 5];
+
 /** The valley: ground, buildings, mountains, sky, plants, and the light on them. */
 export class Valley {
   public readonly group = new THREE.Group();
+  /** All that lies under the open sky. Deep inside the dam it is not drawn. */
+  private readonly outdoors = new THREE.Group();
   public readonly solids: Solids;
   public readonly data: LevelData;
   public readonly sun = new THREE.DirectionalLight('#ffe0b0', 4.2);
   public readonly environment: THREE.Texture;
   public plants: Plants | null = null;
+  /** The grand hotel, and the machine hall inside the dam. */
   public house!: House;
+  public works!: House;
+  public houses: House[] = [];
   /** Who looks at it. */
   private camera: THREE.Camera | null = null;
   private sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-  private water: THREE.Mesh | null = null;
   private probe: { size: number; rgb: Float32Array; open: number };
   private weather: WeatherCondition = 'clear';
   private flash = 0;
@@ -61,7 +71,8 @@ export class Valley {
     this.environment = parts.environment;
     this.group.name = 'valley';
     this.sky = makeSky(parts.sky);
-    this.group.add(this.sky);
+    this.group.add(this.outdoors);
+    this.outdoors.add(this.sky);
     this.setupSun();
     this.probe = readProbe(parts.probe);
   }
@@ -72,7 +83,7 @@ export class Valley {
     const L = 'level/';
     const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const stack = new SurfaceStack(renderer, aniso);
-    const [heights, data, far, probe, env, skyTex, levelLight, levelSun, groundLight, groundSun, splat, splatPixels, model, decals, house] = await Promise.all([
+    const [heights, data, far, probe, env, skyTex, levelLight, levelSun, groundLight, groundSun, splat, splatPixels, model, decals, house, works] = await Promise.all([
       assets.binary(`${L}ground.bin`),
       assets.json<LevelData>(`${L}level.json`),
       assets.binary(`${L}far.bin`),
@@ -88,6 +99,7 @@ export class Valley {
       assets.model(`${L}level.glb`),
       assets.texture('tex/decals_c.webp', { srgb: true, aniso }),
       House.load('hotel', stack, aniso),
+      House.load('power', stack, aniso),
       stack.load([...OUTDOORS, ...INDOORS])
     ]);
     const h16 = new Int16Array(heights);
@@ -97,7 +109,10 @@ export class Valley {
 
     v.addBuildings(model.scene, stack, { light: levelLight, sun: levelSun }, decals);
     v.house = house;
-    v.group.add(house.group);
+    v.works = works;
+    v.houses = [house, works];
+    v.outdoors.add(house.group);
+    v.group.add(works.group);
     v.addGround(groundMaterial(stack, (['soil', 'grass', 'gravel', 'asphalt', 'cliff'] as const).map(layerOf), splat, { light: groundLight, sun: groundSun }));
     v.addBackdrop(far, backdropMaterial(stack, layerOf('grass'), layerOf('cliff')));
     v.addWater(stack);
@@ -108,7 +123,7 @@ export class Valley {
     data.bushes = data.bushes.filter((b) => !v.solids.ray(b[0], b[1] + 0.3, b[2], 0, 1, 0, 3.2) && v.solids.free(b[0], b[2], 0.12, b[1]));
     await v.addShades();
     v.plants = await buildPlants(data, v.solids, { splat: splatPixels, light: groundLight, sun: groundSun }, aniso);
-    v.group.add(v.plants.group);
+    v.outdoors.add(v.plants.group);
     v.setWeather('clear', new THREE.Scene());
     return v;
   }
@@ -147,7 +162,7 @@ export class Valley {
       m.material = decal ? sign : wall;
       m.receiveShadow = true;
       if (decal) m.renderOrder = 1;
-      this.group.add(m);
+      this.outdoors.add(m);
     }
   }
 
@@ -156,7 +171,7 @@ export class Valley {
     await detailReady;
     // What stands far away (piece 5 of the valley) throws no live shadows.
     const solid = (g: THREE.Group, not = '') => g.children.filter((m): m is THREE.Mesh => m.name.startsWith('solid') && m.name !== not);
-    for (const m of [...solid(this.group, 'solid_5'), ...solid(this.house.group)]) {
+    for (const m of [...solid(this.outdoors, 'solid_5'), ...solid(this.house.group)]) {
       this.group.add(shade(rough([m.geometry], 1, 0.03, m.matrix, seeThrough)));
       await new Promise((ok) => setTimeout(ok));
     }
@@ -205,7 +220,7 @@ export class Valley {
         m.name = `ground_${px}_${pz}`;
         m.receiveShadow = true;
         m.matrixAutoUpdate = false;
-        this.group.add(m);
+        this.outdoors.add(m);
       }
     }
   }
@@ -240,12 +255,20 @@ export class Valley {
     const m = new THREE.Mesh(g, mat);
     m.name = 'mountains';
     m.matrixAutoUpdate = false;
-    this.group.add(m);
+    this.outdoors.add(m);
   }
 
+  /** The pool at the foot of the dam, and the lake behind it. */
   private addWater(stack: SurfaceStack): void {
-    const g = new THREE.PlaneGeometry(52, 13.4, 1, 1).rotateX(-Math.PI / 2);
-    const m = new THREE.MeshStandardMaterial({ color: '#1f3d38', roughness: 0.07, metalness: 0.1, transparent: true, opacity: 0.9, envMapIntensity: 1.15 });
+    this.water(stack, [52, 13.4], [0, -0.72, -65.6], 0.9, 1);
+    this.water(stack, [260, 216.4], [0, LAKE, -191.8], 1, 0.35);
+  }
+
+  /** `fine`: how close together its ripples are. */
+  private water(stack: SurfaceStack, [wide, deep]: [number, number], at: [number, number, number], opacity: number, fine: number): void {
+    const g = new THREE.PlaneGeometry(wide, deep, 1, 1).rotateX(-Math.PI / 2);
+    const m = new THREE.MeshStandardMaterial({ color: '#1f3d38', roughness: 0.07, metalness: 0.1, transparent: opacity < 1, opacity, envMapIntensity: 1.15 });
+    m.customProgramCacheKey = () => `water ${fine}`;
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uNormalA = { value: stack.normal };
       shader.uniforms.uTime = weatherUniforms.uTime;
@@ -256,18 +279,17 @@ export class Valley {
         .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform mediump sampler2DArray uNormalA; uniform float uTime;')
         .replace(
           '#include <normal_fragment_maps>',
-          `vec2 rp = texture( uNormalA, vec3( vWPos.xz * .11 + uTime * vec2( .011, .007 ), ${layerOf('steel').toFixed(1)} ) ).xy + texture( uNormalA, vec3( vWPos.zx * .17 - uTime * vec2( .009, .013 ), ${layerOf('steel').toFixed(1)} ) ).xy - 1.0;
+          `vec2 rp = texture( uNormalA, vec3( vWPos.xz * ${(0.11 * fine).toFixed(3)} + uTime * vec2( .011, .007 ), ${layerOf('steel').toFixed(1)} ) ).xy + texture( uNormalA, vec3( vWPos.zx * ${(0.17 * fine).toFixed(3)} - uTime * vec2( .009, .013 ), ${layerOf('steel').toFixed(1)} ) ).xy - 1.0;
            normal = normalize( ( viewMatrix * vec4( normalize( vec3( rp.x * .16, 1.0, rp.y * .16 ) ), 0.0 ) ).xyz );`
         );
     };
     const w = new THREE.Mesh(g, m);
-    w.position.set(0, -0.72, -65.6);
+    w.position.set(...at);
     w.name = 'water';
-    this.water = w;
-    this.group.add(w);
+    this.outdoors.add(w);
   }
 
-  /** Light around a person or machine here, compared to open ground (1, 1, 1). `lamp`: what lamps add inside the hotel. */
+  /** Light around a person or machine here, compared to open ground (1, 1, 1). `lamp`: what lamps add inside the houses. */
   public lightAt(at: { x: number; y: number; z: number }, out: THREE.Color, lamp?: THREE.Color): THREE.Color {
     const n = this.probe.size;
     const u = Math.max(0, Math.min(n - 1.001, ((at.x + 80) / 160) * n - 0.5));
@@ -282,7 +304,8 @@ export class Valley {
       (p[((j + 1) * n + i) * 3 + c] * (1 - a) + p[((j + 1) * n + i + 1) * 3 + c] * a) * b;
     out.setRGB(mix(0), mix(1), mix(2));
     const glow = lamp ?? Valley.lamp;
-    const inside = this.house.lightAt(at, Valley.sky, glow);
+    let inside = 0;
+    for (const h of this.houses) if ((inside = h.lightAt(at, Valley.sky, glow)) > 0) break;
     if (inside > 0) out.lerp(Valley.sky.multiplyScalar(1 / this.probe.open), inside);
     glow.multiplyScalar(inside);
     return out;
@@ -290,6 +313,7 @@ export class Valley {
 
   /** Puts somebody into the light of the place they stand in. Returns how bright it is there: 1 like open ground. */
   public lightOn(at: { x: number; y: number; z: number }, light: EntityLight): number {
+    light.uSunHere.value = SUNLESS.includes(this.works.sight!.part(at)) ? 0 : 1;
     return this.lightAt(at, light.uAmb.value, light.uGlow.value).g + light.uGlow.value.g / this.probe.open;
   }
 
@@ -368,8 +392,16 @@ export class Valley {
     this.sky.material.uniforms.uFlash.value = this.flash;
     const gust = 0.5 + 0.5 * Math.sin(t * 0.7) * Math.sin(t * 0.31 + 1);
     weatherUniforms.uWind.value.set((0.05 + 0.07 * gust) * (1 + wind * 3), (0.03 + 0.04 * gust) * (1 + wind * 3));
+    this.works.update(camera);
+    const { sight } = this.works;
+    this.outdoors.visible = sight!.shows(OPEN_AIR);
+    // Where the sun does not come in, its shadows stay as they are.
+    const sunny = this.outdoors.visible || this.works.data.parts!.some(([k]) => !SUNLESS.includes(k) && sight!.shows(k));
+    if (sunny && !s.shadow.autoUpdate) s.shadow.needsUpdate = true;
+    s.shadow.autoUpdate = sunny;
+    if (!this.outdoors.visible) return;
     this.plants?.update(focus, camera);
-    this.house.update(camera.position);
+    this.house.update(camera);
   }
 
   private static sky = new THREE.Color();

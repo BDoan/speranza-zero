@@ -361,5 +361,58 @@ export function ironMaterial(sheet: THREE.Texture, baked: Baked): THREE.MeshStan
   return m;
 }
 
+/**
+ * The round windows of the machine hall. Behind them lies the lake: light that falls through its waves,
+ * and now and then something large that swims past (`lakeUniforms.uSwim`).
+ */
+export const lakeUniforms = {
+  /** Where the swimmer is: x and z, how long it is, and which way it goes (1 or -1). */
+  uSwim: { value: new THREE.Vector4(0, 0, 0, 1) }
+};
+
+export function lakeMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'lake',
+    uniforms: { uTime: weatherUniforms.uTime, uBaked: weatherUniforms.uBaked, uSwim: lakeUniforms.uSwim },
+    vertexShader: `varying vec3 vW; varying vec3 vN; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; vN = mat3( modelMatrix ) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vW, vN; uniform float uTime; uniform vec3 uBaked; uniform vec4 uSwim;
+      float hash12( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+      float vnoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
+        return mix( mix( hash12( i ), hash12( i + vec2( 1, 0 ) ), f.x ), mix( hash12( i + vec2( 0, 1 ) ), hash12( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+      // Bright lines where the waves above bundle the light.
+      float net( vec2 p ) {
+        float s = 0.0, a = 1.0;
+        for ( int i = 0; i < 3; i ++ ) {
+          float n = vnoise( p + vec2( uTime * .22, uTime * .17 ) * ( i == 1 ? -1.0 : 1.0 ) );
+          s += a * ( 1.0 - abs( 2.0 * n - 1.0 ) );
+          p = mat2( .8, .6, -.6, .8 ) * p * 1.7 + 5.2;
+          a *= .6;
+        }
+        return s / 1.96;
+      }
+      void main() {
+        vec3 ray = normalize( vW - cameraPosition );
+        vec3 n = normalize( vN );
+        // What one sees lies a little behind the glass.
+        vec3 at = vW + ray * .9 / max( .25, abs( dot( ray, n ) ) );
+        vec2 p = abs( n.y ) > .5 ? at.xz : at.xy * vec2( 1.0, -1.0 );
+        float light = pow( net( p * .85 ), 4.0 );
+        vec3 c = vec3( .020, .150, .145 ) + vec3( .10, .62, .54 ) * ( .30 + 1.9 * light );
+        // A back, and a tail that swings.
+        if ( uSwim.z > 0.0 ) {
+          vec2 q = vec2( ( p.x - uSwim.x ) * uSwim.w, p.y - uSwim.y ) / uSwim.z;
+          q.y += sin( q.x * 5.0 + uTime * 2.2 ) * .10 * smoothstep( .3, -1.0, q.x );
+          float body = .23 * sqrt( max( 0.0, 1.0 - pow( ( q.x - .15 ) / .85, 2.0 ) ) ) * smoothstep( -1.0, .1, q.x );
+          float tail = q.x < -.55 ? .30 * smoothstep( -.55, -.95, q.x ) * step( -1.05, q.x ) : 0.0;
+          float fin = q.x > .0 && q.x < .35 ? ( .35 - q.x ) * 1.15 : 0.0;
+          float w = max( body + fin, tail );
+          c *= 1.0 - .90 * smoothstep( .05, -.05, abs( q.y ) - w );
+        }
+        gl_FragColor = vec4( c * uBaked, 1.0 );
+      }`
+  });
+}
+
 /** Water, glass and lamps throw no shadow: which corners belong to them. */
 export const seeThrough = (g: THREE.BufferGeometry, corner: number): boolean => g.getAttribute('color').getW(corner) * 255 > WHITE + 0.5;

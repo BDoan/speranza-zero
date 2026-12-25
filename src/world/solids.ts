@@ -93,8 +93,8 @@ export interface RayHit {
 const CELL = 4;
 /** The ground is known this far from the middle. */
 const HALF = 80;
-/** Buildings may reach a little further, into the rock. */
-const EDGE = 100;
+/** Buildings may reach further, into the rock and under the lake. */
+const EDGE = 108;
 const CELLS = (EDGE * 2) / CELL;
 /** Feet find a floor that is at most this much higher than they are. */
 const CLIMB = 0.6;
@@ -116,7 +116,7 @@ export class Solids {
   private stamp = 1;
   public readonly heights: Float32Array;
   /** How far from the middle anyone can walk. */
-  public readonly limit = { minX: -71.5, maxX: 71.5, minZ: -59, maxZ: 71 };
+  public readonly limit = { minX: -71.5, maxX: 71.5, minZ: -104, maxZ: 71 };
 
   constructor(heights: Float32Array, data: SolidData) {
     this.heights = heights;
