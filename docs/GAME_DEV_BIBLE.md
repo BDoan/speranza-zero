@@ -290,6 +290,39 @@ goes on on the other side, and Suri's says NOBODY HERE. The parts on it change f
   others. Each has something to say about itself.
 - The card of a rival whom you meet for the first time says CARRIES FAMILY TIES, a golden light stands over the pack of whoever had one,
   and in the pack it lies on a golden card.
+- **Each has a trick,** and writes what it does into the air like a comic: TIMBER!, 7/10, PAID IN FULL! So far 28 of the 50 have one; the other
+  22 only hit harder. Most make the gun about a quarter stronger, some only funnier or more useful.
+
+| Gun | Whose, and what it is | Its trick |
+| :--- | :--- | :--- |
+| Unpaid Tab | Mara, Ridge Carbine | Every hit leaves a chalk mark over their head. Each mark makes the next hit 12 % harder, up to five |
+| Count to Three | Ilse, Longhand | ONE, TWO, THREE! The third hit counts 2.2 times and throws them back |
+| Call-Out Fee | Bruno, Riveter | 30 scrap for the first hit on anybody, 50 for finishing the work |
+| Leg Day | Tove, Millrace | Three hits on the legs and down they go. Other hits count a third |
+| Déjà Vu | Anselm, Longhand | Every hit comes back 2.4 seconds later with 40 % of its strength |
+| Plus One | Joss, Knocker-12 | Every hit pulls them closer |
+| Going Viral | Nico, Vesper-9 | Hearts and followers: 5 % harder for every kill, up to ten |
+| Slow Cooker | Hedda, Stoker | Whoever the flame touches cooks on for 5.5 seconds: rare, medium, well done. Then the bell rings and that hurts |
+| Do Not Disturb | Lenz, Hush | 40 % harder on whoever suspects nothing, and everybody within 18 m of them forgets about you |
+| Rough Landing | Sanna, Ridge Carbine | Every fifth hit sends them more than two metres into the air. Coming down hurts |
+| Timber! | Corin, Sawtooth | Whoever falls knocks everybody within 4.8 m over |
+| Inner Peace | Amaya, Longhand | Stand still for two seconds: half as much damage again, and the shield comes back |
+| Participation Trophy | Oona, Ridge Carbine | A miss goes back into the magazine |
+| Rent Is Due | Wanda, Twice Shy | 20 scrap for every hit, 45 from whoever stands still |
+| Final Notice | Signe, Riveter | 60 % of what it takes off a shield goes onto yours |
+| Hold My Soup | Tamsin, Twice Shy | Up to 75 % harder, the less life you have left |
+| Long Story | Otto, Millrace | Up to 60 % harder while it keeps talking. A second of silence, and it has to begin again |
+| Personal Best | Kofi, Vesper-9 | Loads itself while you sprint. A kill gets your breath back |
+| Dripping Tap | Haru, Ridge Carbine | A round drips into the magazine every 0.85 seconds |
+| From One to Ten | Emil, Knocker-12 | Every shot gets a grade: a one hits with 70 %, a nine with 160 %, a ten with 260 % |
+| Cliffhanger | Idris, Longhand | The last round in the magazine hits like four |
+| Zero Stars | Tadeo, Knocker-12 | Every kill heals 22, and gets a bad review |
+| Bug Spray | Sven, Stoker | 80 % harder on Skitters, Maulers and Bulwarks |
+| Buy One, Get One | Baptiste, Vesper-9 | Every second round is free |
+| Lag | Jin, Vesper-9 | Hits arrive 1.3 seconds late, all at once and a third harder. Until then they stutter about |
+| Monologue | Casimir, Longhand | Up to 2.4 times as hard after three seconds without a shot |
+| Late Checkout | The Concierge, Bellringer | Whoever has less than 40 % of their health left (giants: 15 %) is CHECKED OUT |
+| Excess Baggage | Bellhop, Vesper-9 | Up to 50 % harder with a full backpack |
 
 **A second gun.** Any gun in a pack or a case can be used at once (USE IT). One's own then hangs on the back, over the backpack, and a button, X, the mouse
 wheel or LB changes them in half a second. The new one takes the parts one has brought, as far as they fit, and comes with a full magazine
