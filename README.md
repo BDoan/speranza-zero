@@ -9,7 +9,7 @@ plays with a gamepad or with keyboard and mouse.
 
 | | | |
 | :---: | :---: | :---: |
-| ![Home](docs/pictures/home.jpg) | ![The armory](docs/pictures/armory.jpg) | ![Odile in the town](docs/pictures/town.jpg) |
+| ![Home](docs/pictures/home.jpg) | ![The armory](docs/pictures/armory.jpg) | ![Bram in the town](docs/pictures/town.jpg) |
 | Where to, and in what | The armory | People in town |
 | ![The ride down](docs/pictures/ride.jpg) | ![A fight with a Mauler in front of the house by lift 3](docs/pictures/fight.jpg) | ![A fight in the storm](docs/pictures/storm.jpg) |
 | The lift down | A fight with a Mauler | The same place in the storm |
