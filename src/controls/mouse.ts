@@ -18,6 +18,8 @@ export class Mouse {
   public onMove: ((dx: number, dy: number) => void) | null = null;
   /** The player took the mouse back, or went to another window. */
   public onLost: (() => void) | null = null;
+  /** Over as soon as the browser has given the mouse, or has said no for good. */
+  public answered: Promise<void> = Promise.resolve();
   private want = false;
   private asking = false;
   /** The mouse is ours: the browser has said so. */
@@ -51,9 +53,12 @@ export class Mouse {
   }
 
   /** Takes the mouse. Call it while a click or a key is answered. */
-  public async grab(): Promise<void> {
+  public grab(): void {
     this.want = true;
-    if (this.asking || this.mine || this.loose) return;
+    if (!this.asking && !this.mine && !this.loose) this.answered = this.insist();
+  }
+
+  private async insist(): Promise<void> {
     this.asking = true;
     const end = performance.now() + PATIENCE;
     while (this.want && !this.mine && !this.loose) {

@@ -465,7 +465,6 @@ export class Game {
     this.gossip.hush();
     this.gossip.away = true;
     this.sound.quips.say('leave', 0.5);
-    // The mouse first: going to the full screen uses the click up.
     this.input.grab();
     this.fullscreen(false);
     if (this.input.device !== 'touch') window.addEventListener('beforeunload', stay);
@@ -604,8 +603,11 @@ export class Game {
       return;
     }
     if (!asked && !HANDHELD && (!options.full || window.matchMedia('(display-mode: fullscreen)').matches)) return;
-    this.input.calm();
-    void e.requestFullscreen?.({ navigationUI: 'hide' }).then(() => this.input.keepEsc()).catch(() => undefined);
+    // The mouse first, if it was asked for: going to the full screen uses the click up.
+    void this.input.mouse.answered.then(() => {
+      this.input.calm();
+      void e.requestFullscreen?.({ navigationUI: 'hide' }).then(() => this.input.keepEsc()).catch(() => undefined);
+    });
   }
 
   /** On a computer Esc belongs to the game while it fills the screen. Whoever leaves that all the same wants it so. */
