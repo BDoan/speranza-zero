@@ -167,3 +167,14 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   got 1.6 MB smaller, so the download hardly grew. Making a person takes some 20 milliseconds, too long for one picture, so
   the next rivals are dressed bit by bit before anybody meets them (`dressAhead()` in `src/ai/rival.ts`).
   Clothes from elsewhere have to be fitted to the common body in `tools/art/folk_clothes.py` before they can be used.
+
+## ADR-024: The raid screen leaves the middle free
+- **Status:** Accepted (25 December 2026; the owner asked for a HUD that feels like that of similar games).
+- **Context:** Health was a small bar in a corner, the lifts were only marked in the valley, a pick-up was a line of text, and a
+  case opened a list that did not show the bag. On a phone the corners are under the thumbs.
+- **Decision:** As in other extraction shooters: a compass with the ways out on top, the clock below it, cards for what is
+  picked up. Unlike on a big screen, shield and health are at the bottom in the middle, the one place between the thumbs, or
+  at the top when the phone is held upright. Case and bag lie side by side; the case is on the side of the thumb that opened it.
+  Enemies have no bars over their heads, only the one that is being shot at has one at the top.
+- **Consequences:** Whatever is added to the screen has to say where it goes on three shapes. Thin lines and signs are drawn on
+  one canvas, words are HTML; nothing is blurred, so the phone keeps its strength for the valley.
