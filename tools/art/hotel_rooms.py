@@ -181,7 +181,7 @@ def bathroom(r, tub, basin, toilet, z=0):
 def twin(r, bed='bed', blanket='#8e2f33', cloth=None, sash=True, chair='armchair', wardrobe='wardrobe', wall=0):
     """The rooms on both sides of the corridors, 5 x 6 m: windows at u = 0, the bed at v = 0, the bath at the back."""
     j = r.r
-    r.put(bed, 1.52, 1.21, 180, tint=blanket)
+    r.put(bed, 1.55, 1.17, 180, tint=blanket, scale=.95)
     r.wall('nightstand', 'S', .38)
     r.wall('nightstand', 'S', 2.68)
     if wall is not None:
@@ -194,7 +194,7 @@ def twin(r, bed='bed', blanket='#8e2f33', cloth=None, sash=True, chair='armchair
         r.wall('curtain' if j.random() < .5 else 'curtain_b', 'W', v, tint=cloth or blanket, solid=False)
         if sash:
             r.wall('radiator', 'W', v)
-    bathroom(r, (4.0, .52, 180), (3.1, 1.70, 90), (4.9, 2.0, -90))
+    bathroom(r, (4.0, .52, 180), (4.9, 2.18, -90), (4.9, 1.38, -90))
 
 
 def shut(d, letter, k, at, number):
@@ -285,7 +285,7 @@ def ground(d):
     p('wall_lamp', 18.9, 29.9)
     d.lamp(18.9, 29.3, 1.95, WARM, 3.0)
     hanging_sign(w, 'reception', 16.4, 24.6, 2.62, 2.3)
-    lane(w, 'runner', (19.9, 18), (11.5, 18), 2.4, 0)
+    lane(w, 'runner', (19.9, 18), (11.05, 18), 2.4, 0)
     # A place to wait, in front of the shut gate.
     p('rug_flat', 16.6, 14.5, 0, 4)
     p('sofa_long', 16.5, 12.75, 0, 178)
@@ -297,8 +297,8 @@ def ground(d):
     p('books', 16.35, 14.4, .492, 40, solid=False)
     p('plant_tall', 19.4, 15.0, 0, 30)
     p('plant_tall', 19.4, 21.0, 0, 200)
-    p('plant_broad', 12.3, 15.25, 0, 110)
-    p('plant_broad', 12.3, 20.75, 0, 20)
+    p('plant_broad', 12.42, 12.62, 0, 110)
+    p('plant_broad', 12.42, 23.4, 0, 20)
     # Luggage that nobody came back for.
     p('trolley', 17.9, 21.6, 0, 32)
     p('suitcase', 17.9, 21.6, .30, 32, tint='#7a4a30', solid=False)
@@ -514,14 +514,14 @@ def gallery(d):
         p('wall_lamp', 0, y, z, 90)
         d.lamp(.6, y, z + 1.95, WARM, 4.0)
     p('painting0', 5.1, 25.6, z, 90)
-    p('table_stand', 5.4, 29.3, z)
-    p('succulent', 5.4, 29.3, z + .76, solid=False)
+    p('table_stand', 6.64, 28.9, z)
+    p('succulent', 6.64, 28.9, z + .76, solid=False)
     p('sofa_long', 18.6, 26.6, z, -90)
     p('table_low', 16.9, 26.7, z, 90)
     p('armchair', 15.3, 26.1, z, 70, tint='#8e2f33')
     p('armchair', 15.4, 27.6, z, 112, tint='#8e2f33')
     p('plant_broad', 19.2, 24.7, z, 60)
-    p('plant_tall', 13.6, 24.8, z, 10)
+    p('plant_tall', 14.1, 24.42, z, 10)
     p('plant_broad', .8, 11.0, z, 200)
     p('wall_lamp', 13.1, 28.6, z, 90)
     d.lamp(13.7, 28.6, z + 1.95, WARM, 4.0)
@@ -558,7 +558,7 @@ def gallery(d):
     lib.case(4.4, 5.2, -80)
 
     dine = Room(d, (0, 30, 13, 36), z)
-    for u, v, seats in ((2.4, 1.8, (0, 90, 180, 270)), (2.4, 4.4, (45, 180, 280)), (5.4, 4.5, (0, 100, 200)), (8.4, 4.5, (30, 150, 270)), (8.6, 1.7, (90, 200, 320)), (11.4, 4.4, (0, 120, 250))):
+    for u, v, seats in ((2.4, 1.8, (0, 90, 180, 270)), (2.4, 4.4, (100, 180, 280)), (5.4, 4.5, (0, 100, 200)), (8.4, 4.5, (80, 150, 215)), (8.6, 1.7, (95, 300)), (11.4, 4.4, (0, 115))):
         party(dine, u, v, seats, tint='#2f4a55')
     dine.wall('sideboard', 'S', 10.9)
     dine.put('vase_white', 10.4, .4, 0, z=.68, solid=False, tint='#e9e1cf')
@@ -591,8 +591,8 @@ def gallery(d):
     # The smoking room lost its wall: two chairs still look at the valley.
     w.zone = TORN
     smoke = Room(d, (13, 0, 20, 9), z)
-    smoke.put('lounge_chair', 5.7, 7.3, 48)
-    smoke.put('easy_chair', 4.5, 8.0, 30, tint='#6e2a26')
+    smoke.put('lounge_chair', 5.95, 7.7, 58)
+    smoke.put('easy_chair', 4.4, 8.05, 24, tint='#6e2a26')
     smoke.put('table_side', 5.3, 8.35, 5)
     smoke.put('candles', 5.3, 8.35, 0, z=.551, solid=False)
     smoke.lamp(5.3, 8.3, 1.1, EMBER, 1.6, 4)
@@ -652,14 +652,14 @@ def camp(d, ROOMS):
 
     nest = Room(d, ROOMS['H'], z, -1, 1)
     nest.put('sandbags_low', 1.35, 5.4, 0)
-    nest.put('bed_bare', 1.52, 1.21, 180, tint='#4f573f')
+    nest.put('bed_bare', 1.55, 1.17, 180, tint='#4f573f', scale=.95)
     nest.put('ammo', 2.9, .42, 180)
     nest.put('sleeping_bag', 2.9, 4.9, 84, tint='#8a5a2c')
     nest.put('jerrycan', 3.9, 5.6, 0, tint='#8a3a2c')
     nest.put('papers1', 2.6, 3.0)
     for v in (1.5, 4.5):
         nest.wall('curtain', 'W', v, tint='#6b4a35', solid=False)
-    bathroom(nest, (4.0, .52, 180), (3.1, 1.70, 90), (4.9, 2.0, -90))
+    bathroom(nest, (4.0, .52, 180), (4.9, 2.18, -90), (4.9, 1.38, -90))
     nest.works(2.4, 3.2, power=5)
 
     chief = Room(d, ROOMS['F'], z, -1, 1)
@@ -681,13 +681,13 @@ def camp(d, ROOMS):
     store.put('candles', 1.0, 2.6, 0, z=.36, solid=False)
     store.case(3.6, 5.5, 180)
     store.works(2.2, 3.4, power=5)
-    bathroom(store, (4.0, .52, 180), (3.1, 1.70, 90), (4.9, 2.0, -90))
+    bathroom(store, (4.0, .52, 180), (4.9, 2.18, -90), (4.9, 1.38, -90))
 
     cache = Room(d, ROOMS['K'], z)
     cache.wall('locker', 'W', 1.5)
     cache.case(.25, 1.5, 90, 'locker')
-    cache.wall('safe', 'N', 1.6)
-    cache.case(1.6, 2.5, 0, 'safe')
+    cache.wall('safe', 'N', 1.75)
+    cache.case(1.75, 2.5, 0, 'safe')
     cache.wall('shelf_tall', 'S', 1.2)
     cache.wall('shelf_oak', 'S', 2.3)
     cache.put('ammo', 3.4, 2.5, 4)
@@ -740,7 +740,7 @@ def burnt(d, ROOMS):
         r.picture('oil', 3.2, 'F', (1.8, 2.6), 0, lift=.018)
         r.picture('oil', 3.0, 'C', (2.0, 2.4), 0, lift=.018)
         if bed:
-            r.put(bed, 1.52, 1.25, 180 + r.r.uniform(-5, 5), tint='#5a3a2a')
+            r.put(bed, 1.58, 1.2, 180 + r.r.uniform(-4, 4), tint='#5a3a2a', scale=.95)
             r.wall('nightstand', 'S', 2.72)
         if extra == 1:
             r.wall('wardrobe_open', 'N', 2.95)
@@ -752,9 +752,9 @@ def burnt(d, ROOMS):
         if extra == 3:
             r.put('armchair', .9, 5.0, 30, .3, tilt=(-90, 10), tint='#6a5a48', solid=False)
         elif extra != 2:
-            r.put('armchair', .95, 4.9, 60, tint='#6a5a48')
+            r.put('armchair', .8, 5.2, 52, tint='#6a5a48')
         r.put('papers0', 2.9, 3.6)
-        bathroom(r, (4.0, .52, 180), (3.1, 1.70, 90), (4.9, 2.0, -90))
+        bathroom(r, (4.0, .52, 180), (4.9, 2.18, -90), (4.9, 1.38, -90))
     # Fires that never went out.
     ember = Room(d, ROOMS['G'], z, 1, 1, dark)
     ember.fire(2.3, 3.9)
@@ -834,7 +834,7 @@ def nest(d, ROOMS):
     bathroom(b, (4.0, .52, 180), (3.1, 1.3, 90), (5.9, 1.2, -90))
 
     c = Room(d, ROOMS['C'], z)
-    c.put('bed', 2.9, 1.21, 180, tint='#4f6b45')
+    c.put('bed', 2.9, 1.14, 180, tint='#4f6b45', scale=.95)
     c.wall('nightstand', 'S', 1.75)
     c.wall('nightstand', 'S', 4.1)
     c.wall('wardrobe', 'W', 4.5)
@@ -851,7 +851,7 @@ def nest(d, ROOMS):
         r.wall('curtain', 'W', 1.5, tint='#4f6b45', solid=False)
         r.wall('curtain_b', 'W', 4.5, tint='#4f6b45', solid=False)
         r.wall('radiator', 'W', 4.5)
-        bathroom(r, (4.0, .52, 180), (3.1, 1.70, 90), (4.9, 2.0, -90))
+        bathroom(r, (4.0, .52, 180), (4.9, 2.18, -90), (4.9, 1.38, -90))
         if n == 'I':
             r.put('scrap', 1.15, 4.7, 0)
             r.lamp(1.4, 4.4, 1.6, NEST, 7, 9)

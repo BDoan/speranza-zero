@@ -186,17 +186,19 @@ def lobby(w):
         w.b('plaster', (5.4, .5, .36), (10, y, top - .18), tint=TRIM, bevel=.02, solid=False)
     w.b('plaster', (.5, 11.4, .36), (13, 18, top - .18), tint=TRIM, bevel=.02, solid=False)
     # The grand stairs up to the gallery.
-    flight(w, (11.2, 18, 0), (5, 18, S), 4.0, 18, runner=('runner', 2.4), closed=0, storey=False)
+    foot = 10.75
+    flight(w, (foot, 18, 0), (5, 18, S), 4.0, 18, runner=('runner', 2.4), closed=0, storey=False)
     for s in (-1, 1):
         y = 18 + s * 2.0
         w.room = .6
         # A sloping string under the rail, and posts with lamps at the foot.
-        w.beam('plaster', (11.2, y, .16), (5, y, S + .16), .26, .22, tint=TRIM)
-        railing(w, (10.9, y, .36), (5.0, y, S + .20), .82, solid=False, posts=(0, 0))
-        q = 18 + s * 2.12                # so far out that the great machines fit between the posts
-        w.b('panel', (.38, .38, 1.35), (11.35, q, .675), tint=WOODY, bevel=.02)
-        w.lathe([(.05, 1.35), (.05, 1.40), (.03, 1.5), (.03, 2.1), (.06, 2.14)], 8, m=xf((11.35, q, 0)), mat='plain', tint=rgb('#a98a4a'))
-        w.lathe([(.02, 2.14), (.13, 2.20), (.17, 2.33), (.13, 2.46), (.02, 2.52)], 10, m=xf((11.35, q, 0)), mat='lamp', tint=rgb('#ffe2ae'))
+        w.beam('plaster', (foot, y, .16), (5, y, S + .16), .26, .22, tint=TRIM)
+        railing(w, (foot - .3, y, .36), (5.0, y, S + .20), .82, solid=False, posts=(0, 0))
+        # So far out that the great machines fit between the posts, and people between them and the columns.
+        q, x = 18 + s * 2.12, foot + .15
+        w.b('panel', (.38, .38, 1.35), (x, q, .675), tint=WOODY, bevel=.02)
+        w.lathe([(.05, 1.35), (.05, 1.40), (.03, 1.5), (.03, 2.1), (.06, 2.14)], 8, m=xf((x, q, 0)), mat='plain', tint=rgb('#a98a4a'))
+        w.lathe([(.02, 2.14), (.13, 2.20), (.17, 2.33), (.13, 2.46), (.02, 2.52)], 10, m=xf((x, q, 0)), mat='lamp', tint=rgb('#ffe2ae'))
     w.room = old
     # Gallery railings: round the hall, with a gap where the stairs arrive.
     z = S
