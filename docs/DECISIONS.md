@@ -268,3 +268,16 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   nothing concerns them. The eyes get used to the dark: the picture gets brighter indoors, as in life.
 - **Consequences:** A full house costs little more than the open valley. Whoever adds a floor has to say which part of the building
   its furniture belongs to (`zone`), and who lives there.
+
+## ADR-032: The phone makes its own simple shapes
+- **Status:** Accepted (25 December 2026).
+- **Context:** With the hotel a big fight reached 1.5 million triangles, half of them for the picture of the shadows. People alone
+  are 8,000 to 15,000 each, and most of them stand far away or behind walls. Simple versions made by the tools would be one more
+  thing that every thread has to make for every piece, and more to download.
+- **Decision:** The game makes them itself while it loads (`src/engine/detail.ts`, with the simplifier of meshoptimizer). A step is only
+  another list of triangles on the same corners, so it needs no picture, no bones and hardly any memory of its own. The
+  shadow of a person, a machine, a gun or a building comes from a rough shape that nobody ever sees. Who has nothing in sight,
+  checked along nine lines, is not drawn at all.
+- **Consequences:** Between 430,000 and 770,000 triangles instead of up to 1.5 million, with 41 enemies in the valley. New models
+  get all of it without anybody doing anything. It takes about 6 thousandths of a second for a person and half a second for all
+  furniture, once. Whoever adds something that shows people through walls has to make them visible again, as `Curtains` does.

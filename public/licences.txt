@@ -203,10 +203,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ==============================================================================
-MESHOPTIMIZER DECODER (unpacks the models)
+MESHOPTIMIZER (unpacks the models, and makes the simpler ones for far away)
 ==============================================================================
 
-Copyright (C) 2016-2024, by Arseny Kapoulkine (arseny.kapoulkine@gmail.com)
+Copyright (c) 2016-2026 Arseny Kapoulkine
 MIT License, the same text as above.
 
 ==============================================================================

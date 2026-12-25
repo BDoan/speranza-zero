@@ -54,6 +54,7 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `hotel_rooms.py`, `dressing.py`, `hotel_things.py` | What stands in its rooms, floor by floor. Every piece of furniture is kept once and copied when the game loads |
 | `furniture.py`, `furnish.py`, `fittings.py` | The furniture: thinned out from free models, or made with the shapes of `build.py`, all on two sets of pictures. `furnish.py` also holds the machines for the hall in the dam |
 | `light.py` | Light and shade of the valley and of the hotel with its 87 lamps, computed once with path tracing and cleaned with a denoiser |
+| `world.sh` | All of it in the right order: the valley's buildings and the hotel, their light, packed and put into `public/assets` |
 | `textures.py`, `shrink.py`, `sky.py` | Surfaces (packed: colour, bumps, roughness), sky and reflections |
 | `gltf_out.py`, `pack.mjs` | Files for the game: rounded numbers, meshopt compression, a light version for the distance (`--error` = how far a surface may move, as a share of the piece, `--most` = the same in metres, `--least` = loose parts smaller than this are left out) |
 | `../fx/sheets.py`, `../fx/fluid.py` | A fireball, a puff of smoke and a flame, simulated and photographed picture by picture onto one sheet |
@@ -66,7 +67,8 @@ not turned.
 
 | | Now | Goal for the Fold 7 |
 | :--- | ---: | ---: |
-| Draw calls, calm raid / big fight | about 100 / 185 | 200 to 300 |
-| Triangles, calm raid / big fight | about 435,000 / 920,000 | 1,000,000 |
-| Download | about 26 MB, 2.5 MB of it music that comes after the start, and 0.5 MB for each unusual gun that is met | 25 MB |
+| Draw calls, 41 enemies in the valley | 105 (relay house) to 228 (in front of the hotel) | 200 to 300 |
+| Triangles, 41 enemies in the valley | 430,000 to 770,000, of which 150,000 to 200,000 for the shadows | 1,000,000 |
+| Download before the title | 23.4 MB | 25 MB |
+| Download after it | 6 MB of music, jokes and guns while one looks around at home. 0.5 MB for each unusual gun and 75 KB for each voice that is met | as little as possible |
 | Biggest picture | 2048² | 2048² |
