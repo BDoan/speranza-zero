@@ -475,7 +475,7 @@ function readProbe(im: ImageData): Probe {
   return { across: im.width, down: im.height, rgb, open };
 }
 
-function makeEnvironment(renderer: THREE.WebGLRenderer, buf: ArrayBuffer): THREE.Texture {
+export function makeEnvironment(renderer: THREE.WebGLRenderer, buf: ArrayBuffer): THREE.Texture {
   const src = new Uint16Array(buf);
   const n = 128 * 64;
   const data = new Uint16Array(n * 4);

@@ -425,8 +425,8 @@ def furnish(w, d):
     stage('radio', 1, 9, p, 'server_rack', -.45, -7.75, 0, -90)
     spot('shani', -1.75, -6.0, 0, 200)
     spot('jobs', -1.2, -2.6, 0, 0)
-    d.lamp(-1.7, -5.9, 3.1, WARM, 5, 6)
-    p('lamp_globe', -1.7, -5.9, 4.0, solid=False)
+    d.lamp(-2.5, -5.3, 3.1, WARM, 7, 6)
+    p('lamp_globe', -2.5, -5.3, 4.0, solid=False)
     # The long table, for everybody.
     p('mess_table', -3.2, 3.6, 0, 90)
     p('candles', -3.2, 3.3, .78, 0, solid=False)

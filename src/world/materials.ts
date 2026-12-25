@@ -12,7 +12,7 @@ export const weatherUniforms = {
   uSnow: { value: 0 },
   uWet: { value: 0 },
   /** Winters under a glass dome: the middle and the metres round it, 0 for none. Snow lies on everything inside. */
-  uWinter: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+  uWinter: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] },
   uBaked: { value: new THREE.Color(1, 1, 1) },
   uSunShare: { value: 1 },
   uTime: { value: 0 },
