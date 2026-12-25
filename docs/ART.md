@@ -13,7 +13,7 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 | Furniture, lamps, vases, plants and cloth in the hotel | 35 models and three surfaces by 17 Poly Haven artists, npm package `fitout-assets`, thinned out and painted again by `furniture.py` and `fittings.py`. Who made which: [`tools/art/furniture-sources.txt`](../tools/art/furniture-sources.txt) | CC0 1.0 |
 | Sky and its light | "Table Mountain 1 (Pure Sky)", Greg Zaal and Jarod Guest, Poly Haven | CC0 1.0 |
 | Letters | Barlow and Barlow Condensed, The Barlow Project Authors, npm `@fontsource` | SIL OFL 1.1 |
-| Wide letters of headings | Archivo at width 125 and weight 800, cut down to 7 KB (`src/ui/fonts`), The Archivo Project Authors | SIL OFL 1.1 |
+| Wide letters of headings | Archivo at width 125 and weight 800, cut down to 8 KB (`src/ui/fonts`), The Archivo Project Authors | SIL OFL 1.1 |
 | Letters on the hotel's signs (in the picture `public/assets/hotel/signs.webp`) | Cinzel, The Cinzel Project Authors; Limelight, Nicole Fally and Sorkin Type, npm `@fontsource` | SIL OFL 1.1 |
 | Letters on the signs, posters and dials of the machine hall (in the picture `public/assets/power/signs.webp`) | Josefin Sans, The Josefin Sans Project Authors; Limelight as above, npm `@fontsource` | SIL OFL 1.1 |
 | Letters on painted guns (`src/entities/letters`), cut down by `letters.py` | Rye, Permanent Marker, Bangers, Press Start 2P, Special Elite, Lobster, Black Ops One, UnifrakturCook, Monoton, Limelight, Creepster, Rubik Wet Paint, Gochi Hand, Alfa Slab One, npm `@fontsource`; who made them: `public/licences.txt` | SIL OFL 1.1; Permanent Marker and Special Elite Apache 2.0 |
