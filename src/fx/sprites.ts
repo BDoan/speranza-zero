@@ -60,7 +60,7 @@ export interface Sprite {
 
 const MAX = 4096;
 /** The first places are for things drawn anew every frame. */
-const ONCE = 192;
+const ONCE = 640;
 /** Numbers for each sprite. */
 const N = 24;
 

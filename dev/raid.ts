@@ -8,11 +8,11 @@ import { options, T } from '../src/config/tuning';
 import { Controls, noControls } from '../src/engine/player';
 import { Raid, RaidSetup } from '../src/engine/raid';
 import { Stage } from '../src/engine/stage';
-import { GunRack } from '../src/entities/guns';
+import { GunRack, UNUSUAL } from '../src/entities/guns';
 import { loadPeople, outfitFor, Person } from '../src/entities/people';
 import { loadMachines } from '../src/entities/robots';
 import { loadFire } from '../src/fx/sheet';
-import { createDefaultProfile, RaidResultSummary } from '../src/types/game';
+import { createDefaultProfile, RaidResultSummary, WeaponPlatformId } from '../src/types/game';
 import { loadProps, Prop, PropKind } from '../src/world/props';
 import { newEntityLight } from '../src/world/materials';
 import { Valley } from '../src/world/valley';
@@ -117,9 +117,17 @@ const test = {
     return { calls: i.calls, triangles: i.triangles };
   },
   valley: () => valley,
+  rack: () => rack,
+  /** Loads the unusual guns, and lets rivals carry those in `around`. */
+  async guns(load: WeaponPlatformId[] = [...UNUSUAL], around: WeaponPlatformId[] = load) {
+    await rack.need([...load, ...around]);
+    rack.around = around;
+    rack.show([...load, ...around], stage.renderer);
+    return load.filter((g) => rack.has(g));
+  },
   gunLight: newEntityLight(),
-  makeGun() {
-    return rack.assemble(createDefaultProfile().loadout.weapon, test.gunLight);
+  makeGun(platform: WeaponPlatformId = 'carbine74') {
+    return rack.assemble({ ...createDefaultProfile().loadout.weapon, platform }, test.gunLight);
   },
   makeProp: (k: PropKind) => new Prop(k),
   makePerson(armor = 3) {

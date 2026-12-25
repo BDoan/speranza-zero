@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WeaponBuild } from '../types/game';
 import { Sound } from '../audio/sound';
+import type { Arsenal } from '../combat/arsenal';
 import { ShotSpec } from '../combat/shots';
 import { Target } from '../combat/targets';
 import { Effects } from '../fx/effects';
@@ -45,6 +46,8 @@ export interface Arena {
   readonly scene: THREE.Object3D;
   readonly tokens: Tokens;
   readonly player: Target;
+  /** What the unusual guns do: blades, canisters, lightning. */
+  readonly arsenal: Arsenal;
   /** Everyone who is still standing, the player included. */
   readonly targets: Target[];
   time: number;
@@ -54,7 +57,7 @@ export interface Arena {
   readonly skill: number;
   noise(p: THREE.Vector3, radius: number, from: Target | null, kind: NoiseKind): void;
   shoot(s: ShotSpec): void;
-  blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push?: number): void;
+  blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push?: number, hop?: boolean): void;
   /** Tells friends nearby where the enemy is. */
   alarm(from: Target, about: Target, at: THREE.Vector3, radius: number): void;
   /** A short line over someone's head. */

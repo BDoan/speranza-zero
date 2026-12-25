@@ -90,7 +90,9 @@ export class Effects {
 
   private add(x: number, y: number, z: number, vx: number, vy: number, vz: number, s: Sprite): void {
     if (s.film === undefined && !s.light) s.bright = (s.bright ?? 1) * this.light;
-    this.sprites.add(x, y, z, vx, vy, vz, s);
+    // Life 0: there for one picture, however long that picture takes.
+    if (s.life > 0) this.sprites.add(x, y, z, vx, vy, vz, s);
+    else this.sprites.show(x, y, z, vx, vy, vz, { ...s, life: 1 });
   }
 
   /** How much of an effect to draw at this distance. */
@@ -329,12 +331,14 @@ export class Effects {
     this.add(from.x + t0.x * mid, from.y + t0.y * mid, from.z + t0.z * mid, t0.x * 1e-3, t0.y * 1e-3, t0.z * 1e-3, { life: 0.11, size: 0.008, color, bright: bright * 0.8, light: 1, tile: Tile.Beam, stretch: (d - 0.4) / 0.008, alpha: 0.6 });
   }
 
-  /** A thin beam for one frame: a sight laser, a locked-on eye. */
-  public line(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation, width = 0.02, bright = 2, alpha = 0.6): void {
+  /** A thin beam: a sight laser, a locked-on eye. `life` 0 = for exactly one picture, at full strength. */
+  public line(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation, width = 0.02, bright = 2, alpha = 0.6, life = 0.02): void {
     t0.subVectors(to, from);
     const d = t0.length();
-    if (d < 0.1) return;
-    this.sprites.show((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2, t0.x * 1e-4, t0.y * 1e-4, t0.z * 1e-4, { life: 1, size: width * 0.5, color, bright, light: 1, tile: Tile.Beam, stretch: (d * 1.04) / (width * 0.5), alpha: alpha * 0.4 });
+    if (d < 0.02) return;
+    // What is only there for a blink is one soft picture.
+    const blink = life > 0 && life < 0.03;
+    this.add((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2, t0.x * 1e-4, t0.y * 1e-4, t0.z * 1e-4, { life: blink ? 0 : life, size: width * 0.5, color, bright, light: 1, tile: Tile.Beam, stretch: (d * 1.04) / (width * 0.5), alpha: blink ? alpha * 0.4 : alpha });
   }
 
   public shell(at: THREE.Vector3, vel: THREE.Vector3, big: boolean): void {

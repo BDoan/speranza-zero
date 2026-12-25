@@ -50,6 +50,8 @@ A raid lasts 12 minutes at most. With 75 seconds left both lifts come down one l
 - **Damage**: the shield takes hits first and comes back by itself after a while; then the vest takes its share, then health.
   A hard hit can cause bleeding, a slowed leg or an unsteady arm. HEAL uses the right thing first, one button for all.
 - **Rolling** avoids what touches the ground and puts out fire.
+- **Blasts** throw whoever stands near into the air: people and light machines far, heavy ones hardly. Walls hold them off,
+  the plates of the big machines do not.
 - **Aim help** (`src/combat/aimAssist.ts`): slows the thumb over a target, follows it a little, turns to it when AIM is
   tapped and bends bullets by up to 1.6 degrees. Auto-fire shoots while the sight is on an enemy.
 
@@ -83,6 +85,20 @@ second time at level 6. Better gear moves that line.
 | Shield | 60 | 90 for 2,600 · 125 for 7,500 |
 
 - The gun in the player's hands is built from these parts. Better vests add shoulder pads and a helmet.
+
+**Unusual guns** change what a fight is about instead of being a better carbine. Each one takes only some parts; the others
+stay at home and are not lost with it. Rivals carry them too, two kinds in each raid, and drop them. Bram sells them, the
+workbench makes them cheaper out of what is found in the valley.
+
+| Gun | Price | At the workbench | What is special | Parts |
+| :--- | ---: | :--- | :--- | :--- |
+| Twice Shy | 1,900 | 500 and 2 gun parts | Both barrels at once: throws people and light machines, and its owner a step back. Fired at the floor it is a jump. A roll or a kill loads it | Barrel, rounds |
+| Bellringer | 4,800 | 2,600 and 3 gun parts | Hits on heads and weak spots ring and make the next one harder. The third in a row shakes everybody around off their feet | Sight, muzzle, rounds |
+| Sawtooth | 6,200 | 3,900 and a servo pair | Blades go through everybody, bounce off walls up to five times and turn to the next enemy after each bounce | Sight, magazine |
+| Cloudburst | 6,900 | 3,600 and a Cinder fuel cell | Lobs canisters, over walls when it must. Aiming shows where they land. Rounds decide how they burst: soft wide, hard narrow, spark stops machines | Sight, rounds |
+| Live Wire | 8,200 | 4,600 and 2 ion packs | Lightning up to 20 m that finds its way and jumps to three more. Eats shields, makes people twitch | Magazine |
+| Millrace | 8,900 | 3,400 and a Mauler heart | 120 rounds from turning barrels: they need a moment to start, and you walk slowly while they turn | Rounds |
+
 - Gear found in the valley is yours once it is home.
 - **Insurance** costs 30 % of the kit and brings it back once. **Same kit again** buys the last one in one tap.
 - The **inner pocket** (2×2) always comes home.

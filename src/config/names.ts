@@ -28,7 +28,13 @@ export const GUN_NAMES = {
   carbine74: 'RIDGE CARBINE',
   vesper9: 'VESPER-9 SMG',
   ferro308: 'LONGHAND .308',
-  kestrel12: 'KNOCKER-12'
+  kestrel12: 'KNOCKER-12',
+  twiceshy: 'TWICE SHY',
+  bellringer: 'BELLRINGER',
+  sawtooth: 'SAWTOOTH',
+  cloudburst: 'CLOUDBURST',
+  livewire: 'LIVE WIRE',
+  millrace: 'MILLRACE'
 } as const;
 
 const FIRST = ['Mara', 'Ilse', 'Bruno', 'Tove', 'Osk', 'Ludo', 'Petra', 'Anselm', 'Rike', 'Joss', 'Nico', 'Hedda', 'Vik', 'Lenz', 'Sanna', 'Corin'];
