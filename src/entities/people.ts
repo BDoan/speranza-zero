@@ -5,23 +5,21 @@ import { assets } from '../assets/loader';
 import { EntityLight, entityShading, newEntityLight } from '../world/materials';
 import { Gun } from './guns';
 import { Shape } from './robots';
+import { Cover, covered, Worn, wornFor, wornNodes } from './worn';
 
-export type Piece = 'body' | 'helmet' | 'hood' | 'goggles' | 'mask' | 'scarf' | 'harness' | 'pads' | 'pack';
+export type Piece = 'body' | 'hood' | 'goggles' | 'mask' | 'scarf';
 
-/** What someone wears, and the dyes of jacket, pack and headwear. */
+/** What someone wears: clothes, the gear over them, and the dyes of jacket, pack and headwear. */
 export interface Outfit {
   pieces: Piece[];
+  worn: Worn;
   jacket: string;
   pack: string;
   head: string;
 }
 
-/** The harness and pack always show; better armor adds pads, then the helmet. */
-export function outfitFor(armorClass: number, dyes: Partial<Outfit> = {}): Outfit {
-  const pieces: Piece[] = ['body', 'mask', 'goggles', 'scarf', 'hood', 'harness', 'pack'];
-  if (armorClass >= 3) pieces.push('pads');
-  if (armorClass >= 4) pieces.push('helmet');
-  return { pieces, jacket: '#5f9298', pack: '#d98a4a', head: '#e8dcc4', ...dyes };
+export function outfitFor(armorClass: number, set: Partial<Outfit> = {}): Outfit {
+  return { pieces: ['body', 'mask', 'goggles', 'scarf', 'hood'], worn: wornFor(armorClass), jacket: '#5f9298', pack: '#d98a4a', head: '#e8dcc4', ...set };
 }
 
 export type FullBody = 'roll' | 'death' | 'knockback' | 'kneel';
@@ -34,12 +32,18 @@ const LAND = { walk: 0.22, jog: 0.17, sprint: 0.18, crouch_walk: 0.38 };
 
 const FINGERS = ['index', 'middle', 'ring', 'pinky', 'thumb'];
 
+/** Pieces of one file, close up and with fewer triangles, and the material they share. */
+interface Wardrobe {
+  fine: Map<string, THREE.SkinnedMesh>;
+  light: Map<string, THREE.SkinnedMesh>;
+  material: THREE.MeshStandardMaterial;
+}
+
 interface Shared {
   scene: THREE.Object3D;
   clips: Map<string, THREE.AnimationClip>;
-  pieces: Map<Piece, THREE.SkinnedMesh>;
-  light: Map<Piece, THREE.SkinnedMesh>;
-  material: THREE.MeshStandardMaterial;
+  clothes: Wardrobe;
+  gear: Wardrobe;
   /** Local turns of arms and fingers holding something in both hands. */
   hold: Map<string, THREE.Quaternion>;
   merged: Map<string, THREE.BufferGeometry>;
@@ -51,14 +55,15 @@ export async function loadPeople(): Promise<void> {
   if (shared) return;
   const [gltf, small] = await Promise.all([assets.model('people/lifter.glb'), assets.model('people/lifter_lo.glb')]);
   const find = (root: THREE.Object3D) => {
-    const out = new Map<Piece, THREE.SkinnedMesh>();
+    const out = new Map<string, THREE.SkinnedMesh>();
     root.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
-      if (m.isSkinnedMesh) out.set(m.name as Piece, m);
+      if (m.isSkinnedMesh) out.set(m.name, m);
     });
     return out;
   };
-  const pieces = find(gltf.scene);
+  const fine = find(gltf.scene);
+  const clothes: Wardrobe = { fine, light: find(small.scene), material: fine.get('body')!.material as THREE.MeshStandardMaterial };
   const clips = new Map<string, THREE.AnimationClip>();
   for (const c of gltf.animations) {
     // Fingers get their own fixed curl; leaving them out saves most of the work.
@@ -75,9 +80,9 @@ export async function loadPeople(): Promise<void> {
   shared = {
     scene: gltf.scene,
     clips,
-    pieces,
-    light: find(small.scene),
-    material: pieces.get('body')!.material as THREE.MeshStandardMaterial,
+    clothes,
+    // Until the gear has a file of its own, its pieces come from the lifter's.
+    gear: clothes,
     hold,
     merged: new Map()
   };
@@ -139,6 +144,8 @@ export class Person {
   public readonly root = new THREE.Group();
   public readonly light: EntityLight = newEntityLight();
   public mesh: THREE.SkinnedMesh;
+  /** Helmet, vest and backpack in one piece, or nothing. */
+  public gear: THREE.SkinnedMesh;
   public gun: Gun | null = null;
 
   // What the owner sets every frame.
@@ -217,13 +224,10 @@ export class Person {
     this.fk();
     this.rest = this.wq.map((q) => q.clone());
 
-    this.mesh = new THREE.SkinnedMesh(this.geometry(), this.makeMaterial());
-    this.mesh.bind(sk, new THREE.Matrix4());
-    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.5);
-    this.mesh.castShadow = true;
-    this.mesh.receiveShadow = true;
-    this.root.add(body, this.mesh);
-    this.dye();
+    this.mesh = this.skinned(s.clothes, sk);
+    this.gear = this.skinned(s.gear, sk);
+    this.root.add(body, this.mesh, this.gear);
+    this.wear(outfit);
 
     this.mixer = new THREE.AnimationMixer(body);
     for (const n of ['idle', 'walk', 'jog', 'sprint', 'crouch_idle', 'crouch_walk', 'roll', 'death', 'knockback', 'kneel', 'heal', 'use', 'throw']) {
@@ -247,21 +251,33 @@ export class Person {
     for (const [n, q] of s.hold) if (FINGERS.some((f) => n.startsWith(f))) this.bones[this.id.get(n)!]?.quaternion.copy(q);
   }
 
-  private geometry(): THREE.BufferGeometry {
+  private skinned(w: Wardrobe, skeleton: THREE.Skeleton): THREE.SkinnedMesh {
+    const m = new THREE.SkinnedMesh(undefined, this.makeMaterial(w));
+    m.bind(skeleton, new THREE.Matrix4());
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.5);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  }
+
+  /** The wanted pieces of one file joined into a single mesh; people who wear the same share it. */
+  private geometry(kind: 'clothes' | 'gear', names: string[]): THREE.BufferGeometry | null {
     const s = shared!;
-    const list = [...this.outfit.pieces].sort();
-    const key = `${this.fine ? 'f' : 'l'}:${list.join(',')}`;
+    const w = s[kind];
+    const list = names.filter((n) => w.fine.has(n)).sort();
+    if (!list.length) return null;
+    const key = `${kind}:${this.fine ? 'f' : 'l'}:${list.join(',')}`;
     let g = s.merged.get(key);
     if (!g) {
-      const src = this.fine ? s.pieces : s.light;
-      g = mergeGeometries(list.map((p) => (src.get(p) ?? s.pieces.get(p))!.geometry))!;
+      const src = this.fine ? w.fine : w.light;
+      g = mergeGeometries(list.map((p) => (src.get(p) ?? w.fine.get(p))!.geometry))!;
       s.merged.set(key, g);
     }
     return g;
   }
 
-  private makeMaterial(): THREE.MeshStandardMaterial {
-    const m = shared!.material.clone();
+  private makeMaterial(w: Wardrobe): THREE.MeshStandardMaterial {
+    const m = w.material.clone();
     m.name = 'person';
     m.onBeforeCompile = (sh) => {
       entityShading(sh, this.light);
@@ -286,7 +302,11 @@ export class Person {
 
   public wear(o: Outfit): void {
     this.outfit = o;
-    this.mesh.geometry = this.geometry();
+    const under = covered(o.worn);
+    this.mesh.geometry = this.geometry('clothes', o.pieces.filter((p) => !under.has(p as Cover)))!;
+    const gear = this.geometry('gear', wornNodes(o.worn));
+    this.gear.visible = gear !== null;
+    if (gear) this.gear.geometry = gear;
     this.dye();
   }
 
@@ -717,6 +737,7 @@ export class Person {
   public dispose(): void {
     this.root.removeFromParent();
     (this.mesh.material as THREE.Material).dispose();
+    (this.gear.material as THREE.Material).dispose();
     if (this.gun) (this.gun.body.material as THREE.Material).dispose();
     this.mesh.skeleton.dispose();
     this.mixer.stopAllAction();
