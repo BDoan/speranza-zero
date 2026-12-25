@@ -119,6 +119,27 @@ def ring(freqs, tau=0.1, long=None):
     return sum(np.sin(2 * np.pi * f * t + i) * np.exp(-t / (tau / (1 + 0.35 * i))) / (1 + 0.5 * i) for i, f in enumerate(freqs))
 
 
+def pluck(f, long, tau, dull=0.5, sag=0.0, taut=0.03):
+    """A taut wire that is let go: noise goes round and round in a loop and gets softer. `sag`: how much higher it begins."""
+    n = max(2, round(SR / f))
+    lap = rng.uniform(-1, 1, n)
+    keep = np.exp(-1 / (f * tau))
+    laps = []
+    for _ in range(int(long * (1 + sag) * f) + 2):
+        laps.append(lap)
+        lap = keep * ((1 - dull) * lap + dull * np.roll(lap, -1))
+    y = np.concatenate(laps)
+    return np.interp(np.cumsum(1 + sag * np.exp(-t_(long) / taut)), np.arange(len(y)), y)
+
+
+def glide(x, long, path):
+    """Plays a steady note at a changing speed, so that it slides. `path`: (moment from 0 to 1, speed)."""
+    t = t_(long)
+    speed = np.interp(t / long, [k for k, _ in path], [np.log(v) for _, v in path])
+    speed = np.exp(uniform_filter1d(speed, int(0.09 * SR), mode='nearest'))
+    return np.interp(np.cumsum(speed), np.arange(len(x)), x, right=0) * np.minimum(1, t / 0.02) * np.minimum(1, (long - t) / 0.05)
+
+
 def bell(f):
     return [f * k for k in (1, 2.0, 2.4, 3.0, 4.07, 5.33)]
 
@@ -309,6 +330,55 @@ def defeat():
     sound('lose', -11.0, echo(sad, (0.11, 0.2), (0.23, 0.13), dark=2200), out=0.3)
 
 
+def household():
+    """The odd parts of a gun, and the guns that were something else in a house before."""
+    squeeze = lambda a, rate: fade(free('bicycle_horn-1', 0.27, a, rate, 0.04), 0.04, 0.003)
+    sound('toot', -8.4, squeeze(0, 0.96), squeeze(0.31, 0.92), out=0.04)
+    sound('cock', -10.5, *[echo(take(f'rooster-{i}', 1.95, 0, 1.12, 0.3), (0.17, 0.14)) for i in range(3)], out=0.3)
+    sound('applause', -15.0, *[stack((fade(free('applause', 2.7, a), 1.3, 0.12), 1, 0), (fade(take('cheer-0', 1.8, b), 1.1), 0.26, 0.15)) for a, b in ((0.1, 0), (5.3, 0.8))], out=0.6)
+    bite = lambda n, rate=1.0: band(free(f'eat-{n}', 0.5, None, rate), 160, None)
+    sound('munch', -13.0, stack((bite(1), 1, 0), (bite(3), 0.9, 0.36), (bite(5), 0.8, 0.72)), stack((bite(3, 0.93), 1, 0), (bite(4), 0.9, 0.38), (bite(1, 1.06), 0.7, 0.75)), out=0.1)
+    plop = lambda rate: free('bubbles-3', 0.25, 0, rate)
+    sound('blub', -9.0, stack((plop(0.9), 1, 0), (plop(1.15), 0.8, 0.13), (plop(1.45), 0.7, 0.23), (plop(1.8), 0.5, 0.36)), stack((free('bubbles-2', 0.5, 0), 1, 0), (plop(1.3), 0.8, 0.28), (plop(1.7), 0.6, 0.41)))
+    # The pig says thank you.
+    pour = free('coins-pour', 1.1)
+    sound('coin', -12.5, *[stack((take(f'pig-{i}', 0.75, None, rate), 1, 0), (ring([2093, 3140, 5270], 0.07), 0.14, 0.3), (ring([2794, 4186, 6640], 0.2), 0.14, 0.38), (pour, 0.9, 0.36)) for i, rate in ((1, 1.34), (0, 1.34), (1, 1.5))], out=0.25)
+    boing = stack((tone(0.12, 170, 760, 0.03, 0.03), 0.8, 0), (free('spring-5', 0.8, rate=0.8), 0.9, 0.02), (free('spring-1', 0.7, rate=1.1), 0.4, 0.05))
+    sound('jack-pop', -10.5, stack((boing, 1, 0), (band(free('laugh-1', 1.4, 0, 1.35), 260, None), 0.8, 0.45)), out=0.2)
+
+    # Riveter: an office stapler for giants, a clock that ticks, and its two bells.
+    sound('gun-riveter', -9.0, *[
+        warm(dense(stack((take(f'stapler-{i}', 0.42, None, 0.82), 1, 0), CRACK(0.6), (tone(0.3, 210, 62, 0.018, 0.06), 0.7, 0), (ring([1130, 1870, 2950], 0.018), 0.2, 0.012), (free('spring-5', 0.3, rate=1.7), 0.14, 0.05)), 0.78)) for i in range(3)])
+    sound('clock', -16.0, free('clock_tick-3', 0.14, 0), free('clock_tick-4', 0.14, 0), out=0.03)
+    sound('alarm', -10.0, stack((take('alarm-clock-1', 1.3), 1, 0), (take('alarm-clock-0', 1.3), 1, 0)), out=0.25)
+
+    # Stoker: a barbecue that spits.
+    fry = lambda a, long, lo: fade(band(free('frying', long, a), lo, None), 0.3, 0.05)
+    sound('gun-stoker', -9.5, *[warm(dense(stack((take(f'flare-{i}', 0.95, None, 0.9), 1, 0), (noise(0.95, 2600, 500, 0.3, 0.42, attack=0.05), 0.4, 0), (fry(1 + i, 0.9, 900), 0.25, 0.05)), 0.7)) for i in range(2)], out=0.25)
+    sound('sizzle', -17.0, fry(0.1, 1.2, 300), fry(5.1, 1.2, 300), out=0.3)
+    sound('mallow', -13.0, stack((bite(4, 1.1), 1, 0), (free('squish-2', 0.4, rate=0.85), 0.5, 0.05)), out=0.08)
+
+    # Breakwater: the lamp that turns faster and faster, the foghorn, and the Captain.
+    t = t_(1.85)
+    beam = 0.5 + 0.5 * np.sin(2 * np.pi * (2.2 * t + 4.1 * t ** 2))
+    motor = band(tone(1.85, 62, 330, 1.8, 9, 0.05, 'saw', True), 90, 1500)
+    glass = tone(1.85, 392, 1180, 1.8, 9, 0.3, line=True) + 0.4 * tone(1.85, 588, 1770, 1.8, 9, 0.3, line=True)
+    sound('lamp', -11.5, warm((0.55 * motor * (0.5 + 0.5 * beam) + 0.3 * glass * beam) * (0.25 + 0.75 * t / 1.85)), out=0.08)
+    zap = stack((noise(0.22, 7000, 900, 0.05, 0.05), 0.6, 0), (tone(0.25, 2600, 240, 0.05, 0.07, shape='saw'), 0.25, 0))
+    sound('gun-breakwater', -7.0, *[echo(warm(stack((take(f'foghorn-{i}', 1.9, 0), 1, 0.05), CRACK(0.4), (zap, 0.5, 0)), 0.4), (0.3, 0.16)) for i in (1, 0)], out=0.5)
+    sound('gull', -11.0, take('gull-2', 1.3), take('gull-0', 1.3), free('seagull-4', 0.85), out=0.12)
+
+    # Hush: a coat hanger, some washing line and a cocktail umbrella.
+    def hush(f):
+        t = t_(0.5)
+        dart = np.sin(2 * np.pi * np.cumsum(1500 + 1500 * np.exp(-t / 0.16)) / SR) * np.minimum(1, t / 0.03) * np.exp(-t / 0.13)
+        return stack((pluck(f, 0.6, 0.16, 0.35, 0.5), 1, 0), (pluck(f * 1.504, 0.4, 0.1, 0.4, 0.5), 0.5, 0.004), (noise(0.05, 3000, 700, 0.01, 0.012), 0.6, 0), (dart, 0.16, 0.03), (noise(0.4, 6500, 1800, 0.12, 0.1, 'hp', 0.03), 0.1, 0.02))
+    sound('gun-hush', -14.5, hush(147), hush(165), hush(139), out=0.15)
+    sound('umbrella', -13.0, *[stack((ring([2900, 4300, 6100], 0.012), 0.4, 0), (take(f'umbrella-{i}', 0.4), 1, 0.03), (noise(0.3, 1100, 260, 0.05, 0.07, attack=0.012), 0.8, 0.05), (free('wing_flap-2', 0.3), 0.4, 0.1)) for i in range(2)], out=0.1)
+    whistle = take('slide-whistle-0', 1.5, 0.05)
+    sound('carried', -12.0, glide(whistle, 1.3, [(0, 0.5), (0.12, 0.52), (0.9, 1.5), (1, 1.75)]), glide(whistle, 1.4, [(0, 0.5), (0.32, 1.0), (0.46, 0.72), (0.94, 1.5), (1, 1.7)]))
+
+
 # What is said, and where it is in the recordings, in seconds.
 LINES = {
     'voice': {
@@ -365,10 +435,69 @@ LINES = {
         'treat': (0.37, 2.11), 'newtoy': (3.24, 5.53), 'look': (6.10, 8.31), 'fashion': (8.71, 11.69), 'tape': (12.10, 14.31), 'junkout': (14.81, 17.03),
         'onemore': (17.47, 20.65), 'taller': (21.05, 23.48), 'imhome': (23.94, 26.24), 'discount': (26.63, 28.57), 'bomb': (29.18, 32.24), 'echo': (32.67, 36.36),
         'horoscope': (36.77, 39.07), 'twosandwiches': (39.50, 40.85)
+    },
+    'jokes-l': {
+        'kaching': (0.46, 1.32), 'donation': (1.86, 3.47), 'boat': (3.97, 5.98), 'askfish': (6.61, 9.25), 'forgot': (9.77, 11.68), 'goodfish': (12.29, 14.50),
+        'quietbird': (15.39, 19.07), 'toosoon': (19.70, 21.91), 'doodle': (22.49, 23.46), 'breakaleg': (25.31, 29.05), 'bravo': (29.68, 32.14), 'review': (33.42, 37.38),
+        'garlic': (38.19, 39.67), 'morningbreath': (40.28, 41.33), 'honest': (42.18, 45.37)
+    },
+    'jokes-m': {
+        'wish': (0.47, 1.42), 'fallforme': (3.25, 6.26), 'seconddate': (7.90, 10.15), 'space': (11.93, 13.54), 'requests': (15.43, 16.53), 'clowns': (18.15, 20.78),
+        'sawthat': (22.69, 25.45), 'breathe': (27.16, 28.33), 'whee': (29.90, 31.99), 'notempty': (33.59, 34.86), 'farcall': (37.25, 38.84), 'sign': (40.44, 42.81),
+        'dressed': (43.28, 45.93)
+    },
+    'jokes-n': {
+        'complaint': (0.48, 2.49), 'another': (3.55, 4.79), 'waitforit': (5.32, 6.90), 'email': (7.65, 9.12), 'meeting': (9.60, 10.96), 'riveting': (11.50, 14.14),
+        'cook': (14.61, 15.70), 'welldone': (16.26, 20.03), 'hotinhere': (20.51, 22.85), 'stopdrop': (23.38, 27.20), 'toasted': (27.56, 29.37),
+        'marshmallow': (29.87, 32.25), 'thelight': (32.78, 33.91), 'captain': (34.14, 35.46), 'lightsout': (35.95, 36.67), 'lineup': (37.18, 38.14), 'wall': (38.71, 39.77)
+    },
+    'jokes-o': {
+        'grandmahi': (1.48, 4.94), 'nobodyheard': (6.28, 9.31), 'knit': (13.98, 18.94), 'lullaby': (20.33, 25.56), 'carried': (26.98, 29.06), 'postcard': (30.39, 34.24),
+        'umbrella': (35.16, 38.56), 'neverknow': (39.98, 42.54), 'sock': (43.39, 47.49)
+    },
+    'jokes-p': {'eating': (0.48, 2.29), 'mustard': (3.03, 6.87), 'contract': (7.57, 10.12), 'crispy': (10.64, 14.49)},
+    'jokes-q': {
+        'piggy': (0.46, 2.46), 'mysandwich': (3.74, 6.99), 'glass': (8.35, 9.98), 'looking': (11.50, 12.85), 'earlybird': (14.48, 16.31), 'frontrow': (18.14, 21.89),
+        'blurry': (22.45, 27.03), 'higrandma': (27.48, 31.38), 'louder': (33.28, 35.84), 'mint': (37.18, 38.34), 'lessons': (40.37, 44.05), 'redorwhite': (45.52, 46.35),
+        'mood': (47.66, 51.36)
+    },
+    'jokes-r': {
+        'oldfaithful': (0.50, 3.05), 'relate': (6.15, 9.47), 'onesize': (10.66, 11.74), 'shy': (13.90, 15.96), 'shoulder': (16.98, 19.74), 'dingdong': (21.18, 23.41),
+        'fingers': (23.99, 27.74), 'forecast': (31.52, 33.61), 'lick': (40.68, 42.88), 'itsastart': (44.50, 47.76), 'office': (48.95, 51.89), 'barbecue': (52.79, 54.27),
+        'oceanfront': (54.91, 58.45)
+    },
+    'jokes-s': {
+        'gravity': (0.39, 2.30), 'cantsee': (3.12, 4.96), 'hearsnacks': (6.02, 8.59), 'blub': (9.34, 10.82), 'borrowed': (11.71, 15.31), 'gerald': (16.07, 17.66),
+        'pajamas': (18.08, 19.50), 'itsasign': (19.99, 20.97), 'bathroom': (21.86, 24.85), 'castiron': (25.77, 28.73), 'andaone': (29.66, 31.53), 'donttouch': (31.97, 33.76),
+        'duck': (34.51, 35.77), 'onions': (36.22, 38.44), 'lightbag': (39.16, 42.64), 'robbery': (43.57, 46.10), 'sink': (46.46, 48.62), 'rainyday': (49.46, 52.16),
+        'whistle': (53.06, 55.07)
     }
 }
-# He is talking to himself here.
-LOW = {'happened', 'subtle', *LINES['jokes-d'], *LINES['jokes-k']}
+# He is talking to himself here, or whispers.
+LOW = {'happened', 'subtle', *(x for k in 'dkoqrs' for x in LINES[f'jokes-{k}'])}
+# In these he takes his time between two sentences: more than a gun fight allows.
+SLOW = {f'jokes-{k}' for k in 'lmnopqrs'}
+
+
+def brisk(x):
+    """Shortens the pauses in what he says."""
+    w = int(0.01 * SR)
+    e = np.sqrt((x[:len(x) // w * w].reshape(-1, w) ** 2).mean(1))
+    quiet = np.r_[0, e < 0.012 * e.max(), 0]
+    edges = np.flatnonzero(np.diff(quiet)).reshape(-1, 2) * w
+    out = []
+    at = 0
+    for a, b in edges:
+        long = (b - a) / SR
+        if long <= 0.35 or a == 0 or b > len(x) - 2 * w:
+            continue
+        keep = int(min(0.7, 0.35 + 0.35 * (long - 0.35)) * SR / 2)
+        # From one end of the pause to the other, softly.
+        n = w
+        k = np.linspace(0, 1, n)
+        out += [x[at:a + keep], x[a + keep:a + keep + n] * (1 - k) + x[b - keep - n:b - keep] * k]
+        at = b - keep
+    return np.concatenate([*out, x[at:]])
 
 
 def voice():
@@ -377,7 +506,7 @@ def voice():
         x = load(HERE / f'takes/{name}.ogg')
         for id, (a, b) in lines.items():
             y = x[max(0, int((a - 0.025) * SR)):int((b + 0.09) * SR)]
-            y = band(y, 110, None)
+            y = band(brisk(y) if name in SLOW else y, 110, None)
             # Dry and right at your ear. No echo here: with one, nobody could tell who is talking.
             y = y + 0.35 * band(y, 1800, 6500)
             y = dense(y / np.abs(y).max(), 0.7, 0.03)
@@ -422,7 +551,7 @@ def chain(path, parts, rate):
 
 
 def main():
-    for f in (guns, rewards, bangs, machines, lifts, defeat):
+    for f in (guns, rewards, bangs, machines, lifts, defeat, household):
         f()
     OUT.mkdir(parents=True, exist_ok=True)
     places = write(OUT / 'sounds.ogg', [v for vs in S.values() for v in vs], '40k')

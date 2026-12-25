@@ -23,8 +23,9 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
   waits for the next bar (after at most 2.4 seconds), loops go round without a gap, and the drums before a lift start so that
   they end when its doors open. The raid only says how heated it is (`Raid.music()`): `tension`, `wild`, `doors`, `faint`.
 - **`src/audio/quips.ts`** is the player's lifter, who has something to say about everything: his words (`LINES`), and for each
-  of about 80 moments (`MOMENTS`) what fits, how much it matters, and how long and how often he keeps quiet about it. His voice
-  is dry and close. Never put an echo on it: with one, nobody can tell who is talking.
+  of about 110 moments (`MOMENTS`) what fits, how much it matters, and how long and how often he keeps quiet about it. `FIRST`:
+  what he says when he puts on a gun, an odd part, a helmet, a vest or a backpack for the first time. His voice is dry and
+  close. Never put an echo on it: with one, nobody can tell who is talking.
 - **`src/audio/banter.ts`** watches the raid and tells him when such a moment is there: somebody has seen him, the shield is
   gone, the third one down in a row, a room he has never been in. A few others are told where they happen (`quips.say('fell')`).
 - **`src/audio/voices.ts`** (`sound.cast`) speaks the lines of everybody else. Somebody's file is fetched when they are about to
@@ -44,7 +45,11 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
   `tools/audio/free` and brings each to its loudness. A phone's speaker plays next to nothing below 180 Hz, so basses get
   overtones and loudness is measured above that line. Several places for one name in `sounds.json` are takes of the same
   sound; the game never plays the same one twice in a row.
-- **A new sound:** one entry in `mix.py`, then `sound.play('name', place)`. How far it carries: `REACH` in `sound.ts`.
+- **A new sound:** one entry in `mix.py`, then `sound.play('name', place)`. How far it carries: `REACH` in `sound.ts`. A recorded
+  sound takes the place of a computed one with the same name, so a game can start with a computed one.
+- **Does it sound like what it should be?** Whoever cannot listen can ask a sound recogniser, for example
+  `ast-finetuned-audioset` (free, runs without a graphics card): fill its ten seconds with the sound and uneven pauses. It heard
+  the rooster at once, and that the first foghorn was a drum.
 - **What a rival says:** the words are in `src/config/lines.ts`, how somebody sounds in `WHO` of `tools/audio/voices.py`, how a
   moment is said in `HOW`. After a change `python tools/audio/voices.py <work> public/assets/voices [names]` records what is
   new and packs those people again. It needs no graphics card and about two seconds for each line.
@@ -61,9 +66,11 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
 He talks for about a fifth of a raid, six lines a minute in the middle of it all and fewer when it is calm. These rules keep
 him from getting on one's nerves (`Quips.say()`):
 
-- What weighs more goes first. After each line he keeps quiet for a while (`BREATH`), except when something heavier happens.
+- What weighs more goes first, and of two that weigh the same the one that came first. After each line he keeps quiet for a
+  while (`BREATH`), except when something heavier happens.
 - First come the lines he has never told, then those he told longest ago. The list goes on from one visit to the next (`sz_told_v1`).
-- A joke of more than 1.8 seconds comes again only after 40 other lines, which is about one raid. Rather he says nothing.
+- A joke of more than 1.8 seconds comes again only after 40 other lines, which is about one raid. Rather he says nothing. What he
+  says about a new piece of gear comes again only after 120.
 - He finishes his sentence, unless it is urgent. When he only talks to himself, enemies may interrupt him, loot may not.
 - Whoever has heard enough: SETTINGS, "Wisecracks".
 
@@ -74,7 +81,7 @@ him from getting on one's nerves (`Quips.say()`):
 | Music | made for this game with ElevenLabs Music v2.5 through Higgsfield, cut and levelled by us | for this game; not free to reuse, and not for music libraries |
 | Voice of the player's lifter | made for this game with Seed Audio through Higgsfield | for this game |
 | Recorded sounds (`tools/audio/takes`) | made for this game with Mirelo Text to SFX 2 through Higgsfield, mixed by `mix.py` | for this game |
-| Cash register, springs (`cash-1`, `spring-1`, `spring-5`) | npm `game-sound-effects` 0.2.5 (Kenney, OpenGameArt, Freesound) | CC0 1.0 |
+| Cash register, springs, applause, bites, bubbles, clown's horn, clock, frying pan, laugh, gull, squish, wings (`cash-1`, `spring-*`, `applause`, `eat-*`, `bubbles-*`, `bicycle_horn-1`, `clock_tick-*`, `frying`, `laugh-1`, `seagull-4`, `squish-2`, `wing_flap-2`) | npm `game-sound-effects` 0.2.5 (Kenney, OpenGameArt, Freesound) | CC0 1.0 |
 | Coins, fireworks | npm `sfx-brain-kit` 1.0.1 | CC0 1.0 |
 | Record that is spun back | samples of Sonic Pi (`vinyl_backspin`) | CC0 1.0 |
 | Sad trombone (`trombone-*`) | VSCO 2 Community Edition, Sam Gossner and Versilian Studios | CC0 1.0 |
@@ -121,7 +128,7 @@ Model `seed_audio`. The first recording, `takes/voice`:
 
 > One man, a loud, gravelly, charismatic party rapper and hype man with a huge grin in his voice, shouts short lines for a comedy video game like an over-excited wrestling announcer. Every line is shouted with maximum energy, swagger and humour. After each line there is one full second of silence. Dry studio recording, no music, no background noise, no audience. The lines, in this order: "Let's go shopping!" ... "Double scrap!" ... "Triple toaster!" ... "Scrap party!" ... "Somebody call a mechanic!" ... "Warranty void!" ... "Timberrr!" ... "Uh oh. Big one!" ... "Ooh, shiny!" ... "Finders keepers!" ... "Jackpot!" ... "You're leaking, buddy!" ... "Here comes the weather!" ... "Last lift out! Move it, move it!" ... "Going up!" ... "And that's how you rob a dam!" ... "Well. That happened."
 
-More of the same man. `@Audio 1` is a cut of 12.5 seconds from the recording above; the files are `takes/jokes-a` to `jokes-k`.
+More of the same man. `@Audio 1` is a cut of 12.5 seconds from the recording above; the files are `takes/jokes-a` to `jokes-s`.
 
 **a**
 
@@ -167,6 +174,38 @@ More of the same man. `@Audio 1` is a cut of 12.5 seconds from the recording abo
 
 > The man in @Audio 1, with exactly the same gravelly, charismatic voice, is the wisecracking hero of a comedy video game about scavengers and clumsy robots. He is in a good mood between two trips, tinkers with his gear and talks to himself: dry, warm, amused, clear and close to the microphone, not shouting. After each line there is one full second of silence. Completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "Treat yourself." ... "Ooh! New toy!" ... "How do I look? Don't answer." ... "Fashion is pain. Mostly theirs." ... "Duct tape. It fixes everything." ... "Junk out. Money in." ... "One more trip. What's the worst that could happen?" ... "Level up! I feel taller." ... "Grandma! I'm home!" ... "Is there a discount for heroes?" ... "Careful with that. It's mostly a bomb." ... "Echo! Hm. Nothing. Rude." ... "My horoscope said no robots today." ... "I should have packed two sandwiches."
 
+**l**
+
+> The man in @Audio 1, with exactly the same loud, gravelly, charismatic voice, is the wisecracking hero of a comedy video game. In the middle of a wild fight against clumsy robots he jokes about his own ridiculous gadgets, gleeful and cocky, with a huge grin in his voice. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise, no sound effects. The lines, in this order: "Ka-ching!" ... "Thank you for your donation!" ... "One step closer to a boat!" ... "How many was that? Ask the fish!" ... "Wait. Who are we shooting?" ... "Good fish! Keep forgetting!" ... "Quiet, bird! Oh. Behind me?" ... "Bird! It's not even morning!" ... "Cock-a-doodle who?" ... "Break a leg! Oh. You did." ... "Bravo! What a death scene!" ... "I laughed. I cried. I reloaded." ... "Sorry! Garlic!" ... "Morning breath!" ... "Is it my breath? Be honest!"
+
+**m**
+
+> The man in @Audio 1, with exactly the same loud, gravelly, charismatic voice, is the wisecracking hero of a comedy video game. In the middle of a wild fight against clumsy robots he shows off with silly weapons, charming and very pleased with himself, with a huge grin in his voice. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise, no sound effects. The lines, in this order: "Make a wish!" ... "I lit candles! Now fall for me!" ... "This is going great! Second date?" ... "Personal space, please!" ... "Any requests?" ... "I hate clowns. I love this one!" ... "I saw that coming! You didn't!" ... "Let it breathe!" ... "Wheee! Again!" ... "Still not empty!" ... "Long distance call!" ... "Hey! Can't you read the sign?" ... "Trust me! I'm dressed as a doctor!"
+
+**n**
+
+> The man in @Audio 1, with exactly the same loud, gravelly, charismatic voice, is the wisecracking hero of a comedy video game. In the middle of a wild fight against clumsy robots he fires absurd home-made weapons: a giant office stapler, a barbecue that spits flames and a lighthouse. Wild, gleeful and cocky, with a huge grin in his voice. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise, no sound effects. The lines, in this order: "I'd like to file a complaint!" ... "And another thing!" ... "Wait for it..." ... "That could have been an email!" ... "Meeting adjourned!" ... "Riveting, isn't it?" ... "Kiss the cook!" ... "Rare? Medium? Well done!" ... "Is it hot in here, or are you on fire?" ... "Stop, drop and roll! No? Okay." ... "I just toasted a toaster!" ... "My marshmallow! You monsters!" ... "Look into the light!" ... "Aye aye, Captain!" ... "Lights out!" ... "Thanks for lining up!" ... "Was that wall important?"
+
+**o**
+
+> The man in @Audio 1, with exactly the same gravelly voice, is the wisecracking hero of a comedy video game. He hides in the dark right behind a robot and whispers: very quiet, very close to the microphone, sly and amused, trying hard not to laugh. Every line is whispered, never spoken aloud. After each line there is one full second of silence. Completely dry studio recording: no echo, no reverb, no music, no background noise, no sound effects. The lines, in this order: "Shh. Grandma says hi." ... "Nobody heard that. Not even me." ... "Knit one. Drop one." ... "Hush, little robot, don't say a word." ... "Some people get carried away." ... "Bye-bye. Send a postcard." ... "Excuse me. That's my umbrella." ... "Grandma must never know." ... "Silent but deadly. Mostly the sock."
+
+**p**
+
+> The man in @Audio 1, with exactly the same loud, gravelly, charismatic voice, is the wisecracking hero of a comedy video game. In the middle of a gunfight he eats a big ham sandwich and talks with his mouth full: he chews and smacks, the words are muffled by the food, but every word can still be understood. Happy, greedy and in a hurry. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "Cover me! I'm eating!" ... "Mmm. Needs mustard." ... "Lunch break! It's in my contract!" ... "Mmm! Crispy outside, gooey inside!"
+
+**q**
+
+> The man in @Audio 1, with exactly the same gravelly, charismatic voice, is the wisecracking hero of a comedy video game about scavengers and clumsy robots. At home at his workbench he picks up one ridiculous new gadget after the other and makes a remark about each of them: dry, warm, amused, clear and close to the microphone, not shouting. After each line there is one full second of silence. Completely dry studio recording: no echo, no reverb, no music, no background noise, no sound effects. The lines, in this order: "This little piggy went to war." ... "My sandwich! You were here all along!" ... "Nobody tap the glass." ... "Why is it looking at me?" ... "The early bird gets the robot." ... "Front row seats! Who brought popcorn?" ... "It says I'll be rich. Or dead. It's blurry." ... "I can see Grandma from here. Hi, Grandma!" ... "Finally! Somebody louder than me!" ... "Anybody got a mint?" ... "I never took lessons. You'll notice." ... "Red or white?" ... "Mood lighting. For a bad mood."
+
+**r**
+
+> The man in @Audio 1, with exactly the same gravelly, charismatic voice, is the wisecracking hero of a comedy video game about scavengers and clumsy robots. At home in front of his gun rack he takes one absurd home-made gun after the other into his hands and makes a remark about each of them: dry, warm, amused, clear and close to the microphone, not shouting. After each line there is one full second of silence. Completely dry studio recording: no echo, no reverb, no music, no background noise, no sound effects. The lines, in this order: "Old Faithful. Mostly old." ... "Small, loud and angry. I can relate." ... "One size fits all." ... "I'm shy. This helps." ... "Bye, shoulder. It was nice." ... "Ding dong! Guess who!" ... "Eight, nine, ten fingers. Let's keep it that way." ... "Today's forecast: loud." ... "Don't lick it. Okay, once." ... "A hundred and twenty bullets. It's a start." ... "Look, Grandma! I got an office job!" ... "It's always barbecue season." ... "That's not a gun. That's oceanfront property."
+
+**s**
+
+> The man in @Audio 1, with exactly the same gravelly, charismatic voice, is the wisecracking hero of a comedy video game about scavengers and clumsy robots. At home in front of the mirror he tries on one ridiculous helmet, vest and backpack after the other and makes a remark about each of them: dry, warm, amused, clear and close to the microphone, not shouting. After each line there is one full second of silence. Completely dry studio recording: no echo, no reverb, no music, no background noise, no sound effects. The lines, in this order: "Gravity. We need to talk." ... "I can't see a thing. Perfect." ... "I can hear everything. Even the snacks." ... "Blub. Blub blub." ... "It's not stolen. It's borrowed. Forever." ... "Gerald, you're hired." ... "Combat pajamas!" ... "It's a sign!" ... "I'm wearing a bathroom. And I look great." ... "That's not a belly. That's cast iron." ... "And a one, and a two..." ... "Nobody touch me. Seriously." ... "If I break, duck!" ... "I'm not crying. It's the onions." ... "Light bag. Fast legs. Bad plan." ... "Hello? Yes, this is robbery." ... "Everything. And the kitchen sink." ... "For a rainy day. So, today." ... "Stand back. I'm about to whistle."
+
 ### Sounds
 
 Model `mirelo_text_to_sfx_2`, with "music, speech, voice-over, melody" to keep out (for `kill`, `jackpot`, `lift-horn` and `cheer`
@@ -208,3 +247,12 @@ only "speech, voice-over"). Names are the files in `tools/audio/takes`; the numb
 | `thunder` | 3.6 | An enormous crack of thunder right overhead, ripping and exploding, then a long deep rolling rumble. |
 | `lift-horn` | 2.8 | The horn of a big mountain cable car: a loud, brassy, triumphant double blast echoing through a valley. |
 | `cheer` | 3.2 | A small crowd of friends cheers wildly, whistles and claps after a victory. Joyful, no words. |
+| `rooster` | 2.2 | A rooster crows once, very close to the microphone: loud, cocky, a little hoarse, comical cock-a-doodle-doo. Dry, no other sounds. |
+| `pig` | 1.0 | A pig on a farm oinks: two short nasal snorts, oink oink, very close to the microphone, dry. |
+| `stapler` | 0.8 | One single shot of an absurdly huge office stapler: a heavy springy metal ka-chunk as it punches a thick staple into a steel plate, very close to the microphone, punchy, dry, no other sounds. |
+| `alarm-clock` | 1.8 | An old wind-up alarm clock with two metal bells on top rings wildly: shrill, metallic, the little hammer rattles between the bells, very close to the microphone, dry, no other sounds. |
+| `flare` | 1.3 | A charcoal barbecue flares up: one powerful burst of roaring flames, whoosh, with the sizzle of fat on hot coals, very close to the microphone, dry. |
+| `foghorn` | 2.4 | Ship horn: one long, steady, enormous foghorn blast, very deep and loud, held for two seconds, HOOOONK, brassy and rattling. |
+| `gull` | 1.4 | One angry seagull screeches at somebody: a short run of loud, shrill, laughing gull cries, kyow kyow kyow, very close to the microphone, dry, no sea and no wind. |
+| `umbrella` | 0.8 | An automatic umbrella springs open: a quick metal click and one soft whoomp of taut cloth, very close to the microphone, dry. |
+| `slide-whistle` | 1.6 | A slide whistle glides upwards once, long and comical, as in an old cartoon when somebody floats away into the sky. Dry, no other sounds. |
