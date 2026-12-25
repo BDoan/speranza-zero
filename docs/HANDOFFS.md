@@ -5,10 +5,10 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
-## Handoff #009: A band, an announcer and outrageous effects
+## Handoff #010: A band, an announcer and outrageous effects
 - **Date:** 25 December 2026
 - **What it is:** music that follows the raid, an announcer, 44 recorded sounds, and all effects made new. What one hears and
-  sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), sections 7 and 8. Why like this: ADR-023 and ADR-024. Where every sound comes
+  sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), sections 7 and 8. Why like this: ADR-024 and ADR-025. Where every sound comes
   from, licences, prompts, and how to add more: [SOUND.md](SOUND.md).
 
 ### Where things are
@@ -20,7 +20,7 @@ the first version, "Speranza Zero", oldest first.
   the unusual guns do. Both are lists of sprites; `src/fx/sprites.ts` draws them all at once.
 - `src/engine/stage.ts` bends the picture where a blast passes (`waves`), blows it out (`flash`) and pulls its colours apart
   (`punch`). All of it is part of the last pass, so it costs next to nothing when nothing happens.
-- `Raid.rideOn()`: the way home, with fireworks. The view turns to the most open side until the player looks round.
+- `Raid.rideOn()`: the way home, with fireworks. The view turns back to the doors and the valley, until the player looks round.
 - `tools/audio/mix.py` mixes the recordings, `tools/fx/sheets.py` simulates fire and smoke.
 
 ### Good to know
@@ -39,6 +39,42 @@ the first version, "Speranza Zero", oldest first.
   page too. The song starts a quarter of a second after the first touch.
 - Everything together downloads 24.6 MB with two unusual guns, 3.1 MB of it music and sound.
 - **Not checked:** how it sounds. Nobody who worked on it could hear anything, only measure it. Speed on the phone.
+
+## Handoff #009: Everybody looks different
+- **Date:** 25 December 2026
+- **What it is:** 48 rivals with a name, a body, a face, hair and clothes of their own, the three people of Cresta, and a new
+  look for the player's own lifter. The hood that everybody wore is gone. Why like this: ADR-023.
+
+### Where things are
+- `src/entities/look.ts`: who is who. One line of words for each person: `f 31 cau fit 1.02 coat slim boots brim waves rust`.
+  `CAST` = rivals, `TOWN` = Cresta, `YOU` = the player. `lookOf(name)` reads a line, `stranger(seed)` mixes a new one.
+- `src/entities/wardrobe.ts`: the tailor. `tailor(dress)` takes pieces out of the wardrobe, bends them to a body and a face,
+  lays them over each other, dyes them and returns one mesh. `folkMaterial()` draws all of it with one material: dyes, prints
+  (camo, stripes, plaid, knitting patterns), face paint, dirt, the light on the arm, and cloth that swings.
+- `src/entities/people.ts`: `Person` moves such a body. `wear()` changes helmet, vest and backpack, `mark()` the armband,
+  `habit()` lets somebody talk, sit, dance, lean on a rail or phone instead of holding a gun.
+- `src/ai/rival.ts`: `dressAhead()` works on the next three rivals for a moment in every picture.
+- `src/engine/lobby.ts`: `FOLK` says who stands in the station and what they do there.
+- `tools/art/folk*.py`: makes the wardrobe, see [ART.md](ART.md). `public/assets/people/folk.bin` has every piece once, on the
+  same body, with what each point needs to follow any other body.
+
+### Good to know
+- A new person is one line in `CAST` and the name in `LIFTERS` (`src/config/names.ts`). A new palette is one line in `PALETTES`.
+- Gear is modelled once. `fitGear()` bends vests to the body and the clothes under them, and moves helmets and backpacks as a
+  whole. What a helmet hides of hat, hair or mask is told by `covers` in `src/entities/worn.ts`.
+- Rivals wear a band on the left arm in the colour of their squad: red shoots, green is friendly. `Squad.turn()` changes it.
+- `lifter.glb` has no clothes any more, only gear, bones and movements.
+- `/dev/lab.html`: `lab.lookOf('Mara')`, `lab.read('<line>', 'any name')`, `new lab.Person(look, true)`.
+- No hoods round a face: they did not look good on anybody (word of the owner).
+
+### Checked
+- All 51 people and the player in armor 1 to 5 from the front and from behind, the menus at 728 x 656, both builds from the title
+  to the town. Nine raids of the test player without a fault: 24 different rivals in five of them, no memory left behind, the
+  slowest step of the game 11 to 15 ms on the test machine (24 to 56 ms before the rivals were dressed bit by bit).
+- Pictures of a raid with six people in them: 208 to 238 draw calls, 870,000 to 990,000 triangles.
+
+### Not checked
+- Speed and heat on the phone.
 
 ## Handoff #008: New menus and title screen
 - **Date:** 25 December 2026

@@ -9,7 +9,8 @@ import { Controls, noControls } from '../src/engine/player';
 import { Raid, RaidSetup } from '../src/engine/raid';
 import { Stage } from '../src/engine/stage';
 import { GunRack, UNUSUAL } from '../src/entities/guns';
-import { loadPeople, outfitFor, Person } from '../src/entities/people';
+import { yourLook } from '../src/entities/look';
+import { loadPeople, Person } from '../src/entities/people';
 import { loadMachines } from '../src/entities/robots';
 import { loadFire } from '../src/fx/sheet';
 import { createDefaultProfile, RaidResultSummary, WeaponPlatformId } from '../src/types/game';
@@ -159,7 +160,7 @@ const test = {
   },
   makeProp: (k: PropKind) => new Prop(k),
   makePerson(armor = 3) {
-    const p = new Person(outfitFor(armor), true);
+    const p = new Person(yourLook(armor), true);
     p.hold(rack.assemble(createDefaultProfile().loadout.weapon, p.light));
     scene.add(p.root);
     return p;

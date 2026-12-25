@@ -30,7 +30,7 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Mobile gunfights feel fair and tactical while preserving visceral field-medicine drama (limping to cover to splint a fractured leg while stopping a heavy bleed).
 
 ## ADR-005: Pure-Code Spatial Web Audio Engine
-- **Status:** Partly replaced by ADR-023: the music and the loud sounds are recordings now, the quiet ones are still computed
+- **Status:** Partly replaced by ADR-024: the music and the loud sounds are recordings now, the quiet ones are still computed
 - **Context:** Audio is central to both games' identity, yet we use zero `.mp3`/`.wav` assets.
 - **Decision:** Build a dedicated `AudioSynth` engine using Web Audio API `AudioContext`, `PannerNode` (HRTF), filtered noise bursts, FM oscillators, and suppressor-aware gun curves. Audio unlocks cleanly on the user's first tap/click per mobile browser autoplay rules.
 - **Consequences:** Zero audio bandwidth overhead, dynamic suppressor/distance/indoor-outdoor sound shaping, and crisp directional awareness.
@@ -155,7 +155,20 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** 0.4 MB more to download. A new kind of gear, a new gun or a new trader shows up in the menus by itself.
   Whoever changes the station or the road in front of it has to look at the camera places in `src/engine/lobby.ts`.
 
-## ADR-023: A band, an announcer and recorded sounds
+## ADR-023: One wardrobe, everybody cut to measure
+- **Status:** Accepted (25 December 2026; the owner asked for people that each look unique).
+- **Context:** Rivals, traders and the player wore the same figure in other colours. A finished model for each of 50 people
+  would be a download of 100 MB or more, and random mixing makes crowds that look alike again.
+- **Decision:** One file with bodies, heads, hair and clothes in grey, all made on the same body. The game puts one person
+  together from it when they are needed: shape of body and face from a few dozen amounts, pieces, dyes, prints, paint. The
+  result is one mesh and one material, as cheap to draw as before. The cast is written by hand, one line for each person, so
+  that everybody has one thing to be known by from afar, and Mara always looks like Mara.
+- **Consequences:** 1.6 MB for the whole wardrobe, however many people there are. The old figure left the gear file, which
+  got 1.6 MB smaller, so the download hardly grew. Making a person takes some 20 milliseconds, too long for one picture, so
+  the next rivals are dressed bit by bit before anybody meets them (`dressAhead()` in `src/ai/rival.ts`).
+  Clothes from elsewhere have to be fitted to the common body in `tools/art/folk_clothes.py` before they can be used.
+
+## ADR-024: A band, an announcer and recorded sounds
 - **Status:** Accepted (25 December 2026; the owner asked for fun music and outrageous sounds, and picked the music from five
   tests). Replaces parts of ADR-005.
 - **Context:** Music that is computed stays ambient. A gun or an explosion made of noise and sine waves never sounds big, least
@@ -166,7 +179,7 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** 3 MB more to download, 2.5 MB of it in the background. About 65 MB of memory for music at the most. The
   recordings belong to this game: whoever takes the code for something else has to replace them.
 
-## ADR-024: Effects are written once and drawn by the graphics chip
+## ADR-025: Effects are written once and drawn by the graphics chip
 - **Status:** Accepted (25 December 2026; the owner asked for outrageous effects, on a phone).
 - **Context:** Moving a few hundred sparks one by one with the processor was the limit for how much could fly about.
 - **Decision:** All fire, smoke, sparks, lightning and light is one list of 4,096 places and one draw call (`src/fx/sprites.ts`).

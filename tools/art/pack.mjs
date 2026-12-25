@@ -10,7 +10,7 @@ import { dirname } from 'node:path';
 const [, , lib, ...files] = process.argv;
 const need = createRequire(resolve(lib, 'x.js'));
 const { NodeIO } = need('@gltf-transform/core');
-const { ALL_EXTENSIONS } = need('@gltf-transform/extensions');
+const { ALL_EXTENSIONS, EXTMeshoptCompression } = need('@gltf-transform/extensions');
 const { meshopt, dedup, simplify, weld, prune } = need('@gltf-transform/functions');
 const { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } = need('meshoptimizer');
 
@@ -27,7 +27,11 @@ for (let i = 0; i < files.length; i += 2) {
     doc.getRoot().listMeshes().forEach((m) => m.listPrimitives().forEach((p) => (n += p.getIndices().getCount() / 3)));
     console.log(files[i + 1], n, 'triangles');
   }
-  await doc.transform(dedup(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizationVolume: 'scene', quantizePosition: skinned ? 14 : 16, quantizeNormal: 10, quantizeTexcoord: 14 }));
+  if (!doc.getRoot().listMeshes().length) {
+    // Bones and movements only.
+    await doc.transform(dedup());
+    doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
+  } else await doc.transform(dedup(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizationVolume: 'scene', quantizePosition: skinned ? 14 : 16, quantizeNormal: 10, quantizeTexcoord: 14 }));
   mkdirSync(dirname(files[i + 1]), { recursive: true });
   await io.write(files[i + 1], doc);
   console.log(files[i + 1], Math.round(statSync(files[i]).size / 1024), '->', Math.round(statSync(files[i + 1]).size / 1024), 'KB');

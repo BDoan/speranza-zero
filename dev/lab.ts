@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import { Stage } from '../src/engine/stage';
 import { Valley } from '../src/world/valley';
 import { GunRack } from '../src/entities/guns';
-import { loadPeople, outfitFor, Person } from '../src/entities/people';
+import { loadPeople, Person, under } from '../src/entities/people';
+import { CAST_NAMES, lookOf, read, stranger, yourLook } from '../src/entities/look';
 import { loadMachines, Machine } from '../src/entities/robots';
+import { cutAhead } from '../src/entities/wardrobe';
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 2600);
@@ -23,7 +25,7 @@ const lab = {
   people: [] as Person[],
   time: 0,
   machines: [] as Machine[],
-  Person, outfitFor, Machine,
+  Person, Machine, CAST_NAMES, lookOf, read, stranger, yourLook, cutAhead, under,
   async load(what: string[]) {
     const t0 = performance.now();
     const jobs: Promise<unknown>[] = [];
