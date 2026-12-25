@@ -140,7 +140,7 @@ export class Overlay {
         g.arc(x, y, 21, -Math.PI / 2, -Math.PI / 2 + h.reload * Math.PI * 2);
         g.stroke();
       }, CREAM, 3);
-    } else if (!h.task && h.magCap) this.low(h, x, y + Math.max(40, Math.min(gap + long + 20, this.h * 0.14)));
+    } else if (!h.task && h.magCap) this.low(h, x, y + Math.max(h.gauge?.kind === 'rings' ? 54 : 40, Math.min(gap + long + 20, this.h * 0.14)));
   }
 
   /** A word under the aim before the magazine is empty. */

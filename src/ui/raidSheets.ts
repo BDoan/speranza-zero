@@ -99,11 +99,20 @@ export class RaidSheets {
   /** A short tap beside the bag shuts it. Walking and looking about go on. */
   private beside(frame: HTMLElement): void {
     let tap: { id: number; x: number; y: number; t: number } | null = null;
+    // A finger that came down outside. When the sheet opens under it, lifting it must not press what has appeared there.
+    const stray = new Set<number>();
     frame.addEventListener('pointerdown', (e) => {
       const on = e.target as HTMLElement;
-      const free = this.open && !this.isPaused && !this.host.contains(on) && !on.closest('[data-b]');
+      if (this.host.contains(on)) {
+        stray.delete(e.pointerId);
+        return;
+      }
+      if (stray.size > 8) stray.clear();
+      stray.add(e.pointerId);
+      const free = this.open && !this.isPaused && !on.closest('[data-b]');
       tap = free ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
     });
+    this.host.addEventListener('click', (e) => stray.delete((e as PointerEvent).pointerId) && e.stopPropagation(), true);
     frame.addEventListener('pointerup', (e) => {
       if (tap?.id !== e.pointerId) return;
       if (e.timeStamp - tap.t < 240 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10) this.close();

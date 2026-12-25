@@ -360,9 +360,14 @@
   transition: opacity 0.45s;
 }
 
+/* The last minute and a half. */
 .raid .time.hot {
-  color: #ff7d72;
-  animation: throb 1s infinite;
+  margin-top: 0;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: #7e1f19;
+  color: #ffe1dc;
+  text-shadow: none;
 }
 
 @keyframes throb {
@@ -525,6 +530,12 @@
   top: 40px;
   width: min(262px, 44vw);
   pointer-events: none;
+  transition: transform 0.3s var(--ease);
+}
+
+/* It makes room for the card of the lift. */
+.raid.due .side {
+  transform: translateY(60px);
 }
 
 .raid .place {
@@ -1139,6 +1150,7 @@
 .raid[data-shape='wide'] .side {
   width: 230px;
   top: 8px;
+  transform: none;
 }
 
 .raid[data-shape='wide'] .feed {
@@ -1217,7 +1229,6 @@
 .raid[data-shape='tall'] .side {
   top: 184px;
   width: 66vw;
-  transition: transform 0.3s var(--ease);
 }
 
 .raid[data-shape='tall'].due .side {

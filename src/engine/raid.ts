@@ -184,6 +184,11 @@ export class Raid implements Arena {
 
   // ------------------------------------------------------------------ start and end
 
+  /** Metres above the sea while the cabin hangs on the rope, or nothing. */
+  public get height(): number | null {
+    return this.ride ? VALLEY + this.ride.lift.car.position.y - this.ride.lift.dock.y : null;
+  }
+
   private startRide(): void {
     const l = this.entry;
     l.arrive(RIDE_IN);
@@ -941,7 +946,7 @@ export class Raid implements Arena {
       if (this.lastHit.age > 2.6) this.lastHit = null;
     }
     h.phase = !p.alive ? 'dead' : this.ride ? (this.ride.up ? 'up' : 'down') : 'raid';
-    h.height = this.ride ? VALLEY + this.ride.lift.car.position.y - this.ride.lift.dock.y : null;
+    h.height = this.height;
     h.hp = p.hp / p.maxHp;
     h.shield = p.shield / p.maxShield;
     h.cells = Math.max(3, Math.min(6, Math.round(p.maxShield / 24)));
