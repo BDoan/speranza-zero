@@ -18,6 +18,7 @@ export interface WornItem {
 }
 
 export const WORN = {
+  hard: { slot: 'helmet', covers: ['hair', 'hat', 'hood'] },
   crag: { slot: 'helmet', covers: ['hair', 'hat', 'hood'] },
   slag: { slot: 'helmet', covers: ['hair', 'hat', 'hood', 'goggles', 'mask', 'face'] },
   ears: { slot: 'helmet', covers: ['hair', 'hat', 'hood'] },
