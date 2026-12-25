@@ -526,3 +526,25 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Whoever moves cars about in the level, or adds one, has nothing to do for it. Whoever changes the size of a car's box in `build.py` has to change it in
   `SORTS` in `src/fx/yard.ts` as well, or the car is a rock again. The search takes about a tenth of a second, once. The shadows and the light that were painted into the
   valley beforehand stay on the ground when a car is gone. Machines that talk have voices of their own; the player's lifter keeps his.
+
+## ADR-055: The town continues the valley, and is a house without a roof
+- **Status:** Accepted (25 December 2026; the owner wants big maps, and agreed to have them packed with big buildings first).
+- **Context:** After the hotel and the hall, the valley was full. It could grow to the sides, to the north behind the dam, or to the south, behind the station where every raid
+  begins. A second map would need a choice before each raid, a second ride, and twice the download.
+- **Decision:** South. The ride crosses it, so that the first thing one sees of a raid is what there is to explore. It lies six metres lower, behind a wall: from the valley one sees
+  roofs, from the town one sees the dam, and neither has to be drawn in full from the other. The ground stays one piece, with one set of ways and one map. Everything built there is
+  a model of its own with its own furniture, made with the same tools as the hotel, only that it stands under the sky and takes its light from there. It can be built, lit and packed
+  without touching the valley.
+- **Consequences:** The download grows by about 5 MB, which is why the furniture of hotel, hall and town now loads after the title, while one looks around at home. Changing the ground means
+  computing the valley's light again (20 minutes); changing the town does not. Things that belong to the valley as a whole (trees, lifts, roofs one can shelter under) come from lists of
+  both places. The big buildings are shells until each gets a house of its own; then the town's light has to be computed once more, because their doors open.
+
+## ADR-056: Those who live in town have something better to do
+- **Status:** Accepted (25 December 2026; the owner laughs at Borderlands and Duke Nukem, and wants a lot of life in a big place).
+- **Context:** Thirty more enemies who all look for the player would make the town a wall of bullets, and too much for a phone. An empty town would be a stage set.
+- **Decision:** Everybody there is busy. A queue waits for a shop that has not opened for years, and minds nobody who stands in line behind it. Fans look at a stage. A Wrecker waits on platform 1. A giant sleeps
+  next to the fondue. They only turn on the player who disturbs them, and one can see what would disturb them before doing it. For whoever wants a fight there are four large toys, and each one
+  does the same to everybody: what flattens machines flattens the player too, a little less. None of them needs a key or a menu, only curiosity.
+- **Consequences:** Machines can watch something (`watch()` in `wardens.ts`), and `Company` is shared by hotel, hall and town. Whoever lives far from the player is not there yet, and comes in out of sight.
+  Whatever rolls uses one class for hitting people (`Crush`). Jokes about the festival are the town's thread through all signs, and none of them is needed to play.
+
