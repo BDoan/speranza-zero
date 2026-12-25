@@ -30,7 +30,7 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Mobile gunfights feel fair and tactical while preserving visceral field-medicine drama (limping to cover to splint a fractured leg while stopping a heavy bleed).
 
 ## ADR-005: Pure-Code Spatial Web Audio Engine
-- **Status:** Partly replaced by ADR-024: the music and the loud sounds are recordings now, the quiet ones are still computed
+- **Status:** Partly replaced by ADR-025: the music and the loud sounds are recordings now, the quiet ones are still computed
 - **Context:** Audio is central to both games' identity, yet we use zero `.mp3`/`.wav` assets.
 - **Decision:** Build a dedicated `AudioSynth` engine using Web Audio API `AudioContext`, `PannerNode` (HRTF), filtered noise bursts, FM oscillators, and suppressor-aware gun curves. Audio unlocks cleanly on the user's first tap/click per mobile browser autoplay rules.
 - **Consequences:** Zero audio bandwidth overhead, dynamic suppressor/distance/indoor-outdoor sound shaping, and crisp directional awareness.
@@ -168,7 +168,18 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   the next rivals are dressed bit by bit before anybody meets them (`dressAhead()` in `src/ai/rival.ts`).
   Clothes from elsewhere have to be fitted to the common body in `tools/art/folk_clothes.py` before they can be used.
 
-## ADR-024: A band, an announcer and recorded sounds
+## ADR-024: The raid screen leaves the middle free
+- **Status:** Accepted (25 December 2026; the owner asked for a HUD that feels like that of similar games).
+- **Context:** Health was a small bar in a corner, the lifts were only marked in the valley, a pick-up was a line of text, and a
+  case opened a list that did not show the bag. On a phone the corners are under the thumbs.
+- **Decision:** As in other extraction shooters: a compass with the ways out on top, the clock below it, cards for what is
+  picked up. Unlike on a big screen, shield and health are at the bottom in the middle, the one place between the thumbs, or
+  at the top when the phone is held upright. Case and bag lie side by side; the case is on the side of the thumb that opened it.
+  Enemies have no bars over their heads, only the one that is being shot at has one at the top.
+- **Consequences:** Whatever is added to the screen has to say where it goes on three shapes. Thin lines and signs are drawn on
+  one canvas, words are HTML; nothing is blurred, so the phone keeps its strength for the valley.
+
+## ADR-025: A band, an announcer and recorded sounds
 - **Status:** Accepted (25 December 2026; the owner asked for fun music and outrageous sounds, and picked the music from five
   tests). Replaces parts of ADR-005.
 - **Context:** Music that is computed stays ambient. A gun or an explosion made of noise and sine waves never sounds big, least
@@ -179,7 +190,7 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** 3 MB more to download, 2.5 MB of it in the background. About 65 MB of memory for music at the most. The
   recordings belong to this game: whoever takes the code for something else has to replace them.
 
-## ADR-025: Effects are written once and drawn by the graphics chip
+## ADR-026: Effects are written once and drawn by the graphics chip
 - **Status:** Accepted (25 December 2026; the owner asked for outrageous effects, on a phone).
 - **Context:** Moving a few hundred sparks one by one with the processor was the limit for how much could fly about.
 - **Decision:** All fire, smoke, sparks, lightning and light is one list of 4,096 places and one draw call (`src/fx/sprites.ts`).

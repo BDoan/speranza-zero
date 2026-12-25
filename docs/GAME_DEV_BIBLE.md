@@ -55,8 +55,8 @@ beside it.
 - **Settings**: the cog in the corner.
 
 The bar below is a cable with a small cabin that rides to the page you are on. GO DOWN shuts the orange doors of the cabin
-over the whole screen, the metres count from 2,140 down to 1,480, and the doors open on the ride. The same doors bring you
-home. After a raid the town stands there to greet you, or your crate stands there without you.
+over the whole screen, the metres count down from 2,140, and the doors open on the ride, which counts on to 1,480. The same
+doors bring you home. After a raid the town stands there to greet you, or your crate stands there without you.
 
 ## 4. Fighting
 
@@ -125,10 +125,27 @@ workbench makes them cheaper out of what is found in the valley.
 
 ## 6. The raid screen
 
-Five buttons are always there: FIRE, AIM, ROLL, CROUCH, RELOAD. HEAL, OPEN / CALL / GET IN and TALK come when they make
-sense. Bag and pause sit in the top corner. The compass shows lifts and supply pods, the arrows round the middle show
-where danger is. Every button can be moved, resized and made paler, separately for the inner screen, the cover
-screen held wide and held upright.
+The middle stays free, and what matters most is where the eyes are already.
+
+- **Top:** the compass with both lifts and the supply pods, how far they are, and a small arrow when one is a storey higher
+  or lower. Under it the time that is left. When a lift is on its way, its card counts the seconds and changes from orange
+  (coming) to green (here) to cream (doors closing). Below that, who you are shooting at.
+- **Bottom, between the thumbs:** the shield in cells of about 24 points that burst one by one, and health in cream, with
+  what the last hit took in red. A thin yellow line shows your breath while it is not full. BLEEDING, LEG and COLD stand
+  above it. Held upright, all of this is at the top left.
+- **Left:** the name of the place you walk into, and a card for everything you pick up, with its worth.
+- **Round the aim:** hits, where a shot came from (red), who is noticing you (yellow, red when they have), grenades, RELOAD
+  before the magazine is empty, and what an unusual gun has built up. What earned you experience is told below it.
+- **In the valley:** a dot on every case that nobody has opened, and a sign on the thing within reach.
+
+Five buttons are always there: FIRE, AIM, ROLL, CROUCH, RELOAD with your gun above its ammunition. HEAL, OPEN / CALL / GET IN
+and TALK come when they make sense. Bag and pause sit in the top corner. Every button can be moved, resized and made paler,
+separately for the inner screen, the cover screen held sideways and held upright.
+
+**Cases and the bag** lie side by side, so that you see what still fits. The case is under the thumb that opened it: a second
+tap on the same spot is TAKE ALL. What is in it comes to light one after the other, and next to each thing is how much room
+it takes. The bag alone shows what you have on you instead: gun, health, shield, and medicine to use with one tap. The valley
+goes on meanwhile, and you can walk; a tap beside the sheet closes it. Only the pause menu stops the time.
 
 ## 7. Sound
 

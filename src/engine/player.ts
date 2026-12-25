@@ -312,7 +312,19 @@ export class Player implements Target {
       return;
     }
     const id = this.nextMed();
-    if (!id) return;
+    if (id) this.use(id);
+  }
+
+  /** Is there anything this would mend? */
+  public helps(id: MedId): boolean {
+    if (id === 'shieldCell') return this.shield < this.maxShield;
+    if (id === 'splint') return this.leg;
+    if (id === 'tourniquet') return this.bleed > 0;
+    return this.bleed > 0 || this.hp < this.maxHp;
+  }
+
+  public use(id: MedId): void {
+    if (this.task || !this.meds[id]) return;
     const info = MED_INFO[id];
     this.cancelReload();
     this.arena.sound.play('heal', null, 0.7);

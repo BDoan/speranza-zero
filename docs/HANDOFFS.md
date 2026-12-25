@@ -5,10 +5,10 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
-## Handoff #010: A band, an announcer and outrageous effects
+## Handoff #011: A band, an announcer and outrageous effects
 - **Date:** 25 December 2026
 - **What it is:** music that follows the raid, an announcer, 44 recorded sounds, and all effects made new. What one hears and
-  sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), sections 7 and 8. Why like this: ADR-024 and ADR-025. Where every sound comes
+  sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), sections 7 and 8. Why like this: ADR-025 and ADR-026. Where every sound comes
   from, licences, prompts, and how to add more: [SOUND.md](SOUND.md).
 
 ### Where things are
@@ -41,6 +41,37 @@ the first version, "Speranza Zero", oldest first.
 - Flashes, for people who are sensitive to them: the end of a giant is one large flash in a second, guns make none, and in a
   whole raid large parts of the picture never jump more than three times a second, turning the view included.
 - **Not checked:** how it sounds. Nobody who worked on it could hear anything, only measure it. Speed on the phone.
+
+## Handoff #010: New raid screen
+- **Date:** 25 December 2026
+- **What it is:** compass, clock, lift card, shield and health, buttons, pick-up cards, hints round the aim, the bag beside a
+  case, pause menu and button editor, all made new. What the player sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 6.
+  Why like this: ADR-024.
+
+### Where things are
+- `src/engine/hud.ts` (`HudState`): everything the raid tells the screen, renewed every frame by `Raid.report()`. What is told
+  once goes through `hud.tell()`: a thing picked up, scrap, experience (`earn()` in `raid.ts` gives and tells it).
+- `src/ui/raidHud.ts`: the frame. Its parts are in `src/ui/raid`: `compass`, `vitals` (bars and conditions), `cards` (what was
+  taken, experience, name of the place, the lift), `pads` (buttons and their editor), `overlay` (the canvas: stick, aim, danger,
+  signs in the valley), `ink` (colours and lettering of the canvases).
+- `src/ui/raidSheets.ts`: bag, case, pause menu. Styles: `raid.css` for the screen, `sheets.css` for what lies over it.
+- `src/ui/layout.ts`: standard places and sizes of the buttons for each screen shape. Saved layouts from before still count.
+
+### Good to know
+- Everything in `raid.css` is written as `.raid .name`. A sheet lies inside `.raid` too, so do not call something in it `side`,
+  `top`, `card`, `lift`, `life` or `time`.
+- `Live` (`src/ui/dom.ts`) writes to the page only when something has changed. Use it for whatever is renewed every frame.
+- A sign that belongs to a place gets its height with `up`; from about two metres on it shows an arrow.
+- `BAG` and `POCKET` in `raidSheets.ts` say how many squares there are. The sheet was tried with bags from 5 × 3 to 7 × 5, a
+  pocket of 4 × 2 and nine things in a case, on all three shapes.
+- A finger that opens a sheet may lie where a button appears. `RaidSheets.beside()` keeps it from pressing that when it lifts.
+
+### Checked
+- Ride, fight, case, lift, last call, defeat, all sheets and the editor at 728 × 656, 384 × 780 and 840 × 330, some of it at
+  728 × 536 and 656 × 608; left-handed, BIG and CLAW; Millrace and Bellringer.
+- By touch on all three shapes: opening a case, taking one thing and all, pocket, dropping, using a bandage from the bag,
+  walking with the bag open, moving a button, shooting afterwards; whole raids won and lost.
+- **Not checked:** how it feels and how fast it is on the phone.
 
 ## Handoff #009: Everybody looks different
 - **Date:** 25 December 2026
@@ -81,8 +112,8 @@ the first version, "Speranza Zero", oldest first.
 ## Handoff #008: New menus and title screen
 - **Date:** 25 December 2026
 - **What it is:** an animated title screen, all menus made new, movement between them, cabin doors between home and raid.
-  What the player sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 3. Why like this: ADR-022. The raid screen still has
-  its old layout in the new colours; it comes next.
+  What the player sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 3. Why like this: ADR-022. The raid screen followed
+  in #010.
 
 ### Where things are
 - `src/ui/title.ts` + `index.html`: loading and title. `public/cover*.webp` is the first picture of the title for each
@@ -132,7 +163,7 @@ the first version, "Speranza Zero", oldest first.
   is neither insured nor lost.
 - `Foe.toss()` and `Foe.daze()` throw and stun anybody, `Player.toss()` lifts the player. `Arena.blast()` uses them.
 - `HudState.gauge` (`src/engine/hud.ts`) tells how fast the Millrace turns and how often the Bellringer has rung. The raid
-  screen does not draw it yet.
+  screen draws it round the aim (`gauge()` in `src/ui/raid/overlay.ts`).
 - `/dev/raid.html`: `await test.guns()` fetches all guns, `test.guns(undefined, [...])` chooses what rivals bring.
 
 ### Checked

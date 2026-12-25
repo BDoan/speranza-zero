@@ -22,7 +22,7 @@ import { copyButton, SettingsActions } from '../ui/settings';
 import { loadProps } from '../world/props';
 import { Valley } from '../world/valley';
 import { Lobby } from './lobby';
-import { Raid, RAID_SECONDS } from './raid';
+import { Raid, RAID_SECONDS, VALLEY } from './raid';
 import { chipName, Meter } from './meter';
 import { Pictures } from './pictures';
 import { Detail, DETAIL, Stage } from './stage';
@@ -32,8 +32,8 @@ type Mode = 'loading' | 'home' | 'raid';
 /** What the cloud module offers. It is only loaded when somebody may be signed in. */
 type Cloud = typeof import('../cloud/firebase');
 
-/** Metres above the sea, as on the signs of the cableway. */
-const HEIGHT = { town: 2140, map: 1480 };
+/** Metres above the sea of the home town, as on the signs of the cableway. */
+const TOWN = 2140;
 
 const breathe = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
 
@@ -63,6 +63,8 @@ export class Game {
   private opened = false;
   private faces: Record<TraderId, string> | null = null;
   private pictures!: Pictures;
+  /** The gun that is carried in this raid. */
+  private gunPicture = '';
   private paused = false;
   private fade = 0;
   private fadeTo = 0;
@@ -110,7 +112,7 @@ export class Game {
       forgetPads: () => this.hud.forget(),
       click: (kind = 'ui') => this.click(kind)
     };
-    this.sheets = new RaidSheets(this.hud.sheets, () => this.raid, { ...act, pause: (on) => this.pause(on), giveUp: () => this.raid?.abort() });
+    this.sheets = new RaidSheets(this.hud.sheets, () => this.raid, { ...act, pause: (on) => this.pause(on), giveUp: () => this.raid?.abort(), gun: () => this.gunPicture });
     this.home = new Home(host, {
       ...act,
       profile: () => this.profile,
@@ -321,7 +323,7 @@ export class Game {
     }
     if (r.player.alive && r.fade > 0) {
       // Safe in the cabin: its doors shut on the valley and open at home.
-      this.doors.shut({ way: 'GOING UP', place: GAME.town.toUpperCase(), from: HEIGHT.map, to: HEIGHT.town }, () => undefined, { until: () => this.mode === 'home' });
+      this.doors.shut({ way: 'GOING UP', place: GAME.town.toUpperCase(), from: r.height ?? VALLEY, to: TOWN }, () => undefined, { until: () => this.mode === 'home' });
       this.stage.fade = this.fade;
     } else this.stage.fade = Math.max(r.over ? 1 : r.fade, this.fade);
     if (this.finished) {
@@ -389,14 +391,19 @@ export class Game {
     this.changed();
     const guns = [...this.rack.around, p.loadout.weapon.platform];
     const need = this.rack.need(guns).then(() => this.rack.show(guns, this.stage.renderer));
-    this.doors.shut({ way: 'GOING DOWN', place: GAME.map.toUpperCase(), from: HEIGHT.town, to: HEIGHT.map }, () => {
+    const trip = { way: 'GOING DOWN', place: GAME.map.toUpperCase(), from: TOWN, to: VALLEY };
+    this.doors.shut(trip, () => {
       this.home.hide();
       this.lobby.leave(this.camera);
       this.raid = this.makeRaid(weather, mode);
+      // The doors open on a cabin that still hangs above the valley.
+      trip.to = this.raid.height ?? VALLEY;
       this.mode = 'raid';
       this.paused = false;
       this.meter.begin();
       this.hud.show(true);
+      this.gunPicture = '';
+      void Promise.resolve(this.pictures.gun(this.raid.player.loadout.weapon)).then((url) => this.hud.arm((this.gunPicture = url)));
       this.hud.tips(this.profile);
       this.input.setActive(true);
     }, { need });

@@ -136,7 +136,7 @@ export function tunePanel(a: SettingsActions, close: () => void): HTMLElement {
   const box = el(
     'section.panel.tune',
     {},
-    el('header', {}, el('h2', {}, 'TUNE'), count, button('', close, '.x', 'x')),
+    el('header', {}, el('i.mk'), el('h2', {}, 'TUNE'), count, button('', close, '.x', 'x')),
     el('p.note', {}, 'Change how the game feels, then play on. COPY puts the changed numbers on the clipboard, to paste into our chat.'),
     choice(tabs.map((t) => ({ id: t, label: t.toUpperCase() })), () => tab, (t) => {
       tab = t;
