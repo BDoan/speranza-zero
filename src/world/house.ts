@@ -134,7 +134,7 @@ export class House {
       const mesh = new THREE.Mesh(this.join(kit, boxes, list, lit, n), mat);
       for (const row of list) if (this.swaps.has(row)) this.swaps.get(row)!.corners = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       // While everything that opens still stands there both open and shut.
-      while (!refine(mesh.geometry));
+      while (!refine(mesh.geometry, true));
       mesh.name = `rooms_${key}`;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;

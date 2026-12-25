@@ -143,7 +143,9 @@ export class Bot {
       c.aim = d > 6 && Math.abs(dy) < 0.5;
       // Nobody wastes two barrels, or a lightning, on somebody across the yard.
       const g = GUNS[p.loadout.weapon.platform];
-      c.fire = (p.assist.on || (Math.abs(dy) < 0.05 && Math.abs(dp) < 0.05)) && d < g.auto * 1.15;
+      // A lamp has to be held until it is bright: the trigger stays down while the aim still finds its way.
+      const near = g.fires === 'beam' && p.spun < 0.9 ? 0.4 : 0.05;
+      c.fire = (p.assist.on || (Math.abs(dy) < near && Math.abs(dp) < near)) && d < g.auto * 1.15;
       if (c.fire) this.stats.shots += dt;
       if (p.mag === 0 && g.rolls && p.reserve > 0) c.roll = true;
       else if (p.mag === 0 && !p.isReloading) c.reload = true;

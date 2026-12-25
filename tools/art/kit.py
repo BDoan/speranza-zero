@@ -93,8 +93,8 @@ class Kit:
             bmesh.ops.bevel(bm, geom=sharp, offset=bevel, segments=seg, profile=.5, affect='EDGES', clamp_overlap=True)
         return self.add(bm, m=m, **k)
 
-    def lathe(self, prof, seg=24, m=None, axis='Z', angle=360, **k):
-        """prof: (radius, height) pairs from bottom to top."""
+    def lathe(self, prof, seg=24, m=None, axis='Z', angle=360, cap=True, **k):
+        """prof: (radius, height) pairs from bottom to top. cap: a lid on both ends where they are open."""
         bm = bmesh.new()
         full = angle >= 360
         cols = seg if full else seg + 1
@@ -115,7 +115,7 @@ class Kit:
                 if len(f) > 2:
                     bm.faces.new(f)
         for ring, flip in ((rings[0], True), (rings[-1], False)):
-            if full and len(set(ring)) > 2:
+            if cap and full and len(set(ring)) > 2:
                 bm.faces.new(ring[::-1] if flip else ring)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         turn = {'Z': Matrix.Identity(4), 'X': Matrix.Rotation(math.pi / 2, 4, 'Y'),

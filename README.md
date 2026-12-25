@@ -21,6 +21,8 @@ plays on a computer, with keyboard and mouse or with a gamepad.
 | The Grand Hotel | Its hall | The camp on floor 1 |
 | ![A golden statuette on a small stage, behind a bus](docs/pictures/stage.jpg) | ![Notes fly from a trombone on a rifle](docs/pictures/trombone.jpg) | ![A clown springs out of the magazine](docs/pictures/clown.jpg) |
 | Good Seats: seen through a bus | The Trombone | The Jack-in-the-box |
+| ![Somebody runs through the sky under a cocktail umbrella](docs/pictures/umbrella.jpg) | ![A barbecue as a gun, with a marshmallow in front](docs/pictures/barbecue.jpg) | ![A beam with rings of light in front of the dam](docs/pictures/lighthouse.jpg) |
+| Hush: leaving by air | Stoker, almost golden | Breakwater |
 
 All pictures are taken in the game.
 
@@ -40,8 +42,9 @@ gone, but a free kit always waits at the station.
   and Bulwark. Rotors, legs, pods and tanks can be shot off.
 - **Rival lifters**, run by the computer: they search, take cover, flank, throw grenades, patch themselves up and fight
   the Wardens too. Some can be talked into a truce.
-- **Ten guns.** Four plain ones to build from sights, barrels, muzzles, magazines and rounds, and six with rules of their
-  own: a double barrel that throws people, a rifle that rings, bouncing saw blades, canisters, lightning, turning barrels.
+- **Fourteen guns.** Four plain ones to build from sights, barrels, muzzles, magazines and rounds, and ten with rules of their
+  own: a double barrel that throws people, a rifle that rings, bouncing saw blades, canisters, lightning, turning barrels, a coat hanger
+  that sends people off under a cocktail umbrella, a stapler with an alarm clock, a barbecue with a marshmallow on it, a lighthouse.
   What you pick is what you see in your hands.
 - **Thirteen odd attachments**: a rooster that points at enemies, opera glasses that put people behind walls on a stage, a
   trombone that plays higher and hits harder with every hit, a goldfish that forgets to count your shots, a jack-in-the-box

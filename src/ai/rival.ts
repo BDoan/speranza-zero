@@ -299,6 +299,12 @@ export class Rival extends Foe {
     if (this.mode === 'fight') this.say('load');
   }
 
+  /** How near it comes when it pushes. A flame does not reach far. */
+  private get close(): number {
+    const g = GUNS[this.gunId()];
+    return g.fires === 'flame' ? g.reach * 0.65 : 11;
+  }
+
   private decide(t: Track): void {
     const A = this.arena;
     const nav = A.nav;
@@ -322,7 +328,7 @@ export class Rival extends Foe {
     }
     const holding = mates.some((m) => m.act === 'peek' || m.act === 'hide');
     const weak = t.target === A.player && (A.player as Target & { busy?: boolean }).busy;
-    if ((weak && d < 24 && Math.random() < 0.7) || (t.unseen > 2.4 && Math.random() < 0.6)) {
+    if ((this.close < 11 && d > this.close) || (weak && d < 24 && Math.random() < 0.7) || (t.unseen > 2.4 && Math.random() < 0.6)) {
       this.say('push');
       this.setAct('push');
       return;
@@ -419,7 +425,7 @@ export class Rival extends Foe {
           this.face(t.last, 8, dt);
           this.shoot(dt, t, 1.5);
         }
-        if (there || (t.visible && d < 11 && this.actTime > 1.2) || this.actTime > 7) {
+        if (there || (t.visible && d < (this.act === 'push' ? this.close : 11) && this.actTime > 1.2) || this.actTime > 7) {
           this.stand.copy(this.pos);
           this.setAct(t.visible ? 'peek' : 'none');
         }
@@ -504,16 +510,17 @@ export class Rival extends Foe {
     const A = this.arena;
     if (Math.abs(angleBetween(this.yaw, Math.atan2(t.last.x - this.pos.x, t.last.z - this.pos.z))) > 0.3) return;
     if (this.burst <= 0) {
-      if (g.fires === 'arc' && this.pos.distanceTo(t.last) > g.reach) return;
+      const short = g.fires === 'arc' || g.fires === 'flame';
+      if (short && this.pos.distanceTo(t.last) > g.reach) return;
       if (t.target === A.player && !A.tokens.take('ranged', this.id, 1.3, A.time)) {
         this.shotWait = 0.35;
         return;
       }
       this.burst = g.foe.burst[0] + Math.floor(Math.random() * (g.foe.burst[1] - g.foe.burst[0] + 1));
-      if (g.spinUp || g.fires === 'arc') {
+      if (g.up || short) {
         // One hears it coming.
         this.shotWait = g.spinUp ?? 0.4;
-        A.sound.play(g.spinUp ? 'millrace-up' : 'zap-jump', this.pos, 1, g.spinUp ? 1 : 0.6);
+        A.sound.play(g.up ?? (g.fires === 'arc' ? 'zap-jump' : 'sizzle'), this.pos, 1, g.fires === 'arc' ? 0.6 : 1);
         return;
       }
     }
@@ -521,7 +528,7 @@ export class Rival extends Foe {
     this.mag -= g.volley ?? 1;
     this.shotWait = this.burst > 0 ? Math.max(g.spinUp ? 0.06 : 0.085, this.stats.fireInterval) : rnd(0.45, 1.1) * g.foe.rest;
     this.person.muzzle(v1);
-    const speed = g.fires === 'blade' ? 25 : 125;
+    const speed = g.fires === 'blade' ? 25 : g.fires === 'dart' ? 45 : 125;
     this.lead(t, speed, v1, v2, 0.85);
     const v = Math.hypot(t.target.vel.x, t.target.vel.z);
     const miss = ((0.022 + 0.085 * Math.exp(-t.watched / 0.8) + v * 0.0034 + this.scared * 0.03) * loose) / (T.foeAim.v * this.skill * A.skill);
@@ -534,16 +541,21 @@ export class Rival extends Foe {
       dir.y += rnd(-k, k) * 0.7;
       dir.z += rnd(-k, k);
       dir.normalize();
-      if (g.fires === 'bullet') A.shoot({ from: this, at: v1, dir, speed, damage: (g.foe.hit * T.foeDamage.v) / split ** 0.75, pen: this.stats.penPower, shield: 1, armor: 1, color: '#ffd27a', size: 0.05 });
+      if (g.fires === 'bullet') A.shoot({ from: this, at: v1, dir, speed, damage: (g.foe.hit * T.foeDamage.v) / split ** 0.75, pen: this.stats.penPower, shield: 1, armor: 1, color: '#ffd27a', size: 0.05, sticks: id === 'riveter' });
     }
-    this.person.recoil(0.8);
-    A.sound.shot(id, this.stats.suppressed, v1);
+    if (g.fires === 'beam') {
+      // It takes its time, and does the rest by itself.
+      A.arsenal.rival(this, id, v1, v2, dir, t.target);
+      return;
+    }
+    this.person.recoil(g.fires === 'flame' ? 0.05 : 0.8);
+    if (g.fires !== 'flame') A.sound.shot(id, this.stats.suppressed, v1);
     A.noise(this.pos, this.stats.noiseRadius * 0.75, this, this.stats.suppressed ? 'quiet' : 'shot');
     if (g.fires !== 'bullet' || g.volley) A.arsenal.rival(this, id, v1, v2, dir, t.target);
     A.oddities.rival(this, this.person.gun!.build, v1, dir);
     if (g.fires !== 'bullet') return;
     A.fx.muzzle(v1, dir, g.volley ? 1.8 : 0.9, this.stats.suppressed);
-    if (!g.volley) A.fx.shell(this.person.ejector(v3), v0.set(Math.cos(this.yaw) * -2, 1.6, Math.sin(this.yaw) * 2), g.pellets > 1);
+    if (!g.volley && !g.caseless) A.fx.shell(this.person.ejector(v3), v0.set(Math.cos(this.yaw) * -2, 1.6, Math.sin(this.yaw) * 2), g.pellets > 1);
   }
 
   private gunId(): WeaponBuild['platform'] {
@@ -608,7 +620,8 @@ export class Rival extends Foe {
     const v = Math.hypot(this.vel.x, this.vel.z);
     p.root.position.copy(this.pos);
     p.root.rotation.y = this.yaw;
-    p.speed = this.alive ? v : 0;
+    // Whoever is carried off into the sky still tries to run.
+    p.speed = this.alive ? v : this.carried ? 2.8 : 0;
     p.moveAngle = v > 0.2 ? angleBetween(this.yaw, Math.atan2(this.vel.x, this.vel.z)) : 0;
     p.crouch = this.crouch;
     p.aiming = this.alive && this.aim && this.reloading <= 0;

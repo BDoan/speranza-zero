@@ -11,6 +11,7 @@ and muzzles come from guns.glb, so these files hold only what belongs to the gun
     <gun>_<magazine>      what the left hand takes out: mag20, mag30, drum45, or mag when there is one kind
     <gun>_barrel_<length> only where barrels can be swapped
     <gun>_shot            what flies, when it can be seen
+    <gun>_pop, hush_open  see household.py
 
 The out folder gets <gun>.raw.glb for pack.mjs and arsenal.json, which goes to public/assets/guns as it is.
 """
@@ -26,61 +27,11 @@ from mathutils import Matrix, Vector
 
 import bl
 from gltf_out import Out, geometry
-from guns import R, T, grip, guard, rail, surfaces, wood
-from kit import Kit, bake, cloth, glow, join, pack_maps, paint, unwrap
-
-SOCKETS = {}
-
-
-def more():
-    """Surfaces the plain guns do not need: enamel, ceramic, copper, leather, rubber."""
-    s = surfaces()
-    fine = dict(grime=.45, grime_dist=.03)
-    s['teal'] = paint('teal', '#1d6f70', .34, 0, chips=.62, under='#8d8980', edge=.0024, bevel=.0016, scale=17, vary=.2, **fine)
-    s['cream'] = paint('cream', '#d8ccae', .36, 0, chips=.6, under='#5a5650', edge=.0024, bevel=.0016, scale=17, vary=.12, **fine)
-    s['green'] = paint('green', '#3f5748', .46, .1, chips=.6, under='#8d8980', edge=.0024, bevel=.0016, scale=16, vary=.25, bump=.3,
-                       bump_scale=420, **fine)
-    s['hazard'] = paint('hazard', '#dc8a1c', .5, 0, chips=.55, under='#4b4a47', edge=.0024, bevel=.0014, scale=18,
-                        stripes=('#1f1f20', .030, (0, .72, .72)), **fine)
-    s['ceramic'] = paint('ceramic', '#cfc6b2', .16, 0, chips=.18, under='#8f7f66', under_metal=0, edge=.0016, bevel=.0014, scale=16, vary=.1, **fine)
-    s['copper'] = paint('copper', '#b56a3c', .32, .95, chips=0, vary=.4, grime=.6, grime_color='#23413a', grime_dist=.02, bevel=.0008, scale=34)
-    s['gold'] = paint('gold', '#b98f45', .34, .95, chips=0, vary=.35, grime=.55, grime_dist=.03, bevel=.0014, scale=20)
-    s['chrome'] = paint('chrome', '#c9c7c0', .16, 1.0, chips=0, vary=.15, grime=.4, grime_dist=.02, bevel=.0010, scale=22)
-    s['blade'] = paint('blade', '#a8a59c', .26, 1.0, chips=0, vary=.5, grime=.35, grime_dist=.01, bevel=.0005, scale=26)
-    s['rubber'] = paint('rubber', '#1b1b1c', .82, 0, chips=.12, under='#4b4a47', under_metal=0, edge=.0018, bevel=.0014, scale=20, bump=.2,
-                        bump_scale=500, **fine)
-    s['bakelite'] = paint('bakelite', '#3a1d12', .24, 0, chips=.25, under='#8a5a34', under_metal=0, edge=.0018, bevel=.0014, scale=14, vary=.45, **fine)
-    s['leather'] = cloth('leather', '#7a4a26', .58, fold=.25, vary=.45, grime=.6)
-    s['tape'] = cloth('tape', '#c9551c', .8, weave=.6, fold=.3, vary=.3, grime=.6)
-    s['dark'] = paint('dark', '#101011', .8, 0, chips=0, grime=.2, bevel=.0004)
-    s['walnut'] = wood('walnut', '#5a3119')
-    s['neon'] = glow('neon', '#4fe6d6')
-    s['ember'] = glow('ember', '#ff7a2a')
-    return s
-
-
-def ring(r, y, z=0.0, n=8, turn=.5, x=0.0):
-    return [Vector((x + math.sin(2 * math.pi * (i + turn) / n) * r, y, z + math.cos(2 * math.pi * (i + turn) / n) * r)) for i in range(n)]
-
-
-def smooth(pts, n):
-    """A round path through the given points."""
-    out = []
-    for i in range(len(pts) - 1):
-        a, b, c, d = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
-        for j in range(n):
-            t = j / n
-            out.append((b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t ** 3) * .5)
-    return out + [pts[-1]]
-
-
-def pipe(k, s, r, bore, y0, y1, x=0.0, z=0.0, mat='steel', seg=18, lip=.0012, deep=.05, node=None):
-    """A barrel one can look into."""
-    L = y1 - y0
-    deep = min(deep, L * .8)
-    k.lathe([(0, 0), (r - lip, 0), (r, lip), (r, L - lip), (r - lip, L), (bore + .0006, L), (bore, L - .0008), (bore, L - deep), (0, L - deep)], seg,
-            m=T(x, y0, z) @ R(-90, 'X'), mat=s[mat], node=node)
-    k.cyl(bore * .98, .001, bevel=0, seg=seg, m=T(x, y1 - deep + .001, z), axis='Y', mat=s['dark'], node=node)
+from gunparts import SOCKETS, WRAPPED, pipe, ring, smooth
+from guns import R, T, grip, guard, rail
+import household
+from kit import Kit, bake, join, pack_maps, unwrap
+from oddities import trim
 
 
 def shell(k, s, p, d, r=.0102, L=.062, mat='red'):
@@ -571,18 +522,20 @@ def millrace(k, s):
                       stock=[0, -.272, .000], move='barrels', pivot=[0, .250, z], bolt=34)
 
 
-GUNS = dict(twiceshy=twiceshy, bellringer=bellringer, sawtooth=sawtooth, cloudburst=cloudburst, livewire=livewire, millrace=millrace)
+GUNS = dict(twiceshy=twiceshy, bellringer=bellringer, sawtooth=sawtooth, cloudburst=cloudburst, livewire=livewire, millrace=millrace, **household.GUNS)
 
 
 # ---------------------------------------------------------------- pictures and files
 
-def show(sc, k, g, at, bar='standard', mag='mag30'):
-    names = {f'{g}_body', f'{g}_bolt', f'{g}_mag', f'{g}_{mag}', f'{g}_barrel_{bar}'}
+def show(sc, k, g, at, names):
+    out = []
     for ob in k.parts:
         if ob['node'] in names:
             c = bpy.data.objects.new('c', ob.data)
             c.matrix_world = at
             sc.collection.objects.link(c)
+            out.append(c)
+    return out
 
 
 def tris(k, g):
@@ -593,34 +546,49 @@ def tris(k, g):
     return out
 
 
+# From the right, from the left, over the shoulder of whoever holds it, from in front, and its loose parts.
+VIEWS = (((3, .0, .35), .98), ((-3, .0, .35), .98), ((.95, -2.2, 1.35), .74), ((1.35, 2.1, .65), .74))
+
+
 def layout(sc, k, guns, path):
-    """The guns under each other, from the right side, then one more from behind and above."""
+    """One row for each gun, plain models without baking."""
     from PIL import Image
-    n = len(guns)
-    for i, g in enumerate(guns):
-        show(sc, k, g, Matrix.Translation((0, 0, -i * .30)))
     for ob in k.parts:
         ob.hide_render = True
     bl.studio(sc, ground=False)
     sc.objects['sun'].rotation_euler = (math.radians(50), 0, math.radians(60))
-    W = 1100
-    H = int(W * n * .30 / 1.08)
-    bl.camera(sc, (3, .10, -(n - 1) * .15 + .10), (0, .13, -(n - 1) * .15), 50, 1.08 if W >= H else 1.08 * H / W)
-    bl.render(sc, f'{path}.0.jpg', W, H, int(os.environ.get('N', 12)))
-    ims = [Image.open(f'{path}.0.jpg')]
-    bl.camera(sc, (1.25, -1.5, 1.05 - (n - 1) * .15), (0, .10, -(n - 1) * .15), 50, 1.0 if W >= H else 1.08 * H / W)
-    bl.render(sc, f'{path}.1.jpg', W, H, int(os.environ.get('N', 12)))
-    ims.append(Image.open(f'{path}.1.jpg'))
-    im = Image.new('RGB', (W * 2, H))
-    for i, a in enumerate(ims):
-        im.paste(a, (W * i, 0))
-        os.remove(f'{path}.{i}.jpg')
+    W, H = int(os.environ.get('W', 640)), int(os.environ.get('W', 640)) * 5 // 8
+    im = Image.new('RGB', (W * (len(VIEWS) + 1), H * len(guns)))
+    n = int(os.environ.get('N', 8))
+    for i, g in enumerate(guns):
+        own = {ob['node'] for ob in k.parts if ob['node'].startswith(g)}
+        whole = {f'{g}_{a}' for a in ('body', 'bolt', 'pop', 'mag', 'mag30', 'barrel_standard')} & own
+        obs = show(sc, k, g, Matrix.Identity(4), whole)
+        c = Vector((0, .080, .010))
+        for j, (d, size) in enumerate(VIEWS):
+            bl.camera(sc, c + Vector(d), c, 50, size)
+            bl.render(sc, f'{path}.t.jpg', W, H, n)
+            im.paste(Image.open(f'{path}.t.jpg'), (W * j, H * i))
+        for ob in obs:
+            bpy.data.objects.remove(ob)
+        obs = []
+        loose = sorted(own - whole) + [f'{g}_mag30'] * (f'{g}_mag30' in own)
+        for j, name in enumerate(loose):
+            obs += show(sc, k, g, T((j - (len(loose) - 1) / 2) * .19, 0, 0), {name})
+        c = Vector((0, .04, -.04))
+        bl.camera(sc, c + Vector((.9, -2.0, 1.1)), c, 50, max(.42, .19 * len(loose)))
+        bl.render(sc, f'{path}.t.jpg', W, H, n)
+        im.paste(Image.open(f'{path}.t.jpg'), (W * len(VIEWS), H * i))
+        for ob in obs:
+            bpy.data.objects.remove(ob)
+    os.remove(f'{path}.t.jpg')
     im.save(path, quality=88)
 
 
 def build(g, out, size):
     k = Kit()
     GUNS[g](k, MATS)
+    trim(k)
     names = []
     for ob in k.parts:
         if ob['node'] not in names:
@@ -629,6 +597,9 @@ def build(g, out, size):
     shift = {n: Vector((i * 1.5, 0, 0)) for i, n in enumerate(names)}
     for ob in k.parts:
         ob.data.transform(Matrix.Translation(shift[ob['node']]))
+    for at, node in WRAPPED:
+        if node in shift:
+            at.inputs['Location'].default_value = -shift[node]
     ob, nodes = join(k.parts, g)
     unwrap(ob, .0024, 60)
     raw = bake(ob, size, 6, ao_dist=.06, ao_samples=24, margin=4)
@@ -663,7 +634,7 @@ def main():
     out = sys.argv[1]
     guns = sys.argv[2:] or list(GUNS)
     sc = bl.reset()
-    MATS.update(more())
+    MATS.update(household.surfaces())
     os.makedirs(out, exist_ok=True)
     if os.environ.get('RAW'):
         k = Kit()
