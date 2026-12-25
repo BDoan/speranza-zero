@@ -397,8 +397,8 @@ export class Gadgets {
   }
 
   /** A band plays: everybody this near has to dance for so many seconds. */
-  public band(at: THREE.Vector3, floor: number, who: Target, r: number, long: number): Party {
-    return this.kinds.disco.band(at, floor, who, r, long);
+  public band(song: string, at: THREE.Vector3, floor: number, who: Target, r: number, long: number): Party {
+    return this.kinds.disco.band(song, at, floor, who, r, long);
   }
 
   public clear(): void {

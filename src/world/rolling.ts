@@ -174,7 +174,7 @@ export class CheeseRoll {
     raid.tell('THE CHEESE IS LOOSE.', by ? 'good' : 'bad');
     if (by) raid.earn(80, 'And they are off');
     raid.noise(this.home, 70, raid.player, 'thing');
-    this.noise ??= raid.sound.loop('rumble', 0);
+    this.noise ??= raid.sound.loop('wheel-rolls', 0);
   }
 
   public update(dt: number): void {
@@ -224,7 +224,7 @@ export class CheeseRoll {
     const k = this.speed / FAST;
     if (!this.air) fx.shake = Math.max(fx.shake, 0.4 * k * far);
     // So heavy that one hears it from the other end of the street.
-    this.noise?.set(v0.copy(at).sub(player.pos).multiplyScalar(0.35).add(player.pos), this.air ? 0.15 : Math.min(1.2, 0.35 + k), 0.7 + 0.8 * k);
+    this.noise?.set(v0.copy(at).sub(player.pos).multiplyScalar(0.35).add(player.pos), this.air ? 0.15 : Math.min(1.2, 0.35 + k), 0.7 + 0.5 * k);
     if ((this.crumb -= dt) < 0 && !this.air) {
       this.crumb = 0.045;
       v0.copy(at).setY(at.y - R + 0.06);
@@ -344,7 +344,7 @@ export class CheeseRoll {
     at.x = END;
     const near = Math.max(0, 1 - player.pos.distanceTo(at) / 60);
     sound.play('boom', at, 0.8, 0.7);
-    sound.play('splat', v0.copy(at).sub(player.pos).multiplyScalar(0.3).add(player.pos), 1, 0.55);
+    sound.play('squash', v0.copy(at).sub(player.pos).multiplyScalar(0.35).add(player.pos), 1, 0.8);
     fx.shake += 1.2 * near;
     fx.wave(at.clone(), 9, 0.8, 0.5);
     fx.dust(at, 3.2, 10, '#e8d29a');

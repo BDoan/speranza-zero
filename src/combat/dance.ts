@@ -66,6 +66,8 @@ export interface Party {
   long: number;
   far: number;
   ball: boolean;
+  /** The loop that plays: two beats a second. */
+  song: string;
   p: THREE.Vector3;
   /** Where it began, how high it goes, and the floor below. */
   start: number;
@@ -110,17 +112,17 @@ export class Dance implements Antic {
     const top = Math.max(x.p.y, Math.min(floor + BALL.high, roof ? x.p.y + roof.dist - 0.3 : Infinity));
     sound.play('scratch', x.p, 1);
     arena.noise(x.p, 30, x.who, 'thing');
-    this.begin({ who: x.who, r: BALL.r, long: BALL.long, far: FAR, ball: true, p: x.p.clone(), start: x.p.y, top, floor });
+    this.begin({ who: x.who, r: BALL.r, long: BALL.long, far: FAR, ball: true, song: 'disco', p: x.p.clone(), start: x.p.y, top, floor });
     return true;
   }
 
   /** Music from loudspeakers at this place, high over this floor. */
-  public band(at: THREE.Vector3, floor: number, who: Target, r: number, long: number): Party {
-    return this.begin({ who, r, long, far: r, ball: false, p: at.clone(), start: at.y, top: at.y, floor });
+  public band(song: string, at: THREE.Vector3, floor: number, who: Target, r: number, long: number): Party {
+    return this.begin({ who, r, long, far: r, ball: false, song, p: at.clone(), start: at.y, top: at.y, floor });
   }
 
   private begin(x: Omit<Party, 't' | 'beat' | 'look' | 'fall' | 'music'>): Party {
-    const party = { ...x, t: 0, beat: -1, look: 0, fall: 0, music: this.g.arena.sound.loop('disco', 0) };
+    const party = { ...x, t: 0, beat: -1, look: 0, fall: 0, music: this.g.arena.sound.loop(x.song, 0) };
     this.parties.push(party);
     return party;
   }

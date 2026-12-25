@@ -7,9 +7,9 @@ import type { Offer, Yard } from './works';
 const LOUD = new THREE.Vector3(17.5, -1.6, 133);
 const MIKE = new THREE.Vector3(16.5, -5.08, 133.4);
 const STREET = -6;
-/** Metres on which everybody dances, seconds of music, and how long a cow needs to get her breath back. */
+/** Metres on which everybody dances, seconds of music (each song goes round in eight), and how long a cow needs to get her breath back. */
 const REACH = 24;
-const LONG = 13;
+const LONG = 16;
 const PAUSE = 55;
 const TEMPO = 2;
 
@@ -46,7 +46,7 @@ export class Band {
     sound.play('scratch', LOUD, 0.8, 1.2);
     // Those who live in the next streets come to have a look first.
     raid.noise(MIKE, 60, player, 'thing');
-    this.party = raid.gadgets.band(LOUD, STREET, player, REACH, LONG);
+    this.party = raid.gadgets.band(this.songs % 2 ? 'polka' : 'disco', LOUD, STREET, player, REACH, LONG);
     raid.earn(this.songs > 1 ? 20 : 90, this.songs > 1 ? 'Encore' : 'Soundcheck');
     raid.tell(this.songs > 1 ? 'The cow knows two songs. This is the other one.' : 'The cow has been waiting for this.', 'good');
   }
@@ -59,6 +59,7 @@ export class Band {
     this.party = null;
     this.pose(0);
     this.raid.sound.play('applause', LOUD, 0.9);
+    this.raid.sound.play('cow', LOUD, 0.8);
   }
 
   /** She drums with everything she has. */

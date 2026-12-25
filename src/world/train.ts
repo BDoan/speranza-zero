@@ -49,6 +49,8 @@ const GONE = -53;
 const LAST = (SPEED * SPEED) / (2 * BRAKE);
 /** The bell at the crossing rings from here to there. */
 const RINGS = [198, 14] as const;
+/** Seconds between two strokes of its bell. */
+const STROKE = 0.34;
 /** Seconds between two trains, until the first, and until the next once somebody has pulled the lever. */
 const PAUSE = [62, 95] as const;
 const FIRST = 36;
@@ -111,6 +113,7 @@ export class NightTrain implements Ride {
   private spilt = false;
   private warned = false;
   private roll: Loop | null = null;
+  private bells: Loop | null = null;
   private ring = 0;
   private side = 0;
   private snore = 1;
@@ -532,15 +535,20 @@ export class NightTrain implements Ride {
   /** Lamps and a bell at the crossing on Main Street. */
   private crossing(dt: number): void {
     const { fx, sound } = this.raid;
-    if (this.stage !== 'runs' || this.dx > RINGS[0] || this.dx < RINGS[1]) return;
+    if (this.stage !== 'runs' || this.dx > RINGS[0] || this.dx < RINGS[1]) {
+      this.bells?.stop();
+      this.bells = null;
+      return;
+    }
+    this.bells ??= sound.loop('level-crossing');
+    this.bells.set(v0.set(0, STREET + 2, TRACK), 1, 1);
     if ((this.ring -= dt) > 0) return;
-    this.ring = 0.46;
+    this.ring = STROKE;
     this.side = 1 - this.side;
     LAMPS.forEach(([x, z], i) => {
       v0.set(x + (this.side ? 0.22 : -0.22), STREET + 2.15, z + (i ? 0.02 : -0.02));
-      fx.glow(v0, 0.5, '#ff3a22', 4, 0.44);
-      fx.glow(v0, 1.7, '#ff3a22', 0.7, 0.44);
-      if (!i) sound.play('bell', v0, 0.8, this.side ? 1.7 : 1.62);
+      fx.glow(v0, 0.5, '#ff3a22', 4, STROKE - 0.02);
+      fx.glow(v0, 1.7, '#ff3a22', 0.7, STROKE - 0.02);
     });
   }
 
@@ -553,17 +561,16 @@ export class NightTrain implements Ride {
       return;
     }
     const k = this.speed / SPEED;
-    // The part that is nearest to the player. It is so heavy that one hears it from far away.
+    // The part that is nearest to the player.
     const x = THREE.MathUtils.clamp(player.pos.x, this.nose, this.tail);
-    v0.set(x, RAILS + 0.5, TRACK).sub(player.pos).multiplyScalar(0.3).add(player.pos);
-    this.roll ??= sound.loop('rumble');
-    this.roll.set(v0, 1.1 * Math.min(1, k * 1.6), 0.55 + 0.6 * k);
+    this.roll ??= sound.loop('train-rolls');
+    this.roll.set(v0.set(x, RAILS + 0.5, TRACK), Math.min(1, k * 1.6), 0.45 + 0.6 * k);
     const far = Math.abs(x - player.pos.x) + Math.abs(TRACK - player.pos.z);
     if (far < 16) fx.shake = Math.max(fx.shake, 0.32 * k * (1 - far / 16));
-    // It snores.
+    // It snores, and one hears that from far away.
     if ((this.snore -= dt) < 0) {
       this.snore = 3.4;
-      sound.play('snore', v0, 1, 0.62);
+      sound.play('snore', v0.sub(player.pos).multiplyScalar(0.3).add(player.pos), 1, 0.62);
     }
     const loco = v1.set(this.place('loco').x + this.dx, RAILS + 2.4, TRACK);
     if (loco.x > DARK || loco.x < -DARK || far > 120) return;
@@ -577,7 +584,7 @@ export class NightTrain implements Ride {
   /** Red-hot brakes. */
   private screech(dt: number): void {
     const { fx, sound } = this.raid;
-    if (this.dx > LAST - this.speed * dt * 1.5) sound.play('groan', this.crush.self.pos, 1, 1.75);
+    if (this.dx > LAST - this.speed * dt * 1.5) sound.play('train-brakes', this.crush.self.pos, 1);
     if ((this.spark -= dt) > 0) return;
     this.spark = 0.07;
     for (const s of [-1, 1]) {
@@ -588,6 +595,7 @@ export class NightTrain implements Ride {
 
   public dispose(): void {
     this.roll?.stop();
+    this.bells?.stop();
     this.dx = 0;
     this.speed = 0;
     this.doors = 0;

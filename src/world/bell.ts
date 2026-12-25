@@ -109,8 +109,7 @@ export class Bell {
   private clap(loud: number): void {
     const { raid, at } = this;
     const { fx, sound, player } = raid;
-    // Its voice fills the valley: it comes from the tower, but from nearer by.
-    sound.play('ringer-big', v0.copy(at).sub(player.pos).multiplyScalar(0.3).add(player.pos), loud, 0.5);
+    sound.play('church-bell', at, loud);
     fx.shake += 0.35 * loud * Math.max(0, 1 - player.pos.distanceTo(at) / 60);
     for (const [grow, life] of [[34 * loud + 8, 1.2], [20 * loud + 5, 0.8]] as const)
       fx.put(at, null, { life, size: 2.4, grow, color: '#ffe0a0', bright: 0.9 * loud + 0.2, light: 1, tile: Tile.Shock, flat: true });
