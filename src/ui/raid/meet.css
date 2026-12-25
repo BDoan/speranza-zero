@@ -1,0 +1,165 @@
+/* The card of somebody new: a sticker with their face, and a plate with their name. */
+
+.raid .meet {
+  --team: var(--orange);
+  position: absolute;
+  left: 12px;
+  top: 40px;
+  width: 230px;
+  height: 90px;
+  display: none;
+  pointer-events: none;
+}
+
+.raid .meet[data-team='neutral'] {
+  --team: #3fd0a0;
+}
+
+.raid .meet.show {
+  display: block;
+}
+
+/* The game draws the living face into the picture under this window. It is measured, so only its frame may move. */
+.raid .meet .face {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 84px;
+  height: 84px;
+}
+
+.raid .meet .face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 4.5px rgba(5, 9, 10, 0.55),
+    0 5px 16px rgba(5, 9, 10, 0.5);
+  animation: stamp 0.24s var(--ease);
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+.raid .meet div {
+  position: absolute;
+  left: 82px;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.raid .meet small {
+  position: absolute;
+  left: 15px;
+  top: 1px;
+  font: 700 11.5px/12px var(--head);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--amber);
+  text-shadow: 0 0 4px rgba(5, 9, 10, 0.95);
+  animation: fade 0.3s 0.3s backwards;
+}
+
+/* The name is slapped on, a little crooked. */
+.raid .meet b {
+  position: absolute;
+  left: 0;
+  top: 17px;
+  padding: 4px 11px 5px 10px;
+  background: var(--team);
+  color: var(--ink);
+  font: 800 19px/1 var(--wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform-origin: 0 50%;
+  transform: rotate(-2.5deg);
+  box-shadow: 0 2px 10px rgba(5, 9, 10, 0.45);
+  animation: slap 0.34s 0.08s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+
+/* A longer name takes smaller letters. */
+.raid .meet b.long {
+  top: 19px;
+  font-size: 14px;
+}
+
+@keyframes slap {
+  from {
+    opacity: 0;
+    transform: rotate(9deg) translateX(-26px) scale(1.25);
+  }
+}
+
+.raid .meet span {
+  position: absolute;
+  left: 11px;
+  top: 48px;
+  right: 0;
+  font: 600 15px/14.5px var(--head);
+  text-wrap: balance;
+  text-shadow:
+    0 0 3px rgba(5, 9, 10, 0.95),
+    0 0 8px rgba(5, 9, 10, 0.75);
+  animation: fade 0.3s 0.26s backwards;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+.raid .meet.out div {
+  opacity: 0;
+  transform: translateX(-14px);
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+
+.raid .meet.out .face {
+  opacity: 0;
+  transition: opacity 0.12s 0.08s;
+}
+
+.raid.busy .meet,
+.raid.held .meet,
+.raid:not([data-phase='raid']) .meet {
+  display: none;
+}
+
+/* What was taken moves down for it. */
+.raid.meets .side {
+  transform: translateY(98px);
+}
+
+.raid.meets.due .side {
+  transform: translateY(158px);
+}
+
+.raid[data-shape='wide'] .meet {
+  top: 8px;
+}
+
+.raid[data-shape='wide'].meets .side {
+  transform: translateY(96px);
+}
+
+.raid[data-shape='tall'] .meet {
+  top: 184px;
+}
+
+.raid[data-shape='tall'].due .meet {
+  top: 238px;
+}
+
+.raid[data-shape='tall'].meets.due .side {
+  transform: translateY(152px);
+}

@@ -5,6 +5,37 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #014: Rivals with personalities, voices and a card
+- **Date:** 25 December 2026
+- **What it is:** 48 rivals who each have a character, 19 lines and a voice of their own, talk to each other, and are introduced by a
+  card with their living face. What one hears and sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), sections 4, 6 and 7. Why like this:
+  ADR-028. Where the voices come from: [SOUND.md](SOUND.md).
+
+### Where things are
+- `src/config/lines.ts`: every word. `VOICES` for rivals, `TOWN_VOICES` for Odile, Bram and Dr. Seva (recorded, not in the game yet),
+  `script(name)` for all lines of a person by moment.
+- `src/ai/chatter.ts` (`Chatter`, one for each raid): who gets a word in. `RULES` has the weight of every moment, how long it still makes
+  sense, and when the same person may say it again. The rest of the game only calls `raid.say(rival, moment)`.
+- `src/audio/voices.ts` (`sound.cast`): fetches, unpacks and speaks. `tools/audio/voices.py` records.
+- `src/ui/raid/meet.ts`: the card. It leaves a hole for the face; `src/engine/portrait.ts` takes the picture and lays it into the hole
+  after everything else (`stage.inset`).
+- `src/ui/raid/overlay.ts`, `captions()`: the words over their heads.
+- `profile.hideout.met`: whose faces are not new. It is inside `hideout` because the rules of the cloud save know only fixed keys.
+
+### Good to know
+- A line without a recording still works: one hears a radio and reads the words. So text can be tried before it is recorded.
+- The file of a name is its lower case without "Dr." and "The".
+- The portrait uses layer 6 and moves the sun for a moment. Whoever adds lights to the valley has to keep them off that layer.
+- `calm()` in `voices.py` cuts a hiss that the model adds after the last word, unless the word ends in one.
+
+### Checked
+- A listener (Whisper) understood all 951 lines, save for a few single words. In the middle of raids, between music and gunfire, it
+  still got about nine words in ten up to 20 metres away, and eight in ten in a storm.
+- Rivals and the player's lifter let each other finish (`quips.talking`, `quips.hush()`), except when it cannot wait.
+- The card costs three draw calls.
+- Raids of the bot in clear weather, cold and storm; the card on the inner screen, the cover screen upright and sideways, and wide.
+- **Not checked:** how it sounds to a person. Speed on the phone while a card is up.
+
 ## Handoff #013: 137 more jokes, each with its moment
 - **Date:** 25 December 2026
 - **What it is:** the player's lifter has 154 lines instead of 17, in the same voice, and about 80 moments for them. What he is

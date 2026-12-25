@@ -6,6 +6,7 @@ import { clock, el, Live, money } from './dom';
 import { Shape, shapeOf } from './layout';
 import { Cards } from './raid/cards';
 import { Compass } from './raid/compass';
+import { MeetCard } from './raid/meet';
 import { HitKind, Overlay, TEAM } from './raid/overlay';
 import { PadLayer } from './raid/pads';
 import { Vitals } from './raid/vitals';
@@ -23,6 +24,7 @@ export class RaidHud {
   private compass = new Compass();
   private vitals = new Vitals();
   private cards = new Cards();
+  private meet = new MeetCard(this.root);
   private scope = new Live(el('div.scope'));
   private time = new Live(el('div.time'));
   private foe = { box: new Live(el('div.foe')), name: new Live(el('span')), hp: new Live(el('i')), shield: new Live(el('i.s')) };
@@ -52,6 +54,7 @@ export class RaidHud {
       el('div.top', {}, this.compass.root, this.time.e, this.cards.lift.e, this.foe.box.e),
       this.ride.box.e,
       el('div.side', {}, this.cards.place, this.cards.feed),
+      this.meet.root,
       this.vitals.root,
       this.cards.pops,
       this.title.box.e,
@@ -88,6 +91,7 @@ export class RaidHud {
     this.over.fit(w, h, dpr);
     this.compass.fit(this.shape === 'tall' ? w - 24 : Math.min(372, w * 0.47), dpr);
     this.pads.fit(this.shape, w, h);
+    this.meet.fit();
   }
 
   /** Lets the player drag the buttons about. */
@@ -150,6 +154,7 @@ export class RaidHud {
     if (h.news.length && this.cards.news(h.news.splice(0))) this.pads.packed();
     this.cards.update(h, dt);
     this.root.classList.toggle('due', h.goal !== null);
+    this.meet.update(h);
     const on = h.phase === 'raid';
     if (on) {
       this.compass.draw(h.yaw, h.markers);

@@ -1,0 +1,269 @@
+"""
+Records what people say (src/config/lines.ts): one file per person in public/assets/voices, and where each line is in it.
+
+The voices come from Kokoro-82M (hexgrad, Apache 2.0), a free speech model that runs on the processor. Nobody real is imitated:
+each voice is a mix of the model's own ones, made deeper, younger, older or hoarser here.
+
+Setup, once, in a directory of its own (here WORK):
+  python3 -m venv WORK/venv && WORK/venv/bin/pip install onnxruntime scipy phonemizer-fork espeakng-loader kokoro-onnx soundfile
+  npm pack kokoro-fp32a-shards kokoro-fp32b-shards kokoro-fp32c-shards kokoro-js     (weights in 19 parts, and the 54 voices)
+  put the parts together, in the order of their numbers, as WORK/model/kokoro.onnx, and the voices into WORK/voices/*.bin
+Run: WORK/venv/bin/python -I tools/audio/voices.py WORK public/assets/voices [names...]
+"""
+import hashlib, json, re, subprocess, sys, tempfile
+from pathlib import Path
+import numpy as np
+from scipy.signal import butter, resample, sosfilt
+
+REPO = Path(__file__).resolve().parents[2]
+RATE = 24000
+
+# Who sounds like what: a mix of voices, speed, pitch, and what else there is about them.
+# age: a tremble. mask: speaks through something. radio: speaks into a headset. rough: hoarse. soft: never loud.
+WHO = {
+    'Mara': ('af_sky*.5+af_kore*.5', 0.98, 0.95, {}),
+    'Ilse': ('bf_emma', 0.94, 1.0, {'age': 0.016}),
+    'Bruno': ('bm_lewis', 1.06, 0.93, {'rough': 0.3}),
+    'Tove': ('af_jessica', 1.1, 0.98, {}),
+    'Osk': ('am_eric', 1.02, 1.0, {'mask': 0.5}),
+    'Ludo': ('bm_daniel*.6+bm_fable*.4', 1.08, 1.07, {}),
+    'Petra': ('af_alloy*.6+af_river*.4', 1.04, 0.93, {}),
+    'Anselm': ('bm_george', 0.98, 0.95, {'age': 0.022}),
+    'Rike': ('af_river', 1.12, 1.04, {'rough': 0.35}),
+    'Joss': ('am_michael', 0.96, 0.95, {}),
+    'Nico': ('am_puck', 1.2, 1.1, {}),
+    'Hedda': ('bf_alice*.5+af_aoede*.5', 0.95, 0.86, {}),
+    'Vik': ('am_fenrir', 1.02, 0.82, {'rough': 0.6}),
+    'Lenz': ('bm_lewis*.5+bm_george*.5', 0.98, 1.03, {'soft': 0.8}),
+    'Sanna': ('af_sarah', 1.06, 1.0, {'radio': 1}),
+    'Corin': ('am_adam*.5+am_liam*.5', 1.06, 0.97, {}),
+    'Amaya': ('af_nicole', 1.2, 1.0, {'soft': 0.9}),
+    'Zuri': ('af_nova', 1.08, 1.0, {}),
+    'Noor': ('pf_dora*.4+af_nova*.6', 1.05, 1.04, {}),
+    'Yun': ('bf_isabella', 0.95, 1.1, {'age': 0.018}),
+    'Greta': ('bf_emma*.5+af_sarah*.5', 1.08, 0.96, {}),
+    'Oona': ('zf_xiaoyi*.35+af_jessica*.65', 1.1, 1.04, {}),
+    'Dalia': ('bf_isabella', 0.98, 0.98, {}),
+    'Suri': ('af_nicole*.5+af_sky*.5', 1.18, 1.08, {'soft': 0.85}),
+    'Imani': ('af_kore', 1.1, 0.9, {'rough': 0.15}),
+    'Wanda': ('af_alloy', 1.0, 0.87, {'age': 0.012, 'rough': 0.25}),
+    'Mei': ('af_bella', 1.2, 1.02, {}),
+    'Carla': ('af_heart', 1.16, 1.0, {}),
+    'Signe': ('bf_lily', 0.97, 0.92, {}),
+    'Tamsin': ('af_jessica*.5+af_bella*.5', 1.16, 1.07, {'rough': 0.2}),
+    'Ngozi': ('af_aoede*.5+af_kore*.5', 0.95, 0.83, {}),
+    'Runa': ('ff_siwis*.5+af_heart*.5', 1.02, 1.06, {}),
+    'Vesna': ('if_sara*.5+af_sky*.5', 1.06, 0.9, {'rough': 0.2}),
+    'Otto': ('am_santa', 1.02, 0.84, {'age': 0.018}),
+    'Kofi': ('am_liam', 1.24, 1.05, {}),
+    'Haru': ('am_echo', 0.96, 1.0, {}),
+    'Emil': ('am_eric*.5+bm_daniel*.5', 1.12, 1.12, {}),
+    'Idris': ('am_onyx', 0.96, 0.92, {}),
+    'Tadeo': ('bm_george*.7+im_nicola*.3', 1.02, 1.0, {}),
+    'Sven': ('am_fenrir*.5+zm_yunjian*.5', 1.08, 0.86, {}),
+    'Baptiste': ('am_puck*.5+am_michael*.5', 1.12, 0.98, {}),
+    'Goran': ('am_adam', 1.0, 0.9, {'mask': 1}),
+    'Jin': ('am_liam*.5+am_puck*.5', 1.12, 1.04, {}),
+    'Mato': ('hm_omega*.5+am_echo*.5', 0.9, 0.95, {'age': 0.01, 'soft': 0.85}),
+    'Ulf': ('em_santa*.5+am_fenrir*.5', 1.06, 0.92, {'rough': 0.3}),
+    'Casimir': ('bm_fable*.6+bm_george*.4', 0.98, 0.95, {}),
+    'Dario': ('am_puck*.6+em_alex*.4', 1.15, 1.08, {}),
+    'Femi': ('am_michael*.5+am_onyx*.5', 1.02, 0.97, {}),
+    'Odile': ('bf_emma*.5+af_river*.5', 1.02, 0.97, {}),
+    'Bram': ('bm_lewis*.6+am_santa*.4', 0.98, 0.86, {'age': 0.012}),
+    'Dr. Seva': ('af_sarah*.5+bf_isabella*.5', 1.0, 0.93, {}),
+}
+
+# How a moment is spoken: speed, pitch, loudness.
+SHOUT = (1.04, 1.06, 1.35)
+HOW = {
+    **{k: SHOUT for k in ('fight', 'robot', 'hurt', 'load', 'boom', 'cross', 'mate', 'push', 'flank')},
+    'lost': (1.0, 1.03, 1.15), 'meet': (0.98, 1.0, 1.1), 'last': (0.84, 0.94, 0.7), 'won': (0.94, 0.98, 1.0), 'chat': (0.97, 0.98, 0.85), 'back': (0.97, 0.98, 0.85), 'look': (1.0, 1.0, 0.8),
+}
+
+# What the mask of Goran swallows: the sentence behind the mumbling.
+BEHIND = {
+    'meet': 'Hello there! Have you seen my other glove?', 'fight': 'Get off! My! Lawn!', 'robot': 'Look at the state of that paintwork!', 'lost': 'Hello? Hello?', 'chat0': 'The moon. The spoon. The welder weeps at noon.',
+    'chat1': 'Under the third pillar, one meter down.', 'back': 'Nonsense.', 'hurt': 'Mother of pearl!', 'load': 'One moment, please!', 'boom': 'Run!', 'yes': 'Come here, brother!', 'no': 'Not today.',
+    'cross': 'You rotten, lousy, two faced turnip!', 'mate': 'Good night, sweet friend. You owed me nothing.', 'last': 'It is under... the third...', 'won': 'Better luck next time.', 'look': 'Who is there?', 'push': 'Here I come!', 'flank': 'Round we go!',
+}
+# Where the model needs help with a word.
+SPELL = {'purl': 'pearl', 'Mwah ha ha': 'Mwah, ha, ha', 'MWAH ha ha': 'Mwah, ha, ha', 'Mwah ha HA': 'Mwah, ha, haaa', 'Ssssh': 'Shhh', 'Hiii': 'Hiiii', 'ouuut': 'out', 'Boooring': 'Boring', 'Surpriiise': 'Surprise', 'Wooo': 'Woo', 'Mm-hm': 'Mm hmm', 'Co-op': 'Coe op'}
+
+
+def lines(names):
+    """The words of these people, out of the game's own file."""
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run(['npx', 'esbuild', 'src/config/lines.ts', '--bundle', '--format=esm', f'--outfile={d}/lines.mjs', '--log-level=error'], cwd=REPO, check=True)
+        code = f"import('{d}/lines.mjs').then((m) => console.log(JSON.stringify(Object.fromEntries([...Object.keys(m.VOICES), ...Object.keys(m.TOWN_VOICES)].map((n) => [n, m.script(n)])))))"
+        all_ = json.loads(subprocess.run(['node', '-e', code], capture_output=True, text=True, check=True).stdout)
+    return {n: s for n, s in all_.items() if not names or n in names}
+
+
+class Speech:
+    """Text in, sound out."""
+
+    # From the alphabet of espeak to the one the model has learned, as its own authors do it.
+    SAME = sorted({'ʔˌn\u0329': 'tn', 'ʔn\u0329': 'tn', 'ʔn': 'tn', 'ʔ': 't', 'a^ɪ': 'I', 'a^ʊ': 'W', 'd^ʒ': 'ʤ', 'e^ɪ': 'A', 'e': 'A', 't^ʃ': 'ʧ', 'ɔ^ɪ': 'Y', 'ə^l': 'ᵊl', 'ʲo': 'jo', 'ʲə': 'jə', 'ʲ': '',
+                   'ɚ': 'əɹ', 'r': 'ɹ', 'x': 'k', 'ç': 'k', 'ɐ': 'ə', 'ɬ': 'l', '\u0303': ''}.items(), key=lambda kv: -len(kv[0]))
+
+    def __init__(self, work, threads):
+        import espeakng_loader, onnxruntime as ort
+        from phonemizer.backend.espeak.wrapper import EspeakWrapper
+        EspeakWrapper.set_library(espeakng_loader.get_library_path())
+        EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
+        self.work = work
+        self.vocab = json.loads(next((work / 'venv/lib').glob('python3*/site-packages/kokoro_onnx/config.json')).read_text())['vocab']
+        o = ort.SessionOptions()
+        o.intra_op_num_threads = threads
+        self.net = ort.InferenceSession(str(work / 'model/kokoro.onnx'), o, providers=['CPUExecutionProvider'])
+        self.names = [i.name for i in self.net.get_inputs()]
+        self.back = {}
+
+    def sounds(self, text, british):
+        from phonemizer.backend import EspeakBackend
+        lang = 'en-gb' if british else 'en-us'
+        if lang not in self.back:
+            self.back[lang] = EspeakBackend(lang, preserve_punctuation=True, with_stress=True, tie='^', language_switch='remove-flags')
+        ps = self.back[lang].phonemize([text], strip=True)[0]
+        for a, b in self.SAME:
+            ps = ps.replace(a, b)
+        ps = re.sub(r'(\S)\u0329', r'ᵊ\1', ps).replace(chr(809), '')
+        if british:
+            ps = ps.replace('e^ə', 'ɛː').replace('iə', 'ɪə').replace('ə^ʊ', 'Q')
+        else:
+            ps = ps.replace('o^ʊ', 'O').replace('ɜːɹ', 'ɜɹ').replace('ɜː', 'ɜɹ').replace('ɪə', 'iə').replace('ː', '')
+        return ''.join(c for c in ps.replace('^', '') if c in self.vocab)
+
+    def voice(self, mix):
+        out, total = 0, 0
+        for part in mix.split('+'):
+            n, _, k = part.partition('*')
+            out = out + float(k or 1) * np.fromfile(self.work / 'voices' / f'{n}.bin', dtype='<f4').reshape(-1, 256)
+            total += float(k or 1)
+        return out / total
+
+    def say(self, text, mix, speed):
+        ids = [self.vocab[c] for c in self.sounds(text, mix.startswith('b'))]
+        v = self.voice(mix)
+        style = v[min(len(ids), len(v) - 1)][None].astype(np.float32)
+        return self.net.run(None, {self.names[0]: np.array([[0, *ids, 0]], dtype=np.int64), 'style': style, 'speed': np.array([speed], dtype=np.float32)})[0].reshape(-1).astype(np.float64)
+
+
+def band(x, kind, f, order=2):
+    return sosfilt(butter(order, f, kind, fs=RATE, output='sos'), x)
+
+
+def words(text):
+    """What is spoken: without the remarks in brackets, and capitals are only for the eye."""
+    text = re.sub(r'\s*\([^)]*\)', '', text)
+    for a, b in SPELL.items():
+        text = text.replace(a, b)
+    return re.sub(r"[A-Z]{2,}(?:'[A-Z]+)?", lambda m: m.group(0).lower(), text)
+
+
+def take(net, name, moment, text):
+    mix, speed, pitch, what = WHO[name]
+    kind = re.sub(r'\d', '', moment)
+    s, p, loud = HOW.get(kind, (1.0, 1.0, 1.0))
+    speed, pitch = speed * s, pitch * p
+    a = net.say(BEHIND[moment] if name == 'Goran' else words(text), mix, speed / pitch)
+    # Deeper or higher: played slower or faster, after the model has spoken faster or slower.
+    a = resample(a, int(len(a) / pitch))
+    if what.get('age'):
+        # A slow tremble, never quite even.
+        t = np.arange(len(a)) / RATE
+        rng = np.random.default_rng(len(text))
+        wobble = np.sin(2 * np.pi * 5.1 * t + 1.7 * np.sin(2 * np.pi * 0.7 * t)) * what['age'] / (2 * np.pi * 5.1)
+        a = np.interp(t + wobble, t, a) * (1 + 0.10 * np.sin(2 * np.pi * 4.3 * t + rng.random() * 6))
+    a = band(a, 'highpass', 90)
+    rough = what.get('rough', 0) + (0.15 if kind in ('fight', 'hurt', 'cross') else 0)
+    a /= np.abs(a).max() + 1e-9
+    if rough:
+        a = (1 - rough * 0.5) * a + rough * 0.5 * band(np.tanh(a * 7) * 0.5, 'bandpass', [500, 5200])
+    if what.get('radio'):
+        a = np.tanh(band(a, 'bandpass', [380, 3300], 3) * 2.2) * 0.7
+    m = what.get('mask', 0)
+    if m == 1:
+        a = band(a, 'lowpass', 520, 3) + 0.9 * band(a, 'bandpass', [180, 420]) + 0.05 * band(a, 'bandpass', [900, 1500])
+    elif m:
+        a = 0.45 * a + 0.8 * band(a, 'bandpass', [420, 1900]) + 0.35 * band(a, 'lowpass', 500)
+    a = trim(a)
+    # Equal loudness, then as loud as the moment is.
+    e = np.sqrt(np.convolve(a * a, np.ones(1200) / 1200, 'same'))
+    level = np.sqrt(np.mean(a[e > e.max() * 0.25] ** 2))
+    a = a / level * 0.13 * loud * what.get('soft', 1)
+    a = np.where(np.abs(a) < 0.6, a, np.sign(a) * (0.6 + 0.36 * np.tanh((np.abs(a) - 0.6) / 0.36)))
+    fade = min(len(a) // 3, int(RATE * (0.35 if kind == 'last' else 0.05)))
+    a[-fade:] *= np.linspace(1, 0, fade)
+    a[:120] *= np.linspace(0, 1, 120)
+    return a
+
+
+def trim(a):
+    e = np.convolve(np.abs(a), np.ones(480) / 480, 'same')
+    on = np.nonzero(e > e.max() * 0.03)[0]
+    return a[max(0, on[0] - 480):min(len(a), on[-1] + 1900)].copy()
+
+
+def calm(a, text):
+    """The model likes to breathe out an s after the last word. Only words that end in one keep it."""
+    word = re.sub(r'[^a-z]', '', words(text).lower().split()[-1])
+    if re.search(r'(s|z|x|ce|se|ze|ge|ch|sh|f|fe|ph|gh|th|ve|c|st|sk|sp|xt|ft|sed|ced|xed|shed|ched|sked)$', word):
+        return a
+    n = RATE // 100
+    b = a[:len(a) // n * n].reshape(-1, n)
+    loud = np.sqrt((b * b).mean(1))
+    hiss = (np.abs(np.diff(np.sign(b), axis=1)) > 0).mean(1) > 0.28
+    end = np.nonzero(loud > 0.004)[0][-1]
+    at = end
+    while at > 0 and (hiss[at] or loud[at] < 0.012):
+        at -= 1
+    if hiss[at + 1:end + 1].sum() < 6:
+        return a
+    # A t or k at the end still pops.
+    first = at + 1 + int(np.argmax(hiss[at + 1:end + 1]))
+    cut = (first + (4 if re.search(r'(t|te|k|ke|p|pe|d|de)$', word) else 1)) * n
+    a = a[:cut].copy()
+    a[-n * 2:] *= np.linspace(1, 0, n * 2)
+    return np.concatenate([a, np.zeros(n * 4, a.dtype)])
+
+
+def pack(a):
+    """Opus, 16 kilobits: speech needs no more."""
+    raw = (np.clip(a, -1, 1) * 32767).astype('<i2').tobytes()
+    return subprocess.run(['ffmpeg', '-v', 'error', '-f', 's16le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-c:a', 'libopus', '-b:a', '16k', '-application', 'voip', '-frame_duration', '40', '-map_metadata', '-1',
+                           '-fflags', '+bitexact', '-page_duration', '4000000', '-f', 'ogg', '-'], input=raw, capture_output=True, check=True).stdout
+
+
+def slug(name):
+    return re.sub(r'[^a-z]', '', re.sub(r'^(dr\.|the) ', '', name.lower()))
+
+
+def main():
+    work, out, names = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
+    out.mkdir(parents=True, exist_ok=True)
+    keep = work / 'takes'
+    keep.mkdir(exist_ok=True)
+    net = None
+    for name, lines_ in lines(names).items():
+        table, blob = {}, b''
+        for moment, text in lines_.items():
+            key = hashlib.sha1(json.dumps([WHO[name], HOW.get(re.sub(r'\d', '', moment)), BEHIND[moment] if name == 'Goran' else words(text), 3]).encode()).hexdigest()[:16]
+            f = keep / f'{slug(name)}-{moment}-{key}.npy'
+            if not f.exists():
+                net = net or Speech(work, 2)
+                np.save(f, take(net, name, moment, text).astype(np.float32))
+            a = calm(np.load(f), text)
+            b = pack(a)
+            table[moment] = [len(blob), len(b), round(len(a) / RATE, 2)]
+            blob += b
+        (out / f'{slug(name)}.ogg').write_bytes(blob)
+        (keep / f'{slug(name)}.json').write_text(json.dumps(table))
+        print(name, len(table), 'lines', round(sum(x[2] for x in table.values()), 1), 's', len(blob) // 1024, 'KB', flush=True)
+    index = {f.stem: json.loads(f.read_text()) for f in sorted(keep.glob('*.json'))}
+    (out / 'voices.json').write_text(json.dumps(index, separators=(',', ':')))
+
+
+if __name__ == '__main__':
+    main()

@@ -217,7 +217,21 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   computer; the end of a giant 2.5), and no draw calls of its own. What limits effects now is how much of the screen they
   cover: few big ones are better than many. Weaker phones get fewer sprites (`Effects.much`).
 
-## ADR-028: Hand-made places, packed with big buildings
+## ADR-028: Rivals have personalities, and say so
+- **Status:** Accepted (25 December 2026; the owner wants people who each look unique, loves games with humor, and laughed out
+  loud about the first jokes).
+- **Context:** 48 rivals looked different and all said the same nine sentences, as text. A look from 30 metres away in the
+  middle of a fight does not show who somebody is.
+- **Decision:** Everybody gets one trait that explains all they do, 19 lines written for it, a voice, and a card with their
+  living face at the first meeting, like a character in a comic. The voices come from a free speech model that runs without a graphics
+  card (Kokoro-82M, Apache 2.0); pitch, age, masks, radios and roughness are added by our own script. That costs nothing,
+  needs no actor's voice, and a changed word is recorded again in seconds. The card shows the real person at this moment, from a
+  second small camera, instead of 48 stored pictures.
+- **Consequences:** 3.7 MB more files, but only about 75 KB for each person who turns up. The card draws one person once more for three
+  or four seconds. The voices are good, but not actors: they do not shout or cry. Texts and recordings belong together, so
+  whoever changes `lines.ts` has to run the script.
+
+## ADR-029: Hand-made places, packed with big buildings
 - **Status:** Accepted (25 December 2026; the owner asked for huge buildings and big maps, and chose maps packed with big
   buildings over wide open country).
 - **Context:** A map can be made by hand or by a program that makes a new one each time. Places made by a program all feel the
@@ -231,7 +245,7 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   Each building brings its own pictures of stored light, about 3 to 4 MB with everything. Enemies, noises and the search for ways
   had to learn about storeys: somebody one floor up is far away, even when they stand right above.
 
-## ADR-029: What is indoors only exists when somebody is near
+## ADR-030: What is indoors only exists when somebody is near
 - **Status:** Accepted (25 December 2026).
 - **Context:** The hotel has 824 pieces of furniture and up to 25 inhabitants. All of it at once is too much for the phone, and nobody
   can see more than two floors at a time.
@@ -240,4 +254,3 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   nothing concerns them. The eyes get used to the dark: the picture gets brighter indoors, as in life.
 - **Consequences:** A full house costs little more than the open valley. Whoever adds a floor has to say which part of the building
   its furniture belongs to (`zone`), and who lives there.
-
