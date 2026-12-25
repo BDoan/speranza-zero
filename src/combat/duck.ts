@@ -7,8 +7,8 @@ import { Antic, bounce, Threat, Thrown, Touch } from './antic';
 import type { Gadgets } from './gadgets';
 import { enemies, Target } from './targets';
 
-/** The duck: seconds from its first bounce until it bursts, metres, damage. */
-const DUCK = { fuse: 1.15, r: 3.2, damage: 55 };
+/** The duck: seconds from its first bounce until it bursts, metres, damage. After `rights` seconds it knows again where up is. */
+const DUCK = { fuse: 1.15, rights: 0.25, r: 3.2, damage: 55 };
 /**
  * The ducklings: how many, how fast they run, how near they have to get, metres and damage. After so many seconds they
  * burst wherever they are. When nobody is there to run after, they walk behind whoever has thrown them.
@@ -63,7 +63,14 @@ export class Duck implements Antic {
     return false;
   }
 
-  public fly(x: Thrown): boolean {
+  public fly(x: Thrown, dt: number): boolean {
+    if (x.met > DUCK.rights) {
+      // Whatever it has been through, it comes up the right way round, and looks at whoever this is about.
+      const to = this.nearest(x.who, x.p) ?? x.who;
+      x.spin *= Math.exp(-10 * dt);
+      turn.setFromAxisAngle(UP, Math.atan2(to.pos.x - x.p.x, to.pos.z - x.p.z));
+      x.turn.slerp(turn, 1 - Math.exp(-11 * dt));
+    }
     if (x.met < DUCK.fuse && x.t < 4) return false;
     this.burst(x.p, x.who);
     return true;
@@ -113,7 +120,7 @@ export class Duck implements Antic {
     const { solids } = arena;
     if ((d.look -= dt) <= 0 || (d.goal && !d.goal.alive)) {
       d.look = rnd(0.25, 0.4);
-      d.goal = this.nearest(d);
+      d.goal = this.nearest(d.who, d.p, d.goal);
     }
     if (!d.feet.falling) {
       const { goal } = d;
@@ -149,17 +156,18 @@ export class Duck implements Antic {
     return false;
   }
 
-  private nearest(d: Duckling): Target | null {
+  /** Whom something of `who` goes after from here. `goal`: whom it is after already. */
+  private nearest(who: Target, p: THREE.Vector3, goal: Target | null = null): Target | null {
     const { targets, solids } = this.g.arena;
     let best: Target | null = null;
     let near = DUCKLING.sees;
     for (const t of targets) {
-      if (!t.alive || !enemies(d.who.team, t.team) || t.pos.y - d.p.y > 1.8) continue;
+      if (!t.alive || !enemies(who.team, t.team) || t.pos.y - p.y > 1.8) continue;
       // Whoever it is after already does not get rid of it so easily.
-      const far = t.pos.distanceTo(d.p) - (t === d.goal ? 3 : 0);
+      const far = t.pos.distanceTo(p) - (t === goal ? 3 : 0);
       if (far > near) continue;
       t.center(c);
-      if (t !== d.goal && !solids.clear(d.p.x, d.p.y + 0.3, d.p.z, c.x, c.y, c.z)) continue;
+      if (t !== goal && !solids.clear(p.x, p.y + 0.3, p.z, c.x, c.y, c.z)) continue;
       near = far;
       best = t;
     }
