@@ -47,6 +47,8 @@ export interface Dress {
   /** A helmet from the gear lies over the hair, a vest over the chest. */
   helmet?: boolean;
   vest?: boolean;
+  /** Shin guards, which need tight trousers under them. */
+  guards?: boolean;
   /** Dust and mud from the ground up, 0..1. */
   dirt?: number;
 }
@@ -465,6 +467,9 @@ const LEGS_ = ['jeans', 'cargo', 'breeches', 'slim', 'shorts'];
 const TIGHT = ['breeches'];
 /** Skirts swing open: what they cover is still drawn. */
 const SKIRTS = ['coat', 'robe', 'tails'];
+/** How far down the long ones reach: metres. */
+const HEM = 0.4;
+export const hemOf = (d: Dress): number | undefined => (d.pieces.some((p) => p === 'coat' || p === 'robe') ? HEM : undefined);
 /** Pieces whose print lies round a wider body than a shirt's. */
 const WIDE: Record<string, number> = { poncho: 0.3, cloak: 0.28, robe: 0.2, coat: 0.2, parka: 0.2 };
 /** What sits on the front of the face is pushed forward, not sideways. */
@@ -508,11 +513,15 @@ const byte = (c: THREE.Color, out: number[]) => {
   out[2] = h & 255;
 };
 
-/** The clothes that are left to see under gear. A helmet takes the place of a hat, presses the hair flat, and the goggles come down from the forehead. */
-export function beneath(d: Dress, covers: Set<Cover>, helmet: boolean, vest: boolean): Dress {
+/**
+ * The clothes that are left to see under gear. A helmet takes the place of a hat, presses the hair flat, and the goggles come
+ * down from the forehead. `guards`: there is something over the shins, and no room for the legs of boots.
+ */
+export function beneath(d: Dress, covers: Set<Cover>, helmet: boolean, vest: boolean, guards = false): Dress {
   const gone = new Set([...covers].flatMap((c) => (c === 'hair' ? [...folk!.meta.hair, ...COVERED.hair] : COVERED[c])));
   if (helmet) HATS.forEach((h) => gone.add(h));
-  return { ...d, helmet, vest, raised: d.raised && !helmet, pieces: d.pieces.filter((p) => !gone.has(p)) };
+  if (guards) gone.add('shafts');
+  return { ...d, helmet, vest, guards, raised: d.raised && !helmet, pieces: d.pieces.filter((p) => !gone.has(p)) };
 }
 
 /** Clothes that are being cut before anybody asks for them. */
@@ -597,7 +606,7 @@ function* cut(d: Dress): Generator<void, Made> {
   }
   for (const [name, below, gap] of OUTSIDE) {
     const s = shaped.get(name);
-    if (!s) continue;
+    if (!s || (d.guards && name === 'cargo')) continue;
     const ground = new Ground();
     for (const n of below.flatMap((x) => (x === 'hats' ? HATS.concat(meta.hair) : x === 'hair' ? meta.hair : [x]))) {
       const b = shaped.get(n);
@@ -1120,6 +1129,8 @@ interface Ware {
   cuff: number[];
   /** Tiles, pouches, bullets, shoulder plates: they keep their form. */
   hard: number[][];
+  /** For the points of whatever is strapped to a leg, how high up that is: metres. 0 = everything else. */
+  strapped: Float32Array;
 }
 const wares = new WeakMap<THREE.BufferGeometry, Ware>();
 
@@ -1205,7 +1216,17 @@ function ware(mesh: THREE.SkinnedMesh): Ware {
   }
   const { weld, count } = welds(at, 1e-4);
   const index = g.index!.array;
-  const w = { at, joint, weight, ...follow(at, limbs), weld, welds: count, flat: facing(at, index, 0, index.length, weld, count), index, cuff, hard: islands(at, joint, weight, weld, count, index) };
+  const strapped = new Float32Array(n);
+  for (const part of parts(weld, count, index)) {
+    let leg = 0;
+    let high = 0;
+    for (const i of part) {
+      high += at[i * 3 + 1] / part.length;
+      for (let c = 0; c < 4; c++) if (f.limb[joint[i * 4 + c]] > 2) leg += weight[i * 4 + c] / part.length;
+    }
+    if (leg > 0.9) for (const i of part) strapped[i] = high;
+  }
+  const w = { at, joint, weight, ...follow(at, limbs), weld, welds: count, flat: facing(at, index, 0, index.length, weld, count), index, cuff, hard: islands(at, joint, weight, weld, count, index), strapped };
   wares.set(g, w);
   return w;
 }
@@ -1222,8 +1243,11 @@ export function warmUp(gear: THREE.SkinnedMesh[]): void {
 }
 const m0 = new THREE.Matrix4();
 
-/** A piece of gear that was modelled on the lifter, made to sit on this body and over its clothes. `stiff` keeps its form. */
-export function fitGear(mesh: THREE.SkinnedMesh, fig: Figure, stiff: boolean, ground?: Ground): THREE.BufferGeometry {
+/**
+ * A piece of gear that was modelled on the lifter, made to sit on this body and over its clothes. `stiff` keeps its form.
+ * `hem`: how far down a coat reaches. What is strapped to the legs above that is under it.
+ */
+export function fitGear(mesh: THREE.SkinnedMesh, fig: Figure, stiff: boolean, ground?: Ground, hem = Infinity): THREE.BufferGeometry {
   const { meta } = folk!;
   const g = mesh.geometry;
   const N = g.getAttribute('normal');
@@ -1274,7 +1298,8 @@ export function fitGear(mesh: THREE.SkinnedMesh, fig: Figure, stiff: boolean, gr
   made.setAttribute('skinIndex', new THREE.BufferAttribute(w.joint, 4));
   made.setAttribute('skinWeight', new THREE.BufferAttribute(w.weight, 4));
   for (const name of Object.keys(g.attributes)) if (!made.hasAttribute(name)) made.setAttribute(name, g.getAttribute(name));
-  made.setIndex(g.index);
+  const under = (i: number): boolean => w.strapped[i] > hem;
+  made.setIndex(w.strapped.some((y) => y > hem) ? new THREE.BufferAttribute(Uint16Array.from(w.index).filter((_, i, all) => !under(all[i - (i % 3)])), 1) : g.index);
   return made;
 }
 

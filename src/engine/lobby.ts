@@ -3,7 +3,7 @@ import type { Beat } from '../audio/score';
 import { GADGETS, gadgetOf } from '../combat/gadgets';
 import { TOWNSFOLK } from '../config/lines';
 import { lookOf, yourLook } from '../entities/look';
-import { Habit, Person } from '../entities/people';
+import { Habit, Outfit, Person } from '../entities/people';
 import { filesOf, Gun, GunRack } from '../entities/guns';
 import { wornOf } from '../entities/worn';
 import { LifterLoadout, TraderId, WeatherCondition } from '../types/game';
@@ -46,6 +46,10 @@ const CASE = new THREE.Vector3(0.82, 0, 56.0);
 const GUEST = { at: new THREE.Vector3(1.6, 0, 54.6), far: 5.4, wide: 2.2 };
 /** Which way the camera looks from in front of the lifter: 0 = straight down into the valley. */
 const FRONT = 0.283;
+/** The same for the lifter, who likes to be seen from a little to the side. */
+const ASIDE = 0.28;
+/** Whoever has changed clothes shows them all round: how fast, in 1/s. */
+const TWIRL = 6;
 /** How far a gun with nothing odd on it reaches down as it lies on the case. */
 const FLAT = 0.045;
 
@@ -152,6 +156,10 @@ export class Lobby {
   public readonly guest: Guest;
   private worn = '';
   private riderWorn = '';
+  /** Whose clothes the lifter wears, if not their own. */
+  private clothes?: string;
+  /** What is left of a turn all round. */
+  private twirl = 0;
   private ground: number;
   private floor: number;
 
@@ -262,20 +270,26 @@ export class Lobby {
     this.group.add(b);
   }
 
-  /** Shows this kit on the figure and its gun on the case. A gun that is not loaded yet comes a moment later. */
-  public dress(l: LifterLoadout): void {
+  /** Shows this kit on the figure, over somebody else's clothes if need be, and its gun on the case. A gun that is not loaded yet comes a moment later. */
+  public dress(l: LifterLoadout, clothes?: string): void {
     this.kit = l;
+    this.clothes = clothes;
     if (this.rack.complete(l.weapon)) this.put(l);
     else void this.rack.need(filesOf(l.weapon)).then(() => this.kit === l && this.put(l));
   }
 
   private put(l: LifterLoadout): void {
-    const key = JSON.stringify([l.weapon, l.armorClass, l.helmet, l.vest, l.pack, l.gadget]);
+    const { clothes } = this;
+    const key = JSON.stringify([l.weapon, l.armorClass, l.helmet, l.vest, l.pack, l.gadget, clothes]);
     if (key === this.worn) return;
     const gunKey = JSON.stringify(l.weapon);
     if (this.worn && !this.worn.startsWith(`[${gunKey}`)) this.drop = 1;
+    if (this.worn && this.person.outfit.as !== clothes) {
+      this.twirl = -2 * Math.PI;
+      if (this.person.root.visible) this.guest.puff(0.8, this.person.root.position);
+    }
     this.worn = key;
-    this.person.wear({ ...yourLook(l.armorClass), worn: wornOf(l) });
+    this.person = this.clad(this.person, { ...yourLook(l.armorClass, clothes), worn: wornOf(l) });
     this.person.hold(this.rack.assemble(l.weapon, this.person.light, true));
     this.belt(this.person, l);
     this.gun?.group.removeFromParent();
@@ -285,6 +299,22 @@ export class Lobby {
     this.gunLong = size.max.z - size.min.z;
     this.gunDeep = -size.min.x;
     this.group.add(this.gun.group);
+  }
+
+  /** Other clothes are another figure: the shoes, the dirt and the paint on the face come with them. */
+  private clad(p: Person, look: Outfit): Person {
+    if (p.outfit.as === look.as) {
+      p.wear(look);
+      return p;
+    }
+    const n = new Person(look, true);
+    n.root.position.copy(p.root.position);
+    n.root.rotation.copy(p.root.rotation);
+    n.root.visible = p.root.visible;
+    n.light.uAmb.value.copy(p.light.uAmb.value);
+    this.group.add(n.root);
+    p.dispose();
+    return n;
   }
 
   /** What there is to throw hangs at the hip. */
@@ -305,8 +335,14 @@ export class Lobby {
     // The lifter turns to where the thing in question is.
     if (closeUp(view) || closeUp(this.view)) this.spin = closeUp(view)?.[3] ?? 0;
     if (view === 'guest' || this.view === 'guest') this.spin = this.turn = 0;
-    // The lifter makes room.
-    if (view === 'guest' && this.person.root.visible) this.guest.puff(0.8, this.person.root.position);
+    if (view === 'guest' || this.view === 'guest') {
+      // The lifter makes room, or tries something on over there.
+      const { root, light } = this.person;
+      if (root.visible) this.guest.puff(0.8, root.position);
+      const { x, z } = view === 'guest' ? GUEST.at : STAND;
+      root.position.set(x, this.valley.solids.height(x, z), z);
+      this.valley.lightAt(root.position, light.uAmb.value);
+    }
     this.guest.show(view === 'guest');
     this.view = view;
     this.since = 0;
@@ -546,12 +582,13 @@ export class Lobby {
     // Whoever was just looked at stays until the camera has turned away.
     const near = this.since > 1.6;
     const p = this.person;
-    p.root.visible = v !== 'lost' && v !== 'title' && v !== 'guest' && !(town && near);
+    this.twirl *= Math.exp(-TWIRL * dt);
+    p.root.visible = v !== 'lost' && v !== 'title' && (v !== 'guest' || this.guest.away) && !(town && near);
     if (p.root.visible) {
-      p.root.rotation.y = 0.28 + this.turn;
+      p.root.rotation.y = (v === 'guest' ? FRONT : ASIDE) + this.turn + this.twirl;
       p.update(dt);
     }
-    const r = this.rider;
+    let r = this.rider;
     // Thrown into the air by the whole station.
     const flies = this.where === 'station';
     r.root.visible = v === 'title' || flies || (!!this.flight && this.flight.t < FLIGHT * 0.4);
@@ -560,7 +597,7 @@ export class Lobby {
       if (this.kit && this.riderWorn !== outfit) {
         this.riderWorn = outfit;
         // Nobody throws a full backpack.
-        r.wear({ ...yourLook(this.kit.armorClass), worn: flies ? { ...wornOf(this.kit), pack: undefined } : wornOf(this.kit) });
+        r = this.rider = this.clad(r, { ...yourLook(this.kit.armorClass, this.clothes), worn: flies ? { ...wornOf(this.kit), pack: undefined } : wornOf(this.kit) });
         r.hold(flies ? null : this.rack.assemble(this.kit.weapon, r.light));
         this.belt(r, this.kit);
         r.habit(flies ? 'fall' : null, true);
@@ -574,7 +611,7 @@ export class Lobby {
         r.light.uAmb.value.setRGB(0.8, 0.8, 0.8);
       }
     }
-    this.troupe.update(dt, this.where, camera, flies ? this.turn : 0.28 + this.turn, r, beat);
+    this.troupe.update(dt, this.where, camera, flies ? this.turn : ASIDE + this.turn, r, beat);
     if (r.root.visible) r.update(dt);
     for (const [, f] of this.folk) {
       f.root.visible = town || !near;

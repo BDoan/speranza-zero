@@ -81,6 +81,8 @@ export class Guest {
   /** Does somebody talk already? Nobody says hello into that. */
   public busy: () => boolean = () => false;
   public onSound: (id: string, vol: number, rate: number) => void = () => {};
+  /** The lifter stands there instead. */
+  public away = false;
   private clouds: Clouds;
   private next: Coming | null = null;
   private now: Visitor | null = null;
@@ -136,10 +138,20 @@ export class Guest {
     if (on === this.open) return;
     this.open = on;
     if (on) return;
+    this.away = false;
     this.next?.person?.dispose();
     this.next = null;
     if (this.now) this.puff(0.8);
     this.leave();
+  }
+
+  /** The lifter has their clothes on, and shows them. Whoever has nothing to wear does not come out. */
+  public makeRoom(): void {
+    this.next?.person?.dispose();
+    this.next = null;
+    if (this.open) this.puff(0.9);
+    this.leave();
+    this.away = true;
   }
 
   /** The player taps them. */
@@ -192,6 +204,7 @@ export class Guest {
   }
 
   private come({ name, known, gun }: Coming, person: Person): void {
+    this.away = false;
     const v: Visitor = (this.now = { name, known, person, hobby: null, caught: -1, rest: 0, pokes: 0, shy: known === 'half' });
     person.root.position.copy(this.place);
     this.group.add(person.root);

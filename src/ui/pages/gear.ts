@@ -9,6 +9,7 @@ import { icon } from '../icons';
 import { button, choice } from '../parts';
 import { placeOf } from '../scale';
 import { Album } from './album';
+import { Closet } from './closet';
 import { coins, Desk, gearPicture, gunPicture, head, Page, poor } from './desk';
 
 /** What the places of a kit are called. A new kind of gear shows up by itself; it only wants a name here. */
@@ -45,18 +46,20 @@ const MOST = 8;
 /** The gun with its parts, what is worn, and the medicine. */
 export class GearPage implements Page {
   /** The place that is open, or nothing. */
-  private slot: GearKind | 'meds' | null = null;
+  private slot: GearKind | 'meds' | 'clothes' | null = null;
   /** A piece that is only looked at. */
   private trial: string | null = null;
   /** Which guns lie there: what the shop has, or those there is only one of. */
   private side: 'shop' | 'own' = 'shop';
   private album: Album;
+  private closet: Closet;
   /** How far down the list is, and whether what is worn has come into sight there. */
   private at = 0;
   private low = false;
 
   constructor(private d: Desk) {
     this.album = new Album(d, (key) => (this.trial = key));
+    this.closet = new Closet(d);
   }
 
   public enter(): void {
@@ -82,10 +85,10 @@ export class GearPage implements Page {
   }
 
   public draw(): HTMLElement {
-    return this.slot === 'meds' ? this.medicine() : this.slot ? this.place(this.slot) : this.all();
+    return this.slot === 'meds' ? this.medicine() : this.slot === 'clothes' ? this.wardrobe() : this.slot ? this.place(this.slot) : this.all();
   }
 
-  private open(slot: GearKind | 'meds' | null): void {
+  private open(slot: GearPage['slot']): void {
     this.d.a.click(slot ? 'ui' : 'back');
     this.slot = slot;
     this.trial = null;
@@ -115,6 +118,8 @@ export class GearPage implements Page {
     const meds = el('button.meds', { 'data-slot': 'meds', click: () => this.open('meds') });
     meds.innerHTML = MED_KEYS.map((k) => `<span class="${l.meds[k] ? '' : 'none'}">${find(k, MEDS[k][0])}<b>${l.meds[k]}</b></span>`).join('');
     const clothes = el('h3', {}, 'ON YOU');
+    const garb = el('button.slot', { 'data-slot': 'clothes', click: () => this.open('clothes') });
+    garb.innerHTML = `<small>CLOTHES</small>${icon('clothes')}<span>${esc(this.closet.now)}</span>`;
     const list = el(
       'div.scroll.stack',
       {},
@@ -122,7 +127,7 @@ export class GearPage implements Page {
       el('div.slots.parts', {}, ...kinds.filter((k) => PARTS.includes(k) && fits(l.weapon.platform, k as PartKind)).map(cell)),
       this.stats(l, null),
       clothes,
-      el('div.slots', {}, ...kinds.filter((k) => !PARTS.includes(k)).map(cell)),
+      el('div.slots', {}, garb, ...kinds.filter((k) => !PARTS.includes(k)).map(cell)),
       el('h3', {}, 'MEDICINE'),
       meds,
       el('p.hint', {}, 'This goes down with you when you choose MY GEAR. If you die you lose it. Pieces without a price never run out.')
@@ -258,6 +263,16 @@ export class GearPage implements Page {
               this.d.draw();
             }, '.go.big', 'token')
       )
+    );
+  }
+
+  private wardrobe(): HTMLElement {
+    return el(
+      'section.page.side.gear',
+      {},
+      el('header.head', {}, this.back(), el('h2', {}, el('span', {}, 'CLOTHES'))),
+      el('div.scroll.stack', {}, ...this.closet.list()),
+      this.closet.foot()
     );
   }
 

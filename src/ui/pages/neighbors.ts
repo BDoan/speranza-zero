@@ -10,6 +10,7 @@ import { next } from '../../systems/turns';
 import type { LifterProfile } from '../../types/game';
 import { el, esc } from '../dom';
 import { icon } from '../icons';
+import { button } from '../parts';
 import { ui } from '../scale';
 import type { Desk } from './desk';
 import type { Chapter, Place } from './scrapbook';
@@ -23,6 +24,7 @@ const EDGE = 8;
 
 /** Everybody on one sheet, first the faces, then what they do when nobody is looking. Fetched when the page is opened. */
 let photos: Promise<HTMLImageElement | null> | null = null;
+export const unpack = (): void => void (photos ??= fetchPhotos());
 async function fetchPhotos(): Promise<HTMLImageElement | null> {
   const im = new Image();
   im.src = assets.address('people/neighbors.webp');
@@ -50,9 +52,12 @@ function look(k: Known, name: string, more = true): string {
 /** What there is to say about somebody who was met. */
 const about = (k: Known, name: string): string => (k === 'full' ? `caught ${VOICES[name].deed}` : VOICES[name].tag);
 
+/** The face of somebody who was met, for wherever else it is wanted. */
+export const portrait = (name: string): string => look('half', name, false);
+
 /** After a raid: who has got a picture in the album. A tap opens it there. */
 export function newcomers(p: LifterProfile, names: string[], fresh: boolean, open: () => void): HTMLElement {
-  photos ??= fetchPhotos();
+  unpack();
   const list = names.map((name) => ({ name, k: known(p, name) })).sort((a, b) => +(b.k === 'full') - +(a.k === 'full'));
   const [{ name, k }] = list;
   const b = el(`button.clipping${fresh ? '.fresh' : ''}`, { click: open });
@@ -110,9 +115,20 @@ export function neighbors(leaf: Leaf): Chapter {
     },
     note(p) {
       if (!chosen) return null;
-      const k = known(p, chosen);
+      const name = chosen;
+      const k = known(p, name);
+      const worn = p.hideout.outfit === name;
       const box = el('div.exhibit');
-      box.innerHTML = `<b>${k === 'dark' ? '? ? ?' : esc(chosen)}</b><span>${k === 'dark' ? 'You have not met yet' : esc(about(k, chosen))}</span>`;
+      box.innerHTML = `<p><b>${k === 'dark' ? '? ? ?' : esc(name)}</b>${k === 'dark' ? 'You have not met yet' : esc(worn ? VOICES[name].wear : about(k, name))}</p>`;
+      // Whoever was caught has left their clothes. The lifter tries them on where they stood.
+      if (k === 'full')
+        box.append(
+          button(worn ? 'GIVE BACK' : 'WEAR IT', () => {
+            desk.a.clothe(worn ? undefined : name);
+            desk.a.guest(name, k);
+            desk.draw();
+          }, '', 'clothes')
+        );
       // Below whoever stands there.
       queueMicrotask(() => {
         const { x, y, w, h } = desk.free();
@@ -123,7 +139,7 @@ export function neighbors(leaf: Leaf): Chapter {
     },
     enter(d) {
       desk = d;
-      photos ??= fetchPhotos();
+      unpack();
       const p = d.a.profile();
       const { met = [], caught = [] } = p.hideout;
       const all = [...met, ...caught].filter((x) => LIFTERS.includes(x));

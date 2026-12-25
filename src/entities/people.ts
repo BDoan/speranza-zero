@@ -6,7 +6,7 @@ import { Gun } from './guns';
 import { detailReady, draw, hide, refine, rough, shade } from '../engine/detail';
 import { Shape } from './robots';
 import { settle, SITS_ON } from './settle';
-import { beneath, Dress, fitGear, Figure, folkMaterial, Ground, loadWardrobe, skeletonOf, tailor, warmUp } from './wardrobe';
+import { beneath, Dress, fitGear, Figure, folkMaterial, Ground, hemOf, loadWardrobe, skeletonOf, tailor, warmUp } from './wardrobe';
 import { bends, covered, Worn, wornNodes } from './worn';
 
 /** What someone looks like: a body with a face and clothes, the gear over them, and the dyes of that gear. See `look.ts`. */
@@ -18,10 +18,12 @@ export interface Outfit {
   head: string;
   /** Colour of the armband and its light. */
   mark: string;
+  /** Whose clothes these are, if they are borrowed. */
+  as?: string;
 }
 
 /** The clothes that can be seen under this gear. */
-export const under = (o: Outfit): Dress => beneath(o.dress, covered(o.worn), !!o.worn.helmet, !!o.worn.vest);
+export const under = (o: Outfit): Dress => beneath(o.dress, covered(o.worn), !!o.worn.helmet, !!o.worn.vest, wornNodes(o.worn).includes('pads'));
 
 export type FullBody = 'roll' | 'death' | 'knockback' | 'kneel' | 'getup';
 export type UpperBody = 'heal' | 'use' | 'throw';
@@ -393,7 +395,7 @@ export class Person {
   public fit(): boolean {
     const next = this.toFit.shift();
     if (next) {
-      const made = fitGear(next, this.figure, !bends(next.name), this.ground);
+      const made = fitGear(next, this.figure, !bends(next.name), this.ground, hemOf(this.outfit.dress));
       made.name = next.name;
       const on = this.fitted.find((g) => g.name === SITS_ON[next.name]);
       if (on) settle(made, on);

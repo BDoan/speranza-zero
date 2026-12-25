@@ -58,7 +58,8 @@ export interface RaidSetup {
   rank: number;
   /** Brought nothing of value: nothing to lose. */
   free: boolean;
-  dyes?: { jacket?: string; pack?: string; head?: string };
+  /** Whose clothes the player wears. */
+  outfit?: string;
   /** The rivals whose faces are not new to the player. */
   known?: readonly string[];
   /** Has never come home before, and is shown the way. */
@@ -229,7 +230,7 @@ export class Raid implements Arena {
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
     this.skill = Math.min(1.45, 1 + 0.06 * (setup.rank - 1));
-    this.player = new Player(this, rack, setup.loadout, setup.dyes);
+    this.player = new Player(this, rack, setup.loadout, setup.outfit);
     this.player.threat = Math.min(1.6, 0.92 + 0.09 * (setup.rank - 1));
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
     this.arsenal = new Arsenal(this, {
@@ -263,7 +264,8 @@ export class Raid implements Arena {
       known: new Set(setup.known),
       onMeet: (name) => events.onMeet(name),
       owes: (name) => this.owes(name),
-      onMine: (who, long) => this.later(long, () => who instanceof Rival && setup.mode !== 'ceasefire' && who.claim())
+      onMine: (who, long) => this.later(long, () => who instanceof Rival && setup.mode !== 'ceasefire' && who.claim()),
+      clothes: this.guise
     });
     this.portrait = new Portrait(valley.sun);
     this.wirePlayer();
@@ -485,6 +487,16 @@ export class Raid implements Arena {
     const id = ownGun(name)?.id;
     const { arms, loadout } = this.player;
     return !!id && (loadout.weapon.own === id || arms.back?.own === id);
+  }
+
+  public get guise(): string | null {
+    return this.setup.outfit ?? null;
+  }
+
+  public mistaken(from: 'far' | 'near' | null): void {
+    if (from) this.earn(30, 'Good disguise');
+    // Close by they say hello at once, and that explains it.
+    if (from !== 'near') this.events.onFeed(from ? 'They take you for somebody else. Act natural.' : 'They have looked twice.', from ? 'good' : 'bad');
   }
 
   public busted(who: Talker): void {
@@ -885,6 +897,11 @@ export class Raid implements Arena {
       if (!b.alive || q.truce) return;
       // With somebody's gun in one's hands there is nothing to talk about.
       const owed = q.alive().some((m) => this.owes(m.call));
+      // Clothes are one thing, a voice is another.
+      if (q.mixup.on && (owed || Math.random() < 0.4)) {
+        q.mixup.end(this);
+        return;
+      }
       if (q.team === 'neutral' && !owed) {
         q.truce = true;
         this.metrics.trucesFormed++;

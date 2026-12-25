@@ -15,7 +15,7 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `sounds.ogg`, `sounds.json` | 266 recorded sounds in 504 takes, one after another, and where each begins. Some go round and round: wind, rain, the river, fire, motors, a disco | 3170 KB |
 | `rounds.ogg` | Eight long pieces that are only heard in one place, each packed on its own: the music of a lift, a music box, a polka, three silent films, a projector, a kettle full of corn | 633 KB |
 | `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own. 103 more are written and wait for their recordings | 1115 KB |
-| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,270 lines, and the "Hip, hip, hooray!" of all five | 5.1 MB, 58 to 118 KB each |
+| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,570 lines, and the "Hip, hip, hooray!" of all five. `album.ogg` is what Grandma reads aloud | 6.8 MB. 88 to 151 KB for each rival, 57 to 117 KB for the others, 331 KB for the album |
 
 What nobody can record (what a hit tells you, shields, the beeps of machines and buttons: 13 sounds) is computed when the game starts
 (`src/audio/clips.ts`). Everything that exists out there is a recording.
@@ -124,6 +124,9 @@ What nobody can record (what a hit tells you, shields, the beeps of machines and
   new and packs those people again. It needs no graphics card and about two seconds for each line. Some of these voices swallow
   the first sound of a line that begins with s, f, h, sh, ch, th, p, t or k ("quad" for "squad"): `spoken()` measures the first
   breath, and if it is too soft, says the line again with a short pause before it.
+- **Sounds that are not words** ("Mm", "Hm", "Mwah", "Hiii") have no entry in the voices' dictionary, which spells them out: "em em". `NOISES` in `voices.py` says how they
+  are spoken. A "Shhh!" is half a second of noise in the colour of that voice's own "sh" (`shush()`). Whoever writes a new noise adds it there, and then asks a speech
+  recognizer what it hears.
 - **A new wisecrack:** a take in `tools/audio/takes`, where it begins and ends in `LINES` of `mix.py`, its words in `LINES` and its
   moment in `MOMENTS` of `quips.ts`. Our own jokes only, none from other games. For the same man again: give the model a dozen
   seconds of `takes/voice.ogg` to listen to, and compare the voices afterwards.

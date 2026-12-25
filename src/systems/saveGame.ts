@@ -41,6 +41,7 @@ export function repair(p: LifterProfile): LifterProfile {
   checkWorn(out);
   out.hideout.kit ??= 'free';
   for (const list of ['met', 'caught'] as const) out.hideout[list] = [...new Set(p.hideout?.[list] ?? [])].filter((n) => LIFTERS.includes(n));
+  if (!out.hideout.caught!.includes(out.hideout.outfit ?? '')) delete out.hideout.outfit;
   scrapbookOf(out);
   owedOf(out);
   return out;

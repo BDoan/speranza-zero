@@ -238,6 +238,16 @@ function skinOf(sex: 'f' | 'm', age: number, from: Folk, skins: string[]): strin
 
 const DYED = new Set(['teal', 'pink', 'green', 'purple', 'blue', 'red', 'orange']);
 
+/** Hair that hangs out below any hat. */
+const HANGS = ['long', 'pony', 'braid', 'bob', 'waves'];
+/** Under a hat that covers the ears there is no room for hair, and under a cloth before the face none for a beard. */
+function tuck(pieces: string[]): string[] {
+  const has = (...any: string[]): boolean => any.some((p) => pieces.includes(p));
+  const hair = has('balaclava', 'flyer') ? wardrobe().hair : [];
+  const beards = has('balaclava', 'mask') ? BEARDS : [];
+  return pieces.filter((p) => !(hair.includes(p) && !HANGS.includes(p)) && !beards.includes(p));
+}
+
 /** Reads a line of the cast. `mark`: the colour of the light on the arm, for friend and foe. */
 export function read(line: string, name: string, armor = 2, mark = ''): Outfit {
   const w = line.split(' ');
@@ -302,7 +312,7 @@ export function read(line: string, name: string, armor = 2, mark = ''): Outfit {
     body: bodyOf(sex, age, from, muscle + (r() - 0.5) * 0.2, weight + (r() - 0.5) * 0.2, 0.3 + 0.5 * r(), 0.1 + 0.6 * r()),
     face: faceOf(r, age, from, Math.max(0, muscle), calm),
     size,
-    pieces: hat && ['balaclava', 'flyer'].includes(hat) && mane && !['long', 'pony', 'braid', 'bob', 'waves'].includes(mane) ? pieces.filter((p) => p !== mane) : pieces,
+    pieces: tuck(pieces),
     skin: skinOf(sex, age, from[0], all.skins),
     dyes: cloth,
     prints,
@@ -361,9 +371,24 @@ export function lookOf(name: string, armor = 2, mark = ''): Outfit {
   return read(TOWN[name] ?? STAFF[name] ?? TROUPE[name] ?? CAST[name] ?? stranger(name), name, armor, mark);
 }
 
-/** The player's own lifter, in the gear of this armor class. */
-export function yourLook(armorClass: number): Outfit {
-  return { ...read(YOU, 'You', armorClass, '#58d0ee'), worn: wornFor(armorClass), pack: '#d98a4a', head: '#e8dcc4' };
+/** What belongs to a body and not to its clothes. */
+const FLESH: Slot[] = ['hair', 'beard', 'brow', 'scalp', 'jaw', 'eye', 'skin'];
+
+/** The clothes of somebody else on this body. Face, hair and beard stay, as far as the clothes leave them to be seen. */
+function borrow(me: Dress, theirs: Dress): Dress {
+  const grown = (p: string): boolean => BEARDS.includes(p) || wardrobe().hair.includes(p);
+  const pieces = [...theirs.pieces.filter((p) => !grown(p)), ...me.pieces.filter(grown)];
+  const dyes = { ...theirs.dyes };
+  for (const s of FLESH) dyes[s] = me.dyes[s];
+  return { ...theirs, body: me.body, face: me.face, size: me.size, skin: me.skin, scalp: me.scalp, jaw: me.jaw, pieces: tuck(pieces), dyes };
+}
+
+/** The player's own lifter, in the gear of this armor class. `as`: in the clothes of the one with this name. */
+export function yourLook(armorClass: number, as?: string): Outfit {
+  const me: Outfit = { ...read(YOU, 'You', armorClass, '#58d0ee'), worn: wornFor(armorClass), pack: '#d98a4a', head: '#e8dcc4' };
+  if (!as) return me;
+  const { dress, jacket, pack, head } = lookOf(as);
+  return { ...me, as, dress: borrow(me.dress, dress), jacket, pack, head };
 }
 
 export const CAST_NAMES = Object.keys(CAST);

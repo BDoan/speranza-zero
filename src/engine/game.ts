@@ -168,7 +168,8 @@ export class Game {
         if (this.lobby?.show(v)) this.gossip.hush();
       },
       weather: (w) => this.lobby?.weather(w),
-      dress: (l) => this.lobby?.dress(l),
+      dress: (l) => this.lobby?.dress(l, this.profile.hideout.outfit),
+      clothe: (name) => this.clothe(name),
       drag: (dx) => this.lobby?.drag(dx),
       portraits: () => (this.faces ??= this.lobby.portraits()),
       talk: (who, line, polite) => this.talk(who, line, polite),
@@ -213,12 +214,30 @@ export class Game {
     return long;
   }
 
-  /** Somebody comes out of the album. If the player has their gun, they come without. */
+  /** Somebody comes out of the album. If the player has their gun, they come without. If it is their clothes, they stay at home. */
   private guest(name: string, known: Known): void {
+    const { guest } = this.lobby;
+    if (this.profile.hideout.outfit === name) {
+      if (guest.away) void this.talk(name, 'wear');
+      else guest.makeRoom();
+      return;
+    }
     const own = ownGun(name);
-    this.lobby.guest.call(name, known, !own || !trophies(this.profile).includes(own.id));
+    guest.call(name, known, !own || !trophies(this.profile).includes(own.id));
     // They should not have to wait for their voice.
     if (known !== 'dark') void this.sound.cast.fetch(name);
+  }
+
+  /** The lifter puts on the clothes of somebody who was caught, or their own again. */
+  private clothe(name?: string): void {
+    const { hideout } = this.profile;
+    if (name) hideout.outfit = name;
+    else delete hideout.outfit;
+    // The owner has something to say about that. The lifter has not.
+    this.sound.play('equip', null, 0.6);
+    this.changed();
+    if (name) void this.talk(name, 'wear');
+    else this.gossip.hush();
   }
 
   private click(kind: string): void {
@@ -363,7 +382,7 @@ export class Game {
   public start(): void {
     this.mode = 'home';
     this.lobby.enter('clear');
-    this.lobby.dress(this.profile.hideout.kit === 'own' ? this.profile.loadout : freeKit());
+    this.lobby.dress(this.profile.hideout.kit === 'own' ? this.profile.loadout : freeKit(), this.profile.hideout.outfit);
     this.lobby.show('title');
     this.last = performance.now();
     let shown = this.last;
@@ -524,7 +543,7 @@ export class Game {
       this.sound,
       this.stage,
       this.scene,
-      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, known: p.hideout.met, first: !p.raidsCompleted },
+      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, outfit: p.hideout.outfit, known: p.hideout.met, first: !p.raidsCompleted },
       {
         onOpen: (b) => this.sheets.loot(b),
         onFeed: (t, k) => rehearsal || this.hud.feed(t, k),
@@ -574,6 +593,9 @@ export class Game {
       else p.loadout.insured = false;
     }
     this.rack.robbed = trophies(p);
+    // Now and then somebody comes to see who has got their clothes.
+    const { outfit } = p.hideout;
+    if (outfit && Math.random() < 0.5) letPass(1, (name) => name === outfit);
     // Whoever has lost their gun to the player has heard who it was, and is on the next lift.
     const owner = p.hideout.kit === 'own' && OWN_GUNS[p.loadout.weapon.own ?? '']?.who;
     if (owner) letPass(1, (name) => name === owner);
