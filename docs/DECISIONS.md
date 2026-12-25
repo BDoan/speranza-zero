@@ -321,3 +321,13 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   loaded only when somebody carries them. The bot walks up to everything and never waits for the golden marshmallow, so it comes home
   from fewer raids with the Stoker than a person should: what flies out of its reach and what shoots from afar hurts it most. Whoever
   makes the Stoker stronger on the bot's word may make it too strong.
+
+## ADR-036: Furniture answers, but does not break
+- **Status:** Accepted (25 December 2026; the owner asked for outrageous effects, and laughs about household things).
+- **Context:** The hotel has 824 pieces of furniture, and a shot left the same hole in all of them. To save the phone work, every room is joined
+  into a few large shapes, so a single piece cannot be moved, broken or taken away without taking a room apart.
+- **Decision:** The pieces stay as they are, and what they are full of flies out: feathers, letters, water, fruit, socks. Nothing about it is
+  serious, everything is recognised in half a second, and it has a sound of its own. All of it is decided by the name of a piece, in one
+  table, without anything in the models. Only what the player can see and hear is made, and the more is in the air, the less comes with it.
+- **Consequences:** No picture needs more than three draw calls for it. A bathtub that was shot is whole again when the fountain dries up, and a
+  vase stays standing among its own pieces. Things that vanish or fall need two small functions in `House` first.

@@ -18,7 +18,9 @@ const REACH: Record<string, number> = {
   ...HOUSEHOLD_REACH,
   boom: 170, bigboom: 300, crash: 130, bigdie: 130, roar: 160, firework: 240, slam: 90, siren: 210, thunder: 400, rocket: 90, pop: 80, gatling: 120, alert: 62, growl: 60, powerdown: 46,
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
-  dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20
+  dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20,
+  'main-switch': 130, 'lamps-on': 70, vault: 70, wake: 50, generator: 26, turbine: 44, drip: 14, groan: 90,
+  'on-piano': 60, 'on-toilet': 40, 'on-radio': 40, 'on-safe': 50, 'on-crystal': 46, 'on-ammo': 60, 'on-paper': 18, 'on-clothes': 18, 'on-leaves': 18, 'on-keys': 22
 };
 /** Through walls and ceilings these are dull, although they do not carry far. */
 const DULLED = new Set(['step', 'stone', 'steel', 'wood', 'snow', 'hover', 'rumble', 'reload', 'heal', 'throw']);

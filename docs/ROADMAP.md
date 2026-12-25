@@ -24,7 +24,8 @@ get wide (ADR-031).
 2. Gear: ten unusual guns, helmets, vests and backpacks to pick one by one, and 13 attachments with a trick each are in the game.
    Next could come things to throw, and odd rounds: rubber that bounces, popcorn, honey.
 3. Menus, title and raid screen are new. Next comes playing with mouse and keyboard on a PC.
-4. Music, voices, sounds and effects are new, and rooms sound like rooms. Next come 103 more jokes that wait for their recordings.
+4. Music, voices, sounds and effects are new, rooms sound like rooms, and the hotel's furniture answers when it is shot. Next come 103
+   more jokes that wait for their recordings, and furniture that is gone afterwards.
 5. Everybody has a look, a personality and a voice, and the town talks back. So do The Concierge and the Bellhop. A stranded
    circus lives round the station and throws whoever comes home alive into the air. Next come its voices.
 

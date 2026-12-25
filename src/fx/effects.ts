@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { weatherUniforms } from '../world/materials';
 import { Surface } from '../world/solids';
 import { Debris, Junk } from './debris';
+import type { Furniture } from './furniture';
 import { Marks } from './marks';
 import { Rain } from './rain';
 import { Film } from './sheet';
@@ -62,6 +63,8 @@ export class Effects {
   public readonly eye = new THREE.Vector3();
   /** How far one can see from a place in a direction, up to so many metres. */
   public sight: (from: THREE.Vector3, dir: THREE.Vector3, max: number) => number = (_from, _dir, max) => max;
+  /** What stands about and answers when it is hit. */
+  public furniture: Furniture | null = null;
   private sprites = new Sprites();
   private marks = new Marks();
   private debris: Debris;
@@ -72,6 +75,8 @@ export class Effects {
   private later: { at: number; fn: () => void }[] = [];
   private last = { at: new THREE.Vector3(), time: -1, size: 0 };
   private light = 1;
+  /** Seconds between this picture and the last one. */
+  private step = 0.016;
 
   constructor(private ground: (x: number, z: number, y?: number) => number) {
     this.warnings = new Warnings(ground);
@@ -106,11 +111,16 @@ export class Effects {
   }
 
   /** How much of an effect to draw at this distance. */
-  private share(at: THREE.Vector3): number {
+  public share(at: THREE.Vector3): number {
     return this.much * THREE.MathUtils.clamp(1.25 - this.eye.distanceTo(at) / 70, 0.3, 1);
   }
 
-  private soon(seconds: number, fn: () => void): void {
+  /** The height of the floor under a place. */
+  public floor(at: THREE.Vector3): number {
+    return this.ground(at.x, at.z, at.y);
+  }
+
+  public soon(seconds: number, fn: () => void): void {
     this.later.push({ at: this.now + seconds, fn });
   }
 
@@ -140,6 +150,7 @@ export class Effects {
 
   public update(dt: number): void {
     this.now += dt;
+    this.step = dt;
     for (let i = this.later.length - 1; i >= 0; i--) if (this.now >= this.later[i].at) this.later.splice(i, 1)[0].fn();
     this.warnings.update(dt);
     const b = this.lit;
@@ -155,10 +166,15 @@ export class Effects {
     this.sprites.update(dt);
     this.marks.update(dt);
     this.debris.update(dt);
+    this.furniture?.update(dt);
   }
 
   public chip(at: THREE.Vector3, vel: THREE.Vector3, sx: number, sy: number, sz: number, color: THREE.ColorRepresentation, life = 2.4, hot = 0): void {
     this.debris.chip(at, vel, sx, sy, sz, color, life, hot);
+  }
+
+  public spill(at: THREE.Vector3, vel: THREE.Vector3, size: number, kind: Junk, color: THREE.ColorRepresentation, life = 6): void {
+    this.debris.spill(at, vel, size, kind, color, life);
   }
 
   public hole(at: THREE.Vector3, normal: THREE.Vector3, size: number, tile: Tile = Tile.Hole, heat = 0, cool = 1): void {
@@ -174,6 +190,7 @@ export class Effects {
     this.sprites.clear();
     this.marks.clear();
     this.debris.clear();
+    this.furniture?.clear();
   }
 
   // ---------------------------------------------------------------- building blocks
@@ -252,6 +269,8 @@ export class Effects {
 
   /** Where a bullet meets a wall or the ground. */
   public impact(at: THREE.Vector3, n: THREE.Vector3, kind: Surface, strong = 1): void {
+    // What stands before the wall has been hit as well.
+    this.furniture?.shot(t4.copy(at).addScaledVector(n, 1.1), at);
     const metal = kind === Surface.Metal;
     const share = this.share(at) * strong;
     this.sparks(at, n, Math.ceil((metal ? 13 : 5) * share), 3, metal ? 13 : 7, 0.8, '#ffb45a', metal ? 9 : 5, 0.018, metal ? 0.6 : 0.35);
@@ -361,6 +380,7 @@ export class Effects {
 
   /** A shot that can be seen coming: drawn anew every frame while it flies. */
   public bolt(at: THREE.Vector3, vel: THREE.Vector3, color: THREE.ColorRepresentation, size: number): void {
+    this.furniture?.shot(t4.copy(at).addScaledVector(vel, -this.step), at);
     this.sprites.show(at.x, at.y, at.z, vel.x, vel.y, vel.z, { life: 1, size: size * 0.6, color, bright: 7, light: 1, tile: Tile.Beam, stretch: 26 });
     this.sprites.show(at.x, at.y, at.z, 0, 0, 0, { life: 1, size: size * 5, color, bright: 1.1, light: 1, tile: Tile.Dot });
   }
@@ -439,7 +459,8 @@ export class Effects {
 
   /** The scar a blast leaves. It lies on the slope, and its cracks go on glowing. */
   private scar(at: THREE.Vector3, floor: number, size: number): void {
-    this.drape(at, floor, 5.2 * size, Tile.Scorch, 0.7, 2.6);
+    // In a dark room a wide glow that lasts would look like red paint.
+    this.drape(at, floor, 5.2 * size, Tile.Scorch, 0.7, 1.3);
     this.drape(at, floor, 3.6 * size, Tile.Crack, 1.15, 6);
   }
 
@@ -461,6 +482,7 @@ export class Effects {
     L.at.copy(at);
     L.time = this.now;
     L.size = size;
+    this.furniture?.blast(at, size);
     const S = Math.sqrt(size);
     const share = this.share(at);
     const floor = this.ground(at.x, at.z, at.y);
@@ -733,6 +755,7 @@ export class Effects {
     this.sprites.dispose();
     this.marks.dispose();
     this.debris.dispose();
+    this.furniture?.dispose();
     this.later.length = this.waves.length = 0;
   }
 }
