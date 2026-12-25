@@ -40,6 +40,8 @@ interface Name {
   x: number;
   z0: number;
   z1: number;
+  /** Written on the roof of a building that nobody gets into. */
+  roof?: boolean;
 }
 
 /** One floor of a house. */
@@ -140,7 +142,10 @@ export class Land {
     this.reach = { x0: L.minX, z0: L.minZ, x1: L.maxX, z1: L.maxZ };
     this.ropes = data.lifts.map((l) => ({ sign: l.sign, home: data.stations.some((s) => s.sign === l.sign && s.exit), points: l.path.map((p): [number, number] => [p[0], p[2]]) }));
     // The walls stand round the area.
-    this.names = data.shelters.map(([x, z, , hz, text]) => ({ text, x, z0: z - hz - 0.5, z1: z + hz + 0.5 }));
+    this.names = [
+      ...(data.landmarks ?? []).map(([x, z, text]) => ({ text, x, z0: z, z1: z, roof: true })),
+      ...data.shelters.map(([x, z, , hz, text]) => ({ text, x, z0: z - hz - 0.5, z1: z + hz + 0.5 }))
+    ];
   }
 
   /** Takes a tenth of a second in all, in small pieces. */

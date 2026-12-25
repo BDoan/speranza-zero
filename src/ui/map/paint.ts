@@ -106,7 +106,9 @@ export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: numb
   }
   for (const n of land.names) {
     const box = { x0: X(n.x), y0: Z(n.z0), x1: X(n.x), y1: Z(n.z1) };
-    const at = seen(box) && label(measure(g, n.text, letters(10, true)), 10, box, free, taken);
+    if (!seen(box)) continue;
+    const wide = measure(g, n.text, letters(10, true));
+    const at = n.roof ? on(wide, 10, box, free, taken) : label(wide, 10, box, free, taken);
     if (at) write(g, n.text, ...at, 10, CREAM, { wide: true });
   }
 }
@@ -141,6 +143,14 @@ function label(wide: number, high: number, thing: Room, free: Room, taken: Room[
   if (!r) return null;
   taken.push(r);
   return [(r.x0 + r.x1) / 2, r.y1 - 2];
+}
+
+/** Big buildings that nobody gets into have their name on the roof. */
+function on(wide: number, high: number, { x0, y0 }: Room, free: Room, taken: Room[]): [number, number] | null {
+  const r = { x0: x0 - wide / 2 - 3, x1: x0 + wide / 2 + 3, y0: y0 - high / 2 - 1, y1: y0 + high / 2 + 2 };
+  if (r.x0 < free.x0 || r.x1 > free.x1 || r.y0 < free.y0 || r.y1 > free.y1) return null;
+  taken.push(r);
+  return [x0, r.y1 - 2];
 }
 
 /** The higher, the paler. The steps grow smaller, so that the highest mountains do not end in white. */

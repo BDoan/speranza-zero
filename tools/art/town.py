@@ -151,6 +151,7 @@ def main():
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles', flush=True)
     write_json(f'{out}/town.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'fires': d.fires,
                                      'cases': d.cases, 'loose': d.loose, 'swaps': d.swaps, 'places': [], 'rooms': [], 'trees': trees(), 'stations': level.PLACES['stations'], 'lifts': level.PLACES['lifts'],
+                                     'landmarks': [[x, -y, name] for x, y, name in plan.LANDMARKS],
                                      'shelters': [[round((r[0] + r[2]) / 2, 2), round(-(r[1] + r[3]) / 2, 2), round((r[2] - r[0]) / 2, 2), round((r[3] - r[1]) / 2, 2), name] for name, r in plan.ROOFS]})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/town.raw.blend', compress=False, relative_remap=False)

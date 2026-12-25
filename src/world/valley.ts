@@ -28,6 +28,8 @@ export interface LevelData extends SolidData {
   stations: StationData[];
   braziers: [number, number, number][];
   shelters: [number, number, number, number, string][];
+  /** Buildings that stand there but cannot be entered: x, z and name, for the map. */
+  landmarks?: [number, number, string][];
   lifts: { sign: string; path: [number, number, number][] }[];
   pod: [number, number, number];
   spawn: [number, number, number];
