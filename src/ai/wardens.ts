@@ -1183,16 +1183,17 @@ export class Bulwark extends Warden {
         this.next += 0.085;
         this.fired++;
         m.at('barrels', 0, 0, 1.25, v3);
+        // The barrels sit at the side of the turret: their shots meet its line of sight where the target is.
         const a = this.yaw + this.aim;
         const p = m.aimPitch;
-        dir.set(Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p));
+        dir.set(Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p)).multiplyScalar(Math.max(5, flat)).add(v0.copy(this.pos).setY(this.pos.y + 2.9)).sub(v3).normalize();
         // The first shots go wide.
-        const off = (0.028 + 0.05 * Math.max(0, 1 - this.fired / 10)) / (T.foeAim.v * A.skill);
+        const off = (0.04 + 0.06 * Math.max(0, 1 - this.fired / 10)) / (T.foeAim.v * A.skill);
         dir.x += rnd(-off, off);
         dir.y += rnd(-off, off) * 0.7;
         dir.z += rnd(-off, off);
         dir.normalize();
-        A.shoot({ from: this, at: v3, dir, speed: 74, damage: 8.5 * T.foeDamage.v, pen: 34, shield: 1, armor: 1, color: '#ffa03a', size: 0.085 });
+        A.shoot({ from: this, at: v3, dir, speed: 74, damage: 5 * T.foeDamage.v, pen: 34, shield: 1, armor: 1, color: '#ffa03a', size: 0.085 });
         if (this.fired % 2) A.fx.muzzle(v3, dir, 1.3, false);
         A.sound.play('gatling', this.pos, 0.9, rnd(0.96, 1.05));
         if (this.fired % 3 === 0) A.fx.shell(m.at('gun', 0.4, 0, 0.1, v0), v1.set(rnd(-1, 1), 2, rnd(-1, 1)), true);

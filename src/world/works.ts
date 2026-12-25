@@ -37,11 +37,18 @@ const BEAT = 0.52;
 const LAMPS = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => -31.5 + 9 * i);
 /** They hang this high, along the middle of the hall. */
 const HUNG = new THREE.Vector3(0, 13.5, -91);
-/** Seconds after the switch: the generators run up, The Foreman notices, the strong room opens, the first machine wakes up. */
+/** Seconds after the switch: the generators run up, the horn calls to work, The Foreman notices, the strong room opens, the first machine wakes up. */
 const RUNS = 3.2;
-const NOTICED = 4.4;
-const OPENS = 7.4;
-const WAKES = 8.6;
+const HORN = 4.9;
+const NOTICED = 6.8;
+const OPENS = 9.4;
+const WAKES = 10.6;
+/** The clock over the end of the hall stopped at six. The Foreman works until seven. */
+const STOPPED = 6;
+const SEVEN = 7;
+/** Seconds from his end until the clock moves on, and how long that hour takes. */
+const HUSH = 2.6;
+const HOUR = 2.4;
 /** Those generators that are still there: x of each. The third one hangs on the crane. */
 const RUNNING = [-27, -9, 27];
 /** Something lives in the lake. It passes over the round windows in the ceiling, or by the portholes. */
@@ -69,8 +76,11 @@ export class Works {
   /** The light has got this far from the switch: metres. */
   private front = -99;
   private dip = 0;
+  private called = false;
   private open = false;
   private noticed = false;
+  /** Seconds since The Foreman has gone. */
+  private late = 0;
   private robbed = false;
   private seen = false;
   private wait = 0;
@@ -90,6 +100,7 @@ export class Works {
     this.hoist = new Hoist(raid, h, valley.gates, () => [raid.player, ...raid.foes]);
     lift.dead = true;
     this.vault(false);
+    this.clock(STOPPED);
     this.order = [...LAMPS].sort((a, b) => Math.abs(a - this.switch.x) - Math.abs(b - this.switch.x));
     this.mains(-99, 1);
     this.crew = new NightShift(raid, h.bounds, rank);
@@ -124,6 +135,24 @@ export class Works {
     this.raid.solids.setBox(this.valley.gates.vault, open ? 0 : 3);
     if (open) h.sight!.shut.delete('vault');
     else h.sight!.shut.add('vault');
+  }
+
+  /** Sets the big clock over the end of the hall. It looks to the east. */
+  private clock(hours: number): void {
+    const { loose } = this.house;
+    for (const [hand, turns] of [['hour', hours / 12], ['minute', hours]] as const) loose.get(hand)?.rotation.set(-2 * Math.PI * turns, 0, 0);
+  }
+
+  /** His shift is over at last. */
+  private seven(dt: number): void {
+    const before = THREE.MathUtils.clamp((this.late - HUSH) / HOUR, 0, 1);
+    this.late += dt;
+    const k = THREE.MathUtils.clamp((this.late - HUSH) / HOUR, 0, 1);
+    if (k === before) return;
+    this.clock(STOPPED + (SEVEN - STOPPED) * k * k * (3 - 2 * k));
+    const { sound } = this.raid;
+    if (Math.floor(k * 8) > Math.floor(before * 8)) sound.play('clock', v0.set(-35.5, 11, -91), 1, 0.6);
+    if (k === 1) sound.play('shift-horn', HUNG, 0.9);
   }
 
   // ------------------------------------------------------------------ what hands can do here
@@ -219,12 +248,17 @@ export class Works {
       if (!this.on) raid.later(1.2, () => this.on || raid.tell('Dark in here. The main switch is upstairs, in the control room.', 'info'));
     }
     this.noises(dt, inside);
+    if (!this.foreman.alive && this.late < HUSH + HOUR) this.seven(dt);
     if (!this.on) return;
     this.since += dt;
     this.lamps(dt);
     const run = THREE.MathUtils.clamp((this.since - RUNS) / 5, 0, 1);
     const fan = this.house.loose.get('fan');
     if (fan) fan.rotation.x += dt * 7 * run;
+    if (!this.called && this.since > HORN) {
+      this.called = true;
+      raid.sound.play('shift-horn', HUNG, 1);
+    }
     if (!this.noticed && this.since > NOTICED) {
       this.noticed = true;
       this.foreman.please();

@@ -188,6 +188,7 @@ def menu():
 
 
 def clock(w=210):
+    """Its face. The hands are modelled: they move."""
     k = 2
     s = w * k
     im = Image.new('RGBA', (s, s), (0, 0, 0, 0))
@@ -198,10 +199,6 @@ def clock(w=210):
         a = math.tau * i / 60
         r0, wd = (.70, 12) if i % 5 == 0 else (.78, 4)
         d.line([(c + c * r0 * math.sin(a), c - c * r0 * math.cos(a)), (c + c * .84 * math.sin(a), c - c * .84 * math.cos(a))], fill=(*INK, 255), width=wd)
-    # It stopped at the time of the last lift.
-    for a, r, wd in ((math.tau * (6 / 12), .46, 18), (0.0, .70, 11)):
-        d.line([(c - c * .12 * math.sin(a), c + c * .12 * math.cos(a)), (c + c * r * math.sin(a), c - c * r * math.cos(a))], fill=(*INK, 255), width=wd)
-    d.ellipse([c - 14, c - 14, c + 14, c + 14], fill=(*OXBLOOD, 255))
     return im.resize((w, w), Image.LANCZOS)
 
 

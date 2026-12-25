@@ -61,6 +61,8 @@ def kit(d):
     D('light_bulb', p.light_bulb)
     D('light_bulb_open', lambda w: p.light_bulb(w, False))
     D('fan', p.fan)
+    D('hour_hand', p.clock_hand)
+    D('minute_hand', lambda w: p.clock_hand(w, .80, .05, .145))
     D('platform', p.platform)
     D('call_box', p.call_box)
     D('gate', p.gate)
@@ -242,6 +244,9 @@ def signs(d):
     w.decal('terms', 2.6, (-36, 82.9, 7.55), W)
     with w.at(-36, 91, 11.0, 90):
         p.clock(w)
+    for name in ('hour', 'minute'):
+        d.put(f'{name}_hand', -36, 91, 11.0, 90, solid=False)
+        d.loose[name] = len(d.rows) - 1
     for name, wide, x, z in (('accident', 1.7, -25.4, 1.95), ('hat', .92, -23.4, 1.95), ('month', .92, -22.0, 1.95)):
         w.decal(name, wide, (x, 79, z), S)
     w.decal('volts', .7, (-10.9, 79, 1.9), S)
@@ -315,7 +320,7 @@ def cellar(d):
     for x, y, yaw in ((-25.2, 101.9, 0), (8.7, 82.4, 160), (30.4, 101.6, 12)):
         d.case(x, y, z, yaw)
     for x, y in ((-31.5, 85), (-22.5, 88.6), (-13.5, 89), (-4.5, 90), (4.5, 88.5), (13.5, 89), (22.5, 85), (31.5, 88.6), (-4.5, 100), (22.5, 99)):
-        cage(d, x, y, -.5, 9, 11, COLD)
+        cage(d, x, y, -.5, 17, 13, COLD)
     for x, y, side, line in ((-36, 92.8, 'W', -36), (36, 92.4, 'E', 36)):
         red(d, side, line, y, z + 3.4, 5, 9)
     for x in (-18, 18):
@@ -394,6 +399,8 @@ def crew(d):
     cage(d, WEST, 76.2, 4.22, 6, 9)
     w.zone = 8
     cage(d, EAST, 76.2, 4.22, 6, 9)
+    d.wall('hat_rack', 'W', EAST - 2.2, 76.3, solid=False)
+    w.decal('hat', .8, (EAST - 2.2, 76.3, 2.42), (1, 0, 0))
     w.zone = 3
     # Corridor.
     for u in (3.5, 9.5, 15.5):
@@ -508,14 +515,16 @@ def shafts(d):
         d.main(x1 - 1.1, (y0 + y1) / 2 - 1, z, MILKY, 9, 12)
     d.wall('call_box', 'E', 36, 83.7, 1.35, solid=False)
     d.wall('call_box', 'E', x0 - .4, 83.2, CREST + 1.35, solid=False)
-    w.zone = 5
-    x0, y0, x1, y1 = SHAFT[0], 88, SHAFT[0] + 10, 98
+    # The door slides along the wall of the hall: it is part of that, or it would vanish with the room that it hides.
     # The solids are those of the open door; the game shuts it.
+    w.zone = 1
     d.wall('vault_door', 'E', 36, 92, solid=False)
     d.swaps['vault'] = d.swap(len(d.rows) - 1, 'vault_door_open')
     for loc, size, yaw, kind, block in d.boxes['vault_door_open']:
         with w.at(36, 92, 0, YAW['E']):
             w.solid(size, loc, yaw, kind, block)
+    w.zone = 5
+    x0, y0, x1, y1 = SHAFT[0], 88, SHAFT[0] + 10, 98
     for y in (90.0, 91.2, 95.0):
         d.search('safe', 'E', x1, y)
     d.put('light_bulb', x1 - 2.2, 93.0, 0, -90)

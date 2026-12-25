@@ -112,6 +112,8 @@ export class House {
   private spots = new Map<number, Spot>();
   /** Those that somebody has broken: back in their places with the next raid. */
   private broken = new Set<number>();
+  /** Pieces that came or went before the furniture was there. */
+  private early = new Map<number, boolean>();
 
   private constructor(public readonly name: string, public readonly data: HouseData, private light: Lamplight[]) {
     this.group.name = 'house';
@@ -119,10 +121,16 @@ export class House {
     if (data.parts && data.ways) this.sight = new Sight(data.parts, data.ways);
   }
 
-  /** `name`: its folder in the game's files. */
-  public static async load(name: string, stack: SurfaceStack, aniso: number): Promise<House> {
-    const data = await assets.json<HouseData>(`${name}/house.json`);
-    const [shell, kit, light, sun, lamp, main, signs, pieces, people] = await Promise.all([
+  /** Its lists, and the light round people in it: enough to walk, search and fight there. `name`: its folder in the game's files. */
+  public static async load(name: string): Promise<House> {
+    const [data, people] = await Promise.all([assets.json<HouseData>(`${name}/house.json`), assets.pixels(`${name}/people.png`)]);
+    return new House(name, data, readPeople(people, data));
+  }
+
+  /** Fetches its walls and its furniture and puts them up. That may come later: the house works without being seen. */
+  public async build(stack: SurfaceStack, aniso: number): Promise<this> {
+    const { name, data } = this;
+    const [shell, kit, light, sun, lamp, main, signs, pieces] = await Promise.all([
       assets.model(`${name}/shell.glb`),
       assets.model(`${name}/kit.glb`),
       assets.texture(`${name}/light.webp`, { srgb: true, channel: 1 }),
@@ -130,10 +138,8 @@ export class House {
       assets.texture(`${name}/lamp.webp`, { srgb: true, channel: 1 }),
       data.main ? assets.texture(`${name}/main.webp`, { srgb: true, channel: 1 }) : undefined,
       assets.texture(`${name}/signs.webp`, { srgb: true, aniso }),
-      assets.pixels(`${name}/pieces.png`),
-      assets.pixels(`${name}/people.png`)
+      assets.pixels(`${name}/pieces.png`)
     ]);
-    const h = new House(name, data, readPeople(people, data));
     const baked: Baked = { light, sun, lamp, main };
     const wall = buildingMaterial(stack, baked);
     const looks: Record<string, THREE.Material> = { decal: decalMaterial(signs, baked), iron: ironMaterial(signs, baked), water: lakeMaterial() };
@@ -142,11 +148,24 @@ export class House {
       m.material = looks[kind] ?? wall;
       m.receiveShadow = true;
       if (kind === 'decal') m.renderOrder = 1;
-      h.walls.push({ mesh: m, zone: Number(zone ?? -1) });
-      h.group.add(m);
+      this.walls.push({ mesh: m, zone: Number(zone ?? -1) });
+      this.group.add(m);
     }
-    await h.furnish(readKit(kit.scene), pieces, pieceMaterial(stack, data.main));
-    return h;
+    await this.furnish(readKit(kit.scene), pieces, pieceMaterial(stack, data.main));
+    return this;
+  }
+
+  /** Is there something to see of it yet? */
+  public get built(): boolean {
+    return this.cells.length > 0;
+  }
+
+  /** Shows all of it at once for as long as `render` takes, so that the graphics chip has seen everything before somebody walks in. */
+  public display(render: () => void): void {
+    const all = this.group.children;
+    for (const m of all) [m.visible, m.frustumCulled] = [true, false];
+    render();
+    for (const m of all) m.frustumCulled = true;
   }
 
   /** Joins the copies of furniture that stand together, a few at a time so that nothing on the screen stops. */
@@ -191,7 +210,9 @@ export class House {
       this.loose.set(name, mesh);
       this.group.add(mesh);
     }
+    const early = [...this.early];
     this.shut();
+    for (const [row, on] of early) this.show(row, on);
   }
 
   /** Just before the doors of a piece that opens, as high as hands are: where its sign hangs. */
@@ -256,6 +277,7 @@ export class House {
   /** A piece that is not there has all its corners in one spot. */
   private show(row: number, on: boolean): void {
     const s = this.spots.get(row);
+    if (!s) this.early.set(row, on);
     if (!s || (on && !s.home)) return;
     const home = this.home(s);
     const all = s.corners.array as Float32Array;

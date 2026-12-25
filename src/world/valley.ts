@@ -52,6 +52,8 @@ export class Valley {
   public house!: House;
   public works!: House;
   public houses: House[] = [];
+  /** Fetches what nobody sees before the first raid: the inside of the dam. */
+  public rest!: () => Promise<unknown>;
   /** What is in the way while a gate in the dam is shut, by its name: which of the solid boxes. */
   public gates: Record<string, number> = {};
   /** Who looks at it. */
@@ -100,8 +102,8 @@ export class Valley {
       assets.pixels(`${L}splat.webp`),
       assets.model(`${L}level.glb`),
       assets.texture('tex/decals_c.webp', { srgb: true, aniso }),
-      House.load('hotel', stack, aniso),
-      House.load('power', stack, aniso),
+      House.load('hotel').then((h) => h.build(stack, aniso)),
+      House.load('power'),
       stack.load([...OUTDOORS, ...INDOORS])
     ]);
     const h16 = new Int16Array(heights);
@@ -113,6 +115,7 @@ export class Valley {
     v.house = house;
     v.works = works;
     v.houses = [house, works];
+    v.rest = () => works.build(stack, aniso);
     for (const [name, [x, y, z, hx, hy, hz, yaw, kind, block]] of Object.entries(works.data.shut ?? {})) v.gates[name] = v.solids.addBox(x, y, z, hx, hy, hz, yaw, kind, block);
     // The strong room will be open one day, so the ways lead there.
     v.solids.setBox(v.gates.vault, 0);

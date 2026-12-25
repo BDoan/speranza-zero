@@ -1055,16 +1055,21 @@ export class Player implements Target {
     const hs = s.ray(v0.x, v0.y, v0.z, right.x, 0, right.z, wantSide + 0.25, BLOCKS_EYES);
     if (hs) side = Math.max(0.05, hs.dist - 0.25);
     this.side += (side - this.side) * (1 - Math.exp(-(side < this.side ? 30 : 8) * dt));
+    // It glides, but never into a wall.
+    if (hs) this.side = Math.min(this.side, Math.max(0.05, hs.dist - 0.1));
     v1.copy(v0).addScaledVector(right, this.side);
     const wantBack = THREE.MathUtils.lerp(T.camBack.v + 0.35 * sprint, T.aimBack.v, a) + dead * 1.6;
     let back = wantBack;
+    let most = Infinity;
     for (const [ox, oy] of [[0, 0], [0.16, 0.1], [-0.16, 0.1], [0, -0.16]]) {
       v2.copy(v1).addScaledVector(right, ox);
       v2.y += oy;
       const h = s.ray(v2.x, v2.y, v2.z, -fwd.x, -fwd.y, -fwd.z, wantBack + 0.2, BLOCKS_EYES);
-      if (h) back = Math.min(back, Math.max(0.3, h.dist - 0.2));
+      if (!h) continue;
+      back = Math.min(back, Math.max(0.3, h.dist - 0.2));
+      most = Math.min(most, Math.max(0.15, h.dist - 0.1));
     }
-    this.back += (back - this.back) * (1 - Math.exp(-(back < this.back ? 40 : 7) * dt));
+    this.back = Math.min(most, this.back + (back - this.back) * (1 - Math.exp(-(back < this.back ? 40 : 7) * dt)));
     if (this.scoped) {
       // Eye to the glass.
       this.person.head(v2);

@@ -590,7 +590,7 @@ def tunnels(w):
     X = Vector((1, 0, 0))
     for x, zone in ((EAST, TUNNEL), (WEST, CREW)):
         w.zone = zone
-        a, b, y0, y1 = x - GATE / 2, x + GATE / 2, 71.75, Y0 - .6 if x == EAST else Y0
+        a, b, y0, y1 = x - GATE / 2, x + GATE / 2, 71.7, Y0 - .6 if x == EAST else Y0
         flat(w, box(a, 69.2, b, Y0), .012, True, 'concrete', SHADE)
         flat(w, box(a, y0, b, y1), GATE, False, 'concrete', PALE)
         for side, line in (('E', a), ('W', b)):

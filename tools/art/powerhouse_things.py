@@ -96,13 +96,17 @@ def fan(w):
 
 
 @piece
-def clock(w, hours=8, minutes=31):
-    """The clock over the end of the hall, 2 m wide. Wall piece, middle at z = 0. It stopped with the last shift."""
+def clock(w):
+    """The clock over the end of the hall, 2 m wide. Wall piece, middle at z = 0. Its hands are pieces of their own."""
     shell(w, [(1.0, 0), (1.12, -.02), (1.12, .16), (1.02, .18), (1.0, .10)], 28, R(90, 'X'), mat='plate', tint=MOSS)
     pic(w, 'clock', (-1.0, -.10, -1.0), (1.0, -.10, -1.0), (1.0, -.10, 1.0), (-1.0, -.10, 1.0))
-    for a, L, t in ((30 * hours + minutes / 2, .50, .075), (6 * minutes, .80, .05)):
-        bx(w, 'iron', (t, .02, L), (0, 0, L * .42), LACQUER, 0, m=T(0, -.125 - .02 * (t < .06), 0) @ R(a, 'Y'))
     w.cyl(.07, .06, seg=10, bevel=0, m=T(0, -.14, 0) @ R(90, 'X'), mat='metal', tint=OLDBRASS)
+
+
+@piece
+def clock_hand(w, long=.50, wide=.075, front=.125):
+    """One hand of that clock. It points to twelve; the game sets the time."""
+    bx(w, 'iron', (wide, .02, long), (0, -front, long * .42), LACQUER, 0)
 
 
 @piece

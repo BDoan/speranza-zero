@@ -61,9 +61,14 @@ const test = {
   opened: null as unknown,
   /** How many new faces there have been. */
   met: 0,
-  async load() {
+  /** `whole`: also what the game fetches after its title. */
+  async load(whole = true) {
     const t0 = performance.now();
-    await Promise.all([Valley.load(stage.renderer).then((v) => (valley = v)), loadPeople(), GunRack.load().then((r) => (rack = r)), loadMachines(), loadProps(), loadFire()]);
+    const all = Valley.load(stage.renderer).then(async (v) => {
+      valley = v;
+      if (whole) await v.rest();
+    });
+    await Promise.all([all, loadPeople(), GunRack.load().then((r) => (rack = r)), loadMachines(), loadProps(), loadFire()]);
     scene.add(valley.group);
     scene.environment = valley.environment;
     const t1 = performance.now();
