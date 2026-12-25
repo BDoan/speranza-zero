@@ -51,7 +51,8 @@ the first version, "Speranza Zero", oldest first.
   once goes through `hud.tell()`: a thing picked up, scrap, experience (`earn()` in `raid.ts` gives and tells it).
 - `src/ui/raidHud.ts`: the frame. Its parts are in `src/ui/raid`: `compass`, `vitals` (bars and conditions), `cards` (what was
   taken, experience, name of the place, the lift), `pads` (buttons and their editor), `overlay` (the canvas: stick, aim, danger,
-  signs in the valley), `ink` (colours and lettering of the canvases).
+  signs in the valley), `signs` (worn gear that does something of its own, from `raid.kit.signs`; a new piece needs its icon
+  there), `ink` (colours and lettering of the canvases).
 - `src/ui/raidSheets.ts`: bag, case, pause menu. Styles: `raid.css` for the screen, `sheets.css` for what lies over it.
 - `src/ui/layout.ts`: standard places and sizes of the buttons for each screen shape. Saved layouts from before still count.
 
