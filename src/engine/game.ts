@@ -8,6 +8,7 @@ import { HANDHELD, Input } from '../controls/input';
 import { filesOf, GunFile, GunRack, UNUSUAL } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
+import { crumb } from '../entities/things';
 import { loadFire } from '../fx/sheet';
 import { freeKit, insurePrice, worn } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
@@ -18,6 +19,7 @@ import { ownGun } from '../config/ownguns';
 import { press } from '../ui/caps';
 import { el, money } from '../ui/dom';
 import { Doors } from '../ui/doors';
+import { loadFinds, photographer } from '../ui/finds';
 import { CloudState, Home } from '../ui/home';
 import { Shout } from '../ui/pages/shout';
 import { RaidHud } from '../ui/raidHud';
@@ -239,6 +241,7 @@ export class Game {
 
   /** Loads everything. `tell` gets 0..1 for the loading bar. */
   public async load(tell: (share: number) => void): Promise<void> {
+    void loadFinds();
     let files = 0;
     let sounds = 0;
     const show = (rest = 0): void => tell(Math.min(1, files * 0.78 + sounds * 0.12 + rest));
@@ -279,6 +282,10 @@ export class Game {
     // Down there the guns of the others are seen as well.
     this.pictures = new Pictures(this.stage, this.scene, rack, () => ['gadgets', ...filesOf(this.profile.loadout.weapon), ...(this.mode === 'raid' ? rack.around : [])]);
     this.hud.pictureOf = (key) => this.pictures.gear(key, this.profile.loadout.weapon.platform);
+    photographer((key) => {
+      const { weapon } = createDefaultProfile().loadout;
+      return key.startsWith('gun:') ? this.pictures.gun({ ...weapon, platform: key.slice(4) as WeaponPlatformId }) : this.pictures.gear(key, this.profile.loadout.weapon.platform);
+    });
     // The band and the wisecracks may come later, and so may the inside of the dam.
     void this.sound.fetch();
     void this.fetchRest();
@@ -315,6 +322,8 @@ export class Game {
     raid.fx.explosion(at.set(p.x, p.y, p.z - 7), 1);
     raid.fx.wreck(at, 1);
     raid.gadgets.sample(at.clone());
+    const bit = crumb(at);
+    this.scene.add(bit);
     for (let i = 0; i < 2; i++) {
       raid.update(1 / 30, none, this.camera);
       this.stage.render(this.scene, this.camera, 0);
@@ -323,6 +332,7 @@ export class Game {
     }
     this.stage.scale = w;
     this.stage.resize();
+    this.scene.remove(bit);
     raid.dispose();
   }
 

@@ -248,14 +248,17 @@ export class Chart {
 
   // ------------------------------------------------------------------ floors
 
-  /** Offers the floors of the house in the middle of the map. */
-  private pick(): void {
+  /** Offers the floors of the house nearest to the middle of the map, or to the player as long as the whole place is shown. */
+  private pick(p: Raid['player']['pos']): void {
     const { view, w, h } = this;
-    const middle = (q: House): number => Math.hypot((q.x0 + q.x1) / 2 - view.x, (q.z0 + q.z1) / 2 - view.z);
+    const { houses, reach } = this.land!;
+    const at = view.k < this.around(reach).k * 1.25 ? p : view;
+    const off = (q: House): number => Math.hypot(Math.max(q.x0 - at.x, 0, at.x - q.x1), Math.max(q.z0 - at.z, 0, at.z - q.z1));
     const seen = (q: House): boolean => (q.x1 - view.x) * view.k > -w / 2 && (q.x0 - view.x) * view.k < w / 2 && (q.z1 - view.z) * view.k > -h / 2 && (q.z0 - view.z) * view.k < h / 2;
-    const best = this.land!.houses.filter((q) => q.storeys.length > 1 && seen(q)).sort((a, b) => middle(a) - middle(b))[0] ?? null;
+    const best = houses.filter((q) => q.storeys.length > 1 && seen(q)).sort((a, b) => off(a) - off(b))[0] ?? null;
     if (best === this.near) return;
     this.near = best;
+    this.stale = true;
     this.buttons.clear();
     for (const s of best?.storeys ?? []) {
       const b = el('button.level', { 'aria-label': s.name, 'data-level': s.sign }, s.sign);
@@ -300,10 +303,11 @@ export class Chart {
       ...this.fires(r).map((at) => ({ at, over: 10, under: 10 })),
       ...(r.mark ? [{ at: r.mark, over: 28, under: 18 }] : [])
     ];
+    // On the way to a house the buttons stay as they are.
+    if (!this.flight) this.pick(r.player.pos);
     if (this.stale || signs.length !== this.signs) {
       this.stale = false;
       this.signs = signs.length;
-      this.pick();
       paint(this.under.getContext('2d')!, land, this.view, this.w, this.h, this.dpr, (q) => this.shown.get(q)!, signs, this.free, this.near);
     }
     this.live(r, hall);
