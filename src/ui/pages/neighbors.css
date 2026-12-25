@@ -1,0 +1,180 @@
+/* THE NEIGHBORS, a page of the album: faces and secrets, cut out by hand and stuck on. Whoever is tapped stands beside the page. */
+
+.home .minis i:has(.photo) {
+  position: relative;
+  overflow: hidden;
+  background: #cfc6b2;
+}
+
+.home .rays,
+.home .photo {
+  position: absolute;
+  inset: 0;
+  text-decoration: none;
+}
+
+.home .photo {
+  background: var(--neighbors) 0 0 / 1200% 800% no-repeat;
+}
+
+/* The pictures are square, whatever the place for them is. */
+.home .photo {
+  inset: 50% auto auto 50%;
+  height: 100%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+
+.home .rays {
+  background:
+    radial-gradient(60% 60% at 50% 48%, rgba(255, 255, 255, 0.7), transparent),
+    repeating-conic-gradient(from 6deg at 50% 60%, color-mix(in srgb, var(--tone) 74%, #fff) 0 15deg, var(--tone) 0 30deg);
+}
+
+/* Met, but never caught: there is more to them. */
+.home .sticker i u {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: rgba(10, 15, 18, 0.86);
+  color: var(--amber);
+  font: 800 15px/1 var(--wide);
+  text-decoration: none;
+}
+
+/* Caught: the face goes into the corner. */
+.home .sticker .mini {
+  inset: -5% auto auto -7%;
+  height: 48%;
+  transform: rotate(-8deg);
+}
+
+.home .sticker.on::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 3px solid #ff6a2b;
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- what there is to say about them */
+
+.home .page > .exhibit {
+  position: fixed;
+  padding: 8px 13px 9px;
+  border-radius: 4px;
+  background: #fffdf7;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  color: var(--ink);
+  font: 600 17px/1.08 var(--head);
+  text-align: center;
+  text-wrap: balance;
+  transform: rotate(-0.8deg);
+}
+
+.home .exhibit b {
+  display: block;
+  color: #b8400f;
+  font: 800 14px/1.1 var(--wide);
+  text-transform: uppercase;
+}
+
+.home .page.out .exhibit {
+  visibility: hidden;
+}
+
+/* ---------------------------------------------------------------- the picture beside the page */
+
+/* Behind the paper it need not be dark. Whoever stands beside it is in full light, and only the titles get some shade. */
+.home:has(.beside:not(.out)) .scrim {
+  background: linear-gradient(rgba(6, 10, 13, 0.82), rgba(6, 10, 13, 0.56) 84px, transparent 142px), linear-gradient(0deg, rgba(6, 10, 13, 0.92), rgba(6, 10, 13, 0.6) 64px, transparent 150px);
+}
+
+.home:has(.beside:not(.out)) .scrim::before {
+  opacity: 0;
+}
+
+/* The tabs shrink to their signs, so that there is room for whoever it is about. */
+@container (max-width: 899px) or (max-height: 519px) {
+  .home .scrapbook.beside .marks span,
+  .home .scrapbook.beside .marks small {
+    display: none;
+  }
+
+  .home .scrapbook.beside .marks button {
+    grid-template-columns: auto;
+    padding: 0 12px;
+  }
+
+  .home .scrapbook.beside .marks .ic {
+    grid-row: auto;
+  }
+}
+
+/* Two lines of handwriting, so that nothing jumps when there is a short one. */
+.home .scrapbook.beside .hand {
+  align-content: center;
+  min-height: 1.9em;
+}
+
+/* The stamp goes next to the prize, because her remarks need the room up there. */
+.home .scrapbook.beside .approved {
+  inset: auto 14px 13px auto;
+}
+
+.home .scrapbook.beside .coupon.paid b {
+  display: block;
+  margin-bottom: 2px;
+}
+
+/* The phone held upright and folded: a little more of the picture. */
+@media (max-width: 519px) and (max-aspect-ratio: 1/1) {
+  .home .page.beside {
+    top: 42.5cqh;
+  }
+
+  .home .scrapbook.beside .claim {
+    font-size: 14px;
+  }
+
+  .home .scrapbook.beside .approved {
+    right: 9px;
+    font-size: 11px;
+  }
+}
+
+/* The phone on its side and folded. */
+@media (max-height: 519px) and (min-aspect-ratio: 1/1) {
+  .home .scrapbook.beside .places {
+    --across: 4;
+    --least: 88px;
+  }
+
+  .home .scrapbook.beside .coupon {
+    font-size: 13.5px;
+  }
+
+  .home .scrapbook.beside .coupon b {
+    font-size: 11.5px;
+  }
+
+  .home .scrapbook.beside .coupon.paid b {
+    display: inline;
+  }
+
+  .home .scrapbook.beside .approved {
+    bottom: 8px;
+    font-size: 10.5px;
+  }
+
+  .home .page > .exhibit {
+    padding: 5px 11px 6px;
+    font-size: 15px;
+  }
+}

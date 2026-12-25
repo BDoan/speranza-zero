@@ -12,6 +12,7 @@ import { crumb } from '../entities/things';
 import { loadFire } from '../fx/sheet';
 import { freeKit, insurePrice, put, trophies, worn } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
+import { pinUp } from '../systems/scrapbook';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
 import { has } from '../systems/scrapbook';
 import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
@@ -31,6 +32,7 @@ import { copyButton, SettingsActions } from '../ui/settings';
 import { loadProps } from '../world/props';
 import { Valley } from '../world/valley';
 import { Gossip } from './gossip';
+import type { Known } from './guest';
 import { Lobby } from './lobby';
 import { Raid, RAID_SECONDS, VALLEY } from './raid';
 import { chipName, Meter } from './meter';
@@ -107,6 +109,8 @@ export class Game {
   private cloudState: CloudState = { name: null, text: '', busy: false, off: import.meta.env.MODE === 'page' || import.meta.env.VITE_NO_CLOUD === '1' };
   private lock: { release(): Promise<void> } | null = null;
   private finished: { s: RaidResultSummary; wait: number } | null = null;
+  /** Who has got a picture in the album since the lift went down. */
+  private pictured = new Set<string>();
   /** Holds the whole interface, over the picture. */
   private layer = el('div.ui');
   private speed = el('div.speed', { hidden: true });
@@ -168,6 +172,7 @@ export class Game {
       drag: (dx) => this.lobby?.drag(dx),
       portraits: () => (this.faces ??= this.lobby.portraits()),
       talk: (who, line, polite) => this.talk(who, line, polite),
+      guest: (name, known) => this.guest(name, known),
       gun: (b) => this.pictures.gun(b),
       piece: (key, gun) => this.pictures.gear(key, gun),
       trip: () => ({ minutes: RAID_SECONDS / 60, lifts: this.valley.data.stations.filter((x) => x.exit).length }),
@@ -177,7 +182,7 @@ export class Game {
       fullscreen: () => this.fullscreen(true),
       wipe: () => this.wipe()
     });
-    this.shout = new Shout(this.home.touch, () => this.lobby, (who) => this.gossip.poke(who), (who) => this.gossip.news(who));
+    this.shout = new Shout(this.home.touch, () => this.lobby, (who) => (this.lobby.guest.person?.[0] === who ? this.lobby.guest.poke() : this.gossip.poke(who)), (who) => this.gossip.news(who));
     this.doors = new Doors(layer, (kind, loud) => this.sound.play(kind, null, loud));
     layer.append(this.speed);
     this.faults(layer);
@@ -206,6 +211,14 @@ export class Game {
     const long = await this.gossip.say(who, line);
     if (long && line.startsWith('paid')) this.sound.quips.say('paid', long + 0.3);
     return long;
+  }
+
+  /** Somebody comes out of the album. If the player has their gun, they come without. */
+  private guest(name: string, known: Known): void {
+    const own = ownGun(name);
+    this.lobby.guest.call(name, known, !own || !trophies(this.profile).includes(own.id));
+    // They should not have to wait for their voice.
+    if (known !== 'dark') void this.sound.cast.fetch(name);
   }
 
   private click(kind: string): void {
@@ -274,6 +287,9 @@ export class Game {
     this.nav = new Nav(valley.solids);
     this.lobby = new Lobby(valley, rack, this.scene, this.stage);
     this.lobby.onThrow = (big, seconds) => this.gossip.cheer(big, seconds);
+    this.lobby.guest.onSay = (who, line) => void this.talk(who, line);
+    this.lobby.guest.busy = () => this.gossip.busy;
+    this.lobby.guest.onSound = (id, vol, rate) => this.sound.play(id, null, vol, rate);
     await noises;
     sounds = 1;
     show(0.03);
@@ -496,6 +512,10 @@ export class Game {
   private makeRaid(weather: WeatherCondition, mode: RaidMode, rehearsal = false): Raid {
     const p = this.profile;
     const own = p.hideout.kit === 'own';
+    const pin = (name: string): void => {
+      pinUp(p, name);
+      this.pictured.add(name);
+    };
     return new Raid(
       this.valley,
       this.nav,
@@ -509,15 +529,18 @@ export class Game {
         onFeed: (t, k) => rehearsal || this.hud.feed(t, k),
         onHit: (k) => this.hud.hit(k),
         onMeet: (name) => {
-          const all = new Set(p.hideout.met).add(name);
-          if (!rehearsal) p.hideout.met = [...all];
-          return all.size;
+          const { met = [] } = p.hideout;
+          if (rehearsal || met.includes(name)) return met.length;
+          p.hideout.met = [...met, name];
+          pin(name);
+          return met.length + 1;
         },
         onCaught: (name) => {
           const { met, caught = [] } = p.hideout;
           if (rehearsal || caught.includes(name)) return 0;
           p.hideout.met = [...new Set(met).add(name)];
           p.hideout.caught = [...caught, name];
+          pin(name);
           return caught.length + 1;
         },
         onArm: () => this.showArms(),
@@ -570,6 +593,7 @@ export class Game {
     this.doors.shut(trip, () => {
       this.home.hide();
       this.lobby.leave(this.camera);
+      this.pictured.clear();
       this.raid = this.makeRaid(weather, mode);
       if (!this.seenAll && this.valley.works.built) this.display();
       // The doors open on a cabin that still hangs above the valley.
@@ -629,7 +653,7 @@ export class Game {
     this.fade = s.outcome === 'EXTRACTED' ? 0 : 1;
     this.fadeTo = 0;
     const { level } = this.profile;
-    const h = comeHome(this.profile, s);
+    const h = comeHome(this.profile, s, [...this.pictured]);
     if (this.profile.level > level) this.sound.quips.say('level', 2.2);
     else if (h.won) this.sound.quips.say('back', 1.1);
     this.changed();

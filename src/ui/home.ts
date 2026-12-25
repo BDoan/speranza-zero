@@ -34,7 +34,7 @@ const TURN = ['KeyQ', 'KeyE'];
 /** Moves a long list so that the chosen piece, or what can be done with a thing, is clear of its faded edges. */
 function follow(sheet: HTMLElement, behavior: ScrollBehavior): void {
   const list = sheet.querySelector<HTMLElement>('.scroll');
-  const on = list?.querySelector<HTMLElement>('.piece.on, .about .acts');
+  const on = list?.querySelector<HTMLElement>('.slap.on') ?? list?.querySelector<HTMLElement>('.slap') ?? list?.querySelector<HTMLElement>('.piece.on, .sticker.on, .about .acts');
   if (!list || !on) return;
   const a = placeOf(list);
   const b = placeOf(on);
@@ -257,11 +257,12 @@ export class Home implements Desk {
     this.root.append(box);
   }
 
-  /** Where the figure can stand, for the camera: in pixels of the page. */
+  /** Where the figure can stand, for the camera: in pixels of the page. A note about them lies below. */
   public stage(): FreeArea {
     const { x, y, w, h } = this.free();
+    const note = this.main.querySelector<HTMLElement>('.page:not(.out) > .exhibit');
     const { k } = ui;
-    return { x: x * k, y: y * k, w: w * k, h: h * k };
+    return { x: x * k, y: y * k, w: w * k, h: (h - (note ? note.offsetHeight + 12 : 0)) * k };
   }
 
   /** The same in pixels of the interface. */

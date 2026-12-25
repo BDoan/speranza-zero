@@ -36,7 +36,8 @@ get wide (ADR-031).
 5. Everybody has a look, a personality and a voice, and the town talks back. So do The Concierge and the Bellhop. A stranded
    circus lives round the station, talks to whoever taps it, and throws whoever comes home alive into the air, on the beat. The
    Foreman of the machine hall has his voice, too. When nobody is looking, all 48 rivals do what they love best, and can be caught at it.
-   Next comes a page in the album for everybody one has met.
+   A page in the album remembers whom one has met and caught, and brings them to the door. Next could come a look of one's own for the
+   lifter: the wardrobe can do it already.
 
 ## Then: more art
 - A second look for each Warden.
