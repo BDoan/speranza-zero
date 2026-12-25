@@ -1,259 +1,28 @@
 import * as THREE from 'three';
 import { weatherUniforms } from '../world/materials';
 import { Surface } from '../world/solids';
+import { Debris, Junk } from './debris';
+import { Marks } from './marks';
 import { Rain } from './rain';
-
-const enum Tile {
-  Dot = 0,
-  Streak = 1,
-  Puff = 2,
-  Puff2 = 3,
-  Flash = 4,
-  Ring = 5,
-  Flame = 6,
-  Hole = 7,
-  Scorch = 8,
-  Star = 9,
-  Beam = 10
-}
-
-const MAX = 900;
-const HOLES = 120;
-const BITS = 90;
-
-interface Spec {
-  life: number;
-  size: number;
-  grow?: number;
-  color: THREE.ColorRepresentation;
-  bright?: number;
-  alpha?: number;
-  /** 1 = pure light, 0 = something solid like smoke. */
-  light?: number;
-  tile: Tile;
-  drag?: number;
-  gravity?: number;
-  /** Length along the flight compared to the width; 0 = always faces the camera. */
-  stretch?: number;
-  spin?: number;
-  fadeIn?: number;
-}
+import { Film } from './sheet';
+import { flight, Sprite, Sprites, Tile } from './sprites';
+import { Warnings } from './warnings';
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 const colour = new THREE.Color();
+const up = new THREE.Vector3(0, 1, 0);
 const t0 = new THREE.Vector3();
 const t1 = new THREE.Vector3();
 const t2 = new THREE.Vector3();
-const mat = new THREE.Matrix4();
-const quat = new THREE.Quaternion();
+const t3 = new THREE.Vector3();
+const t4 = new THREE.Vector3();
+const t5 = new THREE.Vector3();
 
-function atlas(): THREE.CanvasTexture {
-  const S = 128;
-  const c = document.createElement('canvas');
-  c.width = c.height = S * 4;
-  const g = c.getContext('2d')!;
-  const seed = (n: number) => {
-    let s = n * 7919 + 13;
-    return () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  };
-  const at = (t: number, draw: () => void) => {
-    g.save();
-    g.beginPath();
-    g.rect((t % 4) * S, Math.floor(t / 4) * S, S, S);
-    g.clip();
-    g.translate((t % 4) * S + S / 2, Math.floor(t / 4) * S + S / 2);
-    draw();
-    g.restore();
-  };
-  const blob = (x: number, y: number, r: number, a: number, hard = 0) => {
-    const q = g.createRadialGradient(x, y, r * hard, x, y, r);
-    q.addColorStop(0, `rgba(255,255,255,${a})`);
-    q.addColorStop(0.5, `rgba(255,255,255,${a * 0.42})`);
-    q.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = q;
-    g.beginPath();
-    g.arc(x, y, r, 0, 7);
-    g.fill();
-  };
-  at(Tile.Dot, () => blob(0, 0, 60, 1));
-  at(Tile.Streak, () => {
-    g.scale(0.16, 1);
-    blob(0, 0, 60, 1, 0.2);
-    blob(0, -20, 34, 1);
-  });
-  for (const t of [Tile.Puff, Tile.Puff2]) {
-    at(t, () => {
-      const r = seed(t + 3);
-      for (let i = 0; i < 46; i++) {
-        const a = r() * 7;
-        const d = r() * r() * 34;
-        blob(Math.cos(a) * d, Math.sin(a) * d, 14 + r() * 14, 0.2);
-      }
-      g.globalCompositeOperation = 'destination-out';
-      for (let i = 0; i < 16; i++) {
-        const a = r() * 7;
-        const d = 18 + r() * 26;
-        blob(Math.cos(a) * d, Math.sin(a) * d, 7 + r() * 9, 0.22);
-      }
-    });
-  }
-  at(Tile.Flash, () => {
-    const r = seed(4);
-    blob(0, 0, 34, 1, 0.3);
-    for (let i = 0; i < 9; i++) {
-      g.save();
-      g.rotate((i / 9) * 6.28 + r() * 0.5);
-      g.scale(0.16 + r() * 0.08, 0.7 + r() * 0.35);
-      blob(0, 24, 46, 0.95);
-      g.restore();
-    }
-  });
-  at(Tile.Ring, () => {
-    const q = g.createRadialGradient(0, 0, 36, 0, 0, 62);
-    q.addColorStop(0, 'rgba(255,255,255,0)');
-    q.addColorStop(0.7, 'rgba(255,255,255,.9)');
-    q.addColorStop(0.82, 'rgba(255,255,255,.5)');
-    q.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = q;
-    g.fillRect(-64, -64, 128, 128);
-  });
-  at(Tile.Flame, () => {
-    const r = seed(6);
-    for (let i = 0; i < 26; i++) {
-      const a = r() * 7;
-      const d = r() * 26;
-      blob(Math.cos(a) * d, Math.sin(a) * d, 12 + r() * 18, 0.3);
-    }
-  });
-  at(Tile.Hole, () => {
-    const r = seed(7);
-    g.fillStyle = 'rgba(255,255,255,.95)';
-    g.beginPath();
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * 6.283;
-      const d = 13 + r() * 7;
-      g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
-    }
-    g.fill();
-    blob(0, 0, 46, 0.62);
-    for (let i = 0; i < 9; i++) blob(Math.cos(i * 2.4) * (18 + r() * 24), Math.sin(i * 2.4) * (18 + r() * 24), 4 + r() * 5, 0.6);
-  });
-  at(Tile.Scorch, () => {
-    const r = seed(8);
-    blob(0, 0, 62, 0.95);
-    for (let i = 0; i < 26; i++) {
-      g.save();
-      g.rotate((i / 26) * 6.283 + r() * 0.2);
-      g.scale(0.12, 1);
-      blob(0, 28, 34, 0.5);
-      g.restore();
-    }
-  });
-  at(Tile.Star, () => {
-    for (let i = 0; i < 2; i++) {
-      g.save();
-      g.rotate((i * Math.PI) / 2);
-      g.scale(0.05, 1);
-      blob(0, 0, 62, 1, 0.1);
-      g.restore();
-    }
-    blob(0, 0, 22, 1);
-  });
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.NoColorSpace;
-  t.anisotropy = 2;
-  t.generateMipmaps = true;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  return t;
-}
-
-/** Circles on the ground that show where a blow will land, filling up until it does. */
-class Warnings {
-  public readonly group = new THREE.Group();
-  private pool: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; t: number; long: number }[] = [];
-
-  constructor(private ground: (x: number, z: number, y?: number) => number) {
-    const rings = 5;
-    const seg = 40;
-    for (let i = 0; i < 9; i++) {
-      const g = new THREE.BufferGeometry();
-      const n = rings * (seg + 1);
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-      const r = new Float32Array(n);
-      const idx: number[] = [];
-      for (let a = 0; a < rings; a++) {
-        for (let b = 0; b <= seg; b++) {
-          r[a * (seg + 1) + b] = a / (rings - 1);
-          if (a < rings - 1 && b < seg) {
-            const o = a * (seg + 1) + b;
-            idx.push(o, o + 1, o + seg + 1, o + 1, o + seg + 2, o + seg + 1);
-          }
-        }
-      }
-      g.setAttribute('r', new THREE.BufferAttribute(r, 1));
-      g.setIndex(idx);
-      const m = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
-        uniforms: { uT: { value: 0 }, uColor: { value: new THREE.Color('#ff4a22') } },
-        vertexShader: 'attribute float r; varying float vR; void main() { vR = r; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-        fragmentShader: `varying float vR; uniform float uT; uniform vec3 uColor;
-          void main() {
-            float edge = smoothstep( .90, .955, vR ) * ( 1.0 - smoothstep( .985, 1.0, vR ) );
-            float fill = ( 1.0 - smoothstep( uT - .03, uT, vR ) ) * ( .10 + .20 * vR );
-            float a = edge * ( .8 + .6 * step( .5, fract( uT * 7.0 ) ) ) + fill;
-            gl_FragColor = vec4( uColor * a * 1.6, 1.0 );
-          }`
-      });
-      const mesh = new THREE.Mesh(g, m);
-      mesh.visible = false;
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 4;
-      this.pool.push({ mesh, t: 1, long: 1 });
-      this.group.add(mesh);
-    }
-  }
-
-  public show(at: THREE.Vector3, radius: number, seconds: number, color = '#ff4a22'): void {
-    const w = this.pool.reduce((a, b) => (b.t / b.long > a.t / a.long ? b : a));
-    const p = w.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const seg = 40;
-    for (let a = 0; a < 5; a++) {
-      for (let b = 0; b <= seg; b++) {
-        const r = (a / 4) * radius;
-        const x = at.x + Math.sin((b / seg) * 6.28319) * r;
-        const z = at.z + Math.cos((b / seg) * 6.28319) * r;
-        p.setXYZ(a * (seg + 1) + b, x, this.ground(x, z, at.y) + 0.05, z);
-      }
-    }
-    p.needsUpdate = true;
-    w.mesh.material.uniforms.uColor.value.set(color);
-    w.t = 0;
-    w.long = seconds;
-    w.mesh.visible = true;
-  }
-
-  public update(dt: number): void {
-    for (const w of this.pool) {
-      if (!w.mesh.visible) continue;
-      w.t += dt;
-      w.mesh.material.uniforms.uT.value = Math.min(1, w.t / w.long);
-      if (w.t >= w.long) w.mesh.visible = false;
-    }
-  }
-
-  public clear(): void {
-    for (const w of this.pool) {
-      w.mesh.visible = false;
-      w.t = w.long = 1;
-    }
-  }
-}
+/** Burning fuel. The green and blue parts say how fast those colours die down, see the fragment shader in sprites.ts. */
+const FIRE = '#ffbe55';
+/** What is inside the machines. */
+const PLASMA = '#6fc6ff';
 
 const DUST: Record<number, string> = {
   [Surface.Concrete]: '#b9b0a0',
@@ -263,149 +32,74 @@ const DUST: Record<number, string> = {
   [Surface.Ground]: '#a08a68'
 };
 
-/** Sparks, smoke, flashes, bullet holes and flying bits. Three draw calls for all of it. */
+const METAL = ['#c9ccd0', '#c9ccd0', '#d6a24a', '#b9703c', '#6d7278', '#e07a2e'];
+
+/** Air squeezed together by a blast. The picture bends where it passes, see `Stage`. */
+export interface Wave {
+  at: THREE.Vector3;
+  age: number;
+  /** Seconds it takes to reach `reach` metres. */
+  long: number;
+  reach: number;
+  power: number;
+}
+
+/** Everything that flashes, burns, smokes, sparks and flies about. */
 export class Effects {
   public readonly group = new THREE.Group();
-  /** Brightness of smoke and dust, set by the weather. */
-  public ambient = 1;
   /** Camera shake asked for this frame; the camera reads and clears it. */
   public shake = 0;
-  private n = 0;
-  private p = new Float32Array(MAX * 3);
-  private v = new Float32Array(MAX * 3);
-  private life = new Float32Array(MAX);
-  private max = new Float32Array(MAX);
-  private size = new Float32Array(MAX * 2);
-  private rgb = new Float32Array(MAX * 3);
-  private look = new Float32Array(MAX * 4); // alpha, light, tile, fade in
-  private move = new Float32Array(MAX * 4); // drag, gravity, stretch, spin
-  private rot = new Float32Array(MAX);
-  private aPos: THREE.InstancedBufferAttribute;
-  private aVel: THREE.InstancedBufferAttribute;
-  private aBox: THREE.InstancedBufferAttribute;
-  private aCol: THREE.InstancedBufferAttribute;
-  private sprites: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
-  private marks: THREE.InstancedMesh;
-  private mark = 0;
-  private bits: THREE.InstancedMesh;
-  private bit: { p: THREE.Vector3; v: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; s: THREE.Vector3; t: number; ping: boolean }[] = [];
-  private nextBit = 0;
+  /** 0..1: the picture is blown out for a moment, and its colours come apart at the edges. */
+  public flash = 0;
+  public punch = 0;
+  public readonly waves: Wave[] = [];
+  /** 1 = everything, less on a phone that cannot keep up. */
+  public much = 1;
+  /** Where the camera is. What is far away gets by with less. */
+  public readonly eye = new THREE.Vector3();
+  private sprites = new Sprites();
+  private marks = new Marks();
+  private debris: Debris;
   private warnings: Warnings;
+  private rain: Rain | null = null;
+  private lit = { power: 0, left: 0, long: 1, color: new THREE.Color() };
+  private now = 0;
+  private later: { at: number; fn: () => void }[] = [];
+  private last = { at: new THREE.Vector3(), time: -1, size: 0 };
+  private light = 1;
 
   constructor(private ground: (x: number, z: number, y?: number) => number) {
-    const map = atlas();
     this.warnings = new Warnings(ground);
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    const attr = (name: string, k: number) => {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * k), k);
-      a.setUsage(THREE.DynamicDrawUsage);
-      g.setAttribute(name, a);
-      return a;
-    };
-    this.aPos = attr('iPos', 4);
-    this.aVel = attr('iVel', 4);
-    this.aBox = attr('iBox', 4);
-    this.aCol = attr('iCol', 4);
-    const m = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.OneFactor,
-      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { uMap: { value: map }, uTall: { value: 700 } },
-      vertexShader: /* glsl */ `
-        attribute vec4 iPos, iVel, iBox, iCol;
-        uniform float uTall;
-        varying vec2 vUv; varying vec4 vCol; varying float vLight; varying vec3 vLine;
-        void main() {
-          vec4 c = viewMatrix * vec4( iPos.xyz, 1.0 );
-          vec2 q = position.xy * iBox.xy;
-          // Smoke right in front of the lens would fill the picture.
-          float near = smoothstep( .35, 1.3, -c.z );
-          vLine = vec3( 0.0 );
-          if ( iVel.w > .5 ) {
-            // Long sparks and lines lie along their flight, in depth too. Seen from behind they keep the size of a dot.
-            vec3 d = ( viewMatrix * vec4( iVel.xyz, 0.0 ) ).xyz;
-            d = dot( d, d ) > 1e-12 ? normalize( d ) : vec3( 0.0, 1.0, 0.0 );
-            vec3 across = cross( normalize( c.xyz ), d );
-            float l = length( across );
-            across = l > 1e-3 ? across / l : vec3( 1.0, 0.0, 0.0 );
-            vec2 along = d.xy - c.xy / min( c.z, -.1 ) * d.z;
-            float m = length( along );
-            c.xyz += d * q.y;
-            float wide = iBox.x;
-            if ( iBox.z > 9.5 ) {
-              // Lines of light are drawn, not taken from the picture, and never get thinner than a pixel or so.
-              vLine = vec3( position.x * 2.0, position.y + .5, 1.0 );
-              wide = max( wide, 2.6 * max( -c.z, .3 ) / ( projectionMatrix[1][1] * uTall ) );
-            }
-            c.xyz += across * position.x * wide;
-            c.xy += ( m > 1e-3 ? along / m : vec2( -across.y, across.x ) ) * position.y * iBox.x;
-          } else {
-            float s = sin( iPos.w ), k = cos( iPos.w );
-            c.xy += vec2( q.x * k - q.y * s, q.x * s + q.y * k );
-          }
-          gl_Position = projectionMatrix * c;
-          vec2 t = vec2( mod( iBox.z, 4.0 ), floor( iBox.z / 4.0 ) );
-          vUv = ( t + vec2( position.x + .5, .5 - position.y ) * .97 + .015 ) * .25;
-          vCol = iCol * near;
-          vLight = iBox.w;
-        }`,
-      fragmentShader: /* glsl */ `
-        varying vec2 vUv; varying vec4 vCol; varying float vLight; varying vec3 vLine; uniform sampler2D uMap;
-        void main() {
-          float a = vLine.z < .5 ? texture2D( uMap, vUv ).a
-            : ( 1.0 - vLine.x * vLine.x ) * ( .25 + .75 * vLine.y );
-          a *= vCol.a;
-          gl_FragColor = vec4( vCol.rgb * a, a * ( 1.0 - vLight ) );
-        }`
-    });
-    this.sprites = new THREE.Mesh(g, m);
-    this.sprites.frustumCulled = false;
-    this.sprites.renderOrder = 5;
-    this.sprites.name = 'sparks';
-
-    const dm = new THREE.MeshBasicMaterial({ map, color: '#171310', transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    const dg = new THREE.PlaneGeometry(1, 1);
-    dg.setAttribute('iTile', new THREE.InstancedBufferAttribute(new Float32Array(HOLES), 1));
-    dm.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float iTile;')
-        .replace('#include <uv_vertex>', 'vMapUv = ( vec2( mod( iTile, 4.0 ), floor( iTile / 4.0 ) ) + vec2( uv.x, 1.0 - uv.y ) * .97 + .015 ) * .25;');
-    };
-    this.marks = new THREE.InstancedMesh(dg, dm, HOLES);
-    this.marks.count = 0;
-    this.marks.frustumCulled = false;
-    this.marks.renderOrder = 2;
-    this.bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.2 }), BITS);
-    this.bits.frustumCulled = false;
-    this.bits.count = BITS;
-    for (let i = 0; i < BITS; i++) {
-      this.bits.setMatrixAt(i, mat.makeScale(0, 0, 0));
-      this.bits.setColorAt(i, colour.set('#ffffff'));
-      this.bit.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), s: new THREE.Vector3(), t: 0, ping: false });
-    }
-    this.group.add(this.sprites, this.marks, this.bits, this.warnings.group);
+    this.debris = new Debris(ground);
+    this.group.add(this.sprites.mesh, this.marks.mesh, this.debris.group, this.warnings.group);
+    this.ambient = 1;
   }
 
-  private add(x: number, y: number, z: number, vx: number, vy: number, vz: number, s: Spec): void {
-    let i = this.n;
-    if (i >= MAX) i = Math.floor(Math.random() * MAX);
-    else this.n++;
-    this.p.set([x, y, z], i * 3);
-    this.v.set([vx, vy, vz], i * 3);
-    this.life[i] = this.max[i] = s.life;
-    this.size[i * 2] = s.size;
-    this.size[i * 2 + 1] = s.grow ?? 0;
-    colour.set(s.color).multiplyScalar((s.bright ?? 1) * (s.light ? 1 : this.ambient));
-    this.rgb.set([colour.r, colour.g, colour.b], i * 3);
-    this.look.set([s.alpha ?? 1, s.light ?? 0, s.tile, s.fadeIn ?? 0], i * 4);
-    this.move.set([s.drag ?? 0, s.gravity ?? 0, s.stretch ?? 0, s.spin ?? 0], i * 4);
-    this.rot[i] = Math.random() * 6.28;
+  /** Brightness of smoke and dust, set by the weather: the less light, the less of it comes from the sun. */
+  public set ambient(v: number) {
+    this.light = v;
+    this.sprites.sun.setRGB(1.12, 0.96, 0.76).multiplyScalar(v * v);
+    this.sprites.shade.setRGB(0.27, 0.31, 0.37).multiplyScalar(0.45 + 0.55 * v);
+    // Storms carry the smoke off.
+    this.sprites.wind.set(0.42, 0.18).multiplyScalar(v < 0.7 ? 6 : 1);
+  }
+
+  public get ambient(): number {
+    return this.light;
+  }
+
+  private add(x: number, y: number, z: number, vx: number, vy: number, vz: number, s: Sprite): void {
+    if (s.film === undefined && !s.light) s.bright = (s.bright ?? 1) * this.light;
+    this.sprites.add(x, y, z, vx, vy, vz, s);
+  }
+
+  /** How much of an effect to draw at this distance. */
+  private share(at: THREE.Vector3): number {
+    return this.much * THREE.MathUtils.clamp(1.25 - this.eye.distanceTo(at) / 70, 0.3, 1);
+  }
+
+  private soon(seconds: number, fn: () => void): void {
+    this.later.push({ at: this.now + seconds, fn });
   }
 
   /** Marks the ground where something is about to land. */
@@ -420,190 +114,205 @@ export class Effects {
     this.lit.color.set(color);
     weatherUniforms.uBlinkAt.value.copy(at);
   }
-  private lit = { power: 0, left: 0, long: 1, color: new THREE.Color() };
+
+  /** A wave of pressure that bends the picture. Three at a time; the weakest gives way. */
+  public wave(at: THREE.Vector3, reach: number, power: number, seconds = 0.45): void {
+    const w = { at: at.clone(), age: 0, long: seconds, reach, power };
+    if (this.waves.length < 3) this.waves.push(w);
+    else {
+      const left = (x: Wave) => x.power * (1 - x.age / x.long);
+      const weak = this.waves.reduce((a, b, i, all) => (left(b) < left(all[a]) ? i : a), 0);
+      if (left(this.waves[weak]) < power) this.waves[weak] = w;
+    }
+  }
 
   public update(dt: number): void {
+    this.now += dt;
+    for (let i = this.later.length - 1; i >= 0; i--) if (this.now >= this.later[i].at) this.later.splice(i, 1)[0].fn();
     this.warnings.update(dt);
     const b = this.lit;
     const k = b.left > 0 ? b.power * (b.left / b.long) ** 1.5 : 0;
     weatherUniforms.uBlinkCol.value.copy(b.color).multiplyScalar(k);
     b.left -= dt;
-    const { p, v, life, max, size, look, move, rot, rgb } = this;
-    for (let i = 0; i < this.n; ) {
-      life[i] -= dt;
-      if (life[i] <= 0) {
-        // The last one takes the empty place.
-        const e = --this.n;
-        if (e !== i) {
-          for (const [a, k] of [[p, 3], [v, 3], [life, 1], [max, 1], [size, 2], [look, 4], [move, 4], [rot, 1], [rgb, 3]] as [Float32Array, number][]) a.copyWithin(i * k, e * k, e * k + k);
-        }
-        continue;
-      }
-      const d = Math.exp(-move[i * 4] * dt);
-      v[i * 3] *= d;
-      v[i * 3 + 1] = v[i * 3 + 1] * d - move[i * 4 + 1] * dt;
-      v[i * 3 + 2] *= d;
-      p[i * 3] += v[i * 3] * dt;
-      p[i * 3 + 1] += v[i * 3 + 1] * dt;
-      p[i * 3 + 2] += v[i * 3 + 2] * dt;
-      rot[i] += move[i * 4 + 3] * dt;
-      i++;
+    this.flash = Math.max(0, this.flash - dt * 5);
+    this.punch = Math.max(0, this.punch - dt * 2.6);
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      this.waves[i].age += dt;
+      if (this.waves[i].age >= this.waves[i].long) this.waves.splice(i, 1);
     }
-    const P = this.aPos.array as Float32Array;
-    const V = this.aVel.array as Float32Array;
-    const B = this.aBox.array as Float32Array;
-    const C = this.aCol.array as Float32Array;
-    for (let i = 0; i < this.n; i++) {
-      const k = life[i] / max[i];
-      const s = size[i * 2] + size[i * 2 + 1] * (1 - k);
-      const st = move[i * 4 + 2];
-      P[i * 4] = p[i * 3];
-      P[i * 4 + 1] = p[i * 3 + 1];
-      P[i * 4 + 2] = p[i * 3 + 2];
-      P[i * 4 + 3] = rot[i];
-      V[i * 4] = v[i * 3];
-      V[i * 4 + 1] = v[i * 3 + 1];
-      V[i * 4 + 2] = v[i * 3 + 2];
-      V[i * 4 + 3] = st > 0 ? 1 : 0;
-      B[i * 4] = s;
-      B[i * 4 + 1] = st > 0 ? s * st : s;
-      B[i * 4 + 2] = look[i * 4 + 2];
-      B[i * 4 + 3] = look[i * 4 + 1];
-      const fade = look[i * 4 + 3];
-      const born = fade > 0 ? Math.min(1, (max[i] - life[i]) / fade) : 1;
-      C[i * 4] = rgb[i * 3];
-      C[i * 4 + 1] = rgb[i * 3 + 1];
-      C[i * 4 + 2] = rgb[i * 3 + 2];
-      C[i * 4 + 3] = look[i * 4] * born * (look[i * 4 + 1] > 0.5 ? k * (2 - k) : Math.min(1, k * 1.7));
-    }
-    this.sprites.geometry.instanceCount = this.n;
-    this.sprites.material.uniforms.uTall.value = window.innerHeight;
-    this.sprites.visible = this.n > 0;
-    for (const a of [this.aPos, this.aVel, this.aBox, this.aCol]) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, this.n * 4);
-      a.needsUpdate = true;
-    }
-    let moved = false;
-    this.bit.forEach((b, i) => {
-      if (b.t <= 0) return;
-      moved = true;
-      b.t -= dt;
-      b.v.y -= 14 * dt;
-      b.p.addScaledVector(b.v, dt);
-      const g = this.ground(b.p.x, b.p.z, b.p.y) + b.s.y * 0.5;
-      if (b.p.y < g) {
-        b.p.y = g;
-        if (b.v.y < -0.6) b.v.y *= -0.34;
-        else b.v.y = 0;
-        b.v.x *= 0.62;
-        b.v.z *= 0.62;
-        b.w.multiplyScalar(0.55);
-      }
-      quat.setFromAxisAngle(t0.copy(b.w).normalize(), b.w.length() * dt);
-      if (b.w.lengthSq() > 0.001) b.q.premultiply(quat);
-      const s = Math.min(1, b.t / 0.4);
-      this.bits.setMatrixAt(i, mat.compose(b.p, b.q, t1.copy(b.s).multiplyScalar(b.t > 0 ? s : 0)));
-    });
-    if (moved) this.bits.instanceMatrix.needsUpdate = true;
+    this.sprites.update(dt);
+    this.marks.update(dt);
+    this.debris.update(dt);
   }
 
-  public chip(at: THREE.Vector3, vel: THREE.Vector3, sx: number, sy: number, sz: number, color: THREE.ColorRepresentation, life = 2.4): void {
-    const i = this.nextBit;
-    this.nextBit = (i + 1) % BITS;
-    const b = this.bit[i];
-    b.p.copy(at);
-    b.v.copy(vel);
-    b.s.set(sx, sy, sz);
-    b.q.setFromEuler(new THREE.Euler(rnd(0, 6), rnd(0, 6), rnd(0, 6)));
-    b.w.set(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14));
-    b.t = life;
-    this.bits.setColorAt(i, colour.set(color));
-    this.bits.instanceColor!.needsUpdate = true;
+  public chip(at: THREE.Vector3, vel: THREE.Vector3, sx: number, sy: number, sz: number, color: THREE.ColorRepresentation, life = 2.4, hot = 0): void {
+    this.debris.chip(at, vel, sx, sy, sz, color, life, hot);
   }
 
-  public hole(at: THREE.Vector3, normal: THREE.Vector3, size: number, tile: Tile = Tile.Hole): void {
-    const i = this.mark;
-    this.mark = (i + 1) % HOLES;
-    this.marks.count = Math.max(this.marks.count, i + 1);
-    quat.setFromUnitVectors(t0.set(0, 0, 1), normal).multiply(new THREE.Quaternion().setFromAxisAngle(t0.set(0, 0, 1), rnd(0, 6.28)));
-    mat.compose(t1.copy(at).addScaledVector(normal, 0.012), quat, t2.set(size, size, size));
-    this.marks.setMatrixAt(i, mat);
-    this.marks.instanceMatrix.needsUpdate = true;
-    const t = this.marks.geometry.getAttribute('iTile') as THREE.InstancedBufferAttribute;
-    t.setX(i, tile);
-    t.needsUpdate = true;
+  public hole(at: THREE.Vector3, normal: THREE.Vector3, size: number, tile: Tile = Tile.Hole, heat = 0, cool = 1): void {
+    this.marks.add(at, normal, size, tile, heat, cool);
   }
 
   public clear(): void {
     this.warnings.clear();
     this.lit.left = 0;
+    this.later.length = this.waves.length = 0;
+    this.flash = this.punch = 0;
     weatherUniforms.uBlinkCol.value.setRGB(0, 0, 0);
-    this.n = 0;
-    this.mark = 0;
-    this.marks.count = 0;
-    this.bit.forEach((b, i) => {
-      b.t = 0;
-      this.bits.setMatrixAt(i, mat.compose(t0.set(0, -50, 0), quat.identity(), t1.set(0, 0, 0)));
-    });
-    this.bits.instanceMatrix.needsUpdate = true;
+    this.sprites.clear();
+    this.marks.clear();
+    this.debris.clear();
   }
 
-  // ---------------------------------------------------------------- recipes
+  // ---------------------------------------------------------------- building blocks
+
+  /** Sparks that shoot out round a direction, long while they are fast, and bounce. */
+  private sparks(at: THREE.Vector3, dir: THREE.Vector3, n: number, slow: number, fast: number, spread: number, color: THREE.ColorRepresentation, bright: number, size = 0.022, life = 0.5): void {
+    const floor = this.ground(at.x, at.z, at.y) + 0.015;
+    for (let i = 0; i < n; i++) {
+      const s = rnd(slow, fast);
+      t0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(spread).add(dir).normalize().multiplyScalar(s);
+      this.add(at.x, at.y, at.z, t0.x, t0.y, t0.z, {
+        life: rnd(0.3, 1) * life, size: size * rnd(0.7, 1.4), color, bright: bright * rnd(0.5, 1.2), light: 1, tile: Tile.Streak, streak: 0.045, gravity: 10, drag: 1.5, floor
+      });
+    }
+  }
+
+  /** A jagged line of light from one point to another that strikes three times, each time another way. */
+  public arc(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation = PLASMA, width = 0.16, life = 0.2, wait = 0): void {
+    for (let k = 0; k < 3; k++) this.strike(from, to, color, width * (1 - 0.22 * k), life * 0.5, wait + k * life * 0.3, true);
+    this.add(from.x, from.y, from.z, 0, 0, 0, { life: life * 0.8, wait, size: width * 5, color, bright: 2.4, light: 1, tile: Tile.Dot });
+    this.add(to.x, to.y, to.z, 0, 0, 0, { life: life * 0.8, wait, size: width * 6, color, bright: 3, light: 1, tile: Tile.Star });
+  }
+
+  private strike(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation, width: number, life: number, wait: number, forks: boolean): void {
+    const a = t3.copy(from);
+    const d = from.distanceTo(to);
+    const n = Math.max(3, Math.min(14, Math.round(d / 0.4)));
+    const sway = d * 0.085 + 0.04;
+    for (let i = 1; i <= n; i++) {
+      const k = i / n;
+      t4.lerpVectors(from, to, k);
+      if (i < n) t4.add(t0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(sway * Math.sqrt(4 * k * (1 - k))));
+      const long = a.distanceTo(t4) + 1e-4;
+      this.add((a.x + t4.x) / 2, (a.y + t4.y) / 2, (a.z + t4.z) / 2, ((t4.x - a.x) / long) * 1e-3, ((t4.y - a.y) / long) * 1e-3, ((t4.z - a.z) / long) * 1e-3, {
+        life, wait, size: width, color, bright: 9, light: 1, tile: Tile.Arc, stretch: (long * 1.04) / width
+      });
+      if (forks && i < n && Math.random() < 0.3) {
+        const x = t4.x;
+        const y = t4.y;
+        const z = t4.z;
+        const ax = t1.set(x, y, z);
+        const end = t2.subVectors(to, from).multiplyScalar(rnd(0.12, 0.3)).add(ax).add(t0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(d * 0.16));
+        const long2 = ax.distanceTo(end) + 1e-4;
+        this.add((x + end.x) / 2, (y + end.y) / 2, (z + end.z) / 2, ((end.x - x) / long2) * 1e-3, ((end.y - y) / long2) * 1e-3, ((end.z - z) / long2) * 1e-3, {
+          life: life * 0.7, wait, size: width * 0.5, color, bright: 6, light: 1, tile: Tile.Arc, stretch: long2 / (width * 0.5)
+        });
+      }
+      a.copy(t4);
+    }
+  }
+
+  /** Lightning from the clouds to the mountains. */
+  public skyBolt(from: THREE.Vector3, to: THREE.Vector3): void {
+    const w = from.distanceTo(to) * 0.028;
+    for (let k = 0; k < 4; k++) this.strike(from, to, '#b9d4ff', w * (1 - 0.15 * k), 0.09, [0, 0.07, 0.15, 0.2][k], k < 2);
+  }
+
+  /** A pillar of light that stands over something worth walking to. */
+  public pillar(at: THREE.Vector3, color: THREE.ColorRepresentation, height = 16, seconds = 3, width = 1.1): void {
+    this.add(at.x, at.y + height / 2, at.z, 0, 1e-3, 0, { life: seconds, size: width, color, bright: 1.5, light: 1, tile: Tile.Arc, stretch: height / width });
+    this.add(at.x, at.y + height * 0.32, at.z, 0, 1e-3, 0, { life: seconds * 0.35, size: width * 2.4, grow: -width * 1.6, color, bright: 2.2, light: 1, tile: Tile.Arc, stretch: (height * 0.64) / (width * 2.4) });
+    for (let i = 0; i < 3; i++) this.add(at.x, at.y + 0.12, at.z, 0, 0, 0, { life: 0.8, wait: i * 0.28, size: 0.3, grow: 3.4 * width, color, bright: 1.6, light: 1, tile: Tile.Shock, flat: true });
+    const n = Math.round(26 * this.much);
+    for (let i = 0; i < n; i++) {
+      const a = rnd(0, 6.283);
+      const r = rnd(0.1, 0.6) * width;
+      this.add(at.x + Math.cos(a) * r, at.y + rnd(0, 0.6), at.z + Math.sin(a) * r, 0, rnd(1.5, 6), 0, { life: rnd(0.6, 1.6), wait: rnd(0, seconds * 0.5), size: rnd(0.03, 0.07), color, bright: 6, light: 1, tile: Tile.Star, drag: 0.6, spin: rnd(-3, 3) });
+    }
+  }
+
+  // ---------------------------------------------------------------- bullets
 
   /** Where a bullet meets a wall or the ground. */
   public impact(at: THREE.Vector3, n: THREE.Vector3, kind: Surface, strong = 1): void {
     const metal = kind === Surface.Metal;
-    const sparks = metal ? 9 : 4;
-    for (let i = 0; i < sparks * strong; i++) {
-      const s = rnd(2, metal ? 9 : 5);
-      this.add(at.x, at.y, at.z, n.x * s * 0.7 + rnd(-1, 1) * s * 0.6, n.y * s * 0.7 + rnd(-0.4, 1) * s * 0.6, n.z * s * 0.7 + rnd(-1, 1) * s * 0.6, {
-        life: rnd(0.12, 0.4), size: rnd(0.014, 0.026), color: '#ffb45a', bright: metal ? 5 : 3, light: 1, tile: Tile.Streak, stretch: 7, gravity: 9, drag: 1.5
-      });
-    }
-    this.add(at.x + n.x * 0.05, at.y + n.y * 0.05, at.z + n.z * 0.05, 0, 0, 0, { life: 0.06, size: 0.3 * strong, color: '#ffd9a0', bright: metal ? 2.6 : 1.3, light: 1, tile: Tile.Flash });
+    const share = this.share(at) * strong;
+    this.sparks(at, n, Math.ceil((metal ? 13 : 5) * share), 3, metal ? 13 : 7, 0.8, '#ffb45a', metal ? 9 : 5, 0.018, metal ? 0.6 : 0.35);
+    this.add(at.x + n.x * 0.05, at.y + n.y * 0.05, at.z + n.z * 0.05, 0, 0, 0, { life: 0.07, size: (metal ? 0.5 : 0.34) * strong, color: '#ffd9a0', bright: metal ? 5 : 2, light: 1, tile: Tile.Burst });
     if (!metal) {
-      for (let i = 0; i < 4 * strong; i++) {
-        this.add(at.x, at.y, at.z, n.x * rnd(0.6, 2.4) + rnd(-0.5, 0.5), n.y * rnd(0.6, 2.4) + rnd(0, 0.8), n.z * rnd(0.6, 2.4) + rnd(-0.5, 0.5), {
-          life: rnd(0.5, 1.1), size: rnd(0.12, 0.24), grow: rnd(0.4, 0.9), color: DUST[kind], bright: 0.75, alpha: 0.42, tile: i % 2 ? Tile.Puff : Tile.Puff2, drag: 3.4, spin: rnd(-1.5, 1.5)
-        });
+      const color = DUST[kind];
+      // A jet straight out of the wall, then a cloud that hangs there.
+      const s = 0.42 * Math.sqrt(strong);
+      for (let i = 0; i < Math.ceil(2 * share); i++) {
+        const v = rnd(2.4, 4.5);
+        this.add(at.x, at.y, at.z, n.x * v + rnd(-0.5, 0.5), n.y * v + rnd(0, 0.5), n.z * v + rnd(-0.5, 0.5), { life: rnd(0.55, 1.1), size: rnd(1.1, 1.7) * s, grow: 0.7 * s, color, alpha: 0.62, film: Film.Puff, from: 0.12, drag: 6.5 });
       }
-      for (let i = 0; i < 2; i++) this.chip(at, t2.set(n.x * rnd(1, 3) + rnd(-1, 1), n.y * rnd(1, 3) + rnd(0.6, 2.4), n.z * rnd(1, 3) + rnd(-1, 1)), rnd(0.02, 0.05), rnd(0.02, 0.04), rnd(0.02, 0.05), DUST[kind], 1.4);
+      for (let i = 0; i < Math.ceil(3 * share); i++) {
+        const v = rnd(5, 11);
+        this.add(at.x, at.y, at.z, n.x * v + rnd(-1, 1), n.y * v + rnd(-0.5, 1.5), n.z * v + rnd(-1, 1), { life: rnd(0.2, 0.4), size: 0.06, grow: 0.22, color, bright: 0.8, alpha: 0.6, tile: Tile.Lump, streak: 0.03, drag: 7, gravity: 4 });
+      }
+      const chips = Math.ceil(3 * share);
+      for (let i = 0; i < chips; i++) {
+        t2.set(n.x * rnd(1, 4.5) + rnd(-1.4, 1.4), n.y * rnd(1, 4.5) + rnd(0.8, 3.2), n.z * rnd(1, 4.5) + rnd(-1.4, 1.4));
+        if (kind === Surface.Wood) this.chip(at, t2, 0.012, rnd(0.06, 0.16), 0.02, '#c39a68', 1.6);
+        else this.chip(at, t2, rnd(0.02, 0.07), rnd(0.02, 0.05), rnd(0.02, 0.06), color, 1.6);
+      }
     }
-    if (kind !== Surface.Ground) this.hole(at, n, metal ? 0.13 : 0.19);
-    else this.hole(at, n, 0.16);
+    this.hole(at, n, metal ? 0.14 : kind === Surface.Ground ? 0.17 : 0.2, Tile.Hole, metal ? 1.1 : 0.35, metal ? 0.9 : 0.35);
   }
 
   /** Bullets on machine shells. */
   public clang(at: THREE.Vector3, dir: THREE.Vector3, weak: boolean): void {
-    for (let i = 0; i < (weak ? 14 : 8); i++) {
-      const s = rnd(2, 8);
-      this.add(at.x, at.y, at.z, -dir.x * s * 0.6 + rnd(-1, 1) * s * 0.7, -dir.y * s * 0.6 + rnd(-0.6, 1) * s * 0.7, -dir.z * s * 0.6 + rnd(-1, 1) * s * 0.7, {
-        life: rnd(0.12, 0.42), size: rnd(0.016, 0.03), color: weak ? '#ff7a30' : '#ffd08a', bright: weak ? 7 : 5, light: 1, tile: Tile.Streak, stretch: 7, gravity: 9, drag: 1.4
-      });
+    const share = this.share(at);
+    t5.set(-dir.x, -dir.y + 0.25, -dir.z);
+    const x = at.x - dir.x * 0.08;
+    const y = at.y - dir.y * 0.08;
+    const z = at.z - dir.z * 0.08;
+    if (weak) {
+      // Straight into its works.
+      this.add(x, y, z, 0, 0, 0, { life: 0.1, size: 0.9, grow: 0.5, color: '#ff8a3a', bright: 9, light: 1, tile: Tile.Burst });
+      this.add(x, y, z, 0, 0, 0, { life: 0.2, size: 0.3, grow: 1.5, color: '#ffc27a', bright: 2.4, light: 1, tile: Tile.Shock });
+      this.add(x, y, z, rnd(-0.6, 0.6), 0.6, rnd(-0.6, 0.6), { life: 0.5, size: 1.05, color: FIRE, bright: 8, film: Film.Boom, from: 0.06, till: 0.85, drag: 2 });
+      this.sparks(at, t5, Math.ceil(24 * share), 4, 15, 0.9, '#ff9a40', 11, 0.024, 0.8);
+      for (let i = 0; i < 2; i++) this.chip(at, t2.set(-dir.x * 4 + rnd(-3, 3), rnd(2, 5), -dir.z * 4 + rnd(-3, 3)), rnd(0.03, 0.1), 0.015, rnd(0.03, 0.08), '#8a8c90', 1.9, 1);
+      if (Math.random() < 0.4) this.debris.spill(at, t2.set(-dir.x * 3 + rnd(-2, 2), rnd(2, 4), -dir.z * 3 + rnd(-2, 2)), rnd(0.06, 0.1), Math.floor(rnd(0, 4)) as Junk, pick(METAL), 3);
+    } else {
+      this.add(x, y, z, 0, 0, 0, { life: 0.07, size: 0.5, color: '#ffe0b0', bright: 5, light: 1, tile: Tile.Burst });
+      this.sparks(at, t5, Math.ceil(10 * share), 3, 12, 0.85, '#ffd08a', 8, 0.018, 0.5);
+      if (Math.random() < 0.4) this.chip(at, t2.set(-dir.x * 2 + rnd(-2, 2), rnd(1, 3), -dir.z * 2 + rnd(-2, 2)), rnd(0.03, 0.08), 0.015, rnd(0.03, 0.07), '#d9d4c8', 1.6);
     }
-    this.add(at.x - dir.x * 0.06, at.y - dir.y * 0.06, at.z - dir.z * 0.06, 0, 0, 0, { life: 0.08, size: weak ? 0.7 : 0.36, color: weak ? '#ff9a50' : '#ffe0b0', bright: weak ? 4 : 2.2, light: 1, tile: Tile.Flash });
-    if (Math.random() < 0.4) this.chip(at, t2.set(-dir.x * 2 + rnd(-2, 2), rnd(1, 3), -dir.z * 2 + rnd(-2, 2)), rnd(0.03, 0.08), 0.015, rnd(0.03, 0.07), '#d9d4c8', 1.6);
   }
 
   /** Bullets on people: dust off the cloth and a little red. */
   public thud(at: THREE.Vector3, dir: THREE.Vector3, shield: boolean): void {
     if (shield) {
-      this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.22, size: 0.25, grow: 0.7, color: '#6fd6ff', bright: 2.6, light: 1, tile: Tile.Ring });
-      for (let i = 0; i < 6; i++) this.add(at.x, at.y, at.z, rnd(-3, 3) - dir.x * 2, rnd(-1, 3), rnd(-3, 3) - dir.z * 2, { life: rnd(0.15, 0.35), size: 0.02, color: '#8fe2ff', bright: 5, light: 1, tile: Tile.Streak, stretch: 6, gravity: 5 });
+      this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.26, size: 0.25, grow: 1.1, color: '#6fd6ff', bright: 3.4, light: 1, tile: Tile.Shock });
+      this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.09, size: 0.7, color: '#8fe2ff', bright: 4, light: 1, tile: Tile.Burst });
+      t5.set(-dir.x, -dir.y + 0.3, -dir.z);
+      this.sparks(at, t5, 9, 2, 8, 1, '#8fe2ff', 8, 0.018, 0.4);
       return;
     }
-    for (let i = 0; i < 5; i++) this.add(at.x, at.y, at.z, dir.x * rnd(0.4, 2) + rnd(-0.8, 0.8), rnd(-0.2, 1.2), dir.z * rnd(0.4, 2) + rnd(-0.8, 0.8), { life: rnd(0.25, 0.6), size: rnd(0.08, 0.16), grow: 0.35, color: i < 3 ? '#5e1410' : '#9a8c78', bright: 0.8, alpha: 0.55, tile: Tile.Puff, drag: 4, gravity: 2 });
+    for (let i = 0; i < 3; i++) this.add(at.x, at.y, at.z, dir.x * rnd(0.4, 2) + rnd(-0.8, 0.8), rnd(-0.2, 1.2), dir.z * rnd(0.4, 2) + rnd(-0.8, 0.8), { life: rnd(0.25, 0.6), size: rnd(0.08, 0.16), grow: 0.35, color: '#5e1410', bright: 0.8, alpha: 0.55, tile: Tile.Lump, drag: 4, gravity: 2 });
+    this.add(at.x, at.y, at.z, dir.x * 0.8, 0.3, dir.z * 0.8, { life: 0.6, size: 0.55, grow: 0.3, color: '#9a8c78', alpha: 0.5, film: Film.Puff, from: 0.1, drag: 3 });
   }
 
   public muzzle(at: THREE.Vector3, dir: THREE.Vector3, power: number, quiet: boolean, size = power): void {
     if (!quiet) {
-      this.blink(at, '#ffa860', 4.2 * power, 0.07);
-      this.add(at.x + dir.x * 0.1, at.y + dir.y * 0.1, at.z + dir.z * 0.1, 0, 0, 0, { life: 0.05, size: 0.42 * size, color: '#ffcf86', bright: 5, light: 1, tile: Tile.Flash });
-      this.add(at.x + dir.x * 0.24, at.y + dir.y * 0.24, at.z + dir.z * 0.24, dir.x * 3, dir.y * 3, dir.z * 3, { life: 0.045, size: 0.13 * size, color: '#ffb35c', bright: 7, light: 1, tile: Tile.Flame, stretch: 3.4 });
-      for (let i = 0; i < 3; i++) this.add(at.x, at.y, at.z, dir.x * rnd(5, 12) + rnd(-1.4, 1.4), dir.y * 8 + rnd(-1.4, 1.4), dir.z * rnd(5, 12) + rnd(-1.4, 1.4), { life: rnd(0.05, 0.13), size: 0.014, color: '#ffc070', bright: 6, light: 1, tile: Tile.Streak, stretch: 8 });
+      this.blink(at, '#ffa860', 5.5 * power, 0.08);
+      const x = at.x + dir.x * 0.1;
+      const y = at.y + dir.y * 0.1;
+      const z = at.z + dir.z * 0.1;
+      this.add(x, y, z, 0, 0, 0, { life: 0.05, size: 0.6 * size, color: '#ffcf86', bright: 8, light: 1, tile: Tile.Flash });
+      this.add(x, y, z, 0, 0, 0, { life: 0.07, size: 1.5 * size, color: '#ff9a4a', bright: 0.9, light: 1, tile: Tile.Dot });
+      // Tongues of fire: one ahead, two to the sides.
+      this.add(x + dir.x * 0.2 * size, y + dir.y * 0.2 * size, z + dir.z * 0.2 * size, dir.x * 3, dir.y * 3, dir.z * 3, { life: 0.05, size: 0.2 * size, color: '#ffb35c', bright: 11, light: 1, tile: Tile.Flame, stretch: 3.6 });
+      t0.crossVectors(dir, up).normalize();
+      for (const s of [-1, 1]) this.add(x + t0.x * s * 0.09 * size, y, z + t0.z * s * 0.09 * size, t0.x * s + dir.x * 0.6, 0.2, t0.z * s + dir.z * 0.6, { life: 0.045, size: 0.09 * size, color: '#ffb35c', bright: 8, light: 1, tile: Tile.Flame, stretch: 3 });
+      if (power > 0.8) this.add(at.x + dir.x * 0.25, at.y + dir.y * 0.25, at.z + dir.z * 0.25, dir.x * 5, dir.y * 5, dir.z * 5, { life: 0.3, size: 0.75 * size, color: FIRE, bright: 9, alpha: 0.5, film: Film.Boom, from: 0.05, till: 0.75, drag: 9 });
+      this.sparks(at, dir, Math.ceil(5 * power * this.much), 8, 20, 0.28, '#ffc070', 9, 0.013, 0.2);
     }
-    this.add(at.x + dir.x * 0.15, at.y + dir.y * 0.15, at.z + dir.z * 0.15, dir.x * 1.6 + rnd(-0.2, 0.2), dir.y * 1.6 + 0.35, dir.z * 1.6 + rnd(-0.2, 0.2), { life: rnd(0.3, 0.6), size: 0.07, grow: 0.4, color: '#c9c2b6', bright: 0.7, alpha: quiet ? 0.12 : 0.2, tile: Tile.Puff, drag: 3 });
+    this.add(at.x + dir.x * 0.15, at.y + dir.y * 0.15, at.z + dir.z * 0.15, dir.x * 1.6 + rnd(-0.2, 0.2), dir.y * 1.6 + 0.35, dir.z * 1.6 + rnd(-0.2, 0.2), { life: rnd(0.5, 0.9), size: 0.55, grow: 0.2, color: '#c9c2b6', alpha: quiet ? 0.16 : 0.24, film: Film.Puff, from: 0.2, drag: 3 });
   }
 
   /** A line of light that races from the gun to where the bullet lands, and the thin trail it leaves for a blink. */
@@ -613,11 +322,11 @@ export class Effects {
     if (d < 2) return;
     t0.multiplyScalar(1 / d);
     // Its tail leaves the gun, its tip ends where the bullet does.
-    const long = Math.min(4.8, d * 0.4);
+    const long = Math.min(6, d * 0.42);
     const speed = Math.max(170, d / 0.12);
-    this.add(from.x + t0.x * long * 0.5, from.y + t0.y * long * 0.5, from.z + t0.z * long * 0.5, t0.x * speed, t0.y * speed, t0.z * speed, { life: (d - long) / speed, size: 0.024, color, bright, light: 1, tile: Tile.Beam, stretch: long / 0.024, alpha: 0.9 });
+    this.add(from.x + t0.x * long * 0.5, from.y + t0.y * long * 0.5, from.z + t0.z * long * 0.5, t0.x * speed, t0.y * speed, t0.z * speed, { life: (d - long) / speed, size: 0.032, color, bright: bright * 1.5, light: 1, tile: Tile.Beam, stretch: long / 0.032, alpha: 0.95 });
     const mid = d * 0.5 + 0.2;
-    this.add(from.x + t0.x * mid, from.y + t0.y * mid, from.z + t0.z * mid, t0.x * 1e-3, t0.y * 1e-3, t0.z * 1e-3, { life: 0.09, size: 0.007, color, bright: bright * 0.7, light: 1, tile: Tile.Beam, stretch: (d - 0.4) / 0.007, alpha: 0.6 });
+    this.add(from.x + t0.x * mid, from.y + t0.y * mid, from.z + t0.z * mid, t0.x * 1e-3, t0.y * 1e-3, t0.z * 1e-3, { life: 0.11, size: 0.008, color, bright: bright * 0.8, light: 1, tile: Tile.Beam, stretch: (d - 0.4) / 0.008, alpha: 0.6 });
   }
 
   /** A thin beam for one frame: a sight laser, a locked-on eye. */
@@ -625,23 +334,40 @@ export class Effects {
     t0.subVectors(to, from);
     const d = t0.length();
     if (d < 0.1) return;
-    this.add((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2, t0.x * 1e-4, t0.y * 1e-4, t0.z * 1e-4, { life: 0.02, size: width * 0.5, color, bright, light: 1, tile: Tile.Beam, stretch: (d * 1.04) / (width * 0.5), alpha });
+    this.sprites.show((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2, t0.x * 1e-4, t0.y * 1e-4, t0.z * 1e-4, { life: 1, size: width * 0.5, color, bright, light: 1, tile: Tile.Beam, stretch: (d * 1.04) / (width * 0.5), alpha: alpha * 0.4 });
   }
 
   public shell(at: THREE.Vector3, vel: THREE.Vector3, big: boolean): void {
-    this.chip(at, vel, big ? 0.022 : 0.012, big ? 0.022 : 0.012, big ? 0.06 : 0.04, big ? '#a8402f' : '#d9a94e', 1.8);
+    this.chip(at, vel, big ? 0.022 : 0.012, big ? 0.022 : 0.012, big ? 0.06 : 0.04, big ? '#a8402f' : '#d9a94e', 1.8, 0.35);
   }
 
+  /** A shot that can be seen coming: drawn anew every frame while it flies. */
+  public bolt(at: THREE.Vector3, vel: THREE.Vector3, color: THREE.ColorRepresentation, size: number): void {
+    this.sprites.show(at.x, at.y, at.z, vel.x, vel.y, vel.z, { life: 1, size: size * 0.6, color, bright: 7, light: 1, tile: Tile.Beam, stretch: 26 });
+    this.sprites.show(at.x, at.y, at.z, 0, 0, 0, { life: 1, size: size * 5, color, bright: 1.1, light: 1, tile: Tile.Dot });
+  }
+
+  // ---------------------------------------------------------------- dust, smoke, fire
+
   public dust(at: THREE.Vector3, size: number, n = 3, color = '#a8936f'): void {
-    for (let i = 0; i < n; i++) this.add(at.x + rnd(-0.1, 0.1) * size, at.y + 0.05, at.z + rnd(-0.1, 0.1) * size, rnd(-0.9, 0.9) * size, rnd(0.2, 0.7), rnd(-0.9, 0.9) * size, { life: rnd(0.5, 1.1), size: 0.2 * size, grow: 0.9 * size, color, bright: 0.72, alpha: 0.32, tile: i % 2 ? Tile.Puff : Tile.Puff2, drag: 2.6, spin: rnd(-1, 1) });
+    const count = Math.max(1, Math.round(n * 0.7 * this.share(at)));
+    const floor = at.y - 0.02;
+    for (let i = 0; i < count; i++) {
+      const a = rnd(0, 6.283);
+      const v = rnd(0.5, 1.6) * size;
+      this.add(at.x + Math.cos(a) * 0.1 * size, at.y + 0.14 * size, at.z + Math.sin(a) * 0.1 * size, Math.cos(a) * v, rnd(0.1, 0.5), Math.sin(a) * v, { life: rnd(0.6, 1.2), size: rnd(0.9, 1.3) * size, grow: 0.5 * size, color, alpha: 0.5, film: Film.Puff, from: 0.12, drag: 2.6, floor });
+    }
   }
 
   public smoke(at: THREE.Vector3, size: number, dark = 0.3, alpha = 0.34): void {
-    this.add(at.x + rnd(-0.1, 0.1), at.y, at.z + rnd(-0.1, 0.1), rnd(-0.25, 0.25) + 0.25, rnd(0.8, 1.6), rnd(-0.25, 0.25), { life: rnd(1.2, 2.4), size: 0.28 * size, grow: 1.3 * size, color: '#7d7a76', bright: dark, alpha, tile: Math.random() < 0.5 ? Tile.Puff : Tile.Puff2, drag: 0.6, spin: rnd(-0.8, 0.8), fadeIn: 0.15 });
+    this.add(at.x + rnd(-0.1, 0.1), at.y, at.z + rnd(-0.1, 0.1), rnd(-0.25, 0.25), rnd(0.8, 1.6), rnd(-0.25, 0.25), {
+      life: rnd(1.3, 2.6), size: 1.3 * size, grow: 0.9 * size, color: colour.set('#8d8a86').multiplyScalar(dark), alpha: Math.min(1, alpha * 1.6), film: Film.Puff, from: 0.05, drag: 0.6, fadeIn: 0.12
+    });
   }
 
   public spark(at: THREE.Vector3, n = 6, color = '#9fe4ff', speed = 4): void {
-    for (let i = 0; i < n; i++) this.add(at.x, at.y, at.z, rnd(-speed, speed), rnd(-speed * 0.3, speed), rnd(-speed, speed), { life: rnd(0.12, 0.45), size: 0.02, color, bright: 6, light: 1, tile: Tile.Streak, stretch: 7, gravity: 9, drag: 1 });
+    this.sparks(at, up, Math.ceil(n * this.much), speed * 0.4, speed * 1.8, 1.4, color, 9, 0.02, 0.55);
+    this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.09, size: 0.09 * speed, color, bright: 4, light: 1, tile: Tile.Burst });
   }
 
   public glow(at: THREE.Vector3, size: number, color: THREE.ColorRepresentation, bright = 1.5, life = 0.09): void {
@@ -649,47 +375,229 @@ export class Effects {
   }
 
   public star(at: THREE.Vector3, size: number, color: THREE.ColorRepresentation, life = 0.25): void {
-    this.add(at.x, at.y, at.z, 0, 0, 0, { life, size, color, bright: 4, light: 1, tile: Tile.Star });
+    this.add(at.x, at.y, at.z, 0, 0, 0, { life, size, color, bright: 5, light: 1, tile: Tile.Star, turn: rnd(-0.3, 0.3) });
   }
 
-  /** A shot that can be seen coming: drawn anew every frame while it flies. */
-  public bolt(at: THREE.Vector3, vel: THREE.Vector3, color: THREE.ColorRepresentation, size: number): void {
-    this.add(at.x, at.y, at.z, vel.x, vel.y, vel.z, { life: 0.034, size: size * 0.45, color, bright: 6, light: 1, tile: Tile.Beam, stretch: 30 });
-    this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.034, size: size * 4, color, bright: 0.9, light: 1, tile: Tile.Dot });
-  }
-
+  /** A gulp of burning fuel: bright at first, soot at the end. */
   public flame(at: THREE.Vector3, vel: THREE.Vector3, size: number): void {
-    this.add(at.x, at.y, at.z, vel.x + rnd(-1, 1), vel.y + rnd(-0.6, 1), vel.z + rnd(-1, 1), { life: rnd(0.35, 0.6), size: size * 0.35, grow: size * 1.3, color: Math.random() < 0.5 ? '#ff8a2a' : '#ffb84a', bright: 2.6, alpha: 0.8, light: 0.9, tile: Tile.Flame, drag: 2.2, gravity: -2.4, spin: rnd(-4, 4) });
+    const fast = vel.length();
+    this.add(at.x, at.y, at.z, vel.x + rnd(-1, 1), vel.y + rnd(-0.6, 1), vel.z + rnd(-1, 1), {
+      life: rnd(0.45, 0.75), size: size * 2.2, grow: size, color: FIRE, bright: 7.5, alpha: 0.72, film: Film.Boom, from: 0.03, till: rnd(0.62, 0.85), drag: 2.2, gravity: -2.4
+    });
+    if (fast > 8 && Math.random() < 0.6) this.sparks(at, vel, 1, fast * 0.8, fast * 1.4, 1.6, '#ffb050', 9, 0.022, 0.9);
   }
 
+  /** Fire that stands and burns; call it every frame. `phase` keeps neighbours from burning in step. */
+  public fire(at: THREE.Vector3, size: number, phase = 0, dt = 0.016): void {
+    this.sprites.show(at.x, at.y, at.z, 0, 0, 0, { life: 1, size, color: FIRE, bright: 7, alpha: 0.95, film: Film.Flame, from: phase, till: 1.05, turn: 1 });
+    this.sprites.show(at.x, at.y, at.z, 0, 0, 0, { life: 1, size: size * 0.8, color: FIRE, bright: 7, alpha: 0.95, film: Film.Flame, from: phase + 0.45, till: 1.25, turn: -1 });
+    this.sprites.show(at.x, at.y + size * 0.6, at.z, 0, 0, 0, { life: 1, size: size * 4.4, color: '#ff8a30', bright: 0.2 + 0.05 * Math.sin(this.now * 17 + phase * 9) * Math.sin(this.now * 11 + phase * 5), light: 1, tile: Tile.Dot, turn: 0 });
+    if (Math.random() < dt * 5) this.add(at.x + rnd(-0.2, 0.2) * size, at.y + size * 0.5, at.z + rnd(-0.2, 0.2) * size, rnd(-0.3, 0.3), rnd(0.8, 2), rnd(-0.3, 0.3), { life: rnd(0.8, 2), size: rnd(0.014, 0.03), color: '#ff9a40', bright: 9, light: 1, tile: Tile.Dot, gravity: -0.8, drag: 0.8, drift: 1.4 });
+    if (Math.random() < dt * 1.1) this.smoke(t0.set(at.x, at.y + size * 1.3, at.z), 0.9 * size, 0.35, 0.16);
+  }
+
+  /** The front of a pressure wave: along the ground if there is one near, else round. */
   public ring(at: THREE.Vector3, size: number, color: THREE.ColorRepresentation, life = 0.35, bright = 1.6): void {
-    this.add(at.x, at.y, at.z, 0, 0, 0, { life, size: size * 0.2, grow: size * 1.8, color, bright, light: 1, tile: Tile.Ring });
+    const g = this.ground(at.x, at.z, at.y);
+    if (at.y - g < 1.6) this.add(at.x, g + 0.12, at.z, 0, 0, 0, { life: life * 1.2, size: size * 0.3, grow: size * 1.9, color, bright: bright * 1.6, light: 1, tile: Tile.Shock, flat: true });
+    else this.add(at.x, at.y, at.z, 0, 0, 0, { life, size: size * 0.2, grow: size * 1.8, color, bright, light: 1, tile: Tile.Shock });
   }
 
-  public explosion(at: THREE.Vector3, size: number): void {
-    this.blink(t2.set(at.x, at.y + 0.4, at.z), '#ff9a50', 14 * Math.sqrt(size), 0.4);
-    this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.12, size: 3.4 * size, color: '#ffd9a0', bright: 6, light: 1, tile: Tile.Flash });
-    this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.28, size: 5 * size, color: '#ff9a4a', bright: 1.6, light: 1, tile: Tile.Dot });
-    this.ring(at, 2.6 * size, '#ffcf9a', 0.32, 1.4);
-    for (let i = 0; i < 12; i++) {
-      const a = rnd(0, 6.28);
-      const s = rnd(1, 4.5) * size;
-      this.add(at.x, at.y, at.z, Math.cos(a) * s, rnd(0.4, 3.4) * size, Math.sin(a) * s, { life: rnd(0.3, 0.65), size: rnd(0.5, 1) * size, grow: 1.1 * size, color: i % 3 ? '#ff8a30' : '#ffc060', bright: 3, light: 0.85, alpha: 0.9, tile: Tile.Flame, drag: 3.6, spin: rnd(-3, 3) });
+  /** A line of smoke, or fire and smoke, along the way of something thrown. All of it is made now and shows itself in time. */
+  private trail(from: THREE.Vector3, v: THREE.Vector3, drag: number, gravity: number, seconds: number, size: number, burning: boolean, floor: number, wait = 0): void {
+    const n = Math.max(4, Math.round(seconds / 0.05));
+    for (let i = 1; i < n; i++) {
+      const t = (i / n) * seconds;
+      const k = i / n;
+      flight(from, v, drag, gravity, t, t4);
+      if (t4.y < floor) break;
+      const w = size * (1 - 0.55 * k) * rnd(0.8, 1.2);
+      if (burning) this.add(t4.x, t4.y, t4.z, rnd(-0.3, 0.3), rnd(0.1, 0.7), rnd(-0.3, 0.3), { life: rnd(0.5, 0.95), wait: wait + t, size: w, color: FIRE, bright: 7.5 * (1 - 0.5 * k), alpha: 0.8 - 0.35 * k, film: Film.Boom, from: 0.12, till: 0.95, drag: 1 });
+      else this.add(t4.x, t4.y, t4.z, rnd(-0.2, 0.2), rnd(0, 0.4), rnd(-0.2, 0.2), { life: rnd(0.6, 1.2), wait: wait + t, size: w, color: '#5a5652', alpha: 0.4 * (1 - k), film: Film.Puff, from: 0.15, drag: 1 });
     }
-    for (let i = 0; i < 12; i++) {
-      const a = rnd(0, 6.28);
-      const s = rnd(0.6, 3) * size;
-      this.add(at.x, at.y + 0.2, at.z, Math.cos(a) * s, rnd(0.5, 2.6) * size, Math.sin(a) * s, { life: rnd(1.1, 2.6), size: rnd(0.5, 0.9) * size, grow: rnd(1.4, 2.6) * size, color: '#8a837a', bright: rnd(0.2, 0.5), alpha: 0.46, tile: i % 2 ? Tile.Puff : Tile.Puff2, drag: 2.1, gravity: -0.5, spin: rnd(-0.8, 0.8), fadeIn: 0.12 });
-    }
-    for (let i = 0; i < 26; i++) {
-      const s = rnd(5, 17) * Math.sqrt(size);
-      t0.set(rnd(-1, 1), rnd(-0.1, 1), rnd(-1, 1)).normalize().multiplyScalar(s);
-      this.add(at.x, at.y, at.z, t0.x, t0.y, t0.z, { life: rnd(0.25, 0.9), size: rnd(0.025, 0.05), color: '#ffb050', bright: 7, light: 1, tile: Tile.Streak, stretch: 7, gravity: 11, drag: 1.3 });
-    }
-    for (let i = 0; i < 9; i++) this.chip(at, t2.set(rnd(-6, 6), rnd(2, 8), rnd(-6, 6)).multiplyScalar(Math.sqrt(size)), rnd(0.05, 0.18), rnd(0.03, 0.08), rnd(0.05, 0.16), i % 3 ? '#cfcabd' : '#3a3835', 3.2);
-    const g = this.ground(at.x, at.z, at.y);
-    if (at.y - g < 1.8 * size) this.hole(t1.set(at.x, g, at.z).clone(), new THREE.Vector3(0, 1, 0), 3.2 * size, Tile.Scorch);
   }
+
+  // ---------------------------------------------------------------- big things
+
+  /** The scar a blast leaves. It lies on the slope, and its cracks go on glowing. */
+  private scar(at: THREE.Vector3, floor: number, size: number): void {
+    const r = size * 0.5;
+    const h = (dx: number, dz: number) => {
+      const g = this.ground(at.x + dx, at.z + dz, at.y);
+      return Math.abs(g - floor) > r * 0.9 ? floor : g;
+    };
+    t0.set(h(-r, 0) - h(r, 0), 2 * r, h(0, -r) - h(0, r)).normalize();
+    t1.set(at.x, (h(-r, 0) + h(r, 0) + h(0, -r) + h(0, r) + 2 * floor) / 6, at.z);
+    this.hole(t1, t0, 5.2 * size, Tile.Scorch, 0.7, 2.6);
+    this.hole(t1, t0, 3.6 * size, Tile.Crack, 1.15, 6);
+  }
+
+  /**
+   * Boom. `size` 1 is a blast of five metres. A second one at the same place and moment is the same blast and is not
+   * drawn twice.
+   */
+  public explosion(at: THREE.Vector3, size: number, color: THREE.ColorRepresentation = FIRE): void {
+    const L = this.last;
+    if (this.now - L.time < 0.09 && L.at.distanceTo(at) < 1.6 && size <= L.size * 1.35) return;
+    L.at.copy(at);
+    L.time = this.now;
+    L.size = size;
+    const S = Math.sqrt(size);
+    const share = this.share(at);
+    const floor = this.ground(at.x, at.z, at.y);
+    const low = at.y - floor < 1.7 * size + 0.3;
+    const x = at.x;
+    const y = Math.max(at.y, floor + 0.3 * size);
+    const z = at.z;
+    const from = t5.set(x, y, z).clone();
+    const away = this.eye.distanceTo(at);
+
+    // The flash: light on everything round it, a star, a streak through the lens.
+    this.blink(t2.set(x, y + 0.6 * size, z), '#ff9a50', 19 * S, 0.5);
+    const close = THREE.MathUtils.clamp(1 - away / (16 * S + 4), 0, 1);
+    this.flash = Math.max(this.flash, close * Math.min(1, 0.55 * S + 0.1));
+    this.punch = Math.max(this.punch, close * Math.min(1, 0.9 * S));
+    this.wave(from, 7 * size + 3, Math.min(1.4, 0.55 + 0.5 * S), 0.34 + 0.14 * S);
+    this.add(x, y, z, 0, 0, 0, { life: 0.1, size: 4.2 * size + 0.6, grow: 2.4 * size, color: '#ffdca8', bright: 13, light: 1, tile: Tile.Burst });
+    this.add(x, y, z, 0, 0, 0, { life: 0.34, size: 8.5 * size + 1, color: '#ff8a3a', bright: 1.7, light: 1, tile: Tile.Dot });
+    if (size > 0.45) this.add(x, y, z, 0, 0, 0, { life: 0.17, size: 15 * size, grow: 5 * size, color: '#ffb070', bright: 3, light: 1, tile: Tile.Flare, turn: 0 });
+
+    // The fireball: one big one that turns to smoke, smaller ones bursting out of it.
+    const long = 1.55 * size ** 0.3;
+    this.add(x, y, z, 0, 0.9 * S, 0, { life: long, size: 6.6 * size + 0.5, color, bright: 9, film: Film.Boom, from: 0.03, drag: 1.4, floor });
+    const more = Math.round(3.4 * share);
+    for (let i = 0; i < more; i++) {
+      const a = rnd(0, 6.283);
+      const r = rnd(0.5, 1.15) * size;
+      this.add(x + Math.cos(a) * r, y + rnd(-0.1, 0.9) * size, z + Math.sin(a) * r, Math.cos(a) * 2.4 * S, rnd(0.4, 2) * S, Math.sin(a) * 2.4 * S, { life: long * rnd(0.55, 0.85), wait: rnd(0.02, 0.13) * S, size: rnd(3, 4.6) * size, color, bright: 9, film: Film.Boom, from: 0.03, drag: 2.4, floor });
+    }
+
+    // Dust pressed out along the ground.
+    if (low) {
+      this.add(x, floor + 0.15, z, 0, 0, 0, { life: 0.42 * S + 0.05, size: 1.2 * size, grow: 11 * size, color: '#ffc890', bright: 2.4, light: 1, tile: Tile.Shock, flat: true });
+      const n = Math.round(13 * share);
+      const turn = rnd(0, 6.283);
+      for (let i = 0; i < n; i++) {
+        const a = turn + (i / n) * 6.283 + rnd(-0.15, 0.15);
+        const v = rnd(9, 13) * S;
+        this.add(x + Math.cos(a) * 0.5 * size, floor + 0.42 * size, z + Math.sin(a) * 0.5 * size, Math.cos(a) * v, rnd(0.2, 1) * S, Math.sin(a) * v, { life: rnd(0.9, 1.6) * S + 0.2, size: rnd(1.9, 2.8) * size, grow: 1.5 * size, color: '#ab9a80', alpha: 0.7, film: Film.Puff, from: 0.08, drag: 4.4, floor });
+      }
+      if (size > 0.25) this.scar(t2.set(x, at.y, z).clone(), floor, size);
+    }
+
+    // Sparks, embers, and burning pieces that draw smoke behind them.
+    t1.set(0, 0.55, 0);
+    this.sparks(from, t1, Math.round(54 * share), 5 * S, 24 * S, 1, '#ffb050', 12, 0.045 * (0.6 + 0.4 * S), 1.2);
+    const embers = Math.round(20 * share * S);
+    for (let i = 0; i < embers; i++) this.add(x + rnd(-1, 1) * size, y + rnd(0, 1.4) * size, z + rnd(-1, 1) * size, rnd(-2.4, 2.4) * S, rnd(1, 5) * S, rnd(-2.4, 2.4) * S, { life: rnd(1.4, 3.4), wait: rnd(0, 0.3), size: rnd(0.02, 0.05), color: '#ff8a30', bright: 10, light: 1, tile: Tile.Dot, drag: 1.3, gravity: -0.35, drift: 1.5 });
+    const pieces = Math.round(6.5 * share * S);
+    for (let i = 0; i < pieces; i++) {
+      const a = rnd(0, 6.283);
+      const s = rnd(5, 12) * S;
+      const e = rnd(0.35, 1.25);
+      const v = new THREE.Vector3(Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s, Math.sin(a) * Math.cos(e) * s);
+      const t = rnd(0.7, 1.3) * S ** 0.5;
+      this.trail(from, v, 0.35, 11, t, 1.15 * size ** 0.6, i % 3 !== 0, floor - 0.1);
+      this.add(x, y, z, v.x, v.y, v.z, { life: t * 1.15, size: 0.14 * S, color: '#ffb060', bright: 12, light: 1, tile: Tile.Dot, drag: 0.35, gravity: 11, floor: floor + 0.05 });
+    }
+
+    // What is left: a dark cloud that climbs away.
+    const clouds = Math.round(4.4 * share);
+    for (let i = 0; i < clouds; i++) this.add(x + rnd(-0.8, 0.8) * size, y + rnd(0.2, 1.2) * size, z + rnd(-0.8, 0.8) * size, rnd(-0.4, 0.4), rnd(0.9, 2) * S, rnd(-0.4, 0.4), { life: rnd(2.2, 3.8) * S ** 0.4, wait: rnd(0.3, 0.8) * S, size: rnd(2.8, 4.2) * size, grow: 1.8 * size, color: colour.set('#6a645e').multiplyScalar(rnd(0.35, 0.7)), alpha: 0.8, film: Film.Puff, from: 0.04, drag: 0.5, fadeIn: 0.35, floor });
+    const chips = Math.round(12 * share);
+    for (let i = 0; i < chips; i++) this.chip(from, t2.set(rnd(-7, 7), rnd(2, 9), rnd(-7, 7)).multiplyScalar(S), rnd(0.05, 0.2), rnd(0.03, 0.09), rnd(0.05, 0.18), i % 3 ? '#cfcabd' : '#3a3835', 3.2, i % 2 ? rnd(0.4, 1) : 0);
+  }
+
+  /** A machine comes apart: its cell bursts blue, lightning jumps about, and gears, nuts and springs fly everywhere. */
+  public wreck(at: THREE.Vector3, size: number): void {
+    const S = Math.sqrt(size);
+    const share = this.share(at);
+    const floor = this.ground(at.x, at.z, at.y);
+    this.add(at.x, at.y, at.z, 0, 1, 0, { life: 0.75 * S, size: 3.6 * size + 0.4, color: PLASMA, bright: 11, film: Film.Boom, from: 0.02, till: 0.8, drag: 1 });
+    this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.13, size: 3.4 * size + 0.6, grow: 2 * size, color: '#a8dcff', bright: 11, light: 1, tile: Tile.Burst });
+    const n = Math.round(3 + 4 * S * share);
+    for (let i = 0; i < n; i++) {
+      const a = rnd(0, 6.283);
+      const r = rnd(1, 2.6) * S + 0.4;
+      t1.set(at.x + Math.cos(a) * r, Math.max(floor + 0.05, at.y + rnd(-1.4, 1.1) * S), at.z + Math.sin(a) * r);
+      this.arc(t2.copy(at).clone(), t1.clone(), PLASMA, 0.13 + 0.06 * S, 0.22, i < 2 ? 0 : rnd(0.05, 0.9));
+    }
+    t1.set(0, 0.4, 0);
+    this.sparks(at, t1, Math.round(26 * share * S), 4, 15 * S, 1.2, '#a8e4ff', 12, 0.026, 0.9);
+    const junk = Math.round((7 + 9 * size) * share);
+    for (let i = 0; i < junk; i++) this.debris.spill(at, t2.set(rnd(-1, 1), rnd(0.5, 1.8), rnd(-1, 1)).multiplyScalar(rnd(3, 6.5) * S), rnd(0.09, 0.2) * (0.7 + 0.4 * S), Math.floor(rnd(0, 4)) as Junk, pick(METAL), rnd(5, 9), Math.random() < 0.35 ? rnd(0.5, 1) : 0);
+  }
+
+  /** The end of something huge: blast after blast, then a beam into the sky. */
+  public finale(at: THREE.Vector3, size: number, onBlast?: (p: THREE.Vector3, k: number) => void): void {
+    const c = at.clone();
+    this.wreck(c, size);
+    this.explosion(c, size);
+    for (let i = 0; i < 6; i++) {
+      this.soon(0.16 + i * 0.17, () => {
+        const p = c.clone().add(t0.set(rnd(-1.5, 1.5), rnd(-0.8, 1.6), rnd(-1.5, 1.5)));
+        this.explosion(p, rnd(0.45, 0.8) * size * 0.6);
+        onBlast?.(p, i);
+      });
+    }
+    this.soon(1.3, () => {
+      const g = c.clone().setY(this.ground(c.x, c.z, c.y) + 0.1);
+      this.pillar(g, '#9fd8ff', 46, 2.6, 2.6);
+      this.wreck(c, size);
+      this.wave(c, 30, 1.6, 0.9);
+      this.ring(c, 14, '#bfe6ff', 0.8, 3);
+      this.blink(c, '#8fd0ff', 40, 0.9);
+      this.flash = Math.max(this.flash, 0.7);
+      this.punch = 1;
+      onBlast?.(c, 6);
+    });
+  }
+
+  /** Something heavy comes down: no fire, but the ground jumps. */
+  public slam(at: THREE.Vector3, radius: number): void {
+    const g = this.ground(at.x, at.z, at.y);
+    const L = this.last;
+    // The blow that goes with it is not an explosion.
+    L.at.copy(at);
+    L.time = this.now;
+    L.size = radius;
+    const share = this.share(at);
+    this.add(at.x, g + 0.15, at.z, 0, 0, 0, { life: 0.5, size: radius * 0.3, grow: radius * 2.1, color: '#ffd0a0', bright: 2.6, light: 1, tile: Tile.Shock, flat: true });
+    this.add(at.x, g + 0.15, at.z, 0, 0, 0, { life: 0.36, wait: 0.07, size: radius * 0.2, grow: radius * 1.5, color: '#ffb070', bright: 1.6, light: 1, tile: Tile.Shock, flat: true });
+    this.wave(t2.set(at.x, g + 0.4, at.z), radius * 1.7, 1, 0.42);
+    const n = Math.round(18 * share);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 6.283 + rnd(-0.1, 0.1);
+      const v = rnd(1.7, 2.6) * radius;
+      this.add(at.x + Math.cos(a) * 0.4, g + 0.35, at.z + Math.sin(a) * 0.4, Math.cos(a) * v, rnd(0.4, 1.8), Math.sin(a) * v, { life: rnd(0.9, 1.6), size: rnd(1.5, 2.3), grow: 1.1, color: '#ab9a80', alpha: 0.75, film: Film.Puff, from: 0.06, drag: 3.4, floor: g });
+    }
+    for (let i = 0; i < 16 * share; i++) {
+      const a = rnd(0, 6.283);
+      const r = rnd(0.3, 0.8) * radius;
+      this.chip(t2.set(at.x + Math.cos(a) * r, g + 0.05, at.z + Math.sin(a) * r), t1.set(Math.cos(a) * rnd(0.5, 3), rnd(3, 8), Math.sin(a) * rnd(0.5, 3)), rnd(0.05, 0.2), rnd(0.04, 0.12), rnd(0.05, 0.2), pick(['#9a8c74', '#7d7466', '#b8ad98']), 2.6);
+    }
+    this.hole(t2.set(at.x, g, at.z), up, radius * 0.9, Tile.Crack, 0.55, 2.5);
+  }
+
+  /** A rocket for the fun of it, high up. */
+  public firework(at: THREE.Vector3, color: THREE.ColorRepresentation, size = 1): void {
+    this.blink(at, color, 30 * size, 0.7);
+    this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.16, size: 9 * size, color, bright: 12, light: 1, tile: Tile.Burst });
+    this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.8, size: 26 * size, color, bright: 0.5, light: 1, tile: Tile.Dot });
+    const n = Math.round(90 * this.much);
+    for (let i = 0; i < n; i++) {
+      t0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(15, 18) * size);
+      const last = rnd(1.2, 2.2);
+      this.add(at.x, at.y, at.z, t0.x, t0.y, t0.z, { life: last, size: 0.16 * size, color, bright: 14, light: 1, tile: Tile.Streak, streak: 0.13, drag: 1.5, gravity: 3.4 });
+      if (i % 3 === 0) {
+        // Crackle at the end.
+        flight(at, t0, 1.5, 3.4, last, t4);
+        this.add(t4.x, t4.y, t4.z, 0, -1, 0, { life: rnd(0.1, 0.3), wait: last * rnd(0.9, 1.05), size: rnd(0.7, 1.3) * size, color: '#fff2d0', bright: 10, light: 1, tile: Tile.Star });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- weather
 
   /** Rain or snow around the camera; call it every frame. `wind`: metres to the side for each metre a drop falls. */
   public weather(kind: 'rain' | 'snow' | 'none', camera: THREE.Vector3, wind: THREE.Vector2, dt: number, covered = false): void {
@@ -718,17 +626,13 @@ export class Effects {
       this.add(x, y, z, wind.x * 11 + rnd(-0.5, 0.5), rnd(-2.2, -1.1), wind.y * 11 + rnd(-0.5, 0.5), { life: 3, size: rnd(0.02, 0.05), color: '#ffffff', bright: 1, alpha: 0.85, tile: Tile.Dot });
     }
   }
-  private rain: Rain | null = null;
 
   public dispose(): void {
     this.rain?.dispose();
     this.group.removeFromParent();
-    this.sprites.geometry.dispose();
-    this.sprites.material.dispose();
-    this.marks.geometry.dispose();
-    (this.marks.material as THREE.Material).dispose();
-    this.bits.geometry.dispose();
-    (this.bits.material as THREE.Material).dispose();
+    this.sprites.dispose();
+    this.marks.dispose();
+    this.debris.dispose();
+    this.later.length = this.waves.length = 0;
   }
 }
-

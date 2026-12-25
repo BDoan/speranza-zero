@@ -11,6 +11,7 @@ import { Stage } from '../src/engine/stage';
 import { GunRack } from '../src/entities/guns';
 import { loadPeople, outfitFor, Person } from '../src/entities/people';
 import { loadMachines } from '../src/entities/robots';
+import { loadFire } from '../src/fx/sheet';
 import { createDefaultProfile, RaidResultSummary } from '../src/types/game';
 import { loadProps, Prop, PropKind } from '../src/world/props';
 import { newEntityLight } from '../src/world/materials';
@@ -51,7 +52,7 @@ const test = {
   opened: null as unknown,
   async load() {
     const t0 = performance.now();
-    await Promise.all([Valley.load(stage.renderer).then((v) => (valley = v)), loadPeople(), GunRack.load().then((r) => (rack = r)), loadMachines(), loadProps()]);
+    await Promise.all([Valley.load(stage.renderer).then((v) => (valley = v)), loadPeople(), GunRack.load().then((r) => (rack = r)), loadMachines(), loadProps(), loadFire()]);
     scene.add(valley.group);
     scene.environment = valley.environment;
     const t1 = performance.now();

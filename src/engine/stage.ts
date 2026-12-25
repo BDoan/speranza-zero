@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Wave } from '../fx/effects';
 import { fault } from '../systems/faults';
 
 export type Detail = 'low' | 'medium' | 'high';
@@ -19,6 +20,8 @@ export const DETAIL: Record<Detail, Level> = {
 
 const FULL = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`;
 
+const spot = new THREE.Vector3();
+
 /** Draws the scene into a bright-light picture, adds glow and grades it like film. */
 export class Stage {
   public readonly renderer: THREE.WebGLRenderer;
@@ -28,6 +31,11 @@ export class Stage {
   public frost = 0;
   public fade = 0;
   public exposure = 1;
+  /** 0..1: blown out by a blast, and colours that come apart towards the edges. */
+  public flash = 0;
+  public punch = 0;
+  /** Waves of pressure that bend the picture. */
+  public waves: readonly Wave[] = [];
   /** Shrinks the picture when the phone cannot keep up. */
   public scale = 1;
   public detail: Detail = 'high';
@@ -115,10 +123,14 @@ export class Stage {
         uFaint: { value: 0 },
         uFrost: { value: 0 },
         uFade: { value: 0 },
-        uAspect: { value: 1 }
+        uAspect: { value: 1 },
+        uFlash: { value: 0 },
+        uPunch: { value: 0 },
+        uWave: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }
       },
       fragmentShader: /* glsl */ `
-        varying vec2 vUv; uniform sampler2D uMap, uGlow; uniform float uExposure, uTime, uHurt, uFaint, uFrost, uFade, uAspect;
+        varying vec2 vUv; uniform sampler2D uMap, uGlow; uniform float uExposure, uTime, uHurt, uFaint, uFrost, uFade, uAspect, uFlash, uPunch;
+        uniform vec4 uWave[ 3 ];
         float h12( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
         // Filmic curve by Stephen Hill (ACES fit).
         vec3 film( vec3 c ) {
@@ -131,10 +143,26 @@ export class Stage {
         void main() {
           vec2 p = vUv - .5;
           float r2 = dot( p, p );
-          vec3 c = texture2D( uMap, vUv ).rgb;
-          vec3 g = texture2D( uGlow, vUv ).rgb;
-          c += g * .11;
-          c *= uExposure;
+          // Pressure waves: where, how wide by now, how strong. The strongest come first.
+          vec2 at = vUv;
+          vec2 split = p * uPunch * .022;
+          for ( int i = 0; i < 3; i ++ ) {
+            vec4 w = uWave[ i ];
+            if ( w.w < .0005 ) break;
+            vec2 d = ( vUv - w.xy ) * vec2( uAspect, 1.0 );
+            float r = length( d );
+            float q = ( r - w.z ) / ( .03 + w.z * .24 );
+            vec2 push = d / max( r, 1e-3 ) / vec2( uAspect, 1.0 ) * exp( - q * q ) * w.w;
+            at -= push;
+            split += push * .35;
+          }
+          vec3 c;
+          if ( dot( split, split ) > 1e-7 ) c = vec3( texture2D( uMap, at - split ).r, texture2D( uMap, at ).g, texture2D( uMap, at + split ).b );
+          else c = texture2D( uMap, at ).rgb;
+          vec3 g = texture2D( uGlow, at ).rgb;
+          c += g * ( .11 + .10 * uFlash );
+          c *= uExposure * ( 1.0 + 1.1 * uFlash );
+          c += vec3( .34, .25, .15 ) * uFlash * uFlash;
           float edge = smoothstep( .16, .62, r2 * 1.25 );
           c *= 1.0 - .34 * edge;
           c = film( c );
@@ -232,7 +260,26 @@ export class Stage {
     g.uFrost.value = this.frost;
     g.uFade.value = this.fade;
     g.uAspect.value = this.w / this.h;
+    g.uFlash.value = this.flash;
+    g.uPunch.value = this.punch;
+    this.bend(g.uWave.value, camera);
     this.pass(this.grade, null);
+  }
+
+  /** Finds the pressure waves in the picture: middle, radius as a share of its height, how far they push. */
+  private bend(out: THREE.Vector4[], camera: THREE.Camera): void {
+    let n = 0;
+    const tall = camera.projectionMatrix.elements[5] / 2;
+    for (const w of this.waves) {
+      const far = spot.copy(w.at).applyMatrix4(camera.matrixWorldInverse).z * -1;
+      if (n >= 3 || far < 0.4) continue;
+      spot.applyMatrix4(camera.projectionMatrix);
+      const k = w.age / w.long;
+      const radius = (w.reach * (1 - (1 - k) ** 2) * tall) / far;
+      const push = 0.055 * w.power * (1 - k) ** 1.3 * Math.min(1, w.reach / far) * Math.min(1, k * 8);
+      out[n++].set(spot.x * 0.5 + 0.5, spot.y * 0.5 + 0.5, radius, push);
+    }
+    while (n < 3) out[n++].w = 0;
   }
 
   /**

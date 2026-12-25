@@ -7,6 +7,7 @@ import { Input } from '../controls/input';
 import { GunRack } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
+import { loadFire } from '../fx/sheet';
 import { freeKit, insurePrice } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
@@ -144,7 +145,7 @@ export class Game {
       files = Math.max(files, p.done / Math.max(p.total, 60_000 / 6));
       show();
     });
-    const parts = Promise.all([Valley.load(this.stage.renderer), GunRack.load(), loadPeople(), loadMachines(), loadProps()]);
+    const parts = Promise.all([Valley.load(this.stage.renderer), GunRack.load(), loadPeople(), loadMachines(), loadProps(), loadFire()]);
     const noises = this.sound.prepare(breathe, (k) => {
       sounds = k;
       show();
@@ -188,6 +189,7 @@ export class Game {
     this.stage.scale = 0.25;
     this.stage.resize();
     raid.fx.explosion(at.set(p.x, p.y, p.z - 7), 1);
+    raid.fx.wreck(at, 1);
     for (let i = 0; i < 2; i++) {
       raid.update(1 / 30, none, this.camera);
       this.stage.render(this.scene, this.camera, 0);

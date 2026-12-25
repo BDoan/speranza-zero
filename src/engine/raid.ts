@@ -9,7 +9,7 @@ import { Loop, Sound } from '../audio/sound';
 import { Shots, ShotSpec } from '../combat/shots';
 import { Damage, enemies, firstTarget, HitResult, Target } from '../combat/targets';
 import { GAME, WARDEN } from '../config/names';
-import { T } from '../config/tuning';
+import { options, T } from '../config/tuning';
 import { GunRack } from '../entities/guns';
 import { MachineKind } from '../entities/robots';
 import { Effects } from '../fx/effects';
@@ -110,7 +110,7 @@ export class Raid implements Arena {
   private shelterWait = 0;
   private wind: Loop;
   private rain: Loop | null = null;
-  private fires: { p: THREE.Vector3; loop: Loop; wait: number }[] = [];
+  private fires: { p: THREE.Vector3; loop: Loop }[] = [];
   private river: Loop;
   private lastHit: { t: Target; age: number } | null = null;
   private weaponName: string;
@@ -160,7 +160,7 @@ export class Raid implements Arena {
     this.weather(root);
     this.wind = sound.loop('wind');
     this.river = sound.loop('water');
-    for (const b of valley.data.braziers) this.fires.push({ p: new THREE.Vector3(...b), loop: sound.loop('fire'), wait: 0 });
+    for (const b of valley.data.braziers) this.fires.push({ p: new THREE.Vector3(...b), loop: sound.loop('fire') });
     sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
     sound.score.on = true;
 
@@ -651,7 +651,7 @@ export class Raid implements Arena {
     for (const b of this.boxes) b.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
     this.sky(dt, camera);
-    this.fx.update(dt);
+    this.effects(dt, camera);
 
     if (!p.alive) {
       this.slow = Math.min(1, this.slow + real * 0.12);
@@ -664,6 +664,17 @@ export class Raid implements Arena {
     this.sound.listener(camera.position, camera.getWorldDirection(v0));
     this.music();
     this.report(real, camera);
+  }
+
+  private effects(dt: number, camera: THREE.PerspectiveCamera): void {
+    const { fx, stage } = this;
+    fx.eye.copy(camera.position);
+    fx.much = { low: 0.45, medium: 0.75, high: 1 }[stage.detail];
+    fx.update(dt);
+    const k = options.shakeOff ? 0.25 : 1;
+    stage.flash = fx.flash * k;
+    stage.punch = fx.punch * k;
+    stage.waves = fx.waves;
   }
 
   private music(): void {
@@ -869,18 +880,11 @@ export class Raid implements Arena {
     this.wind.set(null, blow * (indoors ? 0.45 : 1) * (this.ride ? 1.25 : 1), w === 'hurricane' ? 1.25 : 1);
     this.rain?.set(null, indoors ? 0.2 : 0.42, indoors ? 0.8 : 1);
     this.river.set(v0.set(THREE.MathUtils.clamp(p.pos.x, -24, 24), 0, -62), 0.5);
-    for (const f of this.fires) {
+    this.fires.forEach((f, i) => {
       const d = f.p.distanceTo(p.pos);
       f.loop.set(f.p, d < 14 ? 0.8 : 0);
-      f.wait -= dt;
-      if (d < 60 && f.wait <= 0) {
-        f.wait = 0.05;
-        v0.set(f.p.x + rnd(-0.16, 0.16), f.p.y + 0.05, f.p.z + rnd(-0.16, 0.16));
-        this.fx.flame(v0, v1.set(0, 1.1, 0), 0.34);
-        if (Math.random() < 0.2) this.fx.glow(v0.setY(f.p.y + 0.35), 1.7, '#ff8a30', 0.5, 0.2);
-        if (Math.random() < 0.07) this.fx.smoke(v0.setY(f.p.y + 0.9), 0.6, 0.3, 0.14);
-      }
-    }
+      if (d < 80) this.fx.fire(f.p, 0.8, i * 0.37, dt);
+    });
     if (w !== 'clear') {
       this.lookUp -= dt;
       if (this.lookUp <= 0) {
@@ -1019,7 +1023,8 @@ export class Raid implements Arena {
     this.fires.forEach((f) => f.loop.stop());
     this.scene.removeFromParent();
     this.solids.release(this.solidMark);
-    this.stage.hurt = this.stage.faint = this.stage.frost = 0;
+    this.stage.hurt = this.stage.faint = this.stage.frost = this.stage.flash = this.stage.punch = 0;
+    this.stage.waves = [];
     this.sound.blocked = null;
     this.sound.score.tension = 0;
     void this.boarded;
