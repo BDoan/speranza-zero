@@ -3,12 +3,12 @@ import { computeWeaponStats, GUNS, ODDITIES } from '../combat/ballistics';
 import { T } from '../config/tuning';
 import { callName, nextNames } from '../config/names';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
-import { GunFile, GunRack } from '../entities/guns';
+import { GunFile, GunRack, gunsAmong } from '../entities/guns';
 import { lookOf } from '../entities/look';
 import { Habit, Outfit, Person, under } from '../entities/people';
 import { Shape } from '../entities/robots';
 import { cutAhead } from '../entities/wardrobe';
-import { ComputedWeaponStats, WeaponBuild, WeaponPlatformId } from '../types/game';
+import { ComputedWeaponStats, GadgetId, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight } from '../world/materials';
 import type { Line } from '../config/lines';
 import { Arena } from './arena';
@@ -88,7 +88,7 @@ function comes(name: string, team: Team): Person {
 
 /** `special`: the unusual guns that are around in this raid, and whether the odd parts are. */
 function randomGun(special: GunFile[]): WeaponBuild {
-  const unusual = special.filter((f): f is WeaponPlatformId => f !== 'oddities');
+  const unusual = gunsAmong(special);
   const platform = unusual.length && Math.random() < 0.28 ? pick(unusual) : pick(['carbine74', 'carbine74', 'vesper9', 'vesper9', 'ferro308', 'kestrel12'] as const);
   const gun: WeaponBuild = {
     platform,
@@ -100,7 +100,7 @@ function randomGun(special: GunFile[]): WeaponBuild {
   };
   // Now and then somebody has been to the wrong shop.
   const { odd } = GUNS[platform];
-  if (odd && special.length > unusual.length && Math.random() < 0.3) {
+  if (odd && special.includes('oddities') && Math.random() < 0.3) {
     const place = pick(odd);
     Object.assign(gun, { [place]: pick(ODDITIES[place]) });
   }
@@ -126,6 +126,8 @@ export class Rival extends Foe {
   public readonly person: Person;
   public readonly reach = 1.25;
   public readonly call: string;
+  /** Some have something silly on their belt. Once it is thrown, it is gone. */
+  public gadget: GadgetId | null = null;
   /** Sits or stands where it was put, until something disturbs it. */
   public settled = false;
   private stats: ComputedWeaponStats;
@@ -171,6 +173,7 @@ export class Rival extends Foe {
     this.stats = computeWeaponStats(build);
     this.mag = this.stats.magCapacity;
     this.person.hold(rack.assemble(build, this.person.light));
+    if (!who && rack.has('gadgets') && Math.random() < 0.38) this.gadget = pick(['banana', 'duck']);
     this.roam = 40;
     arena.scene.add(this.person.root);
   }
@@ -215,7 +218,9 @@ export class Rival extends Foe {
     this.person.habit(habit);
   }
 
-  private rise(): void {
+  /** Off the chair, if there is one. */
+  public getUp(): void {
+    if (!this.settled) return;
     this.settled = false;
     this.person.stowed = false;
     this.person.habit(null);
@@ -245,6 +250,10 @@ export class Rival extends Foe {
     this.arena.say(this, line);
   }
 
+  public talk(seconds: number): void {
+    this.person.talk(seconds);
+  }
+
   /** On the way through the valley, without a care. */
   public get idle(): boolean {
     return this.alive && this.mode === 'patrol';
@@ -252,7 +261,7 @@ export class Rival extends Foe {
 
   protected onMode(to: Mode, from: Mode): void {
     this.setAct('none');
-    if (this.settled) this.rise();
+    this.getUp();
     this.aim = to === 'fight';
     if (to === 'fight' && from !== 'search') {
       const about = this.track?.target;
@@ -434,6 +443,12 @@ export class Rival extends Foe {
       case 'retreat':
         sprint = true;
         this.aim = false;
+        // Whoever comes after them had better look where they step.
+        if (this.gadget === 'banana' && this.actTime > 0.35 && d < 18) {
+          this.gadget = null;
+          v2.subVectors(t.last, this.pos).setY(0).normalize();
+          A.gadgets.rival(this, 'banana', v1.copy(this.pos).setY(this.pos.y + 1), v2.multiplyScalar(1.6).add(this.pos));
+        }
         if (this.walkTo(dt, this.spot, 6.6) || this.actTime > 7) {
           this.setAct('heal');
           this.person.gesture('heal', 2.8);
@@ -456,7 +471,10 @@ export class Rival extends Foe {
         if (this.actTime < dt * 1.5) this.person.gesture('throw', 1.1);
         if (this.actTime > 0.62 && this.grenadeWait <= 0) {
           this.grenadeWait = rnd(13, 20);
-          this.throwAt(t.last);
+          if (this.gadget === 'duck') {
+            this.gadget = null;
+            A.gadgets.rival(this, 'duck', this.person.bone('hand_r', v1), t.last);
+          } else this.throwAt(t.last);
         }
         if (this.actTime > 1.15) this.setAct('none');
         break;
@@ -595,7 +613,7 @@ export class Rival extends Foe {
     const A = this.arena;
     this.person.act_('death', undefined, true);
     A.sound.play('fallen', this.pos, 0.8);
-    A.bagAt(this.pos.clone(), this.call, this.person.gun!.build, this.person.outfit.worn, this.who?.carries);
+    A.bagAt(this.pos.clone(), this.call, this.person.gun!.build, this.person.outfit.worn, this.who?.carries, this.gadget);
     const mate = this.squad.alive()[0];
     this.say('last');
     mate?.say('mate');

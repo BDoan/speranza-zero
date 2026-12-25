@@ -95,6 +95,8 @@ export const MED_INFO: Record<MedId, { label: string; long: number }> = {
 const SHIELD = { 1: 60, 2: 90, 3: 125 } as const;
 
 const ROLL = 0.62;
+/** Slipping on something: seconds until he is up again, how much of that he slides, and how fast that begins. */
+const SLIP = { long: 0.95, slides: 0.62, speed: 8.5 };
 /** The strongest zoom that still shows the player's own shoulder. */
 const OVER = 2;
 /** Radians between two shots that leave side by side. */
@@ -168,6 +170,8 @@ export class Player implements Target {
   public spread = 0;
   public scoped = false;
   public frozen = false;
+  /** The hands are busy with something that is thrown: no shooting, no sights, no running. */
+  public armful = false;
   /** Set while standing in the lift: the cabin carries the player. */
   public car: THREE.Object3D | null = null;
   public readonly carAt = new THREE.Vector3(0, 0, 0.55);
@@ -435,7 +439,7 @@ export class Player implements Target {
     this.onLoading?.();
   }
 
-  private cancelReload(): void {
+  public cancelReload(): void {
     this.reloading = 0;
     this.person.reload = -1;
   }
@@ -484,7 +488,7 @@ export class Player implements Target {
     const g = this.gun;
     const near = this.assist.focus && this.assist.focus.pos.distanceTo(this.pos) < g.auto * (this.stats.adsZoom > 3 ? 2 : 1);
     const auto = options.autoFire && !!near && this.assist.auto();
-    const free = !this.task && this.roll <= 0;
+    const free = !this.task && !this.armful && this.roll <= 0;
     const want = (c.fire || auto) && free;
     if (g.spinUp) {
       // Aiming keeps the barrels turning, so that they are ready. A lamp only glows until the trigger is pulled.
@@ -684,7 +688,7 @@ export class Player implements Target {
 
     // ---- looking
     const range = st.adsZoom > 3 ? 120 : 62;
-    const wantAim = c.aim && this.roll <= 0 && !this.task;
+    const wantAim = c.aim && this.roll <= 0 && !this.task && !this.armful;
     this.assist.mouse = c.mouse ? options.mouseHelp : null;
     const slow = this.assist.slow(range);
     // A mouse moves the picture equally fast through every sight.
@@ -728,7 +732,7 @@ export class Player implements Target {
     }
     const firing = this.quiet < 0.35;
     const wantSprint = (c.sprint || (c.eager && c.moveY > 0.9)) && push > 0.85 && c.moveY > 0.25;
-    this.fast = wantSprint && !wantAim && !firing && !this.task && !this.leg && this.stamina > 4 ? this.fast + dt : 0;
+    this.fast = wantSprint && !wantAim && !firing && !this.task && !this.armful && !this.leg && this.stamina > 4 ? this.fast + dt : 0;
     const sprint = this.fast > (c.sprint ? 0 : 0.35);
     if (sprint && this.crouched) this.crouched = false;
     this.crouch += ((this.crouched ? 1 : 0) - this.crouch) * (1 - Math.exp(-11 * dt));
@@ -771,6 +775,16 @@ export class Player implements Target {
       this.roll -= dt;
       const k = over.to.distanceTo(over.from) / over.secs;
       this.vel.set(this.rollDir.x * k, 0, this.rollDir.z * k);
+    } else if (this.roll > 0 && this.slips) {
+      this.roll -= dt;
+      const t = 1 - this.roll / SLIP.long;
+      const v = SLIP.speed * Math.max(0, 1 - t / SLIP.slides);
+      this.vel.set(this.rollDir.x * v, 0, this.rollDir.z * v);
+      if (t > 0.45 && !this.rises) {
+        this.rises = true;
+        this.person.act_('getup', SLIP.long * 0.6, false, 0.3);
+      }
+      if (this.roll <= 0) this.slips = false;
     } else if (this.roll > 0) {
       this.roll -= dt;
       const t = 1 - Math.max(0, this.roll) / ROLL;
@@ -811,7 +825,7 @@ export class Player implements Target {
       this.pos.x += (dx / d) * (r - d) * 0.5;
       this.pos.z += (dz / d) * (r - d) * 0.5;
     }
-    this.brink = !over && !sprint && this.roll <= 0 && !this.feet.falling && this.holdBack(wasX, wasZ);
+    this.brink = !over && !sprint && (this.roll <= 0 || this.slips) && !this.feet.falling && this.holdBack(wasX, wasZ);
     const hit = this.over ? 0 : this.feet.step(this.pos, s.height(this.pos.x, this.pos.z, this.pos.y), dt, 18);
     if (hit) this.landed(hit);
 
@@ -829,7 +843,7 @@ export class Player implements Target {
     this.spread = wide * (1 + this.bloom * 0.9) * (1 + Math.min(1, v / 5.4) * (this.aimK > 0.5 ? 0.25 : 0.45)) * (this.crouched ? 0.8 : 1);
 
     // ---- which way the body looks
-    const ready = wantAim || shooting || this.quiet < 1.1;
+    const ready = wantAim || shooting || this.armful || this.quiet < 1.1;
     const p = this.person;
     if (this.roll > 0) this.body = turnTo(this.body, Math.atan2(this.rollDir.x, this.rollDir.z), 22 * dt);
     else if (ready) this.body = turnTo(this.body, this.yaw + Math.PI, 17 * dt);
@@ -837,7 +851,7 @@ export class Player implements Target {
     else if (Math.abs(angleBetween(this.body, this.yaw + Math.PI)) > 1.25) this.body = turnTo(this.body, this.yaw + Math.PI, 6 * dt);
     p.speed = v;
     p.moveAngle = v > 0.2 ? angleBetween(this.body, Math.atan2(this.vel.x, this.vel.z)) : 0;
-    p.aiming = (wantAim || this.quiet < 0.7) && this.reloading <= 0;
+    p.aiming = (wantAim || this.quiet < 0.7) && this.reloading <= 0 && !this.armful;
     p.sprinting = sprint;
 
     // ---- footsteps
@@ -877,6 +891,27 @@ export class Player implements Target {
       }
     }
   }
+
+  /** The feet fly up: he slides on along `dir` on his back, and gets up again. */
+  public slip(dir: THREE.Vector3): void {
+    if (!this.alive || this.car || this.frozen) return;
+    const A = this.arena;
+    this.stopTask();
+    this.cancelReload();
+    this.over = null;
+    this.slips = true;
+    this.rises = false;
+    this.roll = SLIP.long;
+    this.rollWait = SLIP.long + 0.1;
+    this.rollDir.copy(dir).setY(0).normalize();
+    this.person.act_('knockback', 0.5, true, 0.08);
+    this.kickSpeed.y += 2.6;
+    A.fx.shake += 0.35;
+    buzz([20, 60, 70]);
+  }
+  /** On the back, and about to get up. */
+  private slips = false;
+  private rises = false;
 
   /** The way over something low right ahead that ends no more than `drop` metres farther down. */
   private wayOver(dx: number, dz: number, drop: number): Vault | null {
@@ -1046,7 +1081,7 @@ export class Player implements Target {
     // Steps and slopes reach the camera softened.
     this.eyeY += (this.pos.y - this.eyeY) * (1 - Math.exp(-(this.feet.falling ? 34 : 12) * dt));
     if (Math.abs(this.eyeY - this.pos.y) > 1.5) this.eyeY = this.pos.y;
-    const low = 0.52 * this.crouch + (this.roll > 0 ? 0.35 * Math.sin((1 - this.roll / ROLL) * Math.PI) : 0);
+    const low = 0.52 * this.crouch + (this.roll > 0 ? (this.slips ? 0.6 * Math.sin((1 - this.roll / SLIP.long) * Math.PI) : 0.35 * Math.sin((1 - this.roll / ROLL) * Math.PI)) : 0);
     const up = T.camUp.v - low * 0.85 + 0.02 * a - dead * 0.7;
     v0.set(this.pos.x, this.eyeY + up, this.pos.z);
     const sprint = this.person.sprinting ? 1 : 0;

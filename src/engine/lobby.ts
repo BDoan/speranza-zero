@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Beat } from '../audio/score';
+import { GADGETS, gadgetOf } from '../combat/gadgets';
 import { TOWNSFOLK } from '../config/lines';
 import { lookOf, yourLook } from '../entities/look';
 import { Habit, Person } from '../entities/people';
@@ -17,7 +18,7 @@ import { GUILTY, Troupe, Where } from './troupe';
  * Places the camera can be at between raids: the ride on the rope behind the title, the lifter with the valley
  * behind, the gun on its case, the people under the station roof, and coming home.
  */
-export type LobbyView = 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'alive' | 'lost';
+export type LobbyView = 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'belt' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'alive' | 'lost';
 
 /** The part of the screen that no plate covers, in CSS pixels. */
 export interface FreeArea {
@@ -35,7 +36,7 @@ export interface Figure {
 }
 
 /** A closer look at one thing the lifter wears: height of the middle, metres that have to fit, how far the lifter turns round. */
-const CLOSE = { helmet: [1.6, 0.98, 0.82, 0.1], vest: [1.2, 1.36, 0.96, 0], pack: [1.25, 1.5, 1.06, 2.5] } as const;
+const CLOSE = { helmet: [1.6, 0.98, 0.82, 0.1], vest: [1.2, 1.36, 0.96, 0], pack: [1.25, 1.5, 1.06, 2.5], belt: [0.94, 0.86, 0.7, -0.95] } as const;
 const closeUp = (v: LobbyView): (typeof CLOSE)[keyof typeof CLOSE] | undefined => (CLOSE as Partial<Record<LobbyView, (typeof CLOSE)[keyof typeof CLOSE]>>)[v];
 
 const STAND = new THREE.Vector3(-0.6, 0, 56.5);
@@ -261,13 +262,14 @@ export class Lobby {
   }
 
   private put(l: LifterLoadout): void {
-    const key = JSON.stringify([l.weapon, l.armorClass, l.helmet, l.vest, l.pack]);
+    const key = JSON.stringify([l.weapon, l.armorClass, l.helmet, l.vest, l.pack, l.gadget]);
     if (key === this.worn) return;
     const gunKey = JSON.stringify(l.weapon);
     if (this.worn && !this.worn.startsWith(`[${gunKey}`)) this.drop = 1;
     this.worn = key;
     this.person.wear({ ...yourLook(l.armorClass), worn: wornOf(l) });
     this.person.hold(this.rack.assemble(l.weapon, this.person.light));
+    this.belt(this.person, l);
     this.gun?.group.removeFromParent();
     this.gun = this.rack.assemble(l.weapon, this.gunLight);
     const size = new THREE.Box3().setFromObject(this.gun.group);
@@ -275,6 +277,18 @@ export class Lobby {
     this.gunLong = size.max.z - size.min.z;
     this.gunDeep = -size.min.x;
     this.group.add(this.gun.group);
+  }
+
+  /** What there is to throw hangs at the hip. */
+  private belt(p: Person, l: LifterLoadout): void {
+    p.hip.clear();
+    const id = gadgetOf(l);
+    const m = this.rack.gadget(id, p.light);
+    if (!m) return;
+    const { belt, half } = GADGETS[id];
+    m.scale.setScalar(belt);
+    m.position.y = -half * belt;
+    p.hip.add(m);
   }
 
   /** Turns to something else. Says whether it is something new. */
@@ -518,6 +532,7 @@ export class Lobby {
         // Nobody throws a full backpack.
         r.wear({ ...yourLook(this.kit.armorClass), worn: flies ? { ...wornOf(this.kit), pack: undefined } : wornOf(this.kit) });
         r.hold(flies ? null : this.rack.assemble(this.kit.weapon, r.light));
+        this.belt(r, this.kit);
         r.habit(flies ? 'fall' : null, true);
         r.reach.l.w = r.reach.r.w = r.gaze.up = r.gaze.left = 0;
       }

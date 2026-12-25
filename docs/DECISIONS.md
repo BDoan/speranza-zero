@@ -356,7 +356,19 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** It costs next to nothing, because every kind of thing is one draw call and lives on the same small engine as the
   furniture's feathers. The other two kinds of weather have nothing like it yet: birds and snowballs would fit into the same place.
 
-## ADR-039: The map is drawn from the level, and shows only what the player knows
+## ADR-039: What one throws makes enemies silly, not dead
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons and gear, loves the wild ones and games with humour).
+- **Context:** Similar games have grenades: one more blast, bought by the piece, counted in the bag. Ours has blasts enough, from the
+  Cloudburst, the Riveter and most machines. What was missing is something to do when there are too many of them.
+- **Decision:** There is one place on the belt, as there is one for a helmet: one kind, a fixed number for each raid, filled up again at home
+  for nothing, and lost with the kit. Each kind takes enemies out of the fight for some seconds and hurts them little by itself. It is a thing
+  from every home, so that everybody knows what will happen before it does. Giants shiver, stumble and dance too, but not for long, or they would
+  not be giants. The peel does not care whose side somebody is on, the lifter's own included, but it takes him for less than a second.
+- **Consequences:** Nothing to buy again, nothing to sort, and one button. Rivals only have the duck and the peel: to stand in the snow for
+  five seconds, or to dance while somebody shoots, is funny only when it happens to others. The bot kills most of what it throws at before the
+  thing lands, so it cannot say how strong they are.
+
+## ADR-040: The map is drawn from the level, and shows only what the player knows
 - **Status:** Accepted (25 December 2026; the owner wants the raid screen to feel like those of similar games).
 - **Context:** Every game of this kind has a map. The valley changes nearly every day, and the hotel alone has seven floors: a painted
   map would be out of date before it is merged, and a picture taken from above shows roofs and no rooms. Similar games also differ in
@@ -367,4 +379,3 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   cases only after they have been seen, and enemies never. It does not stop the raid.
 - **Consequences:** Whatever is built in the valley is on the map the next day without anybody drawing it. A second house with floors needs
   one line (`Land.build()`). A thing that is drawn but not solid is missing on the map. Looking at it costs time in a raid, on purpose.
-

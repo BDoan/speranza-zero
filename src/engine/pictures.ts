@@ -5,7 +5,7 @@ import { yourLook } from '../entities/look';
 import { Person } from '../entities/people';
 import { WORN, WornId, wornOf } from '../entities/worn';
 import { freeKit, put } from '../systems/armory';
-import { WeaponBuild, WeaponPlatformId } from '../types/game';
+import { GadgetId, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { newEntityLight } from '../world/materials';
 import { isShade } from './detail';
 import { FILM, Stage } from './stage';
@@ -19,14 +19,15 @@ const SMALL = { w: 208, h: 168 };
 /** Only what is on this layer gets into the picture. */
 const LAYER = 5;
 /** Where the camera stands for a piece: sights, muzzles and magazines from the front and the side, barrels more from the side. */
-const FROM: Partial<Record<PartKind | 'helmet' | 'vest' | 'pack', [number, number, number]>> = {
+const FROM: Partial<Record<PartKind | 'helmet' | 'vest' | 'pack' | 'gadget', [number, number, number]>> = {
   optic: [2, 0.8, -1.7],
   muzzle: [2, 0.7, -1.7],
   barrel: [3, 0.9, -1.2],
   mag: [2.2, 0.7, -1.5],
   helmet: [0.9, 0.35, 2],
   vest: [0.75, 0.3, 2.2],
-  pack: [-1, 0.5, -2]
+  pack: [-1, 0.5, -2],
+  gadget: [1.1, 0.75, 2]
 };
 
 const at = new THREE.Vector3();
@@ -95,6 +96,7 @@ export class Pictures {
   public gear(key: string, gun: WeaponPlatformId): string | Promise<string> {
     const [kind, id] = key.split(':');
     if (kind === 'optic' || kind === 'muzzle' || kind === 'barrel' || kind === 'mag') return this.part(kind, id, gun);
+    if (kind === 'gadget') return this.loose(key, FROM.gadget!, ['gadgets'], () => this.rack.gadget(id as GadgetId, this.light));
     if (kind !== 'helmet' && kind !== 'armor' && kind !== 'pack') return '';
     const l = freeKit();
     put(l, key);
@@ -105,13 +107,17 @@ export class Pictures {
   /** A sight, a muzzle, a barrel or a magazine by itself, the way it looks on this gun. */
   private part(kind: PartKind, id: string, gun: WeaponPlatformId): string | Promise<string> {
     const key = `${kind}/${id}${kind === 'barrel' || kind === 'mag' ? `/${gun}` : ''}`;
+    return this.loose(key, FROM[kind]!, this.rack.filesFor(kind, id, gun), () => this.rack.part(kind, id, gun, this.light));
+  }
+
+  /** A thing by itself as soon as its files are here, seen from `from`. It is only made for its picture. */
+  private loose(key: string, from: [number, number, number], files: GunFile[], make: () => THREE.Mesh | null): string | Promise<string> {
     const url = this.seen.get(key);
     if (url !== undefined) return url;
-    const files = this.rack.filesFor(kind, id, gun);
     const take = (): string => {
-      const part = this.rack.part(kind, id, gun, this.light);
+      const part = make();
       if (!part) return '';
-      const shot = this.piece(part, FROM[kind]!);
+      const shot = this.piece(part, from);
       this.seen.set(key, shot);
       if (files.length) this.rack.show(this.keep(), this.stage.renderer);
       part.traverse((o) => {

@@ -15,6 +15,10 @@
   --team: #3fd0a0;
 }
 
+.raid .meet[data-team='works'] {
+  --team: #ffc933;
+}
+
 .raid .meet.show {
   display: block;
 }
