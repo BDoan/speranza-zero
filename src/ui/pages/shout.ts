@@ -10,7 +10,7 @@ const STAY = 1.3;
 const TAP = { far: 10, ms: 350 };
 /** How wide a bubble may be, or where there is less room, how far it keeps from a head, and from the edges. */
 const WIDE = [224, 148];
-const GAP = 9;
+const GAP = 12;
 const EDGE = 8;
 /** How far up and aside a bubble may go to be in nobody's way. Next to a head is second best, and under it hides whoever talks. */
 const UP = [0, 16, 34, 54, 78, 106, 140];
@@ -129,7 +129,8 @@ export class Shout {
     this.said = el('div.said', {}, el('b', {}, who), p);
     // Nobody sees it before it has found its place.
     this.said.style.visibility = this.tail.style.visibility = 'hidden';
-    this.layer.append(this.tail, this.said);
+    // The tip lies over the bubble's shadow, not in it.
+    this.layer.append(this.said, this.tail);
     // No wider than its longest line.
     const parts = [...p.children] as HTMLElement[];
     this.sizes = WIDE.map((most) => {

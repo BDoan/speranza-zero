@@ -139,10 +139,15 @@ name, body, face and clothes of their own, so the same name is always the same p
 squad's mood: red shoots, green is friendly.
 
 **Every one of them is somebody.** Bruno repairs things while he robs you, Signe is an accountant and not a witch, Kofi has
-been jogging for nine years. Each has a voice and 19 lines of their own (`src/config/lines.ts`): for meeting you, fighting,
+been jogging for nine years. Each has a voice and 23 lines of their own (`src/config/lines.ts`): for meeting you, fighting,
 reloading, being hurt, a grenade, losing sight of you, a mate who falls, a truce, winning, and the last word. Pairs pass the
 time while they feel unwatched, so whoever sneaks up hears them before seeing them. Peaceful ones say hello first. Nobody
 tells the same joke twice in a raid (`src/ai/chatter.ts`).
+
+**And everybody has something they love to do when nobody is looking.** Joss rides a horse on a stick. Greta holds a funeral for a robot.
+Ludo swims on dry land, Vesna listens to a wall, Ulf runs a shop for ice in a valley full of snow. Sneak up and watch: they hear and see
+less while they are at it. Come too close, and they freeze, stare, throw up their arms, drop everything, and think of an excuse. Then
+they think of the gun. Friendly ones are only embarrassed, and with those who are on your side you may stay until the end.
 
 **The grand hotel still has its staff.** The Concierge wears a tailcoat and the bell from the reception desk, which rings when
 he is hit on the head. For him the hotel never closed, and everybody with a gun is a guest who has not paid. His Bellhop carries

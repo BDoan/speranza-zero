@@ -32,7 +32,8 @@ get wide (ADR-031).
    the circus through the valley. Next come 103 more jokes that wait for their recordings, and furniture that is gone afterwards.
 5. Everybody has a look, a personality and a voice, and the town talks back. So do The Concierge and the Bellhop. A stranded
    circus lives round the station, talks to whoever taps it, and throws whoever comes home alive into the air, on the beat. The
-   Foreman of the machine hall has his voice, too. Next could come an album of everybody one has met.
+   Foreman of the machine hall has his voice, too. When nobody is looking, all 48 rivals do what they love best, and can be caught at it.
+   Next could come an album of everybody one has met.
 
 ## Then: more art
 - A second look for each Warden.
