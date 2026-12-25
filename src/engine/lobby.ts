@@ -3,6 +3,7 @@ import { outfitFor, Outfit, Person } from '../entities/people';
 import { Gun, GunRack } from '../entities/guns';
 import { LifterLoadout, TraderId, WeatherCondition } from '../types/game';
 import { newEntityLight } from '../world/materials';
+import { ROPE, SILL } from '../world/lift';
 import { Prop, PropKind } from '../world/props';
 import { Valley } from '../world/valley';
 import { Stage } from './stage';
@@ -43,8 +44,6 @@ const BENCH = new THREE.Vector3(-3.95, 0, 68.35);
 
 const TOWN = new Set<LobbyView>(['shani', 'vittore', 'dottore', 'bench', 'line', 'alive']);
 
-/** The rope from the station up the mountain. The cabin hangs this far below it. */
-const ROPE = 4.82;
 /** Where on the rope the title picture begins and ends, in metres, and how fast the cabin glides. */
 const RIDE = { from: 100, to: 62, speed: 1.15 };
 /** Seconds from the tap on the title until the camera stands in front of the lifter. */
@@ -163,7 +162,7 @@ export class Lobby {
       this.cabin.light.uAmb.value.setRGB(1, 1, 1);
     } else {
       c.rotation.set(0, 0, 0);
-      c.position.set(dock[0], dock[1], dock[2]);
+      c.position.set(dock[0], dock[1] + SILL, dock[2]);
       c.rotation.y = Math.PI;
       this.valley.lightAt(c.position, this.cabin.light.uAmb.value);
     }

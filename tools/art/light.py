@@ -1,12 +1,13 @@
-"""Bakes the light that falls on the valley and writes the files the game loads.
+"""Bakes the light that falls on the valley and the hotel and writes the files the game loads.
 
-    python -I light.py uv     <tex> <work> [size]        unwrap for the light map -> level.uv.blend
+    python -I light.py uv     <tex> <work> <object> [size]     unwrap for the light map -> <object>.uv.blend
     python -I light.py bake   <tex> <work> <part> <pass> [samples]
-                              part: level | ground | probe,  pass: sky | bounce | sun
+                              part: level | ground | probe | hotel | boxes | people,  pass: sky | bounce | sun | lamp
     python -I light.py finish <tex> <work> <game asset folder>
 
-Passes: `sky` = light of the sky and the lamps with every bounce, `bounce` = sunlight after its first
-hit, `sun` = where the sun itself reaches (the game multiplies its live sun with it).
+Objects: `level` (level.py) and `hotel` (hotel.py), both in the work folder as <object>.raw.blend.
+Passes: `sky` = light of the sky with every bounce, `bounce` = sunlight after its first hit, `sun` = where the
+sun itself reaches (the game multiplies its live sun with it), `lamp` = the lamps with every bounce.
 """
 import json
 import math
@@ -22,7 +23,8 @@ import ground
 import terrain
 
 TOP = 2.2          # brightest light the pictures hold
-SIZES = {'level': 2048, 'ground': 1024, 'probe': 160}
+SIZES = {'level': 2048, 'ground': 1024, 'probe': 160, 'hotel': 2048}
+UNLIT = ('lamp', 'glass')
 
 
 def log(*a):
@@ -30,9 +32,12 @@ def log(*a):
 
 
 # ------------------------------------------------------------------ unwrapping
-def uv(tex, work, size=2048):
-    bpy.ops.wm.open_mainfile(filepath=f'{work}/level.raw.blend')
-    ob = bpy.data.objects['level']
+def uv(tex, work, name, size=0):
+    size = size or SIZES[name]
+    bpy.ops.wm.open_mainfile(filepath=f'{work}/{name}.raw.blend')
+    ob = bpy.data.objects[name]
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
     me = ob.data
     bpy.context.view_layer.objects.active = ob
     ob.select_set(True)
@@ -45,7 +50,7 @@ def uv(tex, work, size=2048):
     mat = np.zeros(n, np.int32)
     me.polygons.foreach_get('material_index', mat)
     names = [m.name for m in me.materials]
-    lit[np.isin(mat, [names.index(x) for x in ('lamp', 'glass') if x in names])] = 0
+    lit[np.isin(mat, [names.index(x) for x in UNLIT if x in names])] = 0
     # Unlit faces (ropes, lamps, glass) keep out of the way: all in one corner that is always open sky.
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_mode(type='FACE')
@@ -61,6 +66,8 @@ def uv(tex, work, size=2048):
     scale = np.zeros(n, np.float32)
     me.attributes['room'].data.foreach_get('value', scale)
     scale[mat == names.index('decal')] = .30
+    if 'iron' in names:
+        scale[mat == names.index('iron')] = .35
     start = np.zeros(n, np.int32)
     me.polygons.foreach_get('loop_start', start)
     total = np.zeros(n, np.int32)
@@ -71,6 +78,7 @@ def uv(tex, work, size=2048):
     u = u.reshape(-1, 2)
     u = u * scale[pol][:, None]      # islands get packed again below, so only their size matters
     me.uv_layers['light'].data.foreach_set('uv', u.ravel())
+    log('projected')
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', margin_method='ADD', margin=1.6 / size, shape_method='CONCAVE')
@@ -86,8 +94,6 @@ def uv(tex, work, size=2048):
     a = v[keep]
     log('light uv bounds', a.min(0), a.max(0))
     # How many texels a metre gets.
-    co = np.zeros(len(me.vertices) * 3, np.float32)
-    me.vertices.foreach_get('co', co)
     area3 = np.zeros(n, np.float32)
     me.polygons.foreach_get('area', area3)
     x, y = v[:, 0], v[:, 1]
@@ -96,7 +102,7 @@ def uv(tex, work, size=2048):
     tw = np.bincount(pol, (x * y[nx] - x[nx] * y) / 2, n)
     big = (lit > 0) & (area3 > .2) & (scale > .9)
     log('texels per metre', np.sqrt(np.abs(tw[big]).sum() / area3[big].sum()) * size, 'used', np.abs(tw[lit > 0]).sum())
-    bpy.ops.wm.save_as_mainfile(filepath=f'{work}/level.uv.blend', compress=False, relative_remap=False)
+    bpy.ops.wm.save_as_mainfile(filepath=f'{work}/{name}.uv.blend', compress=False, relative_remap=False)
 
 
 # ------------------------------------------------------------------ baking
@@ -131,8 +137,8 @@ def tree_shades(work):
         bpy.context.scene.collection.objects.link(o)
 
 
-def lamps(work):
-    d = json.load(open(f'{work}/level.json'))
+def lamps(path):
+    d = json.load(open(path))
     for x, z, y, col, power, reach in d['lamps']:
         o = bpy.data.objects.new('lamp', bpy.data.lights.new('lamp', 'POINT'))
         o.data.energy, o.data.shadow_soft_size = power * 14, .25
@@ -141,25 +147,36 @@ def lamps(work):
         bpy.context.scene.collection.objects.link(o)
 
 
+def scene(work):
+    """The hotel with its furniture, and the valley."""
+    bpy.ops.wm.open_mainfile(filepath=f'{work}/hotel.uv.blend')
+    with bpy.data.libraries.load(f'{work}/level.uv.blend') as (src, dst):
+        dst.objects = ['level']
+    bpy.context.scene.collection.objects.link(dst.objects[0])
+
+
 def bake(tex, work, part, what, samples=0):
-    bpy.ops.wm.open_mainfile(filepath=f'{work}/level.uv.blend')
+    scene(work)
     bpy.ops.preferences.addon_enable(module='cycles')
     s = bpy.context.scene
     s.render.engine, s.cycles.device = 'CYCLES', 'CPU'
     close = terrain.build(tex)
     tree_shades(work)
-    terrain.sky(s, None if what != 'sky' else f'{work}/sky.exr', sun=0 if what == 'sky' else 4.2)
-    if what == 'sky':
-        lamps(work)
-    else:
+    sky, sun = what == 'sky', what in ('bounce', 'sun')
+    terrain.sky(s, f'{work}/sky.exr' if sky else None, sun=4.2 if sun else 0)
+    if not sky:
         s.world.node_tree.nodes['Background'].inputs[1].default_value = 0
-    s.cycles.samples = samples or {'sky': 144, 'bounce': 144, 'sun': 24}[what]
+    # The lamps of the valley shine into its sky picture, those of the hotel have pictures of their own.
+    if sky and part in ('level', 'ground', 'probe'):
+        lamps(f'{work}/level.json')
+    if what == 'lamp':
+        lamps(f'{work}/hotel.json')
+    s.cycles.samples = samples or {'sky': 144, 'bounce': 144, 'sun': 24, 'lamp': 144}[what]
     s.cycles.use_adaptive_sampling = False
     s.cycles.max_bounces, s.cycles.diffuse_bounces = 5, 5
     s.cycles.glossy_bounces, s.cycles.transparent_max_bounces = 0, 6
     s.cycles.sample_clamp_indirect = 3.0
     s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
-    level = bpy.data.objects['level']
     # Glossy reflections do not matter here and only add noise.
     for m in bpy.data.materials:
         if m.use_nodes and 'Principled BSDF' in m.node_tree.nodes:
@@ -169,14 +186,16 @@ def bake(tex, work, part, what, samples=0):
                     m.node_tree.links.remove(ln)
             b.inputs['Metallic'].default_value, b.inputs['Roughness'].default_value = 0, 1
             b.inputs['Specular IOR Level'].default_value = 0
-    if part == 'level':
-        ob, layer = level, 'light'
+    if part in ('level', 'hotel'):
+        ob, layer, size = bpy.data.objects[part], 'light', (SIZES[part],) * 2
     elif part == 'ground':
-        ob, layer = close, 'map'
+        ob, layer, size = close, 'map', (SIZES[part],) * 2
+    elif part == 'probe':
+        ob, layer, size = probe_plane(), 'map', (SIZES[part],) * 2
     else:
-        ob, layer = probe_plane(), 'map'
-    size = SIZES[part]
-    im = bpy.data.images.new('bake', size, size, alpha=True, float_buffer=True)
+        ob, size = {'boxes': boxes, 'people': people}[part](work)
+        layer = 'map'
+    im = bpy.data.images.new('bake', *size, alpha=True, float_buffer=True)
     im.colorspace_settings.name = 'Non-Color'
     for m in ob.data.materials:
         n = m.node_tree.nodes
@@ -191,19 +210,106 @@ def bake(tex, work, part, what, samples=0):
     bpy.context.view_layer.objects.active = ob
     import time
     t0 = time.time()
-    f = {'sky': {'DIRECT', 'INDIRECT'}, 'bounce': {'INDIRECT'}, 'sun': {'DIRECT'}}[what]
+    f = {'sky': {'DIRECT', 'INDIRECT'}, 'lamp': {'DIRECT', 'INDIRECT'}, 'bounce': {'INDIRECT'}, 'sun': {'DIRECT'}}[what]
     bpy.ops.object.bake(type='DIFFUSE', pass_filter=f, uv_layer=layer, margin=0, use_clear=True)
-    a = np.empty(size * size * 4, np.float32)
+    a = np.empty(size[0] * size[1] * 4, np.float32)
     im.pixels.foreach_get(a)
-    np.save(f'{work}/bake_{part}_{what}.npy', a.reshape(size, size, 4)[::-1].astype(np.float16))
+    np.save(f'{work}/bake_{part}_{what}.npy', a.reshape(size[1], size[0], 4)[::-1].astype(np.float16))
     log('bake', part, what, s.cycles.samples, 'samples', round(time.time() - t0), 's')
-    if what == 'sun' and part != 'probe':
+    if what == 'sun' and part in ('level', 'ground', 'hotel'):
         # Facing of each texel, to turn sunlight into "sun reaches here".
         s.cycles.samples = 1
         s.render.bake.normal_space = 'OBJECT'
         bpy.ops.object.bake(type='NORMAL', uv_layer=layer, margin=0, use_clear=True, normal_space='OBJECT')
         im.pixels.foreach_get(a)
-        np.save(f'{work}/bake_{part}_normal.npy', a.reshape(size, size, 4)[::-1].astype(np.float16))
+        np.save(f'{work}/bake_{part}_normal.npy', a.reshape(size[1], size[0], 4)[::-1].astype(np.float16))
+
+
+def patches(name, centre, normal, half=.02, width=512):
+    """Tiny squares that only feel light, two by two texels each in rows of a picture. Returns the object and the size."""
+    n = len(centre)
+    k = width // 2
+    size = (width, math.ceil(n / k) * 2)
+    side = np.where(np.abs(normal[:, 2:]) > .9, [[1.0, 0, 0]], [[0, 0, 1.0]])
+    u = np.cross(side, normal)
+    u /= np.linalg.norm(u, axis=1, keepdims=True)
+    v = np.cross(normal, u)
+    p = np.stack([centre + (u * a + v * b) * half for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 1).reshape(-1, 3)
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    ob = terrain.grid_mesh(name, p, np.arange(n * 4).reshape(-1, 4), m)
+    at = np.stack([np.arange(n) % k, np.arange(n) // k], 1)[:, None] + np.array([(0, 0), (1, 0), (1, 1), (0, 1)])[None]
+    uvs = at * 2.0 / np.array(size)
+    uvs[..., 1] = 1 - uvs[..., 1]
+    lay = ob.data.uv_layers.new(name='map')
+    vi = np.zeros(len(ob.data.loops), np.int32)
+    ob.data.loops.foreach_get('vertex_index', vi)
+    lay.data.foreach_set('uv', uvs.reshape(-1, 2)[vi].astype(np.float32).ravel())
+    ob.visible_diffuse = ob.visible_glossy = ob.visible_shadow = ob.visible_transmission = ob.visible_camera = False
+    return ob, size
+
+
+def felt(work, part, what, n):
+    """The light on the first n patches of a part."""
+    a = np.load(f'{work}/bake_{part}_{what}.npy').astype(np.float32)[..., :3]
+    h, w = a.shape[:2]
+    return a.reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3)).reshape(-1, 3)[:n]
+
+
+def turned(q):
+    """Rotation matrices of quaternions (x, y, z, w)."""
+    x, y, z, w = q.T
+    return np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+                     2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+                     2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], 1).reshape(-1, 3, 3)
+
+
+SIDES = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, -1)], float)     # game axes: y is up
+
+
+def box_points(work):
+    """For each piece of furniture four points on five sides of its box, in the axes of the game: centre, normal."""
+    d = json.load(open(f'{work}/hotel.json'))
+    rows = np.array([r[:9] for r in d['rows']], float)
+    box = np.array(d['boxes_of'], float)[rows[:, 0].astype(int)]
+    lo, hi = box[:, :3], box[:, 3:]
+    R = turned(rows[:, 4:8])
+    C, N = [], []
+    for n in SIDES:
+        ax = int(np.abs(n).argmax())
+        a, b = [i for i in range(3) if i != ax]
+        for s, t in ((.12, .12), (.88, .12), (.12, .88), (.88, .88)):
+            p = np.empty_like(lo)
+            p[:, ax] = (hi if n[ax] > 0 else lo)[:, ax] + n[ax] * .008 / rows[:, 8]
+            p[:, a] = lo[:, a] + (hi - lo)[:, a] * s
+            p[:, b] = lo[:, b] + (hi - lo)[:, b] * t
+            C.append(rows[:, 1:4] + rows[:, 8:9] * np.einsum('nij,nj->ni', R, p))
+            N.append(np.einsum('nij,j->ni', R, n))
+    return np.stack(C, 1).reshape(-1, 3), np.stack(N, 1).reshape(-1, 3)
+
+
+def tools_axes(p):
+    return np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1)
+
+
+def boxes(work):
+    c, n = box_points(work)
+    return patches('boxes', tools_axes(c), tools_axes(n))
+
+
+PEOPLE = dict(x0=-72, y0=10, nx=23, ny=39, z0=.45, step=3.4, levels=7)       # squares of a metre on each floor of the hotel
+LOOK = np.array([(0, 0, 1), (.94, 0, -.33), (-.47, .82, -.33), (-.47, -.82, -.33)])
+
+
+def people_points():
+    g = PEOPLE
+    z, y, x = np.meshgrid(np.arange(g['levels']) * g['step'] + g['z0'] + 1.15, np.arange(g['ny']) + g['y0'] + .5, np.arange(g['nx']) + g['x0'] + .5, indexing='ij')
+    return np.stack([x, y, z], -1).reshape(-1, 3)
+
+
+def people(work):
+    p = people_points()
+    return patches('people', np.repeat(p, 4, 0), np.tile(LOOK, (len(p), 1)))
 
 
 def probe_plane():
@@ -383,7 +489,7 @@ if __name__ == '__main__':
     a = sys.argv[1:]
     P = [os.path.abspath(a[1]), os.path.abspath(a[2])]
     if a[0] == 'uv':
-        uv(*P, *[int(x) for x in a[3:]])
+        uv(*P, a[3], *[int(x) for x in a[4:]])
     elif a[0] == 'bake':
         bake(*P, a[3], a[4], *[int(x) for x in a[5:]])
     else:
