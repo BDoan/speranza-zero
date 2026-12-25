@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { T } from '../config/tuning';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { Shape } from '../entities/robots';
-import { Feet } from '../world/fall';
+import { Feet, PULL } from '../world/fall';
 import { EntityLight } from '../world/materials';
 import { Arena } from './arena';
 import { SenseSpec, Senses, Track } from './senses';
@@ -60,6 +60,8 @@ export abstract class Foe implements Target {
   /** Seconds since it died. */
   public deadFor = 0;
   public stunned = 0;
+  /** While this lasts it slides on, and its own feet do little. */
+  private thrown = 0;
   /** Set for flyers. */
   protected flying = false;
   protected path: THREE.Vector3[] = [];
@@ -125,6 +127,7 @@ export abstract class Foe implements Target {
   public update(dt: number): void {
     if (!this.alive) {
       this.deadFor += dt;
+      this.slump(dt);
       this.draw(dt);
       return;
     }
@@ -274,7 +277,8 @@ export abstract class Foe implements Target {
 
   protected move(dt: number): void {
     const A = this.arena;
-    const k = 1 - Math.exp(-this.accel() * dt);
+    this.thrown -= dt;
+    const k = 1 - Math.exp(-(this.thrown > 0 ? Math.min(3.4, this.accel()) : this.accel()) * dt);
     this.vel.x += (this.want.x - this.vel.x) * k;
     this.vel.z += (this.want.z - this.vel.z) * k;
     this.pos.x += this.vel.x * dt;
@@ -353,6 +357,45 @@ export abstract class Foe implements Target {
   }
 
   protected stagger(_strength: number): void {}
+
+  /** Stopped for `seconds` by something stronger than a bullet. */
+  public daze(seconds: number): void {
+    if (!this.alive) return;
+    this.stagger(0);
+    this.stunned = Math.max(this.stunned, seconds);
+  }
+
+  /** Thrown off its feet along `dir`: metres per second over the ground, and up. The heavier, the less. Works on the dead too. */
+  public toss(dir: THREE.Vector3, push: number, up = 0): void {
+    const light = 1 / (1 + this.maxHp / 420);
+    const flat = Math.hypot(dir.x, dir.z) || 1;
+    if (push * light > 1) {
+      this.vel.x += (dir.x / flat) * push * light;
+      this.vel.z += (dir.z / flat) * push * light;
+      this.thrown = 0.5;
+    }
+    if (this.flying || up * light < 2.4) return;
+    // Not through the ceiling.
+    const roof = this.arena.solids.ray(this.pos.x, this.pos.y + this.spec.tall * 0.8, this.pos.z, 0, 1, 0, 5);
+    const room = roof ? Math.max(0, roof.dist - this.spec.tall * 0.25) : 5;
+    this.feet.toss(Math.min(up * light, Math.sqrt(2 * PULL * room)));
+  }
+
+  /** The dead slide on a little, and come down when they were in the air. */
+  private slump(dt: number): void {
+    const A = this.arena;
+    if (this.flying || (!this.feet.falling && this.vel.x ** 2 + this.vel.z ** 2 < 0.05)) return;
+    const k = Math.exp(-(this.feet.falling ? 0.5 : 6) * dt);
+    this.vel.x *= k;
+    this.vel.z *= k;
+    this.pos.x += this.vel.x * dt;
+    this.pos.z += this.vel.z * dt;
+    A.solids.push(this.pos, Math.min(0.5, this.spec.radius), 0.7);
+    const hit = this.feet.step(this.pos, A.solids.height(this.pos.x, this.pos.z, this.pos.y), dt, 16);
+    if (hit < 3) return;
+    A.fx.dust(this.pos, 0.5 + this.spec.radius, 5);
+    A.sound.play('land', this.pos, Math.min(1, hit * 0.09));
+  }
 
   protected flinch(d: Damage, amount: number): void {
     this.poise += amount;

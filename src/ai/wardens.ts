@@ -891,6 +891,7 @@ export class Mauler extends Warden {
   }
 
   protected zoneFactor(d: Damage): { k: number; feel: HitResult['feel'] } {
+    if (d.kind === 'blast') return { k: 1.2, feel: 'metal' };
     if (d.zone === 'body') return { k: 0.6 * d.armor, feel: 'plate' };
     if (d.zone === 'head') return { k: 0.95 * d.armor, feel: 'metal' };
     if (d.zone === 'weak') return { k: 2.4, feel: 'weak' };
@@ -1099,6 +1100,7 @@ export class Bulwark extends Warden {
   }
 
   protected zoneFactor(d: Damage): { k: number; feel: HitResult['feel'] } {
+    if (d.kind === 'blast') return { k: 1.1, feel: 'metal' };
     if (d.zone === 'body') return { k: 0.5 * d.armor, feel: 'plate' };
     if (d.zone === 'head') return { k: 0.9 * d.armor, feel: 'metal' };
     if (d.zone === 'weak') return { k: this.act === 'hot' ? 3.4 : 2.2, feel: 'weak' };

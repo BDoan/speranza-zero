@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Arena } from '../ai/arena';
-import { Feet } from '../world/fall';
+import { Feet, PULL } from '../world/fall';
 import { weatherUniforms } from '../world/materials';
 import { angleBetween, rnd, turnTo } from '../ai/foe';
-import { AMMO_SPECS, computeWeaponStats } from '../combat/ballistics';
+import { AMMO_SPECS, computeWeaponStats, fits, GUNS, GunSpec } from '../combat/ballistics';
 import { AimAssist } from '../combat/aimAssist';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { buzz, options, T } from '../config/tuning';
@@ -99,6 +99,8 @@ export class Player implements Target {
   public stamina = 100;
   public mag: number;
   public reserve: number;
+  /** 0..1: how fast the barrels turn, on a gun that has to spin up. */
+  public spun = 0;
 
   public yaw = 0;
   public pitch = -0.04;
@@ -125,6 +127,8 @@ export class Player implements Target {
 
   /** Told by the raid. */
   public onShot: ((dir: THREE.Vector3, from: THREE.Vector3, muzzle: THREE.Vector3) => void) | null = null;
+  /** After everything of one shot has left the gun. */
+  public onFired: ((dir: THREE.Vector3, muzzle: THREE.Vector3) => void) | null = null;
   public onHurt: ((d: Damage, dealt: number, shield: boolean) => void) | null = null;
   public onDeath: ((by: Target | null, how: string) => void) | null = null;
   public onEmpty: (() => void) | null = null;
@@ -154,6 +158,9 @@ export class Player implements Target {
   private flash = 0;
   private lightWait = 0;
   private triggered = false;
+  private emptyFor = 0;
+  /** What kind of gun it is, before parts. */
+  private readonly gun: GunSpec;
 
   constructor(
     private arena: Arena,
@@ -163,12 +170,14 @@ export class Player implements Target {
   ) {
     this.person = new Person(outfitFor(loadout.armorClass, dyes), true);
     this.stats = computeWeaponStats(loadout.weapon);
+    this.gun = GUNS[loadout.weapon.platform];
     this.person.hold(rack.assemble(loadout.weapon, this.person.light));
     this.maxShield = this.shield = SHIELD[loadout.shieldTier];
     this.meds = { ...loadout.meds };
     this.mag = this.stats.magCapacity;
-    this.reserve = this.stats.magCapacity * 5;
+    this.reserve = this.stats.spare;
     this.assist = new AimAssist(arena);
+    this.assist.picky = loadout.weapon.platform === 'bellringer';
     arena.scene.add(this.person.root);
   }
 
@@ -348,6 +357,7 @@ export class Player implements Target {
   }
 
   public setAmmo(id: AmmoId): void {
+    if (!fits(this.loadout.weapon.platform, 'ammo')) return;
     this.loadout.weapon.ammo = id;
     this.stats = computeWeaponStats(this.loadout.weapon);
   }
@@ -380,8 +390,22 @@ export class Player implements Target {
   private shoot(dt: number, c: Controls): boolean {
     this.fireWait -= dt;
     this.bloom = Math.max(0, this.bloom - dt * (1.6 + this.bloom * 2.4));
-    const auto = options.autoFire && this.assist.auto();
-    const want = (c.fire || auto) && !this.task && this.roll <= 0;
+    const g = this.gun;
+    const near = this.assist.focus && this.assist.focus.pos.distanceTo(this.pos) < g.auto * (this.stats.adsZoom > 3 ? 2 : 1);
+    const auto = options.autoFire && !!near && this.assist.auto();
+    const free = !this.task && this.roll <= 0;
+    const want = (c.fire || auto) && free;
+    if (g.spinUp) {
+      // Aiming keeps the barrels turning, so that they are ready.
+      const turn = (want || (c.aim && free)) && this.mag > 0 && this.reloading <= 0;
+      if (turn && this.spun <= 0) this.arena.sound.play('millrace-up', null, 0.6);
+      this.spun = THREE.MathUtils.clamp(this.spun + (turn ? dt / g.spinUp : -dt / 0.8), 0, 1);
+    }
+    if (this.mag <= 0 && this.reserve > 0 && this.reloading <= 0 && free) {
+      // The hands know what to do with an empty gun.
+      this.emptyFor += dt;
+      if (this.emptyFor > 0.22) this.reload();
+    } else this.emptyFor = 0;
     if (!want) {
       this.triggered = false;
       if (this.fireWait < 0) this.fireWait = 0;
@@ -392,32 +416,38 @@ export class Player implements Target {
       if (!this.triggered) {
         this.triggered = true;
         this.arena.sound.play('empty', null, 0.8);
-        if (this.reserve > 0) this.reload();
-        else this.onEmpty?.();
+        if (this.reserve <= 0) this.onEmpty?.();
       }
       return false;
     }
     // Raise the gun first when the body looks elsewhere.
     this.quiet = 0;
     if (Math.abs(angleBetween(this.body, this.yaw + Math.PI)) > 0.7) return true;
+    if (g.spinUp && this.spun < 1) {
+      this.fireWait = Math.max(0, this.fireWait);
+      return true;
+    }
     const st = this.stats;
     let shots = 0;
     while (this.fireWait <= 0 && this.mag > 0 && shots < 3) {
       this.fireWait += st.fireInterval;
-      this.mag--;
       shots++;
-      this.oneShot();
+      const both = Math.min(g.volley ?? 1, this.mag);
+      this.mag -= both;
+      this.oneShot(both / (g.volley ?? 1));
     }
     this.triggered = true;
     return true;
   }
 
-  private oneShot(): void {
+  /** `share` is less than 1 when not every barrel is loaded. */
+  private oneShot(share: number): void {
     const A = this.arena;
     const st = this.stats;
     this.person.muzzle(v2);
     this.aimRay(eye, fwd);
-    for (let i = 0; i < st.pellets; i++) {
+    const pellets = Math.max(1, Math.round(st.pellets * share));
+    for (let i = 0; i < pellets; i++) {
       v1.copy(fwd);
       const s = this.spread;
       const r = s * Math.sqrt(Math.random());
@@ -428,6 +458,7 @@ export class Player implements Target {
       v1.addScaledVector(right, Math.cos(a) * r).addScaledVector(v0, Math.sin(a) * r).normalize();
       this.onShot?.(v1, eye, v2);
     }
+    this.onFired?.(v0.copy(fwd), v2);
     const k = st.recoilKick * T.recoil.v * (this.crouched ? 0.82 : 1);
     this.kickSpeed.y += k * (2.1 - 0.5 * this.aimK);
     this.kickSpeed.x += rnd(-1, 1) * k * 0.75;
@@ -435,12 +466,15 @@ export class Player implements Target {
     this.pitch = Math.min(1.35, this.pitch + k * 0.0042);
     this.yaw += rnd(-1, 1) * k * 0.0016;
     this.bloom = Math.min(1.6, this.bloom + 0.2 * Math.sqrt(k));
-    this.flash = 1;
+    this.flash = this.gun.fires === 'arc' ? 0.3 : 1;
     this.person.recoil(0.6 + 0.4 * k);
-    const power = st.suppressed ? 0.6 : 0.85 + st.recoilKick * 0.2;
-    // Over the sights the flash is close to the eye: smaller, so that it does not hide the target.
-    A.fx.muzzle(v2, fwd, power, st.suppressed, power * (1 - 0.45 * this.aimK));
-    A.fx.shell(this.person.ejector(v0), v1.set(Math.cos(this.yaw) * rnd(1.8, 2.6) + this.vel.x, rnd(1.4, 2.2), -Math.sin(this.yaw) * rnd(1.8, 2.6) + this.vel.z), st.pellets > 1);
+    // What is not a bullet looks different: see Arsenal.fired.
+    if (this.gun.fires === 'bullet') {
+      const power = st.suppressed ? 0.6 : 0.85 + Math.min(2.2, st.recoilKick) * 0.2;
+      // Over the sights the flash is close to the eye: smaller, so that it does not hide the target.
+      A.fx.muzzle(v2, fwd, power, st.suppressed, power * (1 - 0.45 * this.aimK));
+    }
+    if (this.gun.fires === 'bullet' && !this.gun.volley) A.fx.shell(this.person.ejector(v0), v1.set(Math.cos(this.yaw) * rnd(1.8, 2.6) + this.vel.x, rnd(1.4, 2.2), -Math.sin(this.yaw) * rnd(1.8, 2.6) + this.vel.z), st.pellets > 1);
     A.sound.shot(this.loadout.weapon.platform, st.suppressed);
     A.noise(this.pos, st.noiseRadius, this, st.suppressed ? 'quiet' : 'shot');
     buzz(st.fireInterval < 0.12 ? 7 : 16);
@@ -495,6 +529,7 @@ export class Player implements Target {
     p.root.rotation.y = this.body;
     p.crouch = this.crouch;
     p.pitch = this.pitch + this.kick.y * 0.5;
+    if (p.gun) p.gun.spin = this.gun.spinUp ? this.spun : this.gun.fires === 'arc' && this.quiet < 0.25 ? 1 : 0.6 * this.aimK;
     p.update(dt);
     this.lightWait -= dt;
     if (this.lightWait <= 0) {
@@ -565,7 +600,7 @@ export class Player implements Target {
     this.aimK += ((wantAim ? 1 : 0) - this.aimK) * (1 - Math.exp(-quickAim * dt));
     if (wantAim) this.aimedFor += dt;
     else this.aimedFor = 0;
-    this.scoped = this.loadout.weapon.optic === 'scope4x' && this.aimK > 0.86;
+    this.scoped = this.stats.adsZoom > 3 && this.aimK > 0.86;
 
     // ---- legs
     const fx = -Math.sin(this.yaw);
@@ -587,6 +622,7 @@ export class Player implements Target {
     if (sprint && this.crouched) this.crouched = false;
     this.crouch += ((this.crouched ? 1 : 0) - this.crouch) * (1 - Math.exp(-11 * dt));
     let top = this.crouched ? T.crouch.v : wantAim ? T.aimWalk.v : sprint ? T.sprint.v : T.jog.v * (firing ? 0.86 : 1);
+    if (this.gun.walk && (this.spun > 0.15 || firing)) top *= wantAim || this.crouched ? 0.85 : this.gun.walk;
     if (this.leg) top *= 0.66;
     if (this.task) top *= 0.55;
     if (this.reloading > 0 && !sprint) top *= 0.9;
@@ -616,6 +652,7 @@ export class Player implements Target {
       const t = 1 - Math.max(0, this.roll) / ROLL;
       const v = (T.rollDist.v / ROLL) * 1.6 * (1 - 0.75 * t);
       this.vel.set(this.rollDir.x * v, 0, this.rollDir.z * v);
+      if (this.roll <= 0 && this.gun.rolls) this.load();
     } else {
       const want = top * share;
       // In the air there is not much to push against.
@@ -726,6 +763,25 @@ export class Player implements Target {
     this.wound(harm, 'the fall');
   }
   private readonly feet = new Feet();
+
+  /** Thrown into the air, as far as the ceiling allows. */
+  public toss(up: number): void {
+    const roof = this.arena.solids.ray(this.pos.x, this.pos.y + 1.2, this.pos.z, 0, 1, 0, 5);
+    const room = roof ? Math.max(0, roof.dist - 0.7) : 5;
+    if (this.alive && up > 1.5) this.feet.toss(Math.min(up, Math.sqrt(2 * PULL * room)));
+  }
+
+  /** The gun is full again at once, without a hand on it. */
+  public load(): void {
+    const n = Math.min(this.stats.magCapacity - this.mag, this.reserve);
+    if (n <= 0) return;
+    this.cancelReload();
+    this.mag += n;
+    this.reserve -= n;
+    this.arena.sound.play('magin', null, 0.8, 1.3);
+    this.arena.sound.play('rack', null, 0.7, 1.2);
+    buzz(12);
+  }
 
   /** Damage that comes from inside: blood, fire, cold. */
   public wound(n: number, how: string): void {

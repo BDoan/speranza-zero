@@ -12,7 +12,8 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 
 ## Next: after the first play on the phone
 1. What the owner finds: feel (TUNE), speed (speed report), anything that breaks.
-2. Helmets, vests and backpacks to pick one by one, all of them visible on the character.
+2. Gear: six unusual guns are in the game. Next come helmets, vests and backpacks to pick one by one, each with an effect of
+   its own and all of them visible on the character, then more guns.
 3. Less to draw where the phone needs it: lighter clothes for people far away, fewer triangles in big fights.
 
 ## Then: more art

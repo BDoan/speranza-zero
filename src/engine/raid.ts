@@ -6,6 +6,8 @@ import { Nav } from '../ai/nav';
 import { Rival, Squad } from '../ai/rival';
 import { makeWarden, Warden } from '../ai/wardens';
 import { Loop, Sound } from '../audio/sound';
+import { Arsenal } from '../combat/arsenal';
+import { fits, GUNS } from '../combat/ballistics';
 import { Shots, ShotSpec } from '../combat/shots';
 import { Damage, enemies, firstTarget, HitResult, Target } from '../combat/targets';
 import { GAME, WARDEN } from '../config/names';
@@ -49,8 +51,6 @@ export interface RaidEvents {
   onFinished(s: RaidResultSummary): void;
 }
 
-/** How far each gun keeps its full force. */
-const REACH = { vesper9: 20, carbine74: 40, ferro308: 95, kestrel12: 9 } as const;
 /** How far each kind of noise carries, against the radius it is made with. */
 const NOISE: Record<NoiseKind, number> = { shot: 0.55, quiet: 0.7, steps: 1, blast: 0.6, lift: 0.7, thing: 1 };
 const XP: Record<MachineKind, number> = { skitter: 35, shrike: 120, cinder: 160, wrecker: 140, mauler: 520, bulwark: 1300 };
@@ -86,7 +86,8 @@ export class Raid implements Arena {
   public fade = 0;
   public xp = 0;
   private entry!: Lift;
-  private shots = new Shots(this);
+  private shots = new Shots(this, (gun, light) => this.rack.thrown(gun, light));
+  public readonly arsenal: Arsenal;
   private dropped = new Scrap(this);
   private director: Director;
   private squads: Squad[] = [];
@@ -140,7 +141,9 @@ export class Raid implements Arena {
     this.player.threat = Math.min(1.6, 0.92 + 0.09 * (setup.rank - 1));
     this.weaponName = this.player.stats.name;
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
+    this.arsenal = new Arsenal(this, (d, t, r) => this.seenHit(d, t, r));
     this.wirePlayer();
+    this.shots.onBurst = (s, at) => this.arsenal.burst(s, at);
     this.shots.onWhizz = (p) => sound.play('whizz', p, 0.8, rnd(0.85, 1.2));
     this.shots.onHit = (d, t, r) => this.seenHit(d, t, r);
     this.dropped.onTake = (kind, p) => this.takeScrap(kind, p);
@@ -281,7 +284,7 @@ export class Raid implements Arena {
     this.shots.add(s);
   }
 
-  public blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push = 5): void {
+  public blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push = 5, hop = false): void {
     const big = radius / 5;
     this.fx.explosion(p, big);
     this.sound.play(radius > 4 ? 'boom' : 'pop', p, 1, radius > 7 ? 0.8 : 1);
@@ -300,15 +303,18 @@ export class Raid implements Arena {
       const d = Math.max(0, v0.distanceTo(p) - t.reach * 0.4);
       if (d > radius) continue;
       const open = this.solids.clear(p.x, p.y + 0.35, p.z, v0.x, v0.y, v0.z);
-      const k = (1 - (d / radius) ** 1.5) * (open ? 1 : 0.22) * (own ? 0.4 : 1);
-      if (k <= 0.03) continue;
+      const near = (1 - (d / radius) ** 1.5) * (open ? 1 : 0.22);
+      const k = near * (own ? (hop ? 0.1 : 0.4) : 1);
+      if (near <= 0.03) continue;
       v1.subVectors(v0, p);
       if (v1.lengthSq() < 1e-4) v1.set(0, 1, 0);
       v1.normalize();
       const dmg: Damage = { amount: damage * k, dir: v1.clone(), point: v0.clone(), zone: 'body', from, kind: 'blast', pen: 45, shield: 1, armor: 1 };
       const r = t.hurt(dmg);
       this.seenHit(dmg, t, r);
-      t.vel.addScaledVector(v1, push * k);
+      if (t instanceof Foe) t.toss(v1, push * 1.5 * near, 10 * near);
+      else t.vel.addScaledVector(v1, push * near);
+      if (own && hop) this.player.toss(9.5 * near);
     }
     this.noise(p, 70, from, 'blast');
   }
@@ -376,7 +382,8 @@ export class Raid implements Arena {
   public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild): void {
     const box = new LootBox('bag', `${owner.toUpperCase()}'S PACK`, p, Math.random() * 6, this, 1);
     // What they carried is there to be taken: the gun, or a part of it.
-    const parts = [`gun:${gun.platform}`, `optic:${gun.optic}`, `muzzle:${gun.muzzle}`, `barrel:${gun.barrel}`, `mag:${gun.mag}`].filter((k) => gear(k)!.price > 0);
+    const on = (['optic', 'muzzle', 'barrel', 'mag'] as const).filter((k) => fits(gun.platform, k)).map((k) => `${k}:${gun[k]}`);
+    const parts = [`gun:${gun.platform}`, ...on].filter((k) => gear(k)!.price > 0);
     if (gear(parts[0])?.kind === 'gun' && Math.random() < 0.5) box.items.unshift(gearItem(parts[0]));
     else if (parts.length && Math.random() < 0.8) box.items.unshift(gearItem(parts[Math.floor(Math.random() * parts.length)]));
     this.boxes.push(box);
@@ -410,7 +417,9 @@ export class Raid implements Arena {
 
   private wirePlayer(): void {
     const p = this.player;
-    p.onShot = (dir, from, muzzle) => this.bullet(dir, from, muzzle);
+    const bullets = GUNS[p.loadout.weapon.platform].fires === 'bullet';
+    p.onShot = (dir, from, muzzle) => (bullets ? this.bullet(dir, from, muzzle) : this.arsenal.fire(dir, from, muzzle));
+    p.onFired = (dir, muzzle) => this.arsenal.fired(dir, muzzle);
     p.onHurt = (d, dealt, shield) => {
       this.stage.hurt = Math.min(0.85, this.stage.hurt + (shield ? 0.12 : 0.28) + dealt * 0.006);
       if (d.kind !== 'fire') this.fx.shake += Math.min(0.35, dealt * 0.012);
@@ -455,6 +464,7 @@ export class Raid implements Arena {
     }
     if (!st.suppressed || Math.random() < 0.6) this.fx.tracer(muzzle, v0, st.tracerColor, 4.2);
     if (!hit) {
+      this.arsenal.missed();
       if (wall) {
         this.fx.impact(v0, n0, kind, st.pellets > 1 ? 0.55 : 1);
         this.sound.impact(v0, kind);
@@ -464,10 +474,10 @@ export class Raid implements Arena {
       return;
     }
     const w = p.loadout.weapon;
-    const reach = REACH[w.platform];
+    const reach = GUNS[w.platform].reach;
     const fall = Math.max(0.42, 1 - Math.max(0, hit.dist - reach) / (reach * 2.6));
     const dmg: Damage = {
-      amount: st.fleshDamage * T.damage.v * fall,
+      amount: st.fleshDamage * T.damage.v * fall * this.arsenal.boost,
       dir: dir.clone(),
       point: v0.clone(),
       zone: hit.zone,
@@ -479,6 +489,7 @@ export class Raid implements Arena {
     };
     const r = hit.target.hurt(dmg);
     this.seenHit(dmg, hit.target, r);
+    this.arsenal.hit(dmg, hit.target, r, hit.dist);
   }
 
   /** Shows a hit: sparks, sounds, the marks round the reticle. */
@@ -508,8 +519,7 @@ export class Raid implements Arena {
     this.scrap += worth;
     this.xp += 2;
     const pl = this.player;
-    const cap = pl.stats.magCapacity * 5;
-    pl.reserve = Math.min(cap, pl.reserve + Math.ceil(pl.stats.magCapacity * 0.34));
+    pl.reserve = Math.min(pl.stats.spare, pl.reserve + Math.ceil(pl.stats.spare * 0.068));
     this.sound.play('scrap', null, 0.5, rnd(0.9, 1.15));
     this.hud.gain(worth);
     void p;
@@ -647,6 +657,7 @@ export class Raid implements Arena {
     camera.updateMatrixWorld();
     this.enemies(dt);
     this.shots.update(dt);
+    this.arsenal.update(dt);
     this.dropped.update(dt, p.pos, p.alive);
     for (const b of this.boxes) b.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
@@ -939,6 +950,7 @@ export class Raid implements Arena {
     h.aim = p.aimK;
     h.scoped = p.scoped;
     h.on = p.assist.on;
+    h.gauge = this.arsenal.gauge;
     h.spread = Math.tan(p.spread) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     h.left = this.left;
     h.yaw = p.yaw;
@@ -1010,7 +1022,8 @@ export class Raid implements Arena {
     this.lifts.forEach((l) => l.dispose());
     this.entry.dispose();
     this.dropped.dispose();
-    this.shots.clear();
+    this.shots.dispose();
+    this.arsenal.dispose();
     this.player.dispose();
     this.fx.dispose();
     this.wind.stop();
