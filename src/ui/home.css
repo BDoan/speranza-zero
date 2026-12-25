@@ -45,11 +45,11 @@
 }
 
 .home .scrim::before {
-  background: linear-gradient(270deg, rgba(8, 13, 16, 0.92), rgba(8, 13, 16, 0.74) min(356px, 50vw), transparent min(520px, 74vw));
+  background: linear-gradient(270deg, rgba(8, 13, 16, 0.92), rgba(8, 13, 16, 0.74) min(356px, 50cqw), transparent min(520px, 74cqw));
 }
 
 .home[data-size='broad'] .scrim::before {
-  background: linear-gradient(270deg, rgba(8, 13, 16, 0.93), rgba(8, 13, 16, 0.8) min(420px, 60vw), transparent min(600px, 86vw));
+  background: linear-gradient(270deg, rgba(8, 13, 16, 0.93), rgba(8, 13, 16, 0.8) min(420px, 60cqw), transparent min(600px, 86cqw));
 }
 
 .home .scrim::after {
@@ -137,7 +137,7 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   height: calc(var(--nav) + var(--safe-b));
-  padding: 0 max(8px, 5vw) var(--safe-b);
+  padding: 0 max(8px, 5cqw) var(--safe-b);
 }
 
 .home .rope {
@@ -302,11 +302,11 @@
 }
 
 .home .page.side {
-  width: min(356px, 50vw);
+  width: min(356px, 50cqw);
 }
 
 .home .page.broad {
-  width: min(420px, 60vw);
+  width: min(420px, 60cqw);
 }
 
 .home .page.full {
@@ -1147,7 +1147,7 @@
 }
 
 .home .stash {
-  --cell: min(calc((100vw - 2 * var(--side) - 214px) / 8 - 3px), calc((100vh - var(--bar) - var(--nav) - 132px) / 6 - 3px));
+  --cell: min(calc((100cqw - 2 * var(--side) - 214px) / 8 - 3px), calc((100cqh - var(--bar) - var(--nav) - 132px) / 6 - 3px));
 }
 
 .home .stash .grid {
@@ -1476,7 +1476,7 @@
 }
 
 .home .stamp b {
-  font: 800 clamp(30px, 6.6vw, 50px) / 0.92 var(--wide);
+  font: 800 clamp(30px, 6.6cqw, 50px) / 0.92 var(--wide);
   letter-spacing: -0.01em;
   color: var(--orange);
 }
@@ -1637,7 +1637,7 @@
 }
 
 .home .toasts div {
-  max-width: calc(100vw - 32px);
+  max-width: calc(100cqw - 32px);
   padding: 11px 18px 11px 16px;
   border-radius: 6px;
   background: var(--paper);
@@ -1750,15 +1750,15 @@
   .home .page.side {
     left: var(--side);
     width: auto;
-    top: 40vh;
+    top: 40cqh;
   }
 
   .home .page.ready {
-    top: 34vh;
+    top: 34cqh;
   }
 
   .home .page.broad {
-    top: 26vh;
+    top: 26cqh;
   }
 
   .home .kit img {
@@ -1778,7 +1778,7 @@
   }
 
   .home .stash {
-    --cell: calc((100vw - 2 * var(--side)) / 8 - 3px);
+    --cell: calc((100cqw - 2 * var(--side)) / 8 - 3px);
   }
 
   .home .cols {
@@ -1832,7 +1832,7 @@
 
   .home .scrim::before,
   .home[data-size='broad'] .scrim::before {
-    background: linear-gradient(270deg, rgba(8, 13, 16, 0.93), rgba(8, 13, 16, 0.78) min(400px, 48vw), transparent min(560px, 68vw));
+    background: linear-gradient(270deg, rgba(8, 13, 16, 0.93), rgba(8, 13, 16, 0.78) min(400px, 48cqw), transparent min(560px, 68cqw));
   }
 
   .home nav {
@@ -1886,7 +1886,7 @@
 
   .home .page.side,
   .home .page.broad {
-    width: min(410px, 49vw);
+    width: min(410px, 49cqw);
   }
 
   /* Little height: the name goes into the picture, the guns leave their cards. */
@@ -2034,7 +2034,7 @@
   }
 
   .home .stash {
-    --cell: calc((100vh - var(--bar) - 64px) / 6 - 3px);
+    --cell: calc((100cqh - var(--bar) - 64px) / 6 - 3px);
   }
 
   /* Too small for numbers: a tap tells what a thing is worth. */

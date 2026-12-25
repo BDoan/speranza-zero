@@ -14,6 +14,7 @@ import { RaidPage } from './pages/raid';
 import { StashPage } from './pages/stash';
 import { ready, TownPage } from './pages/town';
 import { button, fades } from './parts';
+import { placeOf, ui } from './scale';
 
 export type { CloudState, HomeActions, Tab } from './pages/desk';
 
@@ -30,11 +31,11 @@ function follow(sheet: HTMLElement, behavior: ScrollBehavior): void {
   const list = sheet.querySelector<HTMLElement>('.scroll');
   const on = list?.querySelector<HTMLElement>('.piece.on');
   if (!list || !on) return;
-  const a = list.getBoundingClientRect();
-  const b = on.getBoundingClientRect();
-  const edge = Math.min(34, Math.max(0, (a.height - b.height) / 2));
-  const low = b.bottom - (a.bottom - edge);
-  const high = b.top - (a.top + edge);
+  const a = placeOf(list);
+  const b = placeOf(on);
+  const edge = Math.min(34, Math.max(0, (a.h - b.h) / 2));
+  const low = b.y + b.h - (a.y + a.h - edge);
+  const high = b.y - (a.y + edge);
   if (low > 0) list.scrollBy({ top: low, behavior });
   else if (high < 0) list.scrollBy({ top: high, behavior });
 }
@@ -82,7 +83,7 @@ export class Home implements Desk {
     });
     this.touch.addEventListener('pointermove', (e) => {
       if (last === null) return;
-      this.a.drag(e.clientX - last);
+      this.a.drag((e.clientX - last) / ui.k);
       last = e.clientX;
     });
     const up = (): void => void (last = null);
@@ -206,10 +207,15 @@ export class Home implements Desk {
     this.root.append(box);
   }
 
-  /** Where the figure can stand. */
+  /** Where the figure can stand, in pixels of the page. */
   public free(): FreeArea {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const { x, y, w, h } = this.room();
+    const { k } = ui;
+    return { x: x * k, y: y * k, w: w * k, h: h * k };
+  }
+
+  private room(): FreeArea {
+    const { w, h } = ui;
     const page = this.main.querySelector<HTMLElement>('.page:not(.out)');
     const top = this.bar.offsetHeight;
     const low = this.nav.hidden ? h : Math.max(h * 0.5, this.nav.offsetTop || h);
@@ -264,9 +270,10 @@ export class Home implements Desk {
       b.querySelector<HTMLElement>('u')!.hidden = !dots[b.dataset.tab as Tab];
     }
     // It hangs where the icon of the open tab was. For the settings it rides off the screen.
-    const from = this.nav.getBoundingClientRect().x;
-    const at = to?.querySelector('.ic')?.getBoundingClientRect();
-    const x = (at ? at.x + at.width / 2 : window.innerWidth + 60) - from;
+    const from = placeOf(this.nav).x;
+    const ic = to?.querySelector('.ic');
+    const at = ic && placeOf(ic);
+    const x = (at ? at.x + at.w / 2 : ui.w + 60) - from;
     const old = Number(this.car.dataset.x ?? x);
     this.car.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
     if (Math.abs(old - x) > 1) {

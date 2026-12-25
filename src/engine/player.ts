@@ -28,15 +28,42 @@ export interface Controls {
   fire: boolean;
   aim: boolean;
   sprint: boolean;
+  /** Going straight ahead for a moment is enough to sprint. */
+  eager: boolean;
+  /** Down or up again. */
   crouch: boolean;
+  /** Down for as long as this is true; null when `crouch` says it. */
+  low: boolean | null;
   roll: boolean;
   reload: boolean;
   heal: boolean;
+  /** A medicine that was asked for by name. */
+  med: MedId | null;
   use: boolean;
   talk: boolean;
+  /** A mouse looks about: it needs less help than thumbs. */
+  mouse: boolean;
 }
 
-export const noControls = (): Controls => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, fire: false, aim: false, sprint: false, crouch: false, roll: false, reload: false, heal: false, use: false, talk: false });
+export const noControls = (): Controls => ({
+  moveX: 0,
+  moveY: 0,
+  lookX: 0,
+  lookY: 0,
+  fire: false,
+  aim: false,
+  sprint: false,
+  eager: false,
+  crouch: false,
+  low: null,
+  roll: false,
+  reload: false,
+  heal: false,
+  med: null,
+  use: false,
+  talk: false,
+  mouse: false
+});
 
 /** Something that takes a moment and shows a bar: healing, pulling a lever. */
 export interface Task {
@@ -113,6 +140,8 @@ export class Player implements Target {
   public pitch = -0.04;
   /** 0 = from the hip, 1 = aiming. */
   public aimK = 0;
+  /** How much nearer things look now than without aiming. */
+  private zoom = 1;
   public crouched = false;
   public task: Task | null = null;
   /** Makes it harder to see: smaller is better hidden. */
@@ -565,8 +594,9 @@ export class Player implements Target {
       p.aiming = false;
       this.quiet = Math.max(this.quiet, 2);
       if (c.lookX || c.lookY) {
-        this.yaw -= c.lookX * T.look.v;
-        this.pitch = THREE.MathUtils.clamp(this.pitch + c.lookY * T.look.v, -0.9, 0.7);
+        const speed = c.mouse ? 1 : T.look.v;
+        this.yaw -= c.lookX * speed;
+        this.pitch = THREE.MathUtils.clamp(this.pitch + c.lookY * speed, -0.9, 0.7);
       }
     }
     if (this.car) {
@@ -613,8 +643,10 @@ export class Player implements Target {
     const st = this.stats;
     // ---- hands
     if (c.heal) this.heal();
+    if (c.med && this.helps(c.med)) this.use(c.med);
     if (c.reload) this.reload();
     if (c.crouch) this.crouched = !this.crouched;
+    if (c.low !== null) this.crouched = c.low;
     if (this.task) {
       const t = this.task;
       t.left -= dt;
@@ -629,8 +661,12 @@ export class Player implements Target {
     // ---- looking
     const range = st.adsZoom > 3 ? 120 : 62;
     const wantAim = c.aim && this.roll <= 0 && !this.task;
+    this.assist.mouse = c.mouse ? options.mouseHelp : null;
     const slow = this.assist.slow(range);
-    const speed = T.look.v * THREE.MathUtils.lerp(1, T.lookAim.v * (this.scoped ? 0.55 : Math.min(1, 1.6 / st.adsZoom)), this.aimK);
+    // A mouse moves the picture equally fast through every sight.
+    const speed = c.mouse
+      ? THREE.MathUtils.lerp(1, options.mouseAim, this.aimK) / this.zoom
+      : T.look.v * THREE.MathUtils.lerp(1, T.lookAim.v * (this.scoped ? 0.55 : Math.min(1, 1.6 / st.adsZoom)), this.aimK);
     this.yaw -= c.lookX * speed * slow;
     this.pitch = THREE.MathUtils.clamp(this.pitch + c.lookY * speed * slow, -1.25, 1.3);
     this.assist.update(dt, this.camAt, this.yaw, this.pitch, range);
@@ -667,7 +703,7 @@ export class Player implements Target {
       mz /= n;
     }
     const firing = this.quiet < 0.35;
-    const wantSprint = (c.sprint || (options.autoSprint && c.moveY > 0.9)) && push > 0.85 && c.moveY > 0.25;
+    const wantSprint = (c.sprint || (c.eager && c.moveY > 0.9)) && push > 0.85 && c.moveY > 0.25;
     this.fast = wantSprint && !wantAim && !firing && !this.task && !this.leg && this.stamina > 4 ? this.fast + dt : 0;
     const sprint = this.fast > (c.sprint ? 0 : 0.35);
     if (sprint && this.crouched) this.crouched = false;
@@ -949,6 +985,7 @@ export class Player implements Target {
     const base = Math.min(tan, 0.95 / Math.max(0.6, cam.aspect) + 0.12 * tan);
     const f = THREE.MathUtils.radToDeg(2 * Math.atan(base / zoom));
     const next = cam.fov + (f - cam.fov) * (1 - Math.exp(-16 * dt));
+    this.zoom = Math.max(1, base / Math.tan(THREE.MathUtils.degToRad(next) / 2));
     if (Math.abs(next - cam.fov) > 0.001) {
       cam.fov = next;
       cam.updateProjectionMatrix();
