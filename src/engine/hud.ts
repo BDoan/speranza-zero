@@ -144,7 +144,8 @@ export class HudState {
       else {
         c.who.center(v);
         const at = v.clone();
-        at.y = c.who.pos.y + 2.05;
+        // Above the hat, however tall somebody is.
+        at.y = c.who.pos.y + Math.max(2.05, (v.y - c.who.pos.y) * 1.8);
         c.screen = put(at);
       }
     }

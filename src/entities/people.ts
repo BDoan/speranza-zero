@@ -92,6 +92,32 @@ export async function loadPeople(): Promise<void> {
   warmUp([...light.values(), ...fine.values()]);
 }
 
+/**
+ * A piece of headgear on its own, without anybody under it: its lowest corner is at the height of the origin, and it
+ * looks to +z. Whoever takes it gives back the material.
+ */
+export function headgear(name: string, light: EntityLight): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
+  const { fine, material } = shared!.gear;
+  const worn = fine.get(name)!;
+  const g = new THREE.BufferGeometry();
+  const { position, uv } = worn.geometry.attributes;
+  const at = new Float32Array(position.count * 3);
+  const p = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) worn.applyBoneTransform(i, p.fromBufferAttribute(position, i)).toArray(at, i * 3);
+  g.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  g.setAttribute('uv', uv);
+  g.setIndex(worn.geometry.index);
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  g.translate(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2);
+  const m = material.clone();
+  m.name = 'headgear';
+  m.onBeforeCompile = (s) => entityShading(s, light);
+  m.customProgramCacheKey = () => 'entity-headgear';
+  return new THREE.Mesh(g, m);
+}
+
 const V = () => new THREE.Vector3();
 const Q = () => new THREE.Quaternion();
 const X = new THREE.Vector3(1, 0, 0);

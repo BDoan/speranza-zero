@@ -38,14 +38,18 @@ export abstract class Warden extends Foe {
   protected actTime = 0;
   protected cool = rnd(0.6, 1.6);
   protected charge = 0;
+  /** Somebody special: what it is worth besides, what the screen says at its end, and what lies in its wreck. */
+  public readonly fame: { xp: number; text: string; drops: string[] } | null = null;
   /** Lies folded up, with a light that breathes, until something wakes it. */
   private asleep = false;
 
+  /** `own`: where one of them differs from its kind. */
   constructor(
     public readonly kind: MachineKind,
-    arena: Arena
+    arena: Arena,
+    own?: Partial<FoeSpec>
   ) {
-    super(SPECS[kind], 'wardens', arena);
+    super({ ...SPECS[kind], ...own }, 'wardens', arena);
     this.machine = new Machine(kind, (x, z, y) => arena.solids.height(x, z, y));
     this.machine.mood(CALM, true);
     this.reach = this.machine.build.sphere * 1.05;
@@ -72,11 +76,21 @@ export abstract class Warden extends Foe {
     return this.machine.solids();
   }
 
-  /** Puts it to sleep where it stands. Those who tiptoe past have a chance. */
-  public nap(): void {
+  /** Puts it to sleep where it stands. Those who tiptoe past have a chance. `off`: without power it wakes up from nothing but pain. */
+  public nap(off = false): void {
     this.asleep = true;
-    this.senses.keen = 0.35;
+    this.senses.keen = off ? 0 : 0.35;
     this.machine.crouch = 2;
+  }
+
+  /** Waits for somebody to switch the mains on. */
+  public get off(): boolean {
+    return this.asleep && !this.senses.keen;
+  }
+
+  /** Now it has power: it gets up. */
+  public rouse(): void {
+    if (this.asleep) this.wake();
   }
 
   private wake(): void {
@@ -195,7 +209,7 @@ export abstract class Warden extends Foe {
       }
       m.velocity.multiplyScalar(Math.exp(-6 * dt));
     } else m.velocity.copy(this.vel);
-    if (this.asleep) m.glow = 0.3 + 0.24 * Math.sin(this.arena.time * 1.5 + this.id);
+    if (this.asleep) m.glow = this.off ? 0.03 : 0.3 + 0.24 * Math.sin(this.arena.time * 1.5 + this.id);
     m.root.position.copy(this.pos);
     m.root.rotation.y = this.yaw;
     m.update(dt);
@@ -1075,7 +1089,8 @@ export class Mauler extends Warden {
 
 /** A walking fortress: gatling gun, rockets, a shield arm. When the gun runs hot, its reactor lies open. */
 export class Bulwark extends Warden {
-  private aim = 0;
+  /** Where the turret points, seen from the body. */
+  protected aim = 0;
   private next = 0;
   private pods = [260, 260];
   private salvo = rnd(5, 9);
@@ -1083,8 +1098,8 @@ export class Bulwark extends Warden {
   private rocketWait = 0;
   private fired = 0;
 
-  constructor(arena: Arena) {
-    super('bulwark', arena);
+  constructor(arena: Arena, own?: Partial<FoeSpec>) {
+    super('bulwark', arena, own);
     this.machine.onStep = (p) => {
       if (!this.alive) return;
       const d = p.distanceTo(arena.player.pos);
@@ -1235,8 +1250,10 @@ export class Bulwark extends Warden {
       v0.z += rnd(-2.8, 2.8);
       v0.y = A.solids.height(v0.x, v0.z, t.target.pos.y);
       const fuse = 1.75;
+      // Under a roof they climb less.
+      const roof = A.solids.ray(v3.x, v3.y, v3.z, 0, 1, 0, 12)?.dist ?? 12;
       A.fx.warn(v0, 2.9, fuse);
-      A.shoot({ from: this, at: v3, dir: v1.set(rnd(-0.2, 0.2), 1, rnd(-0.2, 0.2)).normalize(), speed: 17, damage: 0, pen: 40, shield: 1, armor: 1, color: '#ffb35a', size: 0.12, kind: 'rocket', goal: v0.clone().setY(v0.y + 0.2), fuse, burst: { r: 3.1, damage: 34 * T.foeDamage.v } });
+      A.shoot({ from: this, at: v3, dir: v1.set(rnd(-0.2, 0.2), 1, rnd(-0.2, 0.2)).normalize(), speed: 17 * Math.min(1, Math.max(0.2, (roof - 1.5) / 8)), damage: 0, pen: 40, shield: 1, armor: 1, color: '#ffb35a', size: 0.12, kind: 'rocket', goal: v0.clone().setY(v0.y + 0.2), fuse, burst: { r: 3.1, damage: 34 * T.foeDamage.v } });
       A.fx.muzzle(v3, v1, 1.2, false);
       A.sound.play('rocket', this.pos, 0.9);
       return;
@@ -1285,10 +1302,15 @@ export class Bulwark extends Warden {
     if (this.mode !== 'fight' && this.alive) {
       this.machine.spin = Math.max(0, this.machine.spin - dt);
       this.machine.crouch = 0;
-      this.aim = turnTo(this.aim, Math.sin(this.modeTime * 0.4) * 0.9, dt * 0.8);
+      this.aim = turnTo(this.aim, this.glance(), dt * 0.8);
       this.machine.aimYaw = this.aim;
       this.machine.aimPitch = -0.05;
     }
+  }
+
+  /** Where it looks while nothing is the matter. */
+  protected glance(): number {
+    return Math.sin(this.modeTime * 0.4) * 0.9;
   }
 
   protected onDeath(by: Target | null): void {

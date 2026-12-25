@@ -102,7 +102,8 @@ export class AimAssist {
     let best: Seen | null = null;
     let top = Infinity;
     for (const t of A.targets) {
-      if (t === A.player || !t.alive || !enemies('player', t.team)) continue;
+      // Nobody shoots at somebody peaceful by accident.
+      if (t === A.player || !t.alive || !enemies('player', t.team) || t.team === 'works') continue;
       let s = this.seen.get(t.id);
       if (!this.picky || !s?.weak || !weakSpot(t, p)) t.aimAt(p);
       o.subVectors(p, eye);

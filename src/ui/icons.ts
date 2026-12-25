@@ -98,6 +98,7 @@ const OWN = own({
   barrel: { f: 'M12 116h118v24H12z M138 104h34v48h-34z M180 92h56a8 8 0 0 1 8 8v56a8 8 0 0 1-8 8h-56z' },
   mag: { f: 'M80 28h96v26H80z M80 62h96c-1 60 6 104 24 142a8 8 0 0 1-5 11l-66 18a8 8 0 0 1-10-5C96 177 80 122 80 62z M108 86c1 42 9 82 22 118l18-5c-13-34-19-72-20-113z' },
   vest: { f: 'M86 24a8 8 0 0 0-10-5L46 30a10 10 0 0 0-6 9v64l12 14v107a10 10 0 0 0 10 10h58V84C100 78 88 56 86 24z M170 24a8 8 0 0 1 10-5l30 11a10 10 0 0 1 6 9v64l-12 14v107a10 10 0 0 1-10 10h-58V84c20-6 32-28 34-60z' },
+  bolt: { f: 'M150 18L52 148h62l-18 90 108-138h-66z' },
   helmet: { f: 'M128 34c-56 0-98 40-98 94v30h76v-20a22 22 0 0 1 44 0v20h76v-30c0-54-42-94-98-94z M30 168h80v16a18 18 0 0 0 36 0v-16h80l-8 28a16 16 0 0 1-15 12h-29l-22 22h-48l-22-22H53a16 16 0 0 1-15-12z' },
   token: { f: 'M128 22a106 106 0 1 0 0 212 106 106 0 1 0 0-212z M128 78l50 50-50 50-50-50z' },
   blast: { f: 'M128 16l20 54 50-28-22 52 56 14-52 24 34 44-54-10 2 58-34-46-34 46 2-58-54 10 34-44-52-24 56-14-22-52 50 28z' },
@@ -158,6 +159,10 @@ export type IconName = keyof typeof SOLID | keyof typeof OWN | keyof typeof LINE
 const ALSO: Record<string, IconName> = { bag: 'pack', ammo: 'round', armor: 'vest', head: 'helmet', back: 'pack', gadget: 'bomb' };
 
 const known = (name: string): string => ALSO[name] ?? name;
+
+/** What is within reach of a hand. All others are cases. */
+const REACH: Record<string, IconName> = { lift: 'lift', bag: 'pack', power: 'bolt', hat: 'helmet' };
+export const reachIcon = (kind: string): IconName => REACH[kind] ?? 'case';
 
 /** An icon as SVG text. */
 export function icon(name: IconName | string, cls = ''): string {

@@ -199,6 +199,8 @@ export interface RaidResultSummary {
   causeOfDeath?: string;
   /** Credits from scrap that was carried out. */
   scrap?: number;
+  /** Gear that was put on during the raid and came home on somebody's head: its keys in the armory. */
+  found?: string[];
   /** Went down with the free kit, so nothing of value was at stake. */
   freeKit?: boolean;
   /** Medicine that was not used. */

@@ -33,6 +33,7 @@ import { heartOf, LootBox, makeItem, Scrap, searchable } from '../world/loot';
 import { EntityLight } from '../world/materials';
 import { Mark, Solids, Surface } from '../world/solids';
 import { Valley } from '../world/valley';
+import { Works } from '../world/works';
 import { HudState } from './hud';
 import { Controls, MED_INFO, Player } from './player';
 import { Portrait } from './portrait';
@@ -119,6 +120,8 @@ export class Raid implements Arena {
   public readonly oddities: Oddities;
   private dropped = new Scrap(this);
   private director: Director;
+  /** The machine hall in the dam, and its main switch. */
+  public readonly works: Works;
   private squads: Squad[] = [];
   private readonly chatter: Chatter;
   private readonly portrait: Portrait;
@@ -247,6 +250,7 @@ export class Raid implements Arena {
     this.crackle = [sound.loop('fire'), sound.loop('fire')];
     sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
 
+    this.works = new Works(this, valley, this.lifts.find((l) => l.dock.y > 10)!, setup.rank);
     this.director = new Director(this, valley.house.bounds, setup.rank);
     this.director.begin();
     this.startRide();
@@ -301,7 +305,7 @@ export class Raid implements Arena {
     this.later(26, () => l.state === 'open' && !l.inside(p.pos) && l.leave(false));
   }
 
-  private later(seconds: number, fn: () => void): void {
+  public later(seconds: number, fn: () => void): void {
     this.pending.push({ at: this.time + seconds, fn });
   }
 
@@ -329,6 +333,7 @@ export class Raid implements Arena {
       metrics: this.metrics,
       causeOfDeath: won ? undefined : this.player.killer,
       scrap: won ? this.scrap : 0,
+      found: won && this.works.hat ? ['helmet:hard'] : undefined,
       freeKit: this.setup.free,
       medsLeft: { ...this.player.meds }
     });
@@ -424,12 +429,13 @@ export class Raid implements Arena {
       if (mine) {
         this.kills.arc++;
         this.metrics.arcKills++;
-        this.earn(XP[who.kind], `${WARDEN[who.kind]} destroyed`);
+        const { fame } = who;
+        this.earn(XP[who.kind] + (fame?.xp ?? 0), fame?.text ?? `${WARDEN[who.kind]} destroyed`);
         if (who.kind === 'mauler') this.metrics.leaperKilled = true;
         if (who.kind === 'bulwark') this.metrics.bastionKilled = true;
         if (this.player.stats.suppressed) this.metrics.suppressedKills++;
-        const h = heartOf(who.kind);
-        if (h) this.giveItem(h, who.pos);
+        const heart = heartOf(who.kind);
+        this.leave([...(fame?.drops ?? []).map(makeItem), ...(heart ? [heart] : [])], who.pos);
       }
     } else if (who instanceof Rival) {
       if (mine) {
@@ -451,15 +457,20 @@ export class Raid implements Arena {
     }
   }
 
-  private earn(n: number, text: string): void {
+  public earn(n: number, text: string): void {
     this.xp += n;
     this.hud.tell({ kind: 'xp', n, text });
   }
 
-  private giveItem(item: LootItem, p: THREE.Vector3): void {
-    // Lies in the wreck: walk there to take it.
+  public tell(text: string, kind: 'info' | 'good' | 'bad'): void {
+    this.events.onFeed(text, kind);
+  }
+
+  /** Lies in the wreck: walk there to take it. */
+  private leave(items: LootItem[], p: THREE.Vector3): void {
+    if (!items.length) return;
     const box = new LootBox('bag', 'MACHINE CORE', this.nav.snap(p.clone(), 0.5), Math.random() * 6, this, 1);
-    box.items = [item];
+    box.items = items;
     this.boxes.push(box);
     this.shine(box);
   }
@@ -497,10 +508,14 @@ export class Raid implements Arena {
 
   // ------------------------------------------------------------------ who is here
 
+  public add(f: Foe): void {
+    this.foes.push(f);
+  }
+
   public addWarden(kind: MachineKind, at: THREE.Vector3): Foe | null {
     const f = makeWarden(kind, this);
     f.place(this.nav.snap(at.clone(), f.spec.wide), Math.random() * 6.28);
-    this.foes.push(f);
+    this.add(f);
     return f;
   }
 
@@ -519,7 +534,7 @@ export class Raid implements Arena {
   public addRival(squad: Squad, at: THREE.Vector3, who?: Somebody): Rival {
     const r = new Rival(this, this.rack, squad, who);
     r.place(this.nav.snap(at.clone(), 0.7));
-    this.foes.push(r);
+    this.add(r);
     return r;
   }
 
@@ -808,6 +823,7 @@ export class Raid implements Arena {
     // The cabin moves first: whoever stands in it, and the camera, goes with it.
     this.entry.update(dt);
     for (const l of this.lifts) l.update(dt);
+    this.works.update(dt);
     p.car?.updateMatrixWorld();
     p.update(dt, c, camera);
     camera.updateMatrixWorld();
@@ -1048,9 +1064,10 @@ export class Raid implements Arena {
     };
     for (const b of this.boxes) {
       if (b.empty) continue;
-      offer(b.pos, 2.1, b.kind === 'bag' ? 'bag' : 'case', b.opened ? 'LOOK INSIDE' : b.kind === 'safe' ? 'CRACK IT' : 'OPEN', () => this.open(b), b.sign);
+      offer(b.pos, 2.1, b.kind === 'bag' ? 'bag' : 'case', b.opened ? 'LOOK INSIDE' : b.kind === 'safe' ? 'CRACK IT' : b.kind === 'light_bulb' ? 'UNSCREW IT' : 'OPEN', () => this.open(b), b.sign);
     }
     for (const l of this.lifts) if (l.canCall()) offer(l.lever, 2.2, 'lift', 'CALL THE LIFT', () => this.callLift(l));
+    this.works.offers(offer);
     const pick = best as { label: string; kind: string; sign: THREE.Vector3; act: () => void } | null;
     if (pick && !p.task) {
       this.hud.prompt = { label: pick.label, kind: pick.kind, at: pick.sign.clone() };
@@ -1078,6 +1095,7 @@ export class Raid implements Arena {
         this.sound.play('rare', null, 0.6);
       }
       this.events.onOpen(b);
+      this.works.opened(b);
       this.noise(b.pos, 9, p, 'thing');
     }, 1.2);
     p.person.gesture('use', long);
@@ -1170,8 +1188,9 @@ export class Raid implements Arena {
     if (this.began && p.alive && !this.ride) {
       if (!this.last && this.left < 75) {
         this.last = true;
-        this.events.onFeed('LAST CALL: both lifts come down one more time', 'bad');
-        for (const l of this.lifts) {
+        const lifts = this.lifts.filter((l) => !l.dead);
+        this.events.onFeed(`LAST CALL: ${lifts.length > 2 ? 'all three' : 'both'} lifts come down one more time`, 'bad');
+        for (const l of lifts) {
           if (l.state === 'away' || l.state === 'leaving') {
             l.state = 'away';
             l.rest = 0;
@@ -1318,8 +1337,8 @@ export class Raid implements Arena {
     for (const l of this.lifts) {
       const d = l.center.distanceTo(p.pos);
       const here = l.state === 'open' || l.state === 'closing';
-      const gone = l.state === 'leaving' || l.state === 'gone' || (l.state === 'away' && l.rest > 0);
-      const text = l.state === 'coming' ? `${Math.ceil(l.eta())} s` : here ? 'HERE' : gone ? 'GONE' : '';
+      const gone = l.dead || l.state === 'leaving' || l.state === 'gone' || (l.state === 'away' && l.rest > 0);
+      const text = l.dead ? 'NO POWER' : l.state === 'coming' ? `${Math.ceil(l.eta())} s` : here ? 'HERE' : gone ? 'GONE' : '';
       h.markers.push({ kind: here ? 'liftopen' : l.state === 'coming' ? 'liftcoming' : gone ? 'liftgone' : 'lift', name: l.name, text, dist: d, angle: this.toward(l.center), up: l.center.y - p.pos.y, at: v2.copy(l.center).setY(l.center.y + 3.4).clone() });
     }
     const pod = this.boxes.find((b) => b.kind === 'pod' && !b.empty);
@@ -1388,6 +1407,7 @@ export class Raid implements Arena {
     this.boxes.forEach((b) => b.dispose());
     this.lifts.forEach((l) => l.dispose());
     this.entry.dispose();
+    this.works.dispose();
     this.dropped.dispose();
     this.shots.dispose();
     this.arsenal.dispose();

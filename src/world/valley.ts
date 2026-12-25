@@ -52,6 +52,8 @@ export class Valley {
   public house!: House;
   public works!: House;
   public houses: House[] = [];
+  /** What is in the way while a gate in the dam is shut, by its name: which of the solid boxes. */
+  public gates: Record<string, number> = {};
   /** Who looks at it. */
   private camera: THREE.Camera | null = null;
   private sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
@@ -111,6 +113,9 @@ export class Valley {
     v.house = house;
     v.works = works;
     v.houses = [house, works];
+    for (const [name, [x, y, z, hx, hy, hz, yaw, kind, block]] of Object.entries(works.data.shut ?? {})) v.gates[name] = v.solids.addBox(x, y, z, hx, hy, hz, yaw, kind, block);
+    // The strong room will be open one day, so the ways lead there.
+    v.solids.setBox(v.gates.vault, 0);
     v.outdoors.add(house.group);
     v.group.add(works.group);
     v.addGround(groundMaterial(stack, (['soil', 'grass', 'gravel', 'asphalt', 'cliff'] as const).map(layerOf), splat, { light: groundLight, sun: groundSun }));

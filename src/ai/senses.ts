@@ -41,7 +41,7 @@ export const apart = (a: THREE.Vector3, b: THREE.Vector3): number => Math.hypot(
 /** What one enemy sees, hears and remembers. */
 export class Senses {
   public readonly tracks = new Map<number, Track>();
-  /** 1 = wide awake. Less: dozing, sees and hears only what is close. */
+  /** 1 = wide awake. Less: dozing, sees and hears only what is close. 0 = switched off: nothing but pain gets through. */
   public keen = 1;
   private wait = Math.random() * 0.13;
 
@@ -160,7 +160,7 @@ export class Senses {
 
   /** A friend called, or a shot hit: now it knows. */
   public know(t: Target, at: THREE.Vector3, grudge = 0): void {
-    if (!t.alive || !enemies(this.owner.team, t.team)) return;
+    if (!t.alive || !enemies(this.owner.team, t.team) || (!this.keen && !grudge)) return;
     const r = this.track(t);
     r.level = 1;
     r.grudge += grudge;

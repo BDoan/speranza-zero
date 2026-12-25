@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { Shape } from '../entities/robots';
 
-export type Team = 'player' | 'wardens' | 'hostile' | 'neutral';
+/** 'works': a machine that still minds its own business. */
+export type Team = 'player' | 'wardens' | 'hostile' | 'neutral' | 'works';
 
-/** Wardens fight everyone; hostile lifters fight everyone but each other. */
+/** Does `a` fight `b`? Wardens fight everyone; hostile lifters fight everyone but each other. Who works fights nobody, and nobody minds him: only the player's shots do not care. */
 export function enemies(a: Team, b: Team): boolean {
-  if (a === b) return false;
+  if (a === b || a === 'works') return false;
+  if (b === 'works') return a === 'player';
   if (a === 'wardens' || b === 'wardens') return true;
   if (a === 'hostile' || b === 'hostile') return true;
   return false;
