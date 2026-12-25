@@ -23,6 +23,7 @@ import { GunRack } from '../entities/guns';
 import { MachineKind } from '../entities/robots';
 import { Worn } from '../entities/worn';
 import { CHEERS, Effects } from '../fx/effects';
+import { Furniture } from '../fx/furniture';
 import { gear, gearItem, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
 import { LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
@@ -182,6 +183,7 @@ export class Raid implements Arena {
     this.fx = new Effects((x, z, y) => this.solids.height(x, z, y));
     this.fx.sight = (p, d, max) => this.solids.ray(p.x, p.y, p.z, d.x, d.y, d.z, max)?.dist ?? max;
     this.scene.add(this.fx.group);
+    this.fx.furniture = new Furniture(this.fx, valley.house, { ground: (x, z, y) => this.solids.height(x, z, y), light: (at, amb, glow) => valley.lightAt(at, amb, glow) }, (id, at, volume, rate) => sound.play(id, at, volume, rate));
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
     this.skill = Math.min(1.45, 1 + 0.06 * (setup.rank - 1));
@@ -576,6 +578,7 @@ export class Raid implements Arena {
       }
     }
     const at = v0.clone();
+    this.fx.furniture?.shot(muzzle, at);
     if (hit) this.land(at, dir, hit.target, hit.zone, hit.dist, 1);
     else {
       this.arsenal.missed();

@@ -488,6 +488,74 @@ def everyday():
     endless('winch', -20.0, free('motor', 3.4, 0.2, 0.8), 0.6)
 
 
+def hall():
+    """The machine hall in the dam: a switch as tall as a man, lamps, machines that wake up, water behind the wall."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    slam = lambda rate: (even(free('plate-heavy-4', 1.2, None, rate)), 1)
+    trunk = lambda rate: even(free('trunk', 0.9, None, rate))
+    bolt = lambda rate: even(free('unlock', 0.7, None, rate))
+    drum = free('drum', 2.7, 3.05)
+    # It creaks, it falls shut, the floor shakes, and something far below begins to turn.
+    creak = even(stack((free('creak-3', 0.3, None, 0.55), 1, 0), (free('unlock', 0.6, None, 0.7), 0.5, 0.05)))
+    begins = even(glide(np.tile(drum, 3), 2.2, [(0, 0.2), (0.8, 0.75), (1, 0.75)])) * np.sin(np.pi * np.linspace(0, 1, int(2.2 * SR))) ** 0.8
+    sound('main-switch', -8.0, warm(stack((creak, 0.3, 0), (*slam(0.6), 0.62), (trunk(0.7), 0.8, 0.62), (even(free('anvil', 2.4, None, 0.45, 0.6)), 0.4, 0.62), (tone(1.0, 120, 36, 0.05, 0.25), 1, 0.62), (begins, 0.12, 0.9)), 0.5), out=0.4)
+    sound('lamps-on', -13.5, *[stack((*slam(rate), 0), (even(free('switch', 0.5, None, rate)), 0.2, 0)) for rate in (0.9, 1.0, 1.1)])
+    sound('vault', -11.0, stack((bolt(0.8), 0.7, 0), (bolt(0.72), 0.7, 0.5), (even(free('roller-door', 1.5, 1.0, 0.7, 0.2)), 0.3, 0.9), (*slam(0.6), 2.3), (trunk(0.7), 0.7, 2.3)), out=0.2)
+
+    # A machine that has slept for years, then two that run: they are the same one at the same speed, so that one leads into the other.
+    sound('wake', -16.0, stack((even(free('plate-heavy-0', 0.6, None, 0.8)), 0.5, 0), (even(glide(np.tile(drum, 3), 3.0, [(0, 0.2), (0.8, 0.7), (1, 0.7)])) * np.minimum(1, np.linspace(0.2, 1.4, 3 * SR)), 1, 0.12)), out=0.6)
+    endless('generator', -20.0, free('drum', 3.8, 3.05, 0.7), 0.7)
+    rush = free('workshop', 5.3, 0.3, 0.5)
+    endless('turbine', -19.0, even(free('drum', 5.3, 3.05, 0.5)) + 0.5 * even(rush), 0.8)
+
+    # The lake is on the other side.
+    sound('drip', -21.0, *[free(f'drip-{i}', 0.4) for i in range(1, 6)], out=0.03)
+    sound('groan', -17.0, free('door-creak', 4.0, None, 0.3), free('tyres', 3.6, None, 0.45), out=1.2)
+
+
+def furniture():
+    """What a grand hotel says when somebody shoots at it."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    of = lambda name, long=0.8, rate=1.0, start=None: even(free(name, long, start, rate))
+    # Feathers, and the springs under them: a buzzing tone that wobbles faster and faster.
+    def boing(f):
+        t = t_(0.55)
+        turn = 2 * np.pi * np.cumsum(f * (1 + 0.12 * np.sin(2 * np.pi * 14 * (t + t * t)) * np.exp(-t / 0.4))) / SR
+        return even(sum(np.sin(k * turn) * np.exp(-((k - 6) / 4) ** 2 - t * k / 1.6) / k ** 0.6 for k in range(1, 13)) * np.exp(-t / 0.16) * np.minimum(1, t / 0.002))
+    sound('on-bed', -15.0, *[stack((of(f'soft-heavy-{i}', 0.4), 0.56, 0), (of(f'cloth-{i % 4 + 1}', 0.5), 0.56, 0.01), (boing(f), gain, 0.04), (of('bed', 0.45, start=3.55), 0.12, 0.03)) for i, f, gain in ((0, 290, 0.35), (1, 330, 0.3), (2, 260, 0.7), (3, 310, 0.4))])
+    # Glass in four sizes: bottles, a chandelier, a lamp, and grandmother's best plates.
+    sound('on-glass', -14.0, of('bottle-1'), of('bottle-2'), of('bottle-1', rate=1.15), stack((of('bottle-3', rate=1.1), 1, 0), (of('bottle-2', rate=0.9), 0.6, 0)))
+    jingle = lambda *notes: [(of('tinkle', 0.7, rate), gain, at) for rate, gain, at in notes]
+    sound('on-crystal', -13.5, stack((of('bottle-1', rate=1.25), 0.7, 0), *jingle((1, 0.7, 0.04), (1.2, 0.6, 0.22), (0.9, 0.5, 0.45), (1.35, 0.4, 0.7))), stack((of('bottle-3', rate=1.2), 0.7, 0), *jingle((1.1, 0.7, 0.05), (0.85, 0.6, 0.3), (1.3, 0.4, 0.55))), out=0.2)
+    sound('on-bulb', -14.0, *[stack((of('bulb', 0.6, rate), 1, 0), (of('balloon', 0.2, 1.3 * rate), 0.4, 0)) for rate in (1, 1.12)])
+    sound('on-china', -14.0, *[of('plate', 1.0, rate) for rate in (1, 1.12, 0.92)])
+    # Water where it belongs, and where it does not.
+    sound('on-toilet', -13.0, stack((of('plate', 0.5, 1.1), 0.35, 0), (of('flush', 3.4), 1, 0.05)), out=0.8)
+    sound('on-water', -16.0, *[stack((of('splash', 0.8, rate), 0.8, 0), (fade(of('tap', 1.5, 1, a), 0.9), 0.9, 0.06)) for rate, a in ((1, 0.6), (0.9, 1.6))], out=0.5)
+    sound('on-pipes', -13.0, *[stack((of('clang', 0.9, rate), 0.8, 0), (of('plate-heavy-0', 0.4), 0.5, 0), (fade(of('steam', 1.7), 1.1, 0.03), 0.8, 0.04)) for rate in (0.7, 0.8)], out=0.3)
+    # Paper, clothes, leaves, picture frames.
+    sound('on-paper', -16.5, of('paper-1', 0.6), of('paper-2', 0.6), of('paper-3', 0.7))
+    sound('on-clothes', -15.5, *[stack((of(zipper, 0.5, rate), 1, 0), (of(f'cloth-{i}', 0.5), 0.3, 0.2)) for zipper, rate, i in (('zip-2', 1, 1), ('zip-3', 1, 2), ('zip-3', 1.2, 4))])
+    sound('on-leaves', -17.0, of('leaves-1', 0.6), of('leaves-2', 0.6), of('leaves-3', 0.6))
+    sound('on-canvas', -16.0, of('crate', 0.6), stack((of('crate', 0.5, 1.15), 1, 0), (of('paper-1', 0.5), 0.7, 0.05)))
+    # Everything that rings.
+    sound('on-bell', -13.5, of('desk-bell', 1.3), out=0.4)
+    sound('on-safe', -12.0, *[stack((of('gong', 1.8, rate), 1, 0), (of('plate-heavy-0', 0.4), 0.7, 0)) for rate in (1, 1.12)], out=0.7)
+    sound('on-brass', -15.0, *[stack((of(name, 0.9, rate), 1, 0), (of('metal-light-2', 0.2), 0.5, 0)) for name, rate in (('hand-bell', 1), ('tubular-bell', 1.5), ('cowbell', 1.2))], out=0.3)
+    sound('on-pots', -13.0, *[stack((of(a, 0.7, rate), 1, 0), (of('dishes-3', 0.6, rate), 0.8, 0.12), (of(b, 0.8, rate), 0.7, 0.26)) for a, b, rate in (('pot', 'pot-lid', 1), ('pot-lid', 'pot', 1.1), ('clang', 'pot-lid', 0.95))])
+    sound('on-keys', -15.0, stack((of('coins', 0.8), 1, 0), (of('keys-2', 0.5), 0.3, 0.2)), stack((of('keys-1', 0.8, start=1.8), 1, 0), (of('nail'), 0.2, 0.25)))
+    knock = lambda *hits: stack(*[(of(name, 0.12, rate), gain, at) for name, rate, gain, at in hits])
+    sound('on-balls', -14.0, *[knock(('clave', rate, 1, 0), ('tock', 1.3 * rate, 0.9, 0.08), ('clave', 1.12 * rate, 0.6, 0.15), ('tock', 1.5 * rate, 0.5, 0.27), ('clave', 0.94 * rate, 0.35, 0.4)) for rate in (1, 1.1)])
+    # Somebody has dropped a piano.
+    chord = lambda *keys: stack(*[(of('piano', 2.0, 2 ** (k / 12)), 0.5, 0.012 * i) for i, k in enumerate(keys)], (of('wood-medium-0', 0.3), 0.25, 0), (of('spring-1', 0.5, 0.7), 0.12, 0.02))
+    sound('on-piano', -11.5, chord(-9, -8, -4, 1, 2, 7), chord(-14, -12, -7, -6, -1, 0), chord(-2, -1, 3, 4, 9, 11), out=0.7)
+    sound('on-duck', -13.5, of('squeak', 0.6), of('squeak', 0.6, 1.12))
+    sound('on-ammo', -12.5, stack(*[(of('popper', 0.3, rate), gain, at) for rate, gain, at in ((1.1, 1, 0), (1.4, 0.7, 0.09), (1.25, 0.9, 0.2), (1.5, 0.6, 0.27), (1.2, 0.8, 0.42), (1.4, 0.5, 0.58))]), out=0.2)
+    # The radio plays what the whole valley listens to.
+    tin = lambda name, at, long: stack((fade(warm(3 * even(band(load(OUT / f'{name}.ogg')[int(at * SR):int((at + long) * SR)], 420, 3300)) * 0.12, 1.6), 0.12, 0.03), 1, 0.1), (band(noise(long + 0.2, 3000, tau=9), 500, 3500), 0.02, 0), (noise(0.12, 2600, tau=0.06, kind='hp'), 0.2, 0))
+    sound('on-radio', -13.5, tin('song', 32 * 2.4, 2.4), tin('circus-drop', 0, 1.72), tin('brass-drop', 0, 2.4), out=0.15)
+
+
 # What is said, and where it is in the recordings, in seconds.
 LINES = {
     'voice': {
@@ -668,7 +736,7 @@ def chain(path, parts, rate):
 
 
 def main():
-    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday):
+    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture):
         f()
     OUT.mkdir(parents=True, exist_ok=True)
     places = write(OUT / 'sounds.ogg', [(v, k in ENDLESS) for k, vs in S.items() for v in vs], '40k')
