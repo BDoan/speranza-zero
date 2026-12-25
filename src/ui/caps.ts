@@ -7,7 +7,7 @@ import { ui } from './scale';
 const PICTURES: Record<string, [string, string?]> = { Mouse0: ['click'], Mouse1: ['click3'], Mouse2: ['click2'], ArrowUp: ['left', ' up'], ArrowDown: ['left', ' down'], ArrowLeft: ['left'], ArrowRight: ['right'] };
 
 /** The same things on a gamepad. */
-const PAD: Partial<Record<Act, string>> = { use: 'A', roll: 'B', reload: 'X', heal: 'Y', aim: 'LT', fire: 'RT', toss: 'RB', sprint: 'LS', crouch: 'RS', bag: 'VIEW', menu: 'MENU', talk: 'LEFT' };
+const PAD: Partial<Record<Act, string>> = { use: 'A', roll: 'B', reload: 'X', heal: 'Y', aim: 'LT', fire: 'RT', toss: 'RB', sprint: 'LS', crouch: 'RS', bag: 'VIEW', menu: 'MENU', talk: 'LEFT', map: 'RIGHT' };
 
 /** A key as it looks on the table, as HTML. */
 export function cap(code: string): string {

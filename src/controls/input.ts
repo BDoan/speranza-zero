@@ -46,7 +46,7 @@ export class Input {
   public readonly mouse: Mouse;
   /** Esc comes to the game, not to the browser. */
   public hasEsc = false;
-  /** Called for buttons that open something: 'bag', 'menu'. */
+  /** Called for buttons that open something: 'bag', 'map', 'menu'. */
   public onButton: ((id: string) => void) | null = null;
   /** Asks an open sheet whether a key is for it. */
   public onAct: ((act: Act) => Answer) | null = null;
@@ -319,7 +319,7 @@ export class Input {
     else if (act === 'crouch') c.crouch = options.crouchKey === 'tap';
     else if (act === 'toss') this.flick = true;
     else if (act === 'roll' || act === 'reload' || act === 'use' || act === 'talk' || act === 'heal') c[act] = true;
-    else if (act === 'bag' || act === 'menu') this.onButton?.(act);
+    else if (act === 'bag' || act === 'map' || act === 'menu') this.onButton?.(act);
     else if (act !== 'fire' && act !== 'ahead' && act !== 'back' && act !== 'left' && act !== 'right') c.med = act;
     return true;
   }
@@ -379,7 +379,8 @@ export class Input {
     if (hit(0) && this.onAct?.('use') !== 'used') c.use = true;
     if (hit(3) || hit(12)) c.heal = true;
     if (hit(11) || hit(13)) c.crouch = true;
-    if (hit(14) || hit(15)) c.talk = true;
+    if (hit(14)) c.talk = true;
+    if (hit(15)) this.onButton?.('map');
     if (hit(8)) this.onButton?.('bag');
     if (hit(9)) this.onButton?.('menu');
     this.pad = on;
