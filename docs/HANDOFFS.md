@@ -13,8 +13,8 @@ the first version, "Speranza Zero", oldest first.
 
 ### Where things are
 - `src/audio/score.ts`: the band. The raid only says how heated it is (`Raid.music()`); at home it plays by itself.
-- `src/audio/announcer.ts`: his lines. `announcer.say(line)` or several to choose from, and a delay. He keeps quiet while
-  something more important is being said, and after each line for its `rest`.
+- `src/audio/announcer.ts`: his lines. `announcer.say(line)` or several to choose from, and a delay. He finishes what he is
+  saying unless the next line is urgent, drops what is less important meanwhile, and rests each line for its `rest`.
 - `src/audio/sound.ts`: everything else. `play(name, place)` takes any sound, recorded or computed.
 - `src/fx/effects.ts`: explosions, wrecks, lightning, fireworks, pillars of light, the end of a giant. `src/fx/arsenal.ts`: what
   the unusual guns do. Both are lists of sprites; `src/fx/sprites.ts` draws them all at once.
@@ -33,11 +33,11 @@ the first version, "Speranza Zero", oldest first.
 - Also mended: a flyer that was shot down over a slope crashed again and again, up to 60 times.
 
 ### Checked
-- Eight raids of the bot in clear weather, cold and storm, with sound: no faults. Every change of the music on the beat, no
+- A dozen raids of the bot in clear weather, cold and storm, with sound: no faults. Every change of the music on the beat, no
   gaps, nothing clipped.
 - By touch at 728 × 656: title, settings, going down, pause, the lift, home alive. The finished build and the copy for the test
   page too. The song starts a quarter of a second after the first touch.
-- Everything together downloads 24.6 MB with two unusual guns, 3.1 MB of it music and sound.
+- Everything together downloads 24.8 MB with two unusual guns, 3.1 MB of it music and sound.
 - **Not checked:** how it sounds. Nobody who worked on it could hear anything, only measure it. Speed on the phone.
 
 ## Handoff #009: Everybody looks different

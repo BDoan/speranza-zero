@@ -5,7 +5,7 @@ import type { Take } from './sound';
 interface Say {
   /** The words, for whoever cannot hear them. */
   text: string;
-  /** What has more weight cuts off what has less. */
+  /** What has more weight comes first. */
   weight: number;
   /** Seconds until he may say this again. */
   rest: number;
@@ -36,6 +36,8 @@ export type Line = keyof typeof LINES;
 
 /** Seconds of quiet between two lines of the same weight. */
 const BREATH = 2.5;
+/** From this weight on he interrupts himself. */
+const URGENT = 5;
 
 /** A loud man with a microphone who has seen it all and still finds it great. */
 export class Announcer {
@@ -77,6 +79,11 @@ export class Announcer {
     const { weight } = LINES[id];
     const old = this.now;
     if (old && t < old.end + BREATH && old.weight >= weight) return;
+    if (old && t < old.end && weight < URGENT) {
+      // One word after the other.
+      this.next = { of: all, at: old.end + 0.05 };
+      return;
+    }
     if (old && t < old.end) {
       old.out.gain.setTargetAtTime(0, t, 0.02);
       old.src.stop(t + 0.12);
