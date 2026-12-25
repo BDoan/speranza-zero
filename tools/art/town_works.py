@@ -666,3 +666,42 @@ def rocks(w):
                                + [(-73, -84), (-73.4, -220), (-73, -228), (66, -215.5), (62, -222), (69, -224), (62.5, -230)]):
         big = r.uniform(4.2, 6.4)
         w.rock((big, big * r.uniform(1.0, 1.4), r.uniform(3.0, 5.6)), (x + r.uniform(-.5, .5), y + r.uniform(-1, 1), -.6), 400 + i, r.uniform(0, 360), detail=2, tint=tuple([r.uniform(.86, 1.06)] * 3))
+
+
+# ------------------------------------------------------------------ behind the houses in the west
+def gardens(w, d):
+    """Walls between gardens nobody weeds any more, sheds, hay and firewood: cover for whoever comes along the lane."""
+    old, w.room = w.room, .5
+    r = w.rng
+    for y, x0, x1 in ((-99.4, -71.0, -66.4), (-109.0, -69.5, -64.4), (-131.6, -71.0, -65.6), (-146.4, -69.8, -62.6), (-160.4, -71.0, -66.0), (-174.6, -70.5, -64.8), (-187.4, -71.0, -66.2)):
+        # A wall of field stones that has lost some.
+        n = max(2, round((x1 - x0) / 1.3))
+        for i in range(n):
+            a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+            h = r.choice((1.15, 1.2, 1.1, .75, .45)) if 0 < i < n - 1 else 1.2
+            w.b('stone', (b - a + .02, .46, h + .3), ((a + b) / 2, y + r.uniform(-.04, .04), h / 2 - .15), tint=WALLSTONE, bevel=0, solid=False)
+            w.solid((b - a, .46, h), ((a + b) / 2, y, h / 2), 0, STONE)
+        w.rubble((x0 + x1) / 2, y - .9, .9, 4, 'stone', WALLSTONE, .34, False, False, z=0)
+    for x, y, yaw, tint in ((-68.2, -103.4, 90, '#8a5a40'), (-67.8, -155.6, 84, '#6f7a66'), (-68.4, -181.4, 96, '#7a4b3a')):
+        # Sheds of boards under tin.
+        c = rgb(tint)
+        with w.at(x, y, 0, yaw):
+            w.b('planks', (2.6, 2.1, 2.1), (0, 0, 1.05), tint=c, bevel=0, solid=False, turn=True)
+            for s in (-1, 1):
+                sheet(w, Polygon([(-1.05, 2.1), (1.05, 2.1), (1.05, 2.5)]), (s * 1.3, 0, 0), (0, 1, 0), Z, (s, 0, 0), 'planks', c)
+            quad(w, (1.3, 1.05, 2.1), (-1.3, 1.05, 2.1), (-1.3, 1.05, 2.5), (1.3, 1.05, 2.5), 'planks', c)
+            w.b('corrugated', (3.0, 2.7, .05), (0, 0, 2.36), rot=(10.6, 0, 0), tint=rgb('#a8765a'), bevel=0, solid=False)
+            w.b('planks', (.95, .05, 1.85), (.3, -1.07, .95), tint=tuple(q * .7 for q in c), bevel=0, solid=False, turn=True)
+            w.b('plain', (.08, .06, .18), (.65, -1.12, 1.0), tint=IRON, bevel=0, solid=False)
+            w.solid((2.6, 2.1, 2.4), (0, 0, 1.2), 0, WOOD)
+            # Firewood against its side.
+            for i in range(4):
+                for j in range(5):
+                    w.lathe([(0, -.42), (.11, -.42), (.11, .42), (0, .42)], 6, m=xf((1.75 + .02 * (i % 2), -.86 + j * .235 + .11 * (i % 2), .12 + i * .205), (0, 90, 0)), mat='planks', tint=BOARDS if (i + j) % 3 else WOODY, cap=False)
+            w.solid((.86, 1.2, .9), (1.76, -.36, .45), 0, WOOD)
+    for x, y, k in ((-69.4, -118.6, 1.0), (-68.6, -138.6, 1.15), (-69.6, -166.4, .95)):
+        # Hay round a pole.
+        w.lathe([(0, 0), (1.35 * k, 0), (1.5 * k, .5), (1.35 * k, 1.3), (.8 * k, 2.1), (.18, 2.7), (0, 2.75)], 12, m=xf((x, y, 0), (0, 0, x * 40)), mat='planks', tint=(1.25, 1.02, .55))
+        w.tube([(x, y, 2.4), (x + .05, y, 3.4)], .05, 5, mat='planks', tint=WOODY)
+        w.solid((2.2 * k, 2.2 * k, 1.9), (x, y, .95), 0, WOOD)
+    w.room = old

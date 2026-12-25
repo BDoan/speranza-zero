@@ -20,6 +20,7 @@ from shapely.geometry import box
 import bl
 import ground
 import hotel_rooms
+import level
 import town_big as big
 import town_houses as houses
 import town_plan as plan
@@ -89,6 +90,7 @@ def build(tex, mats):
         works.watertower(w, -66, -225)
         w.room = .4
         works.rocks(w)
+        works.gardens(w, d)
         w.zone, w.room = SQUARE, .8
         square.pot(w, d)
         square.market(w, d)
@@ -97,6 +99,12 @@ def build(tex, mats):
         square.street(w, d)
         square.cows(w, d)
         square.traffic(w)
+        square.notices(w)
+        square.loot(d)
+        w.zone = RAILS
+        square.freight(w, d)
+    w.zone, w.room = RAILS, 1.0
+    level.lift(w, *plan.LIFT, 'l5', [(-80, -227, 14), (-150, -240, 14), (-262, -262, 14)], base=ground.TOWN)
     w.flush()
     return w, d
 
@@ -114,8 +122,14 @@ CAMERAS = {
     'store': ((4.5, -124, T + 1.8), (-16, -106, T + 8), 16), 'queue': ((-3.2, -119.6, T + 1.7), (-7.2, -108, T + 2.2), 20), 'display': ((-15, -87.6, T + 1.8), (-15.6, -92, T + 2.2), 20), 'top': ((16, -150, T + 27), (-24, -106, T + 12), 24),
     'cinema': ((-4, -150.5, T + 1.8), (-27, -141, T + 7), 18), 'foyer': ((-22.6, -138.4, T + 1.7), (-29.6, -143, T + 1.6), 16), 'mural': ((-34, -159.6, T + 1.8), (-44, -157, T + 5), 14),
     'church': ((-2, -152, T + 1.8), (34, -141, T + 13), 18), 'works': ((-2.5, -190, T + 1.8), (14, -178, T + 8), 16), 'silos': ((46.5, -160, T + 1.8), (36, -172, T + 5), 18), 'station': ((-22, -180, T + 1.8), (-42, -188, T + 7), 16),
+    'lift5': ((-16, -214, T + 1.9), (-38, -221, T + 3), 18), 'freight': ((9, -204.6, T + 2.2), (26, -207.5, T + 1.6), 18), 'lane': ((-65.5, -93, T + 1.8), (-66, -130, T + 3), 18),
     'platform': ((-9.5, -203.8, T + 2.2), (-30, -197, T + 2.4), 18), 'mill': ((51.6, -99, T + 2.2), (59, -85, T + 3), 20), 'south2': ((0, -236, T + 34), (4, -170, T + 4), 24),
 }
+
+
+def trees():
+    """Kind, place, size and turn of each, in the axes of the game."""
+    return [[kind, x, ground.TOWN - .05, -y, size, round((x * 7 + y * 3) % 6.28, 2)] for kind, x, y, size in plan.TREES]
 
 
 def main():
@@ -130,7 +144,9 @@ def main():
     size = {k: sum(len(p.vertices) - 2 for p in d.kit[k].polygons) for k in names}
     print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles', flush=True)
-    write_json(f'{out}/town.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'cases': d.cases, 'fires': d.fires})
+    write_json(f'{out}/town.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'fires': d.fires,
+                                     'crates': d.cases, 'trees': trees(), 'stations': level.PLACES['stations'], 'lifts': level.PLACES['lifts'],
+                                     'shelters': [[round((r[0] + r[2]) / 2, 2), round(-(r[1] + r[3]) / 2, 2), round((r[2] - r[0]) / 2, 2), round((r[3] - r[1]) / 2, 2), name] for name, r in plan.ROOFS]})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/town.raw.blend', compress=False, relative_remap=False)
     if len(sys.argv) > 3:

@@ -292,6 +292,25 @@ def bell(w):
     w.ball(.09, 8, 5, m=T(0, 0, -.08), mat='plain', tint=SOOT)
 
 
+def blot(rng, x, y, a, b, n=11):
+    """One of a cow's patches."""
+    return Polygon([(x + a * rng.uniform(.72, 1.12) * math.cos(math.tau * i / n), y + b * rng.uniform(.72, 1.12) * math.sin(math.tau * i / n)) for i in range(n)])
+
+
+def wrap(w, shape, r, segs, place, mat, tint):
+    """A flat shape round a cylinder with this many sides: its x runs along the skin, y along the axis. place(angle, y) -> point."""
+    step = math.tau / segs
+    x0, _, x1, _ = shape.bounds
+    for i in range(math.floor(x0 / r / step), math.ceil(x1 / r / step)):
+        a0, a1 = i * step, (i + 1) * step
+        for p in polys(shape.intersection(box(a0 * r, -99, a1 * r, 99))):
+            c = list(p.exterior.coords)[:-1]
+            q = [Vector(place(a0, y)).lerp(Vector(place(a1, y)), (x / r - a0) / step) for x, y in c]
+            out = Vector(place((a0 + a1) / 2, 0)) - Vector(place((a0 + a1) / 2 + math.pi, 0))
+            n = sum(((q[j] - q[0]).cross(q[j + 1] - q[0]) for j in range(1, len(q) - 1)), Vector())
+            w.flat(q if n.dot(out) > 0 else q[::-1], [tuple(range(len(q)))], [(0, 0)] * len(q), mat, tint)
+
+
 def wagon(w, kind='box'):
     """A freight wagon, 9 m long, its rails at z = 0, along x."""
     rust = rgb('#7a4632')
@@ -321,19 +340,9 @@ def wagon(w, kind='box'):
         w.lathe([(0, -4.0), (.70, -3.92), (1.05, -3.6), (1.12, -3.2), (1.12, 3.2), (1.05, 3.6), (.70, 3.92), (0, 4.0)], 16, m=xf((0, 0, 2.36), (0, 90, 0)), mat='plain', tint=IVORY, cap=False)
         for x in (-2.6, 0, 2.6):
             w.lathe([(1.14, -.05), (1.14, .05)], 16, m=xf((x, 0, 2.36), (0, 90, 0)), mat='plate', tint=SOOT, cap=False)
-        for x, a, l, h in ((-1.4, 30, 1.1, 40), (1.3, -35, 1.3, 46), (.2, 150, 1.0, 44), (-2.9, 200, .9, 34), (2.9, 100, .8, 40), (-.6, -80, .9, 30)):
-            # A cow's patches.
-            n = 7
-            for i in range(n):
-                t0, t1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
-                P = lambda t, s: Vector((x + l * t * .6, 1.125 * math.cos(math.radians(a + s * h * math.sqrt(max(0, 1 - t * t)))), 2.36 + 1.125 * math.sin(math.radians(a + s * h * math.sqrt(max(0, 1 - t * t))))))
-                for s0, s1 in ((-1, -.33), (-.33, .33), (.33, 1)):
-                    v = [P(t0, s0), P(t1, s0), P(t1, s1), P(t0, s1)]
-                    c = sum(v, Vector()) / 4 - Vector((x, 0, 2.36))
-                    c.x = 0
-                    nrm = (v[2] - v[0]).cross(v[3] - v[1])
-                    if nrm.length > 1e-5:
-                        quad(w, *(v if nrm.dot(c) > 0 else v[::-1]), 'plain', SOOT)
+        r = random.Random(14)
+        for x, a, l, h in ((-1.4, .55, 1.0, .62), (1.3, -.6, 1.15, .7), (.2, 2.6, .9, .7), (-2.9, 3.4, .8, .6), (2.9, 1.8, .7, .6), (-.6, 4.4, .85, .6), (2.4, 3.6, .7, .55)):
+            wrap(w, blot(r, a * 1.132, x, h, l), 1.132, 16, lambda t, y: (y, 1.132 * math.cos(t), 2.36 + 1.132 * math.sin(t)), 'plain', SOOT)
         w.lathe([(.34, 0), (.34, .24), (.40, .26), (.40, .32), (0, .36)], 12, m=T(0, 0, 3.42), mat='plate', tint=STEEL, cap=False)
         w.solid((8.0, 2.2, 2.4), (0, 0, 2.36), 0, METAL)
     else:
@@ -949,7 +958,7 @@ def works(w, d):
         v = [(x0, ys, low + .1), (xe, ys, low + .1), (xe, yn, high), (x0, yn, high)]
         quad(w, *v, 'corrugated', rgb('#9aa39f') if i % 2 else rgb('#a87c62'), turn=True)
         if i:
-            g = Face((xe, yn), (x0, yn))
+            g = Face((cx if i == 1 else xe, yn), (x0, yn))
             g.sheet(w, box(0, low, g.len, high), .0, 'glass')
             for j in range(int(g.len / 2) + 1):
                 g.box(w, 'plate', (.12, .14, high - low), j * g.len / int(g.len / 2), (low + high) / 2, .03, IRON)
@@ -1039,16 +1048,12 @@ def big_cheese(w, x, y, z):
 def silo(w, x, y, r, h, seed):
     """Milk by the ton, in the colours of whoever gave it."""
     rnd = random.Random(seed)
-    spots = [(rnd.uniform(0, math.tau), rnd.uniform(2.0, h), rnd.uniform(.5, 1.1), rnd.uniform(.6, 1.3)) for _ in range(11)]
-    n, rows = 20, 14
-    z0 = 1.6
-    for j in range(rows):
-        for i in range(n):
-            a, b = math.tau * i / n, math.tau * (i + 1) / n
-            za, zb = z0 + (h - z0) * j / rows, z0 + (h - z0) * (j + 1) / rows
-            t, m = (a + b) / 2, (za + zb) / 2
-            dark = any((((t - s + math.pi) % math.tau - math.pi) * r / p) ** 2 + ((m - c) / q) ** 2 < 1 for s, c, p, q in spots)
-            quad(w, (x + r * math.cos(a), y + r * math.sin(a), za), (x + r * math.cos(b), y + r * math.sin(b), za), (x + r * math.cos(b), y + r * math.sin(b), zb), (x + r * math.cos(a), y + r * math.sin(a), zb), 'plain', SOOT if dark else IVORY)
+    n, z0 = 20, 1.6
+    w.lathe([(r, z0), (r, h)], n, m=xf((x, y, 0)), mat='plain', tint=IVORY, cap=False)
+    for k in range(9):
+        a, b = rnd.uniform(.55, 1.0), rnd.uniform(.6, 1.15)
+        shape = blot(rnd, k * 2.4 % math.tau * r, z0 + 1.2 + (h - z0 - 2.4) * ((k * .618) % 1), a, b)
+        wrap(w, shape, r + .012, n, lambda t, q: (x + (r + .012) * math.cos(t), y + (r + .012) * math.sin(t), q), 'plain', SOOT)
     w.lathe([(r, 0), (r * .97, .3), (r * .6, .8), (.35, 1.05), (.35, 1.3), (0, 1.35)], n, m=xf((x, y, h)), mat='plain', tint=IVORY, cap=False)
     w.lathe([(.25, .7), (r * .7, 1.15), (r, z0)], n, m=xf((x, y, 0)), mat='plain', tint=IVORY, cap=False)
     for i in range(4):
@@ -1080,6 +1085,8 @@ def station(w, d):
             L = f.len
             w.room = 1.0 if hall else .8
             whole = box(0, -.35, L, eaves)
+            if k == ends:
+                whole = whole.union(Polygon([(0, eaves - .01), (L, eaves - .01), (L / 2, eaves + L / 2 * .62)]))
             doors, wins = [], []
             if hall:
                 doors = [L / 2]

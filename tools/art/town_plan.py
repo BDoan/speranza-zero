@@ -76,3 +76,15 @@ HOUSES = [dict(at=at, high=high, wall=wall, leaves=leaves, roof=roof, style=styl
 )]
 # The house nobody mended: one can climb what is left of it.
 RUIN = (61, -147, 71, -138)
+
+# The last lift out of the town, at the far end of the yard: middle of its station, which way its rope leaves.
+LIFT = (-38, -221, 188)
+
+# Trees: kind, x, y, size.
+TREES = [('cypress', 28.3, -150.0, .85), ('cypress', 28.4, -133.9, .8), ('cypress', 42.4, -134.2, .9), ('cypress', 24.6, -109.2, .75), ('cypress', -12.2, -188.2, .8), ('cypress', -12.2, -194.0, .85),
+         ('pine', -67.0, -96.6, 1.1), ('pine', -66.2, -114.0, .9), ('pine', -67.8, -131.5, 1.2), ('pine', -66.6, -152.0, 1.0), ('pine', -67.6, -172.0, 1.15), ('pine', -66.4, -192.0, .95),
+         ('pine', -61.5, -228.6, 1.2), ('pine', -52.4, -229.4, .9), ('pine', -20.4, -228.8, 1.1), ('pine', -7.4, -229.6, .95), ('pine', 4.4, -226.4, 1.0), ('pine', 44.6, -228.4, 1.15), ('pine', 66.4, -210.6, 1.1)]
+
+# Where one has a roof over one's head: name, rectangle. The game keeps rain and drones away from there.
+ROOFS = [('LOAF & ORDER', (20.2, -98, 26.7, -91.3)), ('SOLE SURVIVOR', (10.3, -108.6, 17.4, -102.3)), ('POLICE', (-54.6, -171.4, -47.3, -163.3)), ('CAFÉ AU REVOIR', (-16.7, -177.4, -10.3, -166.3)),
+         ('TOY SHOP', (61.3, -118.8, 68.4, -112.3)), ('GOODS SHED', (10, -229, 38, -215)), ('SIGNAL BOX', (-67, -217.5, -61, -212.5))]
