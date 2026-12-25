@@ -42,11 +42,12 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `moves.py` | Bones and all movements of people: `public/assets/people/moves.glb` |
 | `guns.py` | Four guns with every sight, barrel, muzzle and magazine as separate parts |
 | `arsenal.py` | The unusual guns, one file each. The game loads one only when somebody carries it |
+| `gear.py` | Helmets, vests and backpacks on the common body, each a node of its own, all in one file with one picture of 2048² (`public/assets/gear/worn.glb`), and a light version of the same for people from 4 m on |
 | `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
 | `terrain.py`, `ground.py`, `level.py`, `kit.py`, `bl.py`, `decals.py`, `plants.py`, `props.py` | The valley, its buildings, plants, cabin and cases, and the simple solids for walking and shooting |
 | `light.py` | Light and shade of the valley, computed once with path tracing and cleaned with a denoiser |
 | `textures.py`, `sky.py` | Surfaces (packed: colour, bumps, roughness), sky and reflections |
-| `gltf_out.py`, `pack.mjs` | Files for the game: rounded numbers, meshopt compression, a light version for the distance |
+| `gltf_out.py`, `pack.mjs` | Files for the game: rounded numbers, meshopt compression, a light version for the distance (`--error` = how far a surface may move, `--least` = triangles a part keeps) |
 
 Axes: the tools use x = east, y = north, z = up. The game uses x = east, y = up, z = south. Machines and people face +z when
 not turned.
@@ -57,5 +58,5 @@ not turned.
 | :--- | ---: | ---: |
 | Draw calls, calm raid / big fight | about 100 / 185 | 200 to 300 |
 | Triangles, calm raid / big fight | about 435,000 / 920,000 | 1,000,000 |
-| Download | about 20 MB, and 0.5 MB for each unusual gun that is met | 25 MB |
+| Download | about 26 MB, and 0.5 MB for each unusual gun that is met | 25 MB |
 | Biggest picture | 2048² | 2048² |

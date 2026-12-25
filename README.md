@@ -15,6 +15,8 @@ plays with a gamepad or with keyboard and mouse.
 | The lift down | A fight with a Mauler | The same place in the storm |
 | ![A case, and beside it the bag](docs/pictures/case.jpg) | ![Running to the lift while it comes](docs/pictures/lift.jpg) | ![Moving the buttons](docs/pictures/buttons.jpg) |
 | A case and your bag | The lift is coming | Every button can be moved |
+| ![A helmet with a bird cage on it](docs/pictures/gear.jpg) | ![A telephone as a backpack](docs/pictures/pack.jpg) | ![Leaping over the road on steam](docs/pictures/leap.jpg) |
+| Helmets | Backpacks | A leap with the Kettle |
 
 All pictures are taken in the game.
 
@@ -35,6 +37,8 @@ gone, but a free kit always waits at the station.
 - **Ten guns.** Four plain ones to build from sights, barrels, muzzles, magazines and rounds, and six with rules of their
   own: a double barrel that throws people, a rifle that rings, bouncing saw blades, canisters, lightning, turning barrels.
   What you pick is what you see in your hands.
+- **Six helmets, eight vests, six backpacks**, each with a trick: a canary that dies in your place, a mask machines fall for,
+  a vest that goes off when your shield breaks, a kettle that turns rolls into leaps on steam. You wear what you picked.
 - **Strong aim help** and an optional auto-fire, both adjustable.
 - **Three kinds of weather**: clear, frost and storm. The worse it is, the more there is to find.
 - A stash, three traders with jobs, a workbench, a doctor and a second cable line the whole town is saving for.

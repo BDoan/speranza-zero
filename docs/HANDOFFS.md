@@ -5,6 +5,41 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #011: Helmets, vests and backpacks
+- **Date:** 25 December 2026
+- **What it is:** six helmets, eight vests and six backpacks, bought and worn one by one, each with an effect of its own, on the
+  player, in the menus and on rivals. What they do: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 5. Why like this: ADR-025.
+
+### Where things are
+- `src/systems/armory.ts`: `GEAR` has one line for each piece: price, what it does, and a joke (`quip`) for whoever taps it.
+- `src/combat/perks.ts`: `PERKS` says which numbers of the raid a piece changes. `raid.player.perks` is the sum of what is worn.
+- `src/combat/kit.ts` (`Kit`, one for each raid): what is more than a number: canary, mask, Backfire, lightning, steps and cases
+  through walls. `raid.kit.signs` tells the screen which piece is ready and how far the others are.
+- `src/entities/worn.ts`: `WORN` says which nodes of the gear file a piece is made of and what it hides of head and hair.
+- `tools/art/gear.py`: all models. `public/assets/gear/worn.glb` is for close by, `worn_lo.glb` for 4 m and more.
+- Leaping, falling and blows: `leap()`, `blow()` and `weigh()` in `src/engine/player.ts`. New sounds at the end of
+  `src/audio/arsenalClips.ts`, steam and feathers in `src/fx/arsenal.ts`.
+
+### Adding a piece
+1. A function in `gear.py` and a line in its `PIECES`, then `python -I gear.py <MakeHuman assets> <Quaternius> <out>`;
+   with `RAW=1` and the piece's name it only takes a picture, in a few seconds. `node pack.mjs <folder> <out>/worn.raw.glb
+   public/assets/gear/worn.glb`, and with `--error 0.035 --least 0.035` the same for `worn_lo.glb`.
+2. Its id in `src/types/game.ts` and `WORN`, a line in `GEAR`, its numbers in `PERKS`, its chance to be found in `FINDS`.
+
+### Good to know
+- Saves: `loadout.helmet`, `vest` and `pack` are optional. Whoever wore one of the better vests before also gets the helmet that
+  came with it (`giveWorn()`). The four plain vests are still `armorClass` 2 to 5.
+- Bag and pocket have no fixed size any more: `raid.bagSize`, `raid.pocketSize`. The lift is `wait` seconds away, not always 19.
+- `Person.animate()` puts back what the mixer wrote last for every bone that is turned afterwards (`clipped`). The mixer leaves
+  a bone alone that a clip holds still, so without that the turn is added again in every picture.
+- In tests: put pieces into `loadout`, then `new Raid(...)`. A machine is only fooled by the Borrowed Face after 12 quiet seconds.
+
+### Checked
+- Every effect one by one with its numbers. More than 300 raids by the bot with all kinds of sets, two hours of random leaps
+  with the Kettle without getting stuck, no faults after the last fix. With plain gear it came home as often as before.
+- All pieces on ten bodies, near and far; armory, shop and bag (7×5, pocket 4×2) on four screen shapes; old saves.
+- **Not checked:** speed and feel on the phone, and whether prices are right for somebody who is not a bot.
+
 ## Handoff #010: New raid screen
 - **Date:** 25 December 2026
 - **What it is:** compass, clock, lift card, shield and health, buttons, pick-up cards, hints round the aim, the bag beside a
