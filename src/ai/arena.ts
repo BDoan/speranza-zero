@@ -65,5 +65,6 @@ export interface Arena {
   salvage(p: THREE.Vector3, n: number, kind: string): void;
   /** Leaves someone's pack on the ground. */
   bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild): void;
-  light(x: number, z: number, out: THREE.Color): void;
+  /** The light that falls on someone at p. */
+  light(p: THREE.Vector3, out: THREE.Color): void;
 }

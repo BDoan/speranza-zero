@@ -181,8 +181,8 @@ export class Rival extends Foe {
     const lead = this.squad.alive()[0];
     if (lead && lead !== this) {
       const side = this.id % 2 ? 1 : -1;
-      v0.set(lead.pos.x - Math.sin(lead.yaw) * 2.6 + Math.cos(lead.yaw) * 1.8 * side, 0, lead.pos.z - Math.cos(lead.yaw) * 2.6 - Math.sin(lead.yaw) * 1.8 * side);
-      const d = Math.hypot(v0.x - this.pos.x, v0.z - this.pos.z);
+      v0.set(lead.pos.x - Math.sin(lead.yaw) * 2.6 + Math.cos(lead.yaw) * 1.8 * side, lead.pos.y, lead.pos.z - Math.cos(lead.yaw) * 2.6 - Math.sin(lead.yaw) * 1.8 * side);
+      const d = Math.hypot(v0.x - this.pos.x, v0.y - this.pos.y, v0.z - this.pos.z);
       if (d > 2.2) this.walkTo(dt, v0, d > 7 ? 4.6 : 2.4);
       else this.yaw = turnTo(this.yaw, lead.yaw + side * 0.8 * Math.sin(this.modeTime * 0.5), 1.4 * dt);
     } else {
@@ -239,7 +239,7 @@ export class Rival extends Foe {
     if (holding && Math.random() < 0.65 && t.target.team !== 'wardens') {
       const a = Math.atan2(this.pos.x - t.last.x, this.pos.z - t.last.z) + (this.id % 2 ? 1 : -1) * rnd(1.2, 1.9);
       const r = Math.min(15, Math.max(8, d));
-      this.spot.set(t.last.x + Math.sin(a) * r, 0, t.last.z + Math.cos(a) * r);
+      this.spot.set(t.last.x + Math.sin(a) * r, t.last.y, t.last.z + Math.cos(a) * r);
       nav.snap(this.spot, 0.7);
       this.say(pick(['Going round!', 'Flanking!', 'On their side!']));
       this.setAct('flank');
@@ -254,7 +254,7 @@ export class Rival extends Foe {
     }
     // Nothing to hide behind: strafe.
     const a = Math.atan2(this.pos.x - t.last.x, this.pos.z - t.last.z) + rnd(-0.8, 0.8);
-    this.spot.set(t.last.x + Math.sin(a) * like, 0, t.last.z + Math.cos(a) * like);
+    this.spot.set(t.last.x + Math.sin(a) * like, t.last.y, t.last.z + Math.cos(a) * like);
     nav.snap(this.spot, 0.7);
     this.setAct('peek');
     this.stand.copy(this.spot);
@@ -290,7 +290,7 @@ export class Rival extends Foe {
         this.face(t.last, 6, dt);
         if (this.mag < this.stats.magCapacity * 0.45) this.startReload();
         if (this.reloading <= 0 && this.actTime > this.pause) {
-          const c = A.nav.covered(this.pos.x, this.pos.z, t.last);
+          const c = A.nav.covered(this.pos, t.last);
           if (!c || this.scared > 1.4) {
             this.setAct('none');
             break;
@@ -370,7 +370,7 @@ export class Rival extends Foe {
 
   private arrive(t: Track): void {
     this.pause = rnd(0.2, 0.7);
-    this.setAct(this.arena.nav.covered(this.pos.x, this.pos.z, t.last) ? 'hide' : 'peek');
+    this.setAct(this.arena.nav.covered(this.pos, t.last) ? 'hide' : 'peek');
     this.stand.copy(this.pos);
   }
 
@@ -383,8 +383,8 @@ export class Rival extends Foe {
       for (const far of [0.9, 1.5]) {
         const x = this.pos.x + v0.z * k * far;
         const z = this.pos.z - v0.x * k * far;
-        if (!s.free(x, z, 0.35)) continue;
-        const y = s.height(x, z) + 1.5;
+        const y = s.height(x, z, this.pos.y) + 1.5;
+        if (y < this.pos.y + 0.7 || !s.free(x, z, 0.35, y - 1.5)) continue;
         if (s.clear(x, y, z, t.last.x, t.last.y + 1.2, t.last.z)) {
           this.stand.set(x, y - 1.5, z);
           return;

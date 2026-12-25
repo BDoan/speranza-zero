@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { T } from '../config/tuning';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { Shape } from '../entities/robots';
+import { Feet } from '../world/fall';
 import { EntityLight } from '../world/materials';
 import { Arena } from './arena';
 import { SenseSpec, Senses, Track } from './senses';
@@ -73,6 +74,7 @@ export abstract class Foe implements Target {
   private lastAt = new THREE.Vector3();
   private poise = 0;
   private lightWait = 0;
+  protected readonly feet = new Feet();
   protected want = new THREE.Vector3();
 
   constructor(
@@ -136,7 +138,7 @@ export abstract class Foe implements Target {
     this.lightWait -= dt;
     if (this.lightWait <= 0) {
       this.lightWait = 0.12;
-      this.arena.light(this.pos.x, this.pos.z, this.entityLight().uAmb.value);
+      this.arena.light(this.pos, this.entityLight().uAmb.value);
     }
     this.draw(dt);
   }
@@ -186,7 +188,7 @@ export abstract class Foe implements Target {
   /** What does not fit through the door gives up after a while and waits farther off. */
   private lockedOut(dt: number, t: Track): boolean {
     const near = Math.hypot(t.last.x - this.pos.x, t.last.z - this.pos.z) < 10;
-    this.shut = near && !t.visible && this.arena.nav.space(t.last.x, t.last.z) < this.spec.wide ? this.shut + dt : Math.max(0, this.shut - dt * 2);
+    this.shut = near && !t.visible && this.arena.nav.space(t.last) < this.spec.wide ? this.shut + dt : Math.max(0, this.shut - dt * 2);
     if (this.shut < 6) return false;
     this.shut = 0;
     this.sulk = 9;
@@ -197,7 +199,7 @@ export abstract class Foe implements Target {
   }
 
   protected search(dt: number, t: Track, hurry = 0.85): void {
-    if (Math.hypot(t.last.x - this.pos.x, t.last.z - this.pos.z) > 2.6) {
+    if (Math.hypot(t.last.x - this.pos.x, t.last.z - this.pos.z) > 2.6 || Math.abs(t.last.y - this.pos.y) > 2) {
       if (!this.walkTo(dt, t.last, this.pace() * hurry)) return;
     }
     // Nothing here: turn around, then widen the search.
@@ -217,9 +219,10 @@ export abstract class Foe implements Target {
   protected walkTo(dt: number, to: THREE.Vector3, speed: number, face = true, avoid?: { p: THREE.Vector3; r: number; cost: number }): boolean {
     const A = this.arena;
     const d = Math.hypot(to.x - this.pos.x, to.z - this.pos.z);
-    if (d < 0.7) return true;
+    const rise = Math.abs(to.y - this.pos.y);
+    if (d < 0.7 && rise < 1.6) return true;
     this.repath -= dt;
-    const moved = Number.isNaN(this.goal.x) || Math.hypot(to.x - this.goal.x, to.z - this.goal.z) > Math.min(2.5, 0.6 + d * 0.12);
+    const moved = Number.isNaN(this.goal.x) || Math.hypot(to.x - this.goal.x, to.y - this.goal.y, to.z - this.goal.z) > Math.min(2.5, 0.6 + (d + rise) * 0.12);
     if ((moved && this.repath <= 0) || !this.path.length) {
       if (this.repath <= 0 && A.mayPath()) {
         A.nav.path(this.pos, to, this.spec.wide, this.path, avoid);
@@ -291,9 +294,17 @@ export abstract class Foe implements Target {
     }
     if (!this.flying) {
       A.solids.push(this.pos, this.spec.radius, this.spec.tall);
-      const y = A.solids.height(this.pos.x, this.pos.z);
-      this.pos.y += (y - this.pos.y) * (1 - Math.exp(-16 * dt));
+      const hit = this.feet.step(this.pos, A.solids.height(this.pos.x, this.pos.z, this.pos.y), dt, 16);
+      if (hit > 4) this.landed(hit);
     }
+  }
+
+  /** Came down hard, at this many metres per second. */
+  protected landed(speed: number): void {
+    this.stunned = Math.max(this.stunned, Math.min(1.2, speed * 0.06));
+    this.stop();
+    this.arena.fx.dust(this.pos, 0.5 + this.spec.radius, 5);
+    this.arena.sound.play('land', this.pos, Math.min(1, speed * 0.08));
   }
 
   /** Turns towards a target. */

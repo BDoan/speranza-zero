@@ -77,7 +77,7 @@ export class LootBox {
     this.prop.root.visible = d < 95;
     if (!this.lit) {
       this.lit = true;
-      this.arena.light(this.pos.x, this.pos.z, this.prop.light.uAmb.value);
+      this.arena.light(this.pos, this.prop.light.uAmb.value);
     }
     if (this.opened && this.lid < 1) {
       this.lid = Math.min(1, this.lid + dt * 1.9);
@@ -154,7 +154,7 @@ export class Scrap {
         b.v.y -= 13 * dt;
         b.p.addScaledVector(b.v, dt);
         S.push(b.p, 0.1, 0.2, 0.1);
-        const y = S.height(b.p.x, b.p.z) + 0.24;
+        const y = S.height(b.p.x, b.p.z, b.p.y) + 0.24;
         if (b.p.y < y) {
           b.p.y = y;
           b.v.multiplyScalar(0.45);

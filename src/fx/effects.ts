@@ -172,7 +172,7 @@ class Warnings {
   public readonly group = new THREE.Group();
   private pool: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; t: number; long: number }[] = [];
 
-  constructor(private ground: (x: number, z: number) => number) {
+  constructor(private ground: (x: number, z: number, y?: number) => number) {
     const rings = 5;
     const seg = 40;
     for (let i = 0; i < 9; i++) {
@@ -228,7 +228,7 @@ class Warnings {
         const r = (a / 4) * radius;
         const x = at.x + Math.sin((b / seg) * 6.28319) * r;
         const z = at.z + Math.cos((b / seg) * 6.28319) * r;
-        p.setXYZ(a * (seg + 1) + b, x, this.ground(x, z) + 0.05, z);
+        p.setXYZ(a * (seg + 1) + b, x, this.ground(x, z, at.y) + 0.05, z);
       }
     }
     p.needsUpdate = true;
@@ -292,7 +292,7 @@ export class Effects {
   private nextBit = 0;
   private warnings: Warnings;
 
-  constructor(private ground: (x: number, z: number) => number) {
+  constructor(private ground: (x: number, z: number, y?: number) => number) {
     const map = atlas();
     this.warnings = new Warnings(ground);
     const g = new THREE.InstancedBufferGeometry();
@@ -491,7 +491,7 @@ export class Effects {
       b.t -= dt;
       b.v.y -= 14 * dt;
       b.p.addScaledVector(b.v, dt);
-      const g = this.ground(b.p.x, b.p.z) + b.s.y * 0.5;
+      const g = this.ground(b.p.x, b.p.z, b.p.y) + b.s.y * 0.5;
       if (b.p.y < g) {
         b.p.y = g;
         if (b.v.y < -0.6) b.v.y *= -0.34;
@@ -687,7 +687,7 @@ export class Effects {
       this.add(at.x, at.y, at.z, t0.x, t0.y, t0.z, { life: rnd(0.25, 0.9), size: rnd(0.025, 0.05), color: '#ffb050', bright: 7, light: 1, tile: Tile.Streak, stretch: 7, gravity: 11, drag: 1.3 });
     }
     for (let i = 0; i < 9; i++) this.chip(at, t2.set(rnd(-6, 6), rnd(2, 8), rnd(-6, 6)).multiplyScalar(Math.sqrt(size)), rnd(0.05, 0.18), rnd(0.03, 0.08), rnd(0.05, 0.16), i % 3 ? '#cfcabd' : '#3a3835', 3.2);
-    const g = this.ground(at.x, at.z);
+    const g = this.ground(at.x, at.z, at.y);
     if (at.y - g < 1.8 * size) this.hole(t1.set(at.x, g, at.z).clone(), new THREE.Vector3(0, 1, 0), 3.2 * size, Tile.Scorch);
   }
 

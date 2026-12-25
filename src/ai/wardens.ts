@@ -41,7 +41,7 @@ export abstract class Warden extends Foe {
     arena: Arena
   ) {
     super(SPECS[kind], 'wardens', arena);
-    this.machine = new Machine(kind, (x, z) => arena.solids.height(x, z));
+    this.machine = new Machine(kind, (x, z, y) => arena.solids.height(x, z, y));
     this.machine.mood(CALM, true);
     this.reach = this.machine.build.sphere * 1.05;
     arena.scene.add(this.machine.root);
@@ -240,7 +240,7 @@ export class Skitter extends Warden {
     if (this.act === 'rest') {
       // Scurries off to the side before the next jump.
       const a = Math.atan2(this.pos.x - t.last.x, this.pos.z - t.last.z) + this.side * 0.9;
-      v0.set(t.last.x + Math.sin(a) * 6.5, 0, t.last.z + Math.cos(a) * 6.5);
+      v0.set(t.last.x + Math.sin(a) * 6.5, t.last.y, t.last.z + Math.cos(a) * 6.5);
       this.walkTo(dt, v0, this.pace() * 0.9);
       if (this.actTime > 0.9) {
         this.setAct('move');
@@ -257,7 +257,7 @@ export class Skitter extends Warden {
     if (d > 6.5) this.walkTo(dt, t.last, this.pace());
     else {
       const a = Math.atan2(this.pos.x - t.last.x, this.pos.z - t.last.z) + this.side * 0.7;
-      v0.set(t.last.x + Math.sin(a) * 5.4, 0, t.last.z + Math.cos(a) * 5.4);
+      v0.set(t.last.x + Math.sin(a) * 5.4, t.last.y, t.last.z + Math.cos(a) * 5.4);
       if (this.walkTo(dt, v0, this.pace() * 0.75)) this.side = -this.side;
       this.face(t.last, 8, dt);
     }
@@ -303,7 +303,7 @@ abstract class Flyer extends Warden {
 
   public place(p: THREE.Vector3, yaw = this.yaw): this {
     super.place(p, yaw);
-    this.pos.y = this.arena.solids.height(p.x, p.z) + this.hover;
+    this.pos.y = this.arena.solids.height(p.x, p.z, p.y) + this.hover;
     return this;
   }
 
@@ -354,8 +354,8 @@ abstract class Flyer extends Warden {
       this.wobble = 1.2;
     }
     this.wobble = Math.max(0, this.wobble - dt);
-    const ahead = A.solids.height(this.pos.x + this.vel.x * 0.5, this.pos.z + this.vel.z * 0.5);
-    const y = Math.max(A.solids.height(this.pos.x, this.pos.z), ahead) + this.height + (this.wobble > 0 ? 2.4 : 0) + Math.sin(A.time * 1.7 + this.id) * 0.25;
+    const ahead = A.solids.height(this.pos.x + this.vel.x * 0.5, this.pos.z + this.vel.z * 0.5, this.pos.y);
+    const y = Math.max(A.solids.height(this.pos.x, this.pos.z, this.pos.y), ahead) + this.height + (this.wobble > 0 ? 2.4 : 0) + Math.sin(A.time * 1.7 + this.id) * 0.25;
     this.vel.y = (y - this.pos.y) * 1.9;
     this.pos.y += Math.max(-5, Math.min(5, this.vel.y)) * dt;
     this.hum -= dt;
@@ -377,7 +377,7 @@ abstract class Flyer extends Warden {
     const m = this.machine;
     if (!this.alive) {
       // Falls out of the sky.
-      const g = this.arena.solids.height(this.pos.x, this.pos.z) + 0.34;
+      const g = this.arena.solids.height(this.pos.x, this.pos.z, this.pos.y) + 0.34;
       if (this.pos.y > g) {
         this.vel.y -= 13 * dt;
         this.pos.addScaledVector(this.vel, dt);
@@ -870,8 +870,8 @@ export class Mauler extends Warden {
     if (d > 13 || !t.visible) this.walkTo(dt, t.last, this.pace());
     else {
       const a = Math.atan2(this.pos.x - t.last.x, this.pos.z - t.last.z) + this.side * 0.6;
-      v0.set(t.last.x + Math.sin(a) * 9, 0, t.last.z + Math.cos(a) * 9);
-      if (this.arena.nav.space(v0.x, v0.z) < this.spec.wide) this.side = -this.side;
+      v0.set(t.last.x + Math.sin(a) * 9, t.last.y, t.last.z + Math.cos(a) * 9);
+      if (this.arena.nav.space(v0) < this.spec.wide) this.side = -this.side;
       this.walkTo(dt, v0, this.pace() * 0.72);
     }
   }
@@ -1082,7 +1082,7 @@ export class Bulwark extends Warden {
       v0.copy(t.target.pos).addScaledVector(t.target.vel, rnd(0, 1.4));
       v0.x += rnd(-2.8, 2.8);
       v0.z += rnd(-2.8, 2.8);
-      v0.y = A.solids.height(v0.x, v0.z);
+      v0.y = A.solids.height(v0.x, v0.z, t.target.pos.y);
       const fuse = 1.75;
       A.fx.warn(v0, 2.9, fuse);
       A.shoot({ from: this, at: v3, dir: v1.set(rnd(-0.2, 0.2), 1, rnd(-0.2, 0.2)).normalize(), speed: 17, damage: 0, pen: 40, shield: 1, armor: 1, color: '#ffb35a', size: 0.12, kind: 'rocket', goal: v0.clone().setY(v0.y + 0.2), fuse, burst: { r: 3.1, damage: 34 * T.foeDamage.v } });

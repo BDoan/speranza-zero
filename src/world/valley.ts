@@ -316,19 +316,19 @@ export class Valley {
   }
 
   /** Light around a person or machine here, compared to open ground (1, 1, 1). */
-  public lightAt(x: number, z: number, out: THREE.Color): THREE.Color {
+  public lightAt(at: { x: number; y: number; z: number }, out: THREE.Color): THREE.Color {
     const n = this.probe.size;
-    const u = Math.max(0, Math.min(n - 1.001, ((x + 80) / 160) * n - 0.5));
-    const v = Math.max(0, Math.min(n - 1.001, ((z + 80) / 160) * n - 0.5));
+    const u = Math.max(0, Math.min(n - 1.001, ((at.x + 80) / 160) * n - 0.5));
+    const v = Math.max(0, Math.min(n - 1.001, ((at.z + 80) / 160) * n - 0.5));
     const i = Math.floor(u);
     const j = Math.floor(v);
     const a = u - i;
     const b = v - j;
     const p = this.probe.rgb;
-    const at = (c: number) =>
+    const mix = (c: number) =>
       (p[(j * n + i) * 3 + c] * (1 - a) + p[(j * n + i + 1) * 3 + c] * a) * (1 - b) +
       (p[((j + 1) * n + i) * 3 + c] * (1 - a) + p[((j + 1) * n + i + 1) * 3 + c] * a) * b;
-    return out.setRGB(at(0), at(1), at(2));
+    return out.setRGB(mix(0), mix(1), mix(2));
   }
 
   /** How fine the shadows are and how much grass grows. */

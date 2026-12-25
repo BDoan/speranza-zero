@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Arena } from '../ai/arena';
+import { Feet } from '../world/fall';
 import { weatherUniforms } from '../world/materials';
 import { angleBetween, rnd, turnTo } from '../ai/foe';
 import { AMMO_SPECS, computeWeaponStats } from '../combat/ballistics';
@@ -10,7 +11,7 @@ import { GunRack } from '../entities/guns';
 import { outfitFor, Person } from '../entities/people';
 import { Shape } from '../entities/robots';
 import { AmmoId, ComputedWeaponStats, MedPouch, LifterLoadout } from '../types/game';
-import { BLOCKS_EYES, BLOCKS_SHOTS, Surface } from '../world/solids';
+import { BLOCKS_EYES, BLOCKS_SHOTS } from '../world/solids';
 
 /** What the thumbs ask for in one frame. */
 export interface Controls {
@@ -58,6 +59,8 @@ const SHIELD = { 1: 60, 2: 90, 3: 125 } as const;
 const PLATE = { 2: 0.1, 3: 0.18, 4: 0.26, 5: 0.34 } as const;
 
 const ROLL = 0.62;
+/** A landing faster than this hurts: about three and a half metres down. */
+const HARD = 12.4;
 /** What the camera cannot look through. */
 const SEES = BLOCKS_SHOTS | BLOCKS_EYES;
 
@@ -497,7 +500,7 @@ export class Player implements Target {
     if (this.lightWait <= 0) {
       this.lightWait = 0.1;
       const l = p.light.uAmb.value;
-      this.arena.light(this.pos.x, this.pos.z, l);
+      this.arena.light(this.pos, l);
       const roof = !!this.arena.solids.ray(this.pos.x, this.pos.y + 1.7, this.pos.z, 0, 1, 0, 7);
       this.dark = roof && l.g < (this.dark ? 0.52 : 0.42);
     }
@@ -615,7 +618,8 @@ export class Player implements Target {
       this.vel.set(this.rollDir.x * v, 0, this.rollDir.z * v);
     } else {
       const want = top * share;
-      const k = 1 - Math.exp(-T.accel.v * (push > 0.12 ? 1 : 1.15) * dt);
+      // In the air there is not much to push against.
+      const k = 1 - Math.exp(-T.accel.v * (this.feet.falling ? 0.14 : push > 0.12 ? 1 : 1.15) * dt);
       this.vel.x += (mx * want - this.vel.x) * k;
       this.vel.z += (mz * want - this.vel.z) * k;
     }
@@ -634,9 +638,8 @@ export class Player implements Target {
       this.pos.x += (dx / d) * (r - d) * 0.5;
       this.pos.z += (dz / d) * (r - d) * 0.5;
     }
-    const y = s.height(this.pos.x, this.pos.z);
-    this.pos.y += (y - this.pos.y) * (1 - Math.exp(-18 * dt));
-    if (Math.abs(y - this.pos.y) > 1.2) this.pos.y = y;
+    const hit = this.feet.step(this.pos, s.height(this.pos.x, this.pos.z, this.pos.y), dt, 18);
+    if (hit) this.landed(hit);
 
     // ---- breath
     this.breath -= dt;
@@ -664,12 +667,11 @@ export class Player implements Target {
     p.sprinting = sprint;
 
     // ---- footsteps
-    if (v > 0.8 && this.roll <= 0) {
+    if (v > 0.8 && this.roll <= 0 && !this.feet.falling) {
       this.steps -= v * dt;
       if (this.steps <= 0) {
         this.steps = this.crouched ? 0.85 : sprint ? 2.1 : v > 3 ? 1.55 : 0.95;
-        const floor = y > s.ground(this.pos.x, this.pos.z) + 0.06;
-        A.sound.foot(floor ? Surface.Concrete : Surface.Ground, this.crouched ? 0.07 : sprint ? 0.34 : 0.2);
+        A.sound.foot(s.underfoot(this.pos.x, this.pos.z, this.pos.y), this.crouched ? 0.07 : sprint ? 0.34 : 0.2);
         A.noise(this.pos, this.crouched ? 1.6 : sprint ? 15 : v > 3.4 ? 9 : 5, this, 'steps');
         if (sprint) A.fx.dust(this.pos, 0.35, 1);
       }
@@ -701,6 +703,29 @@ export class Player implements Target {
       }
     }
   }
+
+  /** Came down on a floor, at this many metres per second. */
+  private landed(speed: number): void {
+    const A = this.arena;
+    const k = Math.min(1, speed / 16);
+    A.sound.play('land', null, 0.25 + 0.6 * k);
+    A.fx.dust(this.pos, 0.4 + 0.6 * k, 5);
+    A.noise(this.pos, 5 + 13 * k, this, 'steps');
+    this.kickSpeed.y -= 3.2 * k;
+    this.crouch = Math.max(this.crouch, 0.75 * k);
+    this.vel.multiplyScalar(1 - 0.45 * k);
+    if (speed < HARD) return;
+    // Rolling off takes half of it.
+    const harm = (speed - HARD) * 9.5 * (this.roll > 0 ? 0.5 : 1);
+    if (harm > 24) this.leg = true;
+    A.sound.play('hurt', null, Math.min(1, 0.4 + harm * 0.02));
+    A.fx.shake += Math.min(0.7, harm * 0.015);
+    buzz(Math.round(30 + Math.min(60, harm)));
+    this.calm = 0;
+    this.stopTask();
+    this.wound(harm, 'the fall');
+  }
+  private readonly feet = new Feet();
 
   /** Damage that comes from inside: blood, fire, cold. */
   public wound(n: number, how: string): void {
@@ -748,7 +773,7 @@ export class Player implements Target {
     right.set(Math.cos(yaw), 0, -Math.sin(yaw));
     const dead = this.alive ? 0 : Math.min(1, this.deadFor / 1.6);
     // Steps and slopes reach the camera softened.
-    this.eyeY += (this.pos.y - this.eyeY) * (1 - Math.exp(-12 * dt));
+    this.eyeY += (this.pos.y - this.eyeY) * (1 - Math.exp(-(this.feet.falling ? 34 : 12) * dt));
     if (Math.abs(this.eyeY - this.pos.y) > 1.5) this.eyeY = this.pos.y;
     const low = 0.52 * this.crouch + (this.roll > 0 ? 0.35 * Math.sin((1 - this.roll / ROLL) * Math.PI) : 0);
     const up = T.camUp.v - low * 0.85 + 0.02 * a - dead * 0.7;
@@ -802,6 +827,7 @@ export class Player implements Target {
   public place(p: THREE.Vector3, yaw: number): void {
     this.pos.copy(p);
     this.vel.set(0, 0, 0);
+    this.feet.stop();
     this.yaw = yaw;
     this.body = yaw + Math.PI;
     this.eyeY = p.y;

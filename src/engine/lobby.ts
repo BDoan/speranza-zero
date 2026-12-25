@@ -63,10 +63,10 @@ export class Lobby {
     this.ground = valley.solids.height(STAND.x, STAND.z);
     this.person = new Person(outfitFor(2), true);
     this.person.root.position.set(STAND.x, this.ground, STAND.z);
-    valley.lightAt(STAND.x, STAND.z, this.person.light.uAmb.value);
+    valley.lightAt(STAND, this.person.light.uAmb.value);
     this.box.root.position.set(CASE.x, valley.solids.height(CASE.x, CASE.z), CASE.z);
     this.box.root.rotation.y = 0.18;
-    valley.lightAt(CASE.x, CASE.z, this.box.light.uAmb.value);
+    valley.lightAt(CASE, this.box.light.uAmb.value);
     this.gunLight.uAmb.value.copy(this.box.light.uAmb.value);
     this.group.add(this.person.root, this.box.root);
     root.add(this.group);
@@ -191,7 +191,7 @@ export class Lobby {
       const at = v0.set(STAND.x + i * 0.4, this.ground, STAND.z).clone();
       who.root.position.copy(at);
       who.root.rotation.y = 0.45 - i * 0.32;
-      this.valley.lightAt(at.x, at.z, who.light.uAmb.value);
+      this.valley.lightAt(at, who.light.uAmb.value);
       this.root.add(who.root);
       for (let n = 0; n < 12; n++) who.update(1 / 20);
       who.root.updateMatrixWorld(true);
