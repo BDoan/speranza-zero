@@ -20,6 +20,7 @@ from shapely.geometry import box
 import bl
 import ground
 import hotel_rooms
+import town_big as big
 import town_houses as houses
 import town_plan as plan
 import town_rooms as rooms
@@ -46,6 +47,7 @@ def build(tex, mats):
     d = Dressing(w, mats, tex)
     hotel_rooms.kit(d)
     town_things.define(d)
+    big.define(d)
     d.define('track', works.track)
     for state in ('up', 'down', 'broken'):
         d.define(f'boom_{state}', lambda w, k=state: works.boom(w, state=k))
@@ -73,6 +75,9 @@ def build(tex, mats):
             w.zone, w.room = {'north': NORTH, 'inn': INN, 'south': SOUTH, 'works': WORKS, 'far': CANAL}[name], .6
             houses.floors(w, shape, houses.CURB, 'concrete', works.SLAB)
             houses.curbs(w, shape)
+        for name, make in big.BUILDINGS.items():
+            w.zone = zone_of(getattr(plan, name))
+            make(w, d)
         w.zone, w.room = CANAL, .8
         works.canal(w, d)
         works.bridges(w)
@@ -106,6 +111,10 @@ CAMERAS = {
     'bakery': ((23.3, -91.7, T + 1.75), (22.6, -97.5, T + 1.2), 17), 'shoes': ((10.6, -105.4, T + 1.75), (16, -105.6, T + 1.2), 16), 'police': ((-49.6, -163.8, T + 1.75), (-52.4, -170, T + 1.2), 16),
     'cafe': ((-10.8, -167.0, T + 1.75), (-15, -174, T + 1.2), 16), 'toys': ((61.7, -115.4, T + 1.75), (67, -116, T + 1.1), 16), 'court': ((35.4, -103.0, T + 1.8), (22, -110, T + 4), 17), 'ruin': ((56.4, -139.6, T + 1.8), (66, -144, T + 3), 20),
     'roof': ((28.2, -112.2, T + 12.1), (6, -138, T + 1), 20), 'stage': ((11, -144, T + 1.9), (17.5, -131.5, T + 2.4), 24), 'market': ((22, -155.4, T + 1.8), (-6, -138, T + 2.4), 20), 'signal': ((-46, -206, T + 2), (-66, -216, T + 3), 20), 'promenade': ((-24, -74.5, 1.8), (30, -80, 0), 20), 'air': ((24, -160, T + 34), (18, -106, T + 2), 26), 'yard': ((22, -108, T + 1.8), (30, -101, T + 4), 18),
+    'store': ((4.5, -124, T + 1.8), (-16, -106, T + 8), 16), 'queue': ((-3.2, -119.6, T + 1.7), (-7.2, -108, T + 2.2), 20), 'display': ((-15, -87.6, T + 1.8), (-15.6, -92, T + 2.2), 20), 'top': ((16, -150, T + 27), (-24, -106, T + 12), 24),
+    'cinema': ((-4, -150.5, T + 1.8), (-27, -141, T + 7), 18), 'foyer': ((-22.6, -138.4, T + 1.7), (-29.6, -143, T + 1.6), 16), 'mural': ((-34, -159.6, T + 1.8), (-44, -157, T + 5), 14),
+    'church': ((-2, -152, T + 1.8), (34, -141, T + 13), 18), 'works': ((-2.5, -190, T + 1.8), (14, -178, T + 8), 16), 'silos': ((46.5, -160, T + 1.8), (36, -172, T + 5), 18), 'station': ((-22, -180, T + 1.8), (-42, -188, T + 7), 16),
+    'platform': ((-9.5, -203.8, T + 2.2), (-30, -197, T + 2.4), 18), 'mill': ((51.6, -99, T + 2.2), (59, -85, T + 3), 20), 'south2': ((0, -236, T + 34), (4, -170, T + 4), 24),
 }
 
 

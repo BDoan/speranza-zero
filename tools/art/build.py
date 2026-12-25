@@ -700,24 +700,31 @@ def materials(tex, signs='decals'):
 
 
 def merge(parts, mats):
-    """One object from many parts, with material slots and a tint per corner."""
-    names = list(mats)
+    """One object from many parts, with material slots and a tint per corner. (Blender's own way to join objects takes
+    minutes for the thousands of parts of a town.)"""
+    bm, slots = bmesh.new(), []
     for ob in parts:
-        me = ob.data
+        me, mat = ob.data, mats[ob['mat']]
+        if mat not in slots:
+            slots.append(mat)
         a = me.attributes.new('tint', 'FLOAT_COLOR', 'CORNER')
         t = np.ones((len(me.loops), 4), np.float32)
         t[:, :3] = np.array(ob['tint'], np.float32) ** 2.2
         a.data.foreach_set('color', t.ravel())
-        q = me.attributes.new('lit', 'INT', 'FACE')
-        q.data.foreach_set('value', np.full(len(me.polygons), int(ob['lit']), np.int32))
-        q = me.attributes.new('room', 'FLOAT', 'FACE')
-        q.data.foreach_set('value', np.full(len(me.polygons), ob['room'], np.float32))
-        q = me.attributes.new('zone', 'INT', 'FACE')
-        q.data.foreach_set('value', np.full(len(me.polygons), int(ob['zone']), np.int32))
-        me.materials.append(mats[ob['mat']])
-    with bpy.context.temp_override(active_object=parts[0], selected_editable_objects=parts, selected_objects=parts, object=parts[0]):
-        bpy.ops.object.join()
-    return parts[0]
+        n = len(me.polygons)
+        for name, kind, value in (('lit', 'INT', int(ob['lit'])), ('room', 'FLOAT', ob['room']), ('zone', 'INT', int(ob['zone']))):
+            me.attributes.new(name, kind, 'FACE').data.foreach_set('value', np.full(n, value, np.float32 if kind == 'FLOAT' else np.int32))
+        me.polygons.foreach_set('material_index', np.full(n, slots.index(mat), np.int32))
+        bm.from_mesh(me)
+    one = parts[0]
+    old = [ob.data for ob in parts]
+    one.data = bpy.data.meshes.new(one.name)
+    bm.to_mesh(one.data)
+    bm.free()
+    for m in slots:
+        one.data.materials.append(m)
+    bpy.data.batch_remove(parts[1:] + old)
+    return one
 
 
 def triangles(ob):
