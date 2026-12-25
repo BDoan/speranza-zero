@@ -99,7 +99,8 @@ export function loadPads(shape: Shape, w: number, h: number): Pads {
       const known = PADS.filter((id) => saved.spots[id]);
       const grown = known.map((id) => saved.spots[id].s / p.spots[id].s).sort((a, b) => a - b);
       for (const id of known) p.spots[id] = { ...p.spots[id], ...saved.spots[id] };
-      for (const id of PADS) if (!saved.spots[id]) squeeze(p, id, grown[known.length >> 1] || 1, w, h);
+      // Those at the top are as large in every layout.
+      for (const id of PADS) if (!saved.spots[id]) squeeze(p, id, PLACES[shape][id][1] < 0 ? 1 : grown[known.length >> 1] || 1, w, h);
       p.solid = saved.solid ?? p.solid;
     }
   } catch {

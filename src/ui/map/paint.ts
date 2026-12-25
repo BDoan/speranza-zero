@@ -1,4 +1,4 @@
-import { CREAM, DIM, ORANGE, write } from '../raid/ink';
+import { CREAM, DIM, letters, ORANGE, write } from '../raid/ink';
 import { House, Land, Layer, Storey } from './land';
 
 /** Which part of a place is shown: its middle, and how many pixels a metre has. */
@@ -6,6 +6,13 @@ export interface View {
   x: number;
   z: number;
   k: number;
+}
+
+/** A sign that lies on the map, and how many pixels it goes up and down from its place. */
+export interface Sign {
+  at: { x: number; z: number };
+  over: number;
+  under: number;
 }
 
 export type G = CanvasRenderingContext2D;
@@ -16,10 +23,13 @@ const GROUND = '#132024';
 /** From here on (pixels for a metre) furniture and steps are worth drawing. */
 const NEAR = 4.6;
 /** And here the names of rooms have room. */
-const CLOSE = 6.5;
+const CLOSE = 5.4;
 
-/** Everything that stands still: the ground, what grows and stands on it, and one floor of every house. `signs`: where names have to make room. */
-export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: number, floorOf: (h: House) => Storey, signs: { x: number; z: number }[]): void {
+/**
+ * Everything that stands still: the ground, what grows and stands on it, and one floor of every house. Names make room
+ * for the `signs`, and stay in the part that is `free` of buttons.
+ */
+export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: number, floorOf: (h: House) => Storey, signs: Sign[], free: Room): void {
   const { half, reach, open } = land;
   const [here, around] = land.shades;
   const { k } = v;
@@ -69,18 +79,43 @@ export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: numb
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const X = (x: number): number => (x - v.x) * k + w / 2;
   const Z = (z: number): number => (z - v.z) * k + h / 2;
-  // A sign with two lines below it.
-  const taken = signs.map((s): Room => ({ x0: X(s.x) - 24, x1: X(s.x) + 24, y0: Z(s.z) - 14, y1: Z(s.z) + 42 }));
+  const taken = signs.map(({ at, over, under }): Room => ({ x0: X(at.x) - 24, x1: X(at.x) + 24, y0: Z(at.z) - over, y1: Z(at.z) + under }));
   const near = k > NEAR;
+  const seen = (b: Room): boolean => b.x1 > 0 && b.x0 < w && b.y1 > 0 && b.y0 < h;
   for (const q of land.houses) {
     const s = floorOf(q);
-    const [x, y] = label(g, q.name, near ? 12 : 10, X((q.x0 + q.x1) / 2), Z(q.z0), Z(q.z1), near ? 14 : 0, taken);
-    if (near) write(g, s.name, x, y + 14, 13.5, ORANGE, { weight: 700 });
+    const box = { x0: X(q.x0), y0: Z(q.z0), x1: X(q.x1), y1: Z(q.z1) };
+    if (!seen(box)) continue;
     if (k > CLOSE) for (const r of s.rooms) room(g, r.text, X(r.x), Z(r.z), r.wide * k - 8);
+    const wide = measure(g, q.name, letters(near ? 12 : 10, true));
+    if (!near) {
+      const at = label(wide, 10, box, free, taken);
+      if (at) write(g, q.name, ...at, 10, CREAM, { wide: true });
+      continue;
+    }
+    // Close to it the name stays at the top: one has to know which floor this is.
+    const half = Math.max(wide, measure(g, s.name, letters(13.5, false, 700))) / 2 + 7;
+    const [x, y] = label(half * 2, 32, box, free, taken) ?? [(Math.max(box.x0, free.x0) + Math.min(box.x1, free.x1)) / 2, free.y0 + 32];
+    g.fillStyle = 'rgba(8,14,17,.78)';
+    g.beginPath();
+    g.roundRect(x - half, y - 32, half * 2, 34, 5);
+    g.fill();
+    write(g, q.name, x, y - 18, 12, CREAM, { wide: true });
+    write(g, s.name, x, y - 4, 13.5, ORANGE, { weight: 700 });
   }
-  for (const n of land.names) label(g, n.text, 10, X(n.x), Z(n.z0), Z(n.z1), 0, taken);
+  for (const n of land.names) {
+    const box = { x0: X(n.x), y0: Z(n.z0), x1: X(n.x), y1: Z(n.z1) };
+    const at = seen(box) && label(measure(g, n.text, letters(10, true)), 10, box, free, taken);
+    if (at) write(g, n.text, ...at, 10, CREAM, { wide: true });
+  }
 }
 
+function measure(g: G, text: string, font: string): number {
+  g.font = font;
+  return g.measureText(text).width;
+}
+
+/** A part of the picture, in its pixels. */
 interface Room {
   x0: number;
   y0: number;
@@ -88,21 +123,18 @@ interface Room {
   y1: number;
 }
 
-/** Writes a name over a thing, further to the side or below it if something is in the way. `more`: height of a second line. */
-function label(g: G, text: string, size: number, x: number, top: number, low: number, more: number, taken: Room[]): [number, number] {
-  g.font = `800 ${size}px "Archivo Wide", "Arial Black", sans-serif`;
-  const half = g.measureText(text).width / 2 + 3;
-  const at = (dx: number, y: number): Room => ({ x0: x + dx - half, x1: x + dx + half, y0: y - size, y1: y + more + 3 });
-  const free = (r: Room): boolean => taken.every((t) => r.x1 < t.x0 || r.x0 > t.x1 || r.y1 < t.y0 || r.y0 > t.y1);
-  const over = top - 7 - more;
-  const under = low + size + 6;
-  const tries = [0, 12, 24, 36, 48].flatMap((d) => [at(-d, over), at(d, over), at(-d, under), at(d, under)]);
-  const r = tries.find(free) ?? tries[0];
+/** Where the name of a thing has room: over it, further to the side, or below it. Gives the middle of its lower edge. */
+function label(wide: number, high: number, thing: Room, free: Room, taken: Room[]): [number, number] | null {
+  const half = wide / 2 + 3;
+  const x = Math.max(free.x0 + half, Math.min(free.x1 - half, (thing.x0 + thing.x1) / 2));
+  const at = (dx: number, y: number): Room => ({ x0: x + dx - half, x1: x + dx + half, y0: y - high, y1: y + 3 });
+  const over = thing.y0 - 7;
+  const under = thing.y1 + high + 6;
+  const tries = [0, 12, 24, 36, 48].flatMap((d) => [at(-d, over), at(d, over), at(-d, under), at(d, under)]).filter((r) => r.x0 >= free.x0 && r.x1 <= free.x1 && r.y0 >= free.y0 && r.y1 <= free.y1);
+  const r = tries.find((q) => taken.every((t) => q.x1 < t.x0 || q.x0 > t.x1 || q.y1 < t.y0 || q.y0 > t.y1)) ?? tries[0];
+  if (!r) return null;
   taken.push(r);
-  const mid = (r.x0 + r.x1) / 2;
-  const line = r.y0 + size;
-  write(g, text, mid, line, size, CREAM, { wide: true });
-  return [mid, line];
+  return [(r.x0 + r.x1) / 2, r.y0 + high];
 }
 
 /** The higher, the paler. The steps grow smaller, so that the highest mountains do not end in white. */
@@ -166,7 +198,7 @@ function tree(g: G, x: number, z: number, r: number, pine: boolean): void {
 /** The name of a room, on two lines where it is narrow. */
 function room(g: G, text: string, x: number, y: number, wide: number): void {
   const size = 11.5;
-  g.font = `700 ${size}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+  g.font = letters(size, false, 700);
   const words = text.split(' ');
   const lines = g.measureText(text).width < wide || words.length < 2 ? [text] : words;
   if (lines.some((l) => g.measureText(l).width > wide)) return;

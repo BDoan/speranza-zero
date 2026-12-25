@@ -187,8 +187,20 @@
   height: min(470px, 58cqh);
 }
 
+/* The floors in a row below, from the lowest to the highest, beside the way back to oneself. */
+.raid[data-shape='tall'] .chart .levels {
+  inset: auto 8px 10px auto;
+  translate: none;
+  flex-direction: row-reverse;
+}
+
 .raid[data-shape='tall'] .chart .level {
-  height: min(42px, (58cqh - 110px) / 7);
+  width: min(44px, (100cqw - 86px) / 7);
+  height: 44px;
+}
+
+.raid[data-shape='tall'] .atlas h2 {
+  font-size: min(17px, 4.2cqw);
 }
 
 .raid[data-shape='tall'] .atlas .until small {
@@ -201,7 +213,7 @@
   top: 47%;
   translate: -50% -50%;
   width: min(1000px, calc(100% - 40px));
-  height: min(680px, calc(100% - 60px));
+  height: min(680px, calc(100% - 84px));
 }
 
 .desk .atlas .tip {

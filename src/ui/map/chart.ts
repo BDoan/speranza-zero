@@ -7,10 +7,11 @@ import { AMBER, CREAM, DIM, floorArrow, write } from '../raid/ink';
 import { placeOf, ui } from '../scale';
 import './map.css';
 import { House, Land, Storey, storeyAt } from './land';
-import { cream, G, paint, View } from './paint';
+import { cream, G, paint, Sign, View } from './paint';
 
-/** Metres that stay free round what the map is fitted to. */
-const MARGIN = 4;
+/** Pixels at the edge that stay free, and those that the buttons for the floors take. */
+const EDGE = 6;
+const BAR = 58;
 /** Pixels for a metre at most. */
 const CLOSEST = 26;
 /** A finger that goes further than this pushes the map, a mouse sooner. */
@@ -33,6 +34,8 @@ export class Chart {
   private flight: { from: View; to: View; t: number } | null = null;
   /** The floor that is shown of each house. */
   private shown = new Map<House, Storey>();
+  /** The floor that the player is on. */
+  private floor: Storey | null = null;
   /** The house whose floors can be picked. */
   private near: House | null = null;
   private buttons = new Map<Storey, Live>();
@@ -41,6 +44,8 @@ export class Chart {
   private w = 0;
   private h = 0;
   private dpr = 1;
+  /** The part of it that no button covers. */
+  private free = { x0: 0, y0: 0, x1: 0, y1: 0 };
   private stale = true;
   private signs = 0;
   private last = 0;
@@ -75,9 +80,22 @@ export class Chart {
     this.fit();
     const p = this.raid()!.player.pos;
     const h = land.houses.find((q) => inside(q, p.x, p.z));
-    for (const q of land.houses) this.shown.set(q, q === h ? storeyAt(q, p.y) : q.storeys[0]);
-    this.view = this.around(h ?? land.reach);
-    this.stale = true;
+    for (const q of land.houses) this.shown.set(q, q.storeys[0]);
+    this.floor = null;
+    this.follow(p);
+    this.set(h ? this.around(h, true) : this.around(land.reach));
+  }
+
+  /** Shows the floor that the player comes to, unless they are looking at another one. */
+  private follow(p: Raid['player']['pos']): House | undefined {
+    const h = this.land!.houses.find((q) => inside(q, p.x, p.z));
+    const floor = h ? storeyAt(h, p.y) : null;
+    if (h && floor !== this.floor && (!this.floor || this.shown.get(h) === this.floor)) {
+      this.shown.set(h, floor!);
+      this.stale = true;
+    }
+    this.floor = floor;
+    return h;
   }
 
   private fit(): void {
@@ -91,15 +109,20 @@ export class Chart {
       c.width = Math.round(w * this.dpr);
       c.height = Math.round(h * this.dpr);
     }
-    this.stale = true;
+    // The floors stand on the right, or in a row below on a phone that is held upright.
+    const row = getComputedStyle(this.levels).flexDirection.startsWith('row');
+    this.free = { x0: EDGE, y0: EDGE, x1: w - (row ? EDGE : BAR), y1: h - (row ? BAR : EDGE) };
+    this.set(this.view);
   }
 
   // ------------------------------------------------------------------ which part of the place
 
-  /** A view that shows all of this. */
-  private around(b: { x0: number; z0: number; x1: number; z1: number }): View {
-    // Above a house stands its name.
-    return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 - 1, k: Math.min(CLOSEST, this.w / (b.x1 - b.x0 + MARGIN * 2), this.h / (b.z1 - b.z0 + MARGIN * 2)) };
+  /** A view that shows all of this, and the name above it. */
+  private around(b: { x0: number; z0: number; x1: number; z1: number }, named = false): View {
+    const { x0, y0, x1, y1 } = this.free;
+    const top = named ? y0 + 42 : y0;
+    const k = Math.min(CLOSEST, (x1 - x0) / (b.x1 - b.x0), (y1 - top) / (b.z1 - b.z0));
+    return { k, x: (b.x0 + b.x1 + (this.w - x0 - x1) / k) / 2, z: (b.z0 + b.z1 + (this.h - top - y1) / k) / 2 };
   }
 
   private set(v: View): void {
@@ -194,6 +217,7 @@ export class Chart {
     const r = this.raid()!;
     const land = this.land!;
     this.click();
+    this.stale = true;
     const off = (p: { x: number; z: number }): number => {
       const [a, b] = this.on(p.x, p.z);
       return Math.hypot(a - x, b - y);
@@ -233,7 +257,7 @@ export class Chart {
         this.shown.set(best!, s);
         this.stale = true;
         // From far away one would not see much of it.
-        const close = this.around(best!);
+        const close = this.around(best!, true);
         if (this.view.k < close.k * 0.6) this.fly(close);
       });
       this.buttons.set(s, new Live(b));
@@ -265,6 +289,7 @@ export class Chart {
     this.time += dt;
     this.fit();
     if (!this.w) return;
+    const hall = this.follow(r.player.pos);
     const f = this.flight;
     if (f) {
       f.t = Math.min(1, f.t + dt / 0.38);
@@ -273,18 +298,23 @@ export class Chart {
       this.set({ x: mix(f.from.x, f.to.x), z: mix(f.from.z, f.to.z), k: f.from.k * (f.to.k / f.from.k) ** e });
       if (f.t === 1) this.flight = null;
     }
-    // Names make room for the lifts, and for the pod once it is known.
-    const signs = [...r.lifts.map((l) => l.center), ...r.boxes.filter((b) => b.kind === 'pod' && r.found.has(b)).map((b) => b.pos)];
+    // Names make room for the lifts, for the pod once it is known, and for the player's mark.
+    const signs: Sign[] = [
+      ...r.lifts.map((l) => ({ at: l.center, over: 14, under: 42 })),
+      ...r.boxes.filter((b) => b.kind === 'pod' && r.found.has(b)).map((b) => ({ at: b.pos, over: 14, under: 28 })),
+      ...(r.mark ? [{ at: r.mark, over: 28, under: 18 }] : [])
+    ];
     if (this.stale || signs.length !== this.signs) {
       this.stale = false;
       this.signs = signs.length;
       this.pick();
-      paint(this.under.getContext('2d')!, land, this.view, this.w, this.h, this.dpr, (q) => this.shown.get(q)!, signs);
+      paint(this.under.getContext('2d')!, land, this.view, this.w, this.h, this.dpr, (q) => this.shown.get(q)!, signs, this.free);
     }
-    this.live(r);
+    this.live(r, hall);
   }
 
-  private live(r: Raid): void {
+  /** `hall`: the house that the player is in. */
+  private live(r: Raid, hall: House | undefined): void {
     const g = this.over.getContext('2d')!;
     const h = r.hud;
     const p = r.player.pos;
@@ -292,18 +322,16 @@ export class Chart {
     g.clearRect(0, 0, this.w, this.h);
     this.trail(g, r);
     const cases = this.cases(r);
-    const hall = this.land!.houses.find((q) => inside(q, p.x, p.z));
-    const floor = hall && storeyAt(hall, p.y);
     for (const [s, b] of this.buttons) {
       b.cls('on', this.shown.get(this.near!) === s);
-      b.cls('here', floor === s);
+      b.cls('here', this.floor === s);
       b.cls('left', cases.some((c) => c.storey === s && !c.box.opened));
     }
     for (const c of cases) if (!c.house || this.shown.get(c.house) === c.storey) this.box(g, c.box, ...this.on(c.at.x, c.at.z));
     // The one that matters now lies on top.
     const rank = (m: Marker): number => (m.kind === 'liftgone' ? 0 : m.kind === 'lift' ? 1 : 2);
     for (const m of [...h.markers].sort((a, b) => rank(a) - rank(b))) this.sign(g, m);
-    this.player(g, r, hall && floor !== this.shown.get(hall) ? Math.sign(floor!.y - this.shown.get(hall)!.y) : 0);
+    this.player(g, r, hall ? Math.sign(this.floor!.y - this.shown.get(hall)!.y) : 0);
     const [x, y] = this.on(p.x, p.z);
     this.me.cls('away', x < 20 || y < 20 || x > this.w - 20 || y > this.h - 20);
   }
@@ -353,6 +381,9 @@ export class Chart {
       g.stroke();
       g.globalAlpha = 1;
     }
+    const h = this.land!.houses.find((q) => inside(q, at.x, at.z));
+    // Something on another floor than the one that is shown.
+    g.globalAlpha = h && storeyAt(h, at.y) !== this.shown.get(h) ? 0.45 : 1;
     if (m.kind === 'mark') {
       pin(g, x, y, color);
     } else {
@@ -365,6 +396,7 @@ export class Chart {
       write(g, m.name.replace(/^L/, 'LIFT '), x, y + low, 13.5, color, { weight: 700 });
       write(g, m.text || far, x, y + low + 12.5, 12.5, color, { weight: 700 });
     } else write(g, far, x, y + low, 12.5, color, { weight: 700 });
+    g.globalAlpha = 1;
   }
 
   /** `floor`: up or down from what the map shows to where the player is. */

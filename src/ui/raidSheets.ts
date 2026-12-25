@@ -121,7 +121,10 @@ export class RaidSheets {
     this.open = { kind: 'map' };
     this.act.click();
     this.draw(true);
-    void this.act.land().then((land) => this.open?.kind === 'map' && this.chart.open(land));
+    void this.act.land().then(
+      (land) => this.open?.kind === 'map' && this.chart.open(land),
+      () => this.close()
+    );
   }
 
   public pause(): void {
@@ -348,7 +351,7 @@ export class RaidSheets {
       {},
       el('header', {}, el('i.mk'), el('h2', {}, GAME.map.toUpperCase()), el('span.until', {}, el('small', {}, 'LAST LIFT'), this.left.e)),
       this.chart.root,
-      el('p.tip', {}, `${press(true)} the map to set a mark, ${press()} it again to take it away.`),
+      el('p.tip', {}, `${press(true)} the map to set a mark. ${press(true)} the mark to remove it.`),
       button('', () => this.close(), '.x', 'x')
     );
   }

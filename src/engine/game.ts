@@ -520,7 +520,8 @@ export class Game {
   }
 
   private survey(): Promise<Land> {
-    return (this.land ??= Land.of(this.valley));
+    this.land ??= Land.of(this.valley);
+    return this.land;
   }
 
   private endRaid(): void {
