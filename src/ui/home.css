@@ -648,7 +648,7 @@
   align-items: center;
   gap: 11px;
   min-height: 52px;
-  padding: 7px 14px 7px 8px;
+  padding: 5px 14px 5px 5px;
   border-radius: 6px;
   background: var(--f1);
   box-shadow: inset 0 0 0 1px var(--f1);
@@ -661,13 +661,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 34px;
-  height: 34px;
-}
-
-.home .offer i .shot {
   width: 46px;
-  height: 46px;
+  height: 42px;
 }
 
 .home .offer.pictured i {

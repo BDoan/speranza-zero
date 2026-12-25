@@ -103,6 +103,7 @@ export interface CraftRecipe {
   minLevel: number;
   title: string;
   subtitle: string;
+  /** A sign, or what comes out of it: a thing of the valley by its id, or a piece of gear by its key. */
   icon: string;
   costCredits: number;
   /** Things from the stash that go into it. */
@@ -119,7 +120,7 @@ const build = (id: WeaponPlatformId | GadgetId, minLevel: number, costCredits: n
     minLevel,
     title: name,
     subtitle,
-    icon: kind === 'gun' ? 'gun' : 'bomb',
+    icon: kind === 'gun' ? 'gun' : key,
     costCredits,
     needs: { category, n },
     make: (p) => {
@@ -151,7 +152,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     minLevel: 1,
     title: 'Ceramic vest',
     subtitle: 'Takes a quarter of every hit',
-    icon: 'vest',
+    icon: 'armor:4',
     costCredits: 1300,
     needs: { category: 'weapon_part', n: 2 },
     make: (p) => {
@@ -165,7 +166,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     minLevel: 2,
     title: 'Shield pack III',
     subtitle: 'Holds 125',
-    icon: 'shield',
+    icon: 'shield:3',
     costCredits: 2600,
     needs: { category: 'arc_core', n: 3 },
     make: (p) => {
@@ -191,7 +192,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     minLevel: 1,
     title: "Doctor's bag",
     subtitle: 'Fills your medicine up',
-    icon: 'heal',
+    icon: 'medkit',
     costCredits: 450,
     needs: { category: 'medical', n: 1 },
     make: (p) => {
