@@ -5,6 +5,42 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #046: Films, balloons and a torn bill, to listen to
+- **Date:** 25 December 2026
+- **What it is:** fifteen sounds that other parts of the game asked for: eleven for the cinema of Stillwater, three for the guns there is only one of (`inflate`, `pfft`, `baa`),
+  and `rip` for the letters with the bill (#045). All of them are free recordings or played by us, note by note. What they are, how long and where their cuts can fall: `docs/SOUND.md`.
+- **What comes next:** the second part of the valley that answers back: see the plan at the end. Then the vehicles and the new pieces of the town. This work rests at the moment.
+
+### Good to know
+- **Long pieces that are only heard in one place** lie in `rounds.ogg` and are unpacked when somebody comes near (`ROUNDS` in `mix.py`, `unroll()` in `sound.ts`). For whoever calls
+  `sound.loop('muzak')` nothing changes. A loop out of earshot rests, and goes on later where it would be by then: `sound.loop('film-love', 0)` stays with its pictures whatever happens.
+- **Lengths:** `projector` 3.00 s, `film-love` 28.08 s (a bar is 1.755 s), `film-horror` 16.00 s (a chord every 2 s, the monster at 12.0 s), `film-slides` 16.00 s (a new picture at 0, 4, 8 and
+  12 s), `popcorn` 4.00 s.
+- `film-tears` silences the raid's band for 2.4 seconds: for a moment one hears nothing but the strip slapping round. That is the time for everybody to turn round slowly.
+- The band also steps back for films, the polka, the disco, the lift and the music box, the nearer the more.
+- An old sound that now stands at another place in `sounds.ogg` is packed anew and so no longer the same to the last bit, but it is the same recording.
+
+### Checked
+- The love story in a raid in the real game, recorded and compared with the piece itself: it starts, rests out of earshot, and goes on at the right place, 8 thousandths of a second off.
+- Every new sound with the recogniser, every old one against its version of before. No sound that was there is missing.
+- **Not checked:** the real phone, and what it sounds like to a person.
+
+### The second part: planned, not begun
+- **For all of it:** `Effects.watchers` (`shot(from, to)`, `blast(at, size)`, so far only for `src/world/rotor.ts`) tells what flies by. Give `shot` a third value, above 0 for the player's
+  bullets, and pass over a second shot with the same `to` within 0.05 seconds, because `impact()` tells it again. `Furniture` should hand out its `Host` and a `charge(house, kind, at)`.
+  Small new things (a bird, a fish) go into `SHAPES` (`shapes.ts`), `FALL` and `HOUSEHOLD` (`stuff.ts`).
+- **Trees that fall** (`src/fx/woods.ts`): `valley.data.trees` has rows `[kind, x, y, z, size, yaw, sun, open]`; numbers 0 to 31 stand where one can walk. Their trunks are cylinders from `valley.ts`:
+  `solids.cylinder(x, z, r)` finds one, `moveCylinder(i, y)` sinks it. At size 1 a pine is 8.8 m high (crown from 5.7 m, 4.2 m to each side), a cypress 9.6 m and 1.1 m. `plants.ts` draws them as
+  instances and needs a small method that hides or moves one. The fall is the one of the lamp posts (`street.ts`), with the crown pressed flat, needles, dust, and damage along the trunk. Birds fly up first,
+  and one of them drops something. In the cold the snow comes down with it; in a storm lightning may strike one, which burns and falls. Bill: "Pine tree, 80 years old".
+- **The dam leaks** (`src/fx/waters.ts`): its face is z = -(70.8 + 0.3786 y) for y from -0.7 to 20.6 and |x| from 17.5 to 86, with the spillway in the middle, and the lake stands at y 20.3. At most eight
+  jets, stronger the lower they are, and after 16 to 26 seconds a cork and a sticking plaster, which stay. A calm voice asks for maintenance, then advises guests to learn to swim, then says it was chewing gum.
+- **The pool:** 52 by 13.4 m around (0, -0.72, -65.6). Shots splash on the surface instead of making dust on the ground below it. A blast throws up a column of water, rain, and flopping fish.
+- **The supply pod takes off once more:** a cylinder at (10, -1.64, -30), 1.35 m wide to each side and 2.9 m high, from `pod()` in `tools/art/level.py`. It needs an entry `pod` in `SORTS`, and its lettering has to be hidden
+  when it leaves; the crate beside it stays. "I already crashed. What more do you want?" Countdown, up 55 m, a cough, a parachute too late, and home into its own crater.
+- **Recordings that fit** are all in npm `@storytype/sounds-earshot`: `tree-fall`, `twigs-snap`, `crow-caw`, `geese-honk`, `hose-spray`, `splash-*`, `cork-pop`, `rocket-launch`, `hit-slap`, `countdown-*`.
+- **The town's own vehicles** are part of its shell. `Yard` then has to look for them there at given places: five or six cars, a bus and a lorry, listed by the world thread.
+
 ## Handoff #045: You have got mail
 - **Date:** 25 December 2026
 - **What it is:** whoever had something broken in a raid writes a letter afterwards. The envelopes lie on the page after a raid, with the sum in their window. Inside is a real
