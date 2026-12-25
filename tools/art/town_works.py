@@ -546,6 +546,11 @@ def rails(w, d):
         sheet(w, box(-5.6, y0, 5.6, y1), (0, 0, .27), (1, 0, 0), (0, 1, 0), Z, 'planks', (.72, .66, .6))
     curbs(w, box(-5.6, -210.1, 5.6, -199.4), .27, .3, 'planks', (.6, .54, .5))
     w.floor((11.2, 10.7), (0, -204.75), .27, kind=WOOD)
+    # Patches of tar lead up to the planks.
+    for y, n in ((-199.4, 1), (-210.1, -1)):
+        a, b = Vector((-5.9 * n, y + 1.3 * n, -.03)), Vector((5.9 * n, y + 1.3 * n, -.03))
+        quad(w, b, a, Vector((-5.6 * n, y, .265)), Vector((5.6 * n, y, .265)), 'asphalt')
+        w.floor((1.3, 11.2), (0, y + .65 * n), 0, .27, -90 * n)
     for x, y, yaw, state in ((-6.4, -198.9, 0, 'up'), (6.4, -198.9, 180, 'broken'), (6.4, -210.8, 180, 'up'), (-6.4, -210.8, 0, 'down')):
         d.put(f'boom_{state}', x, y, 0, yaw)
     for x, y, yaw in ((-7.4, -198.6, 180), (7.4, -211.0, 0)):

@@ -31,7 +31,7 @@ export class Band {
 
   public offers(offer: Offer): void {
     if (this.party || this.wait > 0) return;
-    offer(MIKE, 1.9, 'power', this.songs ? 'ENCORE!' : 'SOUNDCHECK', () => {
+    offer(MIKE, 2.5, 'power', this.songs ? 'ENCORE!' : 'SOUNDCHECK', () => {
       const p = this.raid.player;
       p.start('ONE, TWO …', 0.8, () => this.play(), 1.2);
       p.person.gesture('use', 0.8);

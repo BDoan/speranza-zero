@@ -1250,6 +1250,7 @@ export class Raid implements Arena {
       this.shelterWait = 0.3;
       const { data } = this.valley;
       const home = this.valley.inside(p.pos);
+      p.indoors = !!home;
       const room = home?.place(p.pos) ?? null;
       const hut = data.shelters.find((q) => Math.abs(p.pos.x - q[0]) < q[2] && Math.abs(p.pos.z - q[1]) < q[3]);
       const lift = data.stations.find((q) => Math.hypot(p.pos.x - q.center[0], p.pos.z - q.center[2]) < 6);

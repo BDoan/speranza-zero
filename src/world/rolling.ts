@@ -14,18 +14,23 @@ import type { Offer, Yard } from './works';
 /** The wheel stands on its edge and rolls along x: its radius, and half as thick as it is. */
 const R = 1.2;
 const HALF = 0.48;
-/** Its way: from the top of the ramp to its foot, over the street to the quay, and into the far wall of the dry canal. */
+/** Its way: from the top of the ramp to its foot, over the street to the quay, and in the air over the stream into the mill's wheel. */
 const TOP = -41;
 const FOOT = -16;
 const QUAY = 49.8;
-const END = 56.8 - R;
+const MILL = 54.8;
+const END = MILL - R;
 const STREET = -6;
-const BED = -9;
+/** The mill's front, on the other side of the stream. */
+const WALL = 60.92;
 const FALL = -STREET / (FOOT - TOP);
 const COS = 1 / Math.hypot(1, FALL);
 const SIN = FALL * COS;
 /** Round the foot of the stairs, over a parked car and through between the houses: from here to there it moves over to this z. */
 const BENDS = [[-14.5, -5, 86.9], [13, 24, 86.2]] as const;
+/** What the blow does to the mill's wheel, and how fast that goes on turning afterwards: radians per second. */
+const SPIN = 5.2;
+const GRINDS = 0.55;
 /** Metres per second: how it starts, and what it reaches at the foot of the ramp. */
 const START = 0.35;
 const FAST = 12.9;
@@ -50,7 +55,7 @@ const line = new THREE.Line3();
 /** How high its middle is wherever it rolls. */
 function track(x: number): number {
   if (x < TOP) return R;
-  if (x > QUAY) return BED + R;
+  if (x > QUAY) return STREET;
   const ramp = x < TOP + SIN * R ? Math.sqrt(R * R - (x - TOP) ** 2) : COS * R - FALL * (x - SIN * R - TOP);
   return Math.max(STREET + R, ramp);
 }
@@ -81,6 +86,8 @@ export class CheeseRoll {
   /** The car in its way: its row, where that is, and its boxes. */
   private readonly car: { row: number; at: THREE.Vector3; boxes: number[] } | null = null;
   private readonly chip = { at: new THREE.Vector3(), v: new THREE.Vector3(), turn: 0, on: false };
+  /** The mill's wheel has stood still for years. */
+  private readonly mill = { turn: 0, speed: 0, creak: 0 };
 
   constructor(
     private raid: Yard,
@@ -118,7 +125,7 @@ export class CheeseRoll {
 
   public offers(offer: Offer): void {
     if (this.stage !== 'waits') return;
-    offer(this.wedge, 2, 'power', 'KICK THE WEDGE AWAY', () => {
+    offer(this.wedge, 2.4, 'power', 'KICK THE WEDGE AWAY', () => {
       const p = this.raid.player;
       p.start('ONE, TWO …', 0.7, () => this.free(p), 1.2);
       p.person.gesture('use', 0.7);
@@ -173,6 +180,7 @@ export class CheeseRoll {
   public update(dt: number): void {
     this.crush.update();
     this.fling(dt);
+    this.grind(dt);
     if (this.stage === 'waits') {
       if (this.rock > 0.001) {
         this.rock *= Math.exp(-2.5 * dt);
@@ -313,7 +321,23 @@ export class CheeseRoll {
     }
   }
 
-  /** The far wall of the canal, and that was that. */
+  /** Now there is something to grind. */
+  private grind(dt: number): void {
+    const { mill } = this;
+    if (!mill.speed) return;
+    mill.speed = GRINDS + (mill.speed - GRINDS) * Math.exp(-0.45 * dt);
+    mill.turn += mill.speed * dt;
+    const wheel = this.town.loose.get('mill');
+    if (wheel) {
+      wheel.castShadow = true;
+      wheel.rotation.x = mill.turn;
+    }
+    if ((mill.creak -= dt) > 0) return;
+    mill.creak = rnd(1.6, 3);
+    this.raid.sound.play('door-creaks', v0.set(MILL, STREET + 2, this.at.z), 0.5, rnd(0.6, 0.8));
+  }
+
+  /** The mill's wheel, and that was that. */
   private splat(): void {
     const { raid, at, flat } = this;
     const { fx, sound, player } = raid;
@@ -324,28 +348,31 @@ export class CheeseRoll {
     fx.shake += 1.2 * near;
     fx.wave(at.clone(), 9, 0.8, 0.5);
     fx.dust(at, 3.2, 10, '#e8d29a');
-    const wall = END + R - 0.08;
-    for (let i = 0; i < 34; i++) {
-      // Fondue on the wall: it runs down slowly.
+    this.mill.speed = SPIN;
+    this.mill.creak = 0.3;
+    sound.play('on-wood', at, 1, 0.6);
+    for (let i = 0; i < 40; i++) {
+      // Fondue on the wall of the mill: it runs down slowly.
       const a = rnd(0, 6.283);
-      const r = 2.6 * Math.sqrt(Math.random());
-      v0.set(wall, Math.max(BED + 0.1, at.y + Math.sin(a) * r), at.z + Math.cos(a) * r);
-      fx.put(v0, v1.set(0, -rnd(0.02, 0.12), 0), { life: rnd(9, 16), size: rnd(0.35, 1.1), color: YELLOW[i % 3], alpha: 0.95, tile: Tile.Lump, turn: rnd(0, 6), floor: BED });
+      const r = 3 * Math.sqrt(Math.random());
+      v0.set(WALL, Math.max(STREET + 0.2, at.y + 0.8 + Math.sin(a) * r), at.z + Math.cos(a) * r);
+      fx.put(v0, v1.set(0, -rnd(0.02, 0.12), 0), { life: rnd(9, 16), size: rnd(0.35, 1.1), color: YELLOW[i % 3], alpha: 0.95, tile: Tile.Lump, turn: rnd(0, 6), floor: STREET });
     }
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 80; i++) {
       const s = rnd(0.05, 0.24);
-      fx.chip(v0.set(wall - 0.2, at.y + rnd(-0.8, 0.8), at.z + rnd(-0.5, 0.5)), v1.set(-rnd(1, 11), rnd(0, 9), rnd(-7, 7)), s, s * rnd(0.5, 1), s, i % 5 ? YELLOW[i % 3] : '#b8352b', rnd(6, 14), 0);
+      const back = i % 3 ? -rnd(1, 11) : rnd(1, 6);
+      fx.chip(v0.set(MILL - 0.2, at.y + rnd(-0.8, 0.8), at.z + rnd(-0.5, 0.5)), v1.set(back, rnd(0, 9), rnd(-7, 7)), s, s * rnd(0.5, 1), s, i % 5 ? YELLOW[i % 3] : '#b8352b', rnd(6, 14), 0);
     }
-    for (let i = 0; i < 8; i++) fx.put(v0.set(wall - 0.4, at.y, at.z), v1.set(-rnd(1, 5), rnd(1, 5), rnd(-4, 4)), { life: rnd(0.9, 1.6), size: rnd(0.8, 1.6), grow: 1.4, color: '#f0d592', alpha: 0.6, film: Film.Puff, from: 0.05, drag: 2, fadeIn: 0.05 });
+    for (let i = 0; i < 8; i++) fx.put(v0.set(MILL - 0.4, at.y, at.z), v1.set(-rnd(1, 5), rnd(1, 5), rnd(-4, 4)), { life: rnd(0.9, 1.6), size: rnd(0.8, 1.6), grow: 1.4, color: '#f0d592', alpha: 0.6, film: Film.Puff, from: 0.05, drag: 2, fadeIn: 0.05 });
     // What the winner gets.
-    const p = v0.set(END - 1.4, BED, at.z);
-    p.y = raid.solids.height(p.x, p.z, BED + 1);
+    const p = v0.set(END - 0.6, STREET, at.z);
+    p.y = raid.solids.height(p.x, p.z, STREET);
     raid.boxes.push(new LootBox('bag', 'FIRST PRIZE', p.clone(), rnd(0, 6), raid, 2.6, null, 'town'));
     raid.later(1.1, () => {
       const said = flat ? `${flat} flattened. ${flat > 5 ? 'The jury has left the building.' : flat > 2 ? 'The jury is speechless.' : flat > 1 ? 'The jury stands up.' : 'The jury nods.'}` : 'Nobody was hurt. Except the cheese.';
       raid.tell(said, flat ? 'good' : 'info');
       if (flat > 2 && this.by) raid.earn(50 * flat, 'Champion of the cheese rolling');
-      raid.tell('First prize is in the canal.', 'info');
+      raid.tell('First prize lies in the stream. The mill has something to grind again.', 'info');
     });
     this.reset('gone');
   }
@@ -399,6 +426,8 @@ export class CheeseRoll {
   public dispose(): void {
     if (this.stage === 'waits') this.shut(false);
     for (const b of this.car?.boxes ?? []) this.raid.solids.setBox(b, 3);
+    this.mill.speed = this.mill.turn = 0;
+    this.town.loose.get('mill')?.rotation.set(0, 0, 0);
     this.reset();
   }
 }

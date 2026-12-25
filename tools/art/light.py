@@ -4,7 +4,8 @@
     python -I light.py bake   <tex> <work> <part> <pass> [samples]
                               part: level | ground | probe | <house> | <house>_boxes | <house>_people
                               pass: sky | bounce | sun | lamp | main
-    python -I light.py finish <tex> <work> <game asset folder>     (into <…>/level, <…>/hotel, <…>/power)
+    python -I light.py finish <tex> <work> <game asset folder> [house]     (into <…>/level, <…>/hotel, <…>/power …)
+                              house: only this one has changed since the last time
 
 Objects: `level` (level.py) and the houses `hotel` (hotel.py) and `power` (powerhouse.py), in the work folder as
 <object>.raw.blend. Passes: `sky` = light of the sky with every bounce, `bounce` = sunlight after its first hit,
@@ -442,15 +443,24 @@ def town_part(a):
     return (ground.NORTH - v * (ground.NORTH - ground.SOUTH) < ground.EDGE - 1.4).astype(float)[:, None, None]
 
 
-def finish(work, game):
-    from scipy import ndimage
+def finish(work, game, only=None):
     level = f'{game}/level'
     os.makedirs(level, exist_ok=True)
+    white = np.load(f'{work}/white.npy') if only else valley(work, level)
+    for house in [only] if only else HOUSES:
+        indoors(work, house, f'{game}/{house}', white)
+    solids(work, level)
+
+
+def valley(work, level):
+    """All that belongs to the valley itself. Returns the light on open ground."""
+    from scipy import ndimage
     L = light(work, 'ground')
     c = L['sky'] + L['bounce']
     open_ = np.percentile(c.mean(2), 85)
     white = c[np.abs(c.mean(2) - open_) < .02].mean(0)
     log('open ground light', white)
+    np.save(f'{work}/white.npy', white)
     # The town begins behind its wall.
     c = lift(c, white, town_part(c))
     save_light(c, f'{level}/ground_light.webp')
@@ -467,24 +477,28 @@ def finish(work, game):
     p = ndimage.gaussian_filter(p, (.8, .8, 0))
     p = lift(p, white, town_part(p))
     save_light(p, f'{level}/probe.png')
-    for house in HOUSES:
-        out = f'{game}/{house}'
-        os.makedirs(out, exist_ok=True)
-        L = light(work, house)
-        c, v = L['sky'] + L['bounce'], L['sun']
-        if house in OPEN:
-            c = lift(c, white)
-        c[-8:, :8], v[-8:, :8] = white, 1
-        save_light(c, f'{out}/light.webp', 88)
-        grey(half(v), f'{out}/sun.webp', 80)
-        # Few and dim lamps get by with half the size where the mains have a picture of their own.
-        if 'lamp' in L:
-            save_light(half(L['lamp']) if 'main' in L else L['lamp'], f'{out}/lamp.webp', 88)
-        if 'main' in L:
-            save_light(L['main'], f'{out}/main.webp', 88)
-        dressed(work, house, out, white)
-    shapes(work, level)
+    ground_files(level)
+    mountains(level)
     geometry(work)
+    return white
+
+
+def indoors(work, house, out, white):
+    """The light in a house, on its furniture and round people in it."""
+    os.makedirs(out, exist_ok=True)
+    L = light(work, house)
+    c, v = L['sky'] + L['bounce'], L['sun']
+    if house in OPEN:
+        c = lift(c, white)
+    c[-8:, :8], v[-8:, :8] = white, 1
+    save_light(c, f'{out}/light.webp', 88)
+    grey(half(v), f'{out}/sun.webp', 80)
+    # Few and dim lamps get by with half the size where the mains have a picture of their own.
+    if 'lamp' in L:
+        save_light(half(L['lamp']) if 'main' in L else L['lamp'], f'{out}/lamp.webp', 88)
+    if 'main' in L:
+        save_light(L['main'], f'{out}/main.webp', 88)
+    dressed(work, house, out, white)
 
 
 def half(a):
@@ -560,9 +574,8 @@ def openness(p):
     return s / 10
 
 
-def shapes(work, game):
-    """Heights of the ground, what covers it, the mountains, and the light on each plant."""
-    from PIL import Image
+def solids(work, level):
+    """What one cannot walk through in all places together, and the light on each plant."""
     d = json.load(open(f'{work}/level.json'))
     for name in HOUSES:
         house = json.load(open(f'{work}/{name}.json'))
@@ -574,20 +587,24 @@ def shapes(work, game):
         sun, sky = ground.sunlit(at), openness(at)
         for t, a, b in zip(d[key], sun, sky):
             t += [round(float(a), 2), round(float(min(1, b * 1.12)), 2)]
-    json.dump(d, open(f'{game}/level.json', 'w'), separators=(',', ':'))
+    json.dump(d, open(f'{level}/level.json', 'w'), separators=(',', ':'))
+
+
+def ground_files(level):
+    """Heights of the ground, and what covers it."""
+    from PIL import Image
     _, _, h = ground.close()
-    np.round(h * 100).astype('<i2').tofile(f'{game}/ground.bin')
+    np.round(h * 100).astype('<i2').tofile(f'{level}/ground.bin')
     w = ground.layers(1024)
-    Image.fromarray((w[..., :3] * 255 + .5).astype(np.uint8)).save(f'{game}/splat.webp', quality=88, method=5)
-    mountains(game)
+    Image.fromarray((w[..., :3] * 255 + .5).astype(np.uint8)).save(f'{level}/splat.webp', quality=88, method=5)
 
 
-def mountains(game):
+def mountains(level):
     """The land beyond the valley floor: rings of points, with sun and openness for each."""
     p, _ = ground.backdrop()
     around = ground.AROUND
     sun, open_ = ground.sunlit(p), openness(p)
-    with open(f'{game}/far.bin', 'wb') as f:
+    with open(f'{level}/far.bin', 'wb') as f:
         np.array([len(p) // around, around], '<u4').tofile(f)
         (p[:, :2] * 20).round().astype('<i2').tofile(f)
         np.round(p[:, 2] * 20).astype('<i2').tofile(f)
@@ -616,4 +633,4 @@ if __name__ == '__main__':
     elif a[0] == 'bake':
         bake(*P, a[3], a[4], *[int(x) for x in a[5:]])
     else:
-        finish(P[1], os.path.abspath(a[3]))
+        finish(P[1], os.path.abspath(a[3]), *a[4:])

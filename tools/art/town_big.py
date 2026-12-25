@@ -122,10 +122,10 @@ def display(w, look=''):
     for y, n in ((.06, -1), (.065, 1)):
         sheet(w, glass, (0, y, 0), (1, 0, 0), Z, (0, n, 0), 'glass')
     if look == 'broken':
-        for i in range(9):
+        for i in range(22):
             a = r.uniform(0, math.tau)
             p = Vector((r.uniform(-1.2, 1.6), -r.uniform(.05, .7), .015))
-            w.flat([p + Vector((math.cos(a + k * 2.1) * r.uniform(.05, .16), math.sin(a + k * 2.1) * r.uniform(.05, .16), 0)) for k in range(3)], [(0, 1, 2)], [(0, 0)] * 3, 'glass')
+            w.flat([p + Vector((math.cos(a + k * 2.1) * r.uniform(.015, .07), math.sin(a + k * 2.1) * r.uniform(.015, .07), 0)) for k in range(3)], [(0, 1, 2)], [(0, 0)] * 3, 'glass')
 
 
 def grand_doors(w):
@@ -1385,6 +1385,7 @@ def mill(w, d):
         w.b('planks', (.34, .34, z + .1), (q, y + .42, z / 2), tint=WOODY, bevel=0)
         w.b('planks', (.40, 1.5, .28), (q, y, z - .30), tint=WOODY, bevel=0, solid=False)
     d.put('mill_wheel', x - .75, y, z, 0, solid=((1.3, 3.6, 3.6), (0, 0, 0)))
+    d.loose['mill'] = len(d.rows) - 1
     w.decal('mill_lane', 1.5, side['W'].p(9.2, 3.1, .0), side['W'].out)
 
 
