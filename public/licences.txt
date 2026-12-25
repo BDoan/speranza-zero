@@ -4,8 +4,9 @@ LAST LIFT OUT: WHO MADE THE PARTS THAT WERE NOT MADE FOR THIS GAME
 PICTURES, BODIES AND MOVEMENTS (all CC0 1.0: free for any use, no credit asked)
 ==============================================================================
 
-Bodies, faces, eyes and clothes
-  MakeHuman assets by Data Collection AB, Joel Palmius and Jonas Hauquier.
+Bodies, faces, eyes, hair and clothes
+  MakeHuman assets by Data Collection AB, Joel Palmius and Jonas Hauquier, and its
+  community packs by Margaret Toigo, Elvaerwyn, culturalibre and RehmanPolanski.
   https://static.makehumancommunity.org  (CC0 1.0)
 
 Movements

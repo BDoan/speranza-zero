@@ -7,7 +7,7 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 
 | What | From | Licence |
 | :--- | :--- | :--- |
-| Bodies, faces, eyes, clothes | MakeHuman assets (Data Collection AB, Joel Palmius, Jonas Hauquier), npm package `ara3d-data` | CC0 1.0 |
+| Bodies, faces, skins, eyes, hair, clothes | MakeHuman assets (Data Collection AB, Joel Palmius, Jonas Hauquier) and its community packs suits01 and hair01 (Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski), npm package `ara3d-data` | CC0 1.0 |
 | Movements of people | Universal Animation Library 1 and 2, Quaternius | CC0 1.0 |
 | Surfaces: concrete, rust, stone, soil, grass, bark | Poly Haven and ambientCG, npm package `aframe-enviropacks` | CC0 1.0 |
 | Sky and its light | "Table Mountain 1 (Pure Sky)", Greg Zaal and Jarod Guest, Poly Haven | CC0 1.0 |
@@ -37,7 +37,9 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 
 | Script | Makes |
 | :--- | :--- |
-| `body.py`, `makehuman.py`, `people.py`, `rig.py` | People: one body, outfits in pieces, 65 bones, movements moved onto them |
+| `folk.py`, `folk_body.py`, `folk_clothes.py`, `folk_hair.py`, `folk_head.py`, `folk_wear.py`, `folk_pack.mjs` | The wardrobe: 28 body shapes, 47 changes of the face, 15 skins, and every piece of clothing, hair, hat and mask, all on one body (about five minutes) |
+| `body.py`, `makehuman.py`, `people.py`, `rig.py` | Helmet, harness, pads and pack, 65 bones, movements moved onto them |
+| `moves.py` | Movements for people who are not in a fight |
 | `guns.py` | Four guns with every sight, barrel, muzzle and magazine as separate parts |
 | `arsenal.py` | The unusual guns, one file each. The game loads one only when somebody carries it |
 | `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
