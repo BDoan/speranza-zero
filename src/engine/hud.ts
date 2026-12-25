@@ -78,6 +78,8 @@ export class HudState {
   public left = 0;
   public yaw = 0;
   public crouched = false;
+  /** Rolling would lead over something low. */
+  public climb = false;
   public hidden = false;
   public med: { id: MedId; label: string; n: number; urgent: boolean } | null = null;
   public task: { label: string; share: number } | null = null;

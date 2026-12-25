@@ -729,6 +729,10 @@ export class Player implements Target {
     const share = push < 0.12 ? 0 : push > 0.8 ? 1 : 0.3 + (push - 0.12) * 1.03;
     const toX = push > 0.15 ? mx : fx;
     const toZ = push > 0.15 ? mz : fz;
+    if ((this.peek -= dt) <= 0) {
+      this.peek = 0.15;
+      this.climbs = !!this.wayOver(toX, toZ, SHEER);
+    }
     if (c.roll && this.rollWait <= 0 && this.getOver(toX, toZ, SHEER)) {
       // Something low was in the way: over it instead of against it.
     } else if (c.roll && this.rollWait <= 0 && this.stamina >= 18 && !this.leg) {
@@ -860,11 +864,16 @@ export class Player implements Target {
     }
   }
 
-  /** Gets over something low right ahead, if there is a way that ends no more than `drop` metres farther down. */
+  /** The way over something low right ahead that ends no more than `drop` metres farther down. */
+  private wayOver(dx: number, dz: number, drop: number): Vault | null {
+    if (this.over || this.roll > 0 || this.feet.falling || this.leg) return null;
+    return findVault(this.arena.solids, this.arena.nav, this.pos, dx, dz, drop);
+  }
+
+  /** Gets over something low right ahead, if there is a way. */
   private getOver(dx: number, dz: number, drop: number): boolean {
-    if (this.over || this.roll > 0 || this.feet.falling || this.leg) return false;
     const A = this.arena;
-    const v = findVault(A.solids, A.nav, this.pos, dx, dz, drop);
+    const v = this.wayOver(dx, dz, drop);
     if (!v) return false;
     this.over = v;
     this.against = 0;
@@ -883,6 +892,9 @@ export class Player implements Target {
   /** On the way over something, and for how many seconds he has been running against it. */
   private over: Vault | null = null;
   private against = 0;
+  /** True while a roll would lead over something. Looked up a few times a second. */
+  public climbs = false;
+  private peek = 0;
 
   /**
    * Nobody walks over an edge by accident when the fall would hurt: he stops there, or goes along it.

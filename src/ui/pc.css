@@ -54,6 +54,12 @@
   font-size: 13.5px;
 }
 
+/* Beside a short word there is no room for a corner of its own. */
+.home .debrief > footer .btn > .cap {
+  position: static;
+  margin-left: 2px;
+}
+
 .dose > .cap {
   position: absolute;
   left: 4px;
@@ -270,6 +276,13 @@
   left: 50%;
   top: auto;
   bottom: 30px;
+  gap: 22px;
+}
+
+.readout .do.wave span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* The keys at a glance, on the ride down. */

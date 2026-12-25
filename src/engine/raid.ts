@@ -1255,6 +1255,7 @@ export class Raid implements Arena {
     h.left = this.left;
     h.yaw = p.yaw;
     h.crouched = p.crouched;
+    h.climb = p.climbs && p.alive;
     h.hidden = p.hidden;
     const med = p.nextMed();
     h.med = med ? { id: med, label: MED_INFO[med].label, n: p.meds[med], urgent: p.bleed > 0 || p.hp < 45 } : null;

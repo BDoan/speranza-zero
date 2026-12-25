@@ -150,7 +150,8 @@ export class Cards {
     } else {
       const l = h.markers.filter((m) => m.kind === 'lift').sort((a, b) => a.dist - b.dist)[0];
       this.stepName.text('CALL A LIFT');
-      this.stepText.html(`${l ? `${esc(plain(l.name))} is ${Math.round(l.dist)} m away. ` : ''}Or take more first.`);
+      if (l && l.dist < 13) this.stepText.html(key ? `Its lever does it. ${key} pulls it.` : 'Its lever does it.');
+      else this.stepText.html(`${l ? `${esc(plain(l.name))} is ${Math.round(l.dist)} m away. ` : ''}Or take more first.`);
     }
     if (this.step.e.dataset.step !== h.lead) {
       this.step.e.dataset.step = h.lead;
