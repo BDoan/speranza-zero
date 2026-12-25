@@ -385,6 +385,10 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 - **The hotel is no quiet place for a fight.** Feathers fly out of beds, books and letters out of shelves and desks, boxer shorts out of
   wardrobes, fruit out of the fridge. Bathtubs and toilets become fountains, chandeliers rain crystals, the bell on the desk rings, and
   whoever hits the radio hears our own song.
+- **And in the end it breaks.** Each piece falls apart into its own legs, boards, cushions and bottles, and stays like that until the next raid. A
+  chandelier comes down on whoever stands below it (up to 170 damage), a locked door falls out of its frame and shows what the management
+  has put behind it, red barrels do what red barrels do in every game, and a fire extinguisher flies round the room. The first of each kind gets
+  a remark ("Royal flush", "Now in B flat"), and the hotel writes a bill that nobody will ever pay.
 - **A storm carries the circus away.** Umbrellas, balloons, a beach ball and somebody's washing cross the picture with the gusts, a clown
   rides by who is nothing but a hat, a nose, gloves and shoes, the lifter's lost sandwich floats past his nose, and once the whole
   tent flies over the valley in a flash of lightning. Nothing of it hurts, and all of it can be shot.

@@ -21,6 +21,7 @@ const REACH: Record<string, number> = {
   'millrace-up': 52, 'blade-bounce': 48, 'blade-cut': 34, 'blade-stick': 40, 'zap-jump': 40,
   'on-piano': 60, 'on-toilet': 40, 'on-radio': 40, 'on-safe': 50, 'on-crystal': 46, 'on-ammo': 60, 'on-paper': 18, 'on-clothes': 18, 'on-leaves': 18, 'on-keys': 22,
   'gale-tent': 130, 'gale-pop': 60, 'gale-bell': 50, 'gale-leak': 46, 'gale-ball': 40,
+  'land-wood': 26, 'land-metal': 30, 'land-soft': 18, 'land-glass': 24, 'break-wood': 46, 'break-metal': 50, nail: 20, 'picture-falls': 36, 'door-creaks': 30, 'door-falls': 60, 'chain-snaps': 50, 'chandelier-falls': 100, 'takes-off': 60, foam: 50, 'on-sand': 22,
   bonk: 40, splat: 26, slip: 46, squeak: 40, quack: 80, peep: 26, freeze: 44, snowman: 40, thaw: 46, scratch: 60, disco: 60
 };
 /** Through walls and ceilings these are dull, although they do not carry far. */
@@ -42,7 +43,7 @@ interface Places {
   lines: Record<Line, [number, number, number]>;
 }
 /** The band steps back for these: how far, and for how many seconds. */
-const DUCK: Record<string, [number, number]> = { bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1], 'shift-horn': [0.45, 1.8], scratch: [0.05, 5.4] };
+const DUCK: Record<string, [number, number]> = { bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1], 'shift-horn': [0.45, 1.8], scratch: [0.05, 5.4], 'chandelier-falls': [0.4, 0.9] };
 
 export interface Loop {
   /** Moves it and sets how loud and how fast it runs. No place: it is everywhere. */

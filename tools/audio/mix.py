@@ -964,6 +964,45 @@ LOW = {'happened', 'subtle', *(x for k in 'dkoqrs' for x in LINES[f'jokes-{k}'])
 SLOW = {f'jokes-{k}' for k in 'lmnopqrs'}
 
 
+def ruins():
+    """What the furniture says when it has had enough, and how its parts land."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    of = lambda name, long=0.8, rate=1.0, start=None: even(free(name, long, start, rate))
+    rain = lambda names, *hits: [(of(names[k % len(names)], 0.25, rate), gain, at) for k, (rate, gain, at) in enumerate(hits)]
+    # A board, a rail, a leg. Nothing lands only once.
+    wood = ('land-wood', 'hit-wood', 'knock-table', 'step-floorboard', 'hammer-hit')
+    sound('land-wood', -16.0, *[stack((of(wood[i], 0.3, rate), 1, 0), (of(wood[(i + 2) % 5], 0.2, 1.25 * rate), 0.3, gap)) for i, rate, gap in ((0, 1, 0.1), (1, 0.9, 0.13), (2, 1, 0.08), (3, 0.94, 0.12), (4, 0.85, 0.11))])
+    sound('land-metal', -16.0, *[stack((of(a, 0.5, rate), 1, 0), (of(b, 0.3, 1.1 * rate), 0.45, gap)) for a, b, rate, gap in (('metal-drop', 'tin-0', 1.1, 0.12), ('tin-1', 'plate-light-2', 0.9, 0.09), ('metal-light-4', 'tin-2', 0.85, 0.11), ('hammer-drop', 'metal-light-0', 0.9, 0.13))])
+    sound('land-soft', -18.0, *[stack((of(a, 0.35, rate), 1, 0), (of(f'cloth-{i}', 0.4), 0.4, 0.02)) for a, rate, i in (('drop-sack', 1, 1), ('land-soft', 0.9, 2), ('soft-heavy-2', 0.9, 4))])
+    sound('land-glass', -17.0, *[stack((of(f'glass-light-{i}', 0.25, rate), 1, 0), (of(f'glass-light-{1 + i % 3}', 0.25, 1.2 * rate), 0.55, gap), (of('tinkle', 0.4, 1.3 * rate), 0.35, 0.03)) for i, rate, gap in ((1, 1.15, 0.08), (2, 1.1, 0.1), (3, 1.05, 0.06), (2, 0.95, 0.12))])
+    # It cracks, it gives way, and all of it comes down.
+    boards = ((1.1, 0.5, 0.2), (0.8, 0.6, 0.28), (1.25, 0.4, 0.36), (0.9, 0.45, 0.45), (1.35, 0.3, 0.55), (1.05, 0.25, 0.68), (1.2, 0.15, 0.82))
+    sound('break-wood', -11.0, *[dense(stack((of('crate', 0.6, rate), 1.1, 0), (of('break-rock', 0.7, 0.8 * rate), 0.8, 0.02), (of('hammer-crack', 0.2, 0.7), 0.6, 0), (of('crate', 0.45, 1.35 * rate), 0.45, 0.15), *rain(wood[skip:] + wood[:skip], *[(r * rate, g, t / rate) for r, g, t in boards])), 0.65) for rate, skip in ((1, 0), (0.85, 1), (1.14, 3))], out=0.12)
+    sound('break-metal', -11.5, *[dense(stack((of('metal-drop', 0.7, 0.85 * rate), 1, 0), (of('clang', 0.9, 0.9 * rate), 0.45, 0), (of('spring-5', 0.6, 0.8 * rate), 0.2, 0.08), (of('dishes-3', 0.6, 0.8 * rate), 0.8, 0.12), (of('hammer-drop', 0.7, 0.9 * rate), 0.6, 0.3), (of('pot-lid', 0.5, rate), 0.4, 0.5)), 0.65) for rate in (1.02, 1.16)], out=0.2)
+    # A nail lets go: a string of one note, and then it hops about on the floor.
+    sound('nail', -17.0, *[stack((of('spring-1', 0.3, 1.9 * rate), 0.6, 0), (of('nail-drop', 0.7, rate), 0.6, 0.07)) for rate in (1, 1.15)], out=0.2)
+    sound('picture-falls', -13.0, *[stack((of('land-wood', 0.4, 0.85 * rate), 1, 0), (of(f'glass-heavy-{i}', 0.35, 0.85), 0.5, 0.01), (of('hit-wood', 0.3, 0.9 * rate), 0.6, 0.16), (of(f'glass-light-{i}', 0.25), 0.3, 0.19), (of('knock-table', 0.2, 1.1 * rate), 0.3, 0.27)) for i, rate in ((0, 1), (1, 0.88))])
+    # Two metres of oak: the hinges first, then the floor.
+    sound('door-creaks', -15.0, *[stack((of('hammer-crack', 0.2, 0.7), 0.7, 0), *creaks) for creaks in ([(fade(of('door-creak', 1.0, 1, 1.65), 0.25, 0.02), 1, 0.06)], [(of('floor-creak', 1.2, 0.7), 1, 0.03), (fade(of('door-creak', 0.9, 0.9, 0.55), 0.25, 0.02), 0.7, 0.15)])], out=0.2)
+    sound('door-falls', -9.0, *[warm(dense(stack((of('impact-slam', 0.6, 0.8 * rate), 1, 0), (of('slam-door', 0.5, 0.75 * rate, 0.05), 1, 0), (of('land-wood', 0.4, 0.6 * rate), 0.8, 0), (noise(0.5, 900, 90, 0.08, 0.12), 0.3, 0), (of('hit-wood', 0.3, 0.7), 0.4, 0.14), (of('step-floorboard', 0.3, 0.8), 0.3, 0.24)), 0.6), 0.6) for rate in (1, 0.88)], out=0.15)
+    # What went up in 1912 comes down in one evening.
+    sound('chain-snaps', -11.0, stack((of('trap-snap', 0.5, 0.9, 0.18), 1, 0), (ring([1240, 2130, 3310, 4720], 0.12), 0.4, 0), (of('chain', 0.6, 1.1), 0.9, 0.05), (of('whoosh-fast', 0.4), 0.25, 0.02), (of('creak-3', 0.6, 0.7), 0.35, 0.12)), out=0.2)
+    shower = [(of(f'glass-{size}-{k}', 0.3, rate), gain, at) for size, k, rate, gain, at in (('heavy', 0, 1.1, 0.7, 0.12), ('light', 1, 1.3, 0.6, 0.2), ('heavy', 1, 1.25, 0.6, 0.29), ('light', 2, 1, 0.55, 0.38), ('light', 0, 1.35, 0.5, 0.49), ('heavy', 2, 1.35, 0.4, 0.61), ('light', 3, 1.15, 0.4, 0.75), ('light', 1, 1.5, 0.3, 0.93), ('light', 2, 1.3, 0.25, 1.16), ('light', 0, 1.6, 0.18, 1.43))]
+    burst = [(of('smash-1', 0.5), 1, 0), (of('smash-2', 0.5, 0.9), 0.9, 0.05), (of('break-glass', 1.1), 0.9, 0), (of('plate-break', 1.3, 0.9), 0.7, 0.1), (of('bottle-3', 0.8, 0.85), 0.5, 0.05), (of('impact-slam', 0.6, 0.7), 0.6, 0), (of('step-floorboard', 0.4, 0.5), 0.6, 0)]
+    sound('chandelier-falls', -7.6, echo(dense(stack(*burst, *shower, *[(of('tinkle', 0.8, rate), gain, at) for rate, gain, at in ((1, 0.4, 0.4), (1.25, 0.35, 0.85), (0.9, 0.25, 1.3))]), 0.6), (0.13, 0.2), (0.29, 0.12)), out=0.5)
+    # Nobody has looked after the extinguisher since the machines took over. It flies like a balloon.
+    def jet(long):
+        t = t_(long)
+        wild = 1 + 0.16 * np.sin(2 * np.pi * (1.7 * t + 0.9 * t ** 1.7))
+        steam = np.tile(fade(free('steam', 1.6, 0.15), 0.02, 0.02), 4)
+        return even(np.interp(np.cumsum(1.25 * wild), np.arange(len(steam)), steam) * wild ** 3 * np.minimum(1, t / 0.02))
+    sound('takes-off', -10.0, stack((of('clang', 0.5, 1.3), 0.4, 0), (of('cork-pop', 0.3, 0.8), 0.9, 0), (fade(jet(2.9), 1.1), 1, 0.02), (fade(of('rocket-launch', 2.6, 0.9, 1.5), 1.4), 0.2, 0.02)), out=0.5)
+    # Forty litres of bubble bath want out.
+    sound('foam', -11.5, stack((of('cork-pop', 0.3, 0.6), 0.8, 0), (fade(of('steam', 1.8, 0.8), 0.9), 0.5, 0.02), (fade(of('drink-pour', 1.8, 0.85, 0.5), 0.6), 1, 0.03), (of('drain-gurgle', 1.7, 1, 0.8), 0.6, 0.1), (of('splash', 0.8, 0.8), 0.5, 0.05)), out=0.5)
+    # Something is in the sand now that was not there before.
+    sound('on-sand', -17.5, *[stack((of('drop-sack', 0.25, rate), 1, 0), (of('dig', 0.5, rate), 0.7, 0.01), (fade(band(of('waves-sand', 0.9, 1.6, 2.6), 1800, 9000), 0.7, 0.04), 0.3, 0.05)) for rate in (1, 0.88, 1.1)], out=0.3)
+
+
 def brisk(x):
     """Shortens the pauses in what he says."""
     w = int(0.01 * SR)
@@ -1044,7 +1083,7 @@ def chain(path, parts, rate):
 
 
 def main():
-    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco, leftovers):
+    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco, leftovers, ruins):
         f()
     OUT.mkdir(parents=True, exist_ok=True)
     places = write(OUT / 'sounds.ogg', [(v, k in ENDLESS) for k, vs in S.items() for v in vs], '40k')

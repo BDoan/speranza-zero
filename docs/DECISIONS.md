@@ -323,7 +323,8 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   makes the Stoker stronger on the bot's word may make it too strong.
 
 ## ADR-036: Furniture answers, but does not break
-- **Status:** Accepted (25 December 2026; the owner asked for outrageous effects, and laughs about household things).
+- **Status:** Partly replaced by ADR-047: it still answers, and now it breaks, too (25 December 2026; the owner asked for outrageous effects,
+  and laughs about household things).
 - **Context:** The hotel has 824 pieces of furniture, and a shot left the same hole in all of them. To save the phone work, every room is joined
   into a few large shapes, so a single piece cannot be moved, broken or taken away without taking a room apart.
 - **Decision:** The pieces stay as they are, and what they are full of flies out: feathers, letters, water, fruit, socks. Nothing about it is
@@ -450,3 +451,16 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   rare it is stays the business of the tile. Labels and papers carry jokes, for those who look closely.
 - **Consequences:** One download of about 860 KB that nobody waits for. A new find costs a model of some thirty lines; until it has one it shows its sign.
   The models could lie in the cases of the valley one day, but they are made for a picture and would have to become lighter first.
+
+## ADR-047: Furniture falls apart into its own parts, where it is
+- **Status:** Accepted (25 December 2026; the owner asked for outrageous effects, and laughs about household things).
+- **Context:** Whatever is shot has to show it, and a chair that has lost its stuffing three times and still stands there is funny only once. Games
+  usually keep a second, broken model for each piece, or cut it up with a tool beforehand, and draw every splinter by itself. We have 86 kinds, no
+  room for more downloads, and rooms that are drawn as a few joined shapes so that the phone can keep up.
+- **Decision:** Our models are put together from legs, boards, cushions and bottles anyway. So a piece breaks into just these: the corners of each part are moved
+  inside the joined shape of the room, by a small computation of our own for falling, tumbling and coming to rest. What lies there stays until the
+  next raid. How a piece ends is decided by its name, in one table, and each kind should end the way one secretly hopes it would. The hotel writes a
+  bill for it that nobody has to pay, because breaking things is fun and must never cost the player anything.
+- **Consequences:** No new models, no new draw calls, and rubble costs nothing once it lies still. A piece can only break where its model has a seam: a door
+  or a bench only topples over. Rubble cannot be stood on and hides nobody, so cover can be shot away. Parts do not
+  push each other, they only come to rest on large ones; in a heap one can see some of them go through others.
