@@ -116,6 +116,19 @@ export class Shots {
     return this.list.filter((s) => s.kind === 'grenade' || (s.kind === 'canister' && s.goal)).map((s) => ({ p: s.goal ?? s.p, r: s.burst!.r, left: Math.max(0, s.fuse! - s.t), from: s.from }));
   }
 
+  /** Something loud blows grenades away. From then on they are `by`'s, and whoever threw them should run. */
+  public blow(by: Target, from: THREE.Vector3, dir: THREE.Vector3, far: number, wide: number): void {
+    for (const s of this.list) {
+      if (s.kind !== 'grenade' || s.from === by) continue;
+      c.subVectors(s.p, from);
+      const d = c.length();
+      if (d > far || c.dot(dir) < d * Math.cos(wide)) continue;
+      s.v.copy(dir).multiplyScalar(14).setY(Math.max(s.v.y, 4.5));
+      s.from = by;
+      s.fuse = Math.max(s.fuse!, s.t + 0.9);
+    }
+  }
+
   public clear(): void {
     for (const s of this.list) if (s.gun) this.give(s.gun, s.mesh);
     this.list.length = 0;

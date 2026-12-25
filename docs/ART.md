@@ -45,6 +45,7 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `moves.py` | Bones and all movements of people: `public/assets/people/moves.glb` |
 | `guns.py` | Four guns with every sight, barrel, muzzle and magazine as separate parts |
 | `arsenal.py` | The unusual guns, one file each. The game loads one only when somebody carries it |
+| `oddities.py` | The 13 odd attachments, all in one file (`public/assets/guns/oddities.glb`), parts that move as nodes of their own, and where those turn (`oddities.json`) |
 | `gear.py` | Helmets, vests and backpacks on the common body, each a node of its own, all in one file with one picture of 2048² (`public/assets/gear/worn.glb`), and a light version of the same for people from 4 m on |
 | `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
 | `terrain.py`, `ground.py`, `level.py`, `kit.py`, `bl.py`, `decals.py`, `plants.py`, `props.py` | The valley, its buildings, plants, cabin and cases, and the simple solids for walking and shooting |
@@ -54,7 +55,7 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `furniture.py`, `furnish.py`, `fittings.py` | The furniture: thinned out from free models, or made with the shapes of `build.py`, all on two sets of pictures. `furnish.py` also holds the machines for the hall in the dam |
 | `light.py` | Light and shade of the valley and of the hotel with its 87 lamps, computed once with path tracing and cleaned with a denoiser |
 | `textures.py`, `shrink.py`, `sky.py` | Surfaces (packed: colour, bumps, roughness), sky and reflections |
-| `gltf_out.py`, `pack.mjs` | Files for the game: rounded numbers, meshopt compression, a light version for the distance (`--error` = how far a surface may move, `--least` = triangles a part keeps) |
+| `gltf_out.py`, `pack.mjs` | Files for the game: rounded numbers, meshopt compression, a light version for the distance (`--error` = how far a surface may move, as a share of the piece, `--most` = the same in metres, `--least` = loose parts smaller than this are left out) |
 | `../fx/sheets.py`, `../fx/fluid.py` | A fireball, a puff of smoke and a flame, simulated and photographed picture by picture onto one sheet |
 | `../audio/mix.py` | The recorded sounds, see [SOUND.md](SOUND.md) |
 

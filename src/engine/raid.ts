@@ -11,8 +11,9 @@ import { Banter } from '../audio/banter';
 import { LINES } from '../audio/quips';
 import { Loop, Sound } from '../audio/sound';
 import { Arsenal } from '../combat/arsenal';
-import { fits, GUNS } from '../combat/ballistics';
+import { GUNS, suits } from '../combat/ballistics';
 import { Kit } from '../combat/kit';
+import { Oddities } from '../combat/oddities';
 import { Shots, ShotSpec } from '../combat/shots';
 import { Damage, enemies, firstTarget, HitResult, Target } from '../combat/targets';
 import type { Line } from '../config/lines';
@@ -109,6 +110,7 @@ export class Raid implements Arena {
   private shots = new Shots(this, (gun, light) => this.rack.thrown(gun, light));
   public readonly arsenal: Arsenal;
   public readonly kit: Kit;
+  public readonly oddities: Oddities;
   private dropped = new Scrap(this);
   private director: Director;
   private squads: Squad[] = [];
@@ -184,6 +186,13 @@ export class Raid implements Arena {
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
     this.arsenal = new Arsenal(this, (d, t, r) => this.seenHit(d, t, r));
     this.kit = new Kit(this, (text, kind) => this.events.onFeed(text, kind));
+    this.oddities = new Oddities(this, {
+      seen: (d, t, r) => this.seenHit(d, t, r),
+      pay: (n) => this.paid(n),
+      tell: (text) => this.events.onFeed(text, 'info'),
+      land: (...hit) => this.land(...hit),
+      blow: (from, dir, far, wide) => this.shots.blow(this.player, from, dir, far, wide)
+    });
     this.chatter = new Chatter(sound, this.hud, this.solids, this.player.pos, new Set(setup.known), (name) => events.onMeet(name));
     this.portrait = new Portrait(valley.sun);
     this.wirePlayer();
@@ -416,6 +425,7 @@ export class Raid implements Arena {
       this.stop = Math.max(this.stop, T.hitStop.v * (giant ? 3 : 1));
       this.sound.play('kill', null, 0.7);
       this.events.onHit('kill');
+      this.oddities.killed(who);
       if (giant) this.sound.score.triumph();
       this.banter.beat(who);
       this.later(0.3, () => this.banter.cheer(who));
@@ -442,7 +452,7 @@ export class Raid implements Arena {
   public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn: Worn = {}, also: string[] = []): void {
     const box = new LootBox('bag', `${owner.toUpperCase()}'S PACK`, p, Math.random() * 6, this, 1);
     // What they carried is there to be taken: the gun, or a part of it.
-    const on = (['optic', 'muzzle', 'barrel', 'mag'] as const).filter((k) => fits(gun.platform, k)).map((k) => `${k}:${gun[k]}`);
+    const on = (['optic', 'muzzle', 'barrel', 'mag'] as const).filter((k) => suits(gun.platform, k, gun[k])).map((k) => `${k}:${gun[k]}`);
     const parts = [`gun:${gun.platform}`, ...on].filter((k) => gear(k)!.price > 0);
     if (gear(parts[0])?.kind === 'gun' && Math.random() < 0.5) box.items.unshift(gearItem(parts[0]));
     else if (parts.length && Math.random() < 0.8) box.items.unshift(gearItem(parts[Math.floor(Math.random() * parts.length)]));
@@ -506,8 +516,12 @@ export class Raid implements Arena {
     p.onShot = (dir, from, muzzle) => (bullets ? this.bullet(dir, from, muzzle) : this.arsenal.fire(dir, from, muzzle));
     p.onFired = (dir, muzzle) => {
       this.arsenal.fired(dir, muzzle);
+      this.oddities.fired(dir, muzzle);
       this.banter.fired();
     };
+    p.onSpend = () => this.oddities.forgets();
+    p.onLoading = () => this.oddities.loading();
+    p.onLoaded = (n) => this.oddities.loaded(n);
     p.onHurt = (d, dealt, shield) => {
       this.stage.hurt = Math.min(0.85, this.stage.hurt + (shield ? 0.12 : 0.28) + dealt * 0.006);
       if (d.kind !== 'fire') this.fx.shake += Math.min(0.35, dealt * 0.012);
@@ -555,34 +569,43 @@ export class Raid implements Arena {
         v0.copy(muzzle).addScaledVector(v1, near.dist);
       }
     }
-    if (!st.suppressed || Math.random() < 0.6) this.fx.tracer(muzzle, v0, st.tracerColor, 4.2);
-    if (!hit) {
+    const at = v0.clone();
+    if (hit) this.land(at, dir, hit.target, hit.zone, hit.dist, 1);
+    else {
       this.arsenal.missed();
+      this.oddities.missed(at);
       if (wall) {
         this.fx.impact(v0, n0, kind, st.pellets > 1 ? 0.55 : 1);
         this.sound.impact(v0, kind);
         // Bullets that strike close make enemies duck and look.
-        for (const f of this.foes) if (f.alive && f.pos.distanceToSquared(v0) < 9) f.senses.hear(p.pos, 90, p);
+        for (const f of this.foes) if (f.alive && f.pos.distanceToSquared(at) < 9) f.senses.hear(p.pos, 90, p);
       }
-      return;
     }
-    const w = p.loadout.weapon;
-    const reach = GUNS[w.platform].reach;
-    const fall = Math.max(0.42, 1 - Math.max(0, hit.dist - reach) / (reach * 2.6));
+    if (hit || wall) this.oddities.drill(at, dir, hit?.target ?? null, kind, hit?.dist ?? far);
+    if ((!st.suppressed || Math.random() < 0.6) && !this.oddities.trace(muzzle, at)) this.fx.tracer(muzzle, at, st.tracerColor, 4.2);
+  }
+
+  /** A bullet meets somebody after `far` metres. `force`: what is left of it. */
+  private land(point: THREE.Vector3, dir: THREE.Vector3, target: Target, zone: string, far: number, force: number): void {
+    const p = this.player;
+    const st = p.stats;
+    const reach = GUNS[p.loadout.weapon.platform].reach;
+    const fall = Math.max(0.42, 1 - Math.max(0, far - reach) / (reach * 2.6));
     const dmg: Damage = {
-      amount: st.fleshDamage * T.damage.v * fall * this.arsenal.boost,
+      amount: st.fleshDamage * T.damage.v * fall * force * this.arsenal.boost * this.oddities.boost(target),
       dir: dir.clone(),
-      point: v0.clone(),
-      zone: hit.zone,
+      point: point.clone(),
+      zone,
       from: p,
       kind: 'bullet',
       pen: st.penPower,
       shield: st.shieldMult,
       armor: st.arcArmorMult
     };
-    const r = hit.target.hurt(dmg);
-    this.seenHit(dmg, hit.target, r);
-    this.arsenal.hit(dmg, hit.target, r, hit.dist);
+    const r = target.hurt(dmg);
+    this.seenHit(dmg, target, r);
+    this.arsenal.hit(dmg, target, r, far);
+    this.oddities.hit(point);
   }
 
   /** Shows a hit: sparks, sounds, the marks round the reticle. */
@@ -619,13 +642,17 @@ export class Raid implements Arena {
 
   private takeScrap(kind: string, p: THREE.Vector3): void {
     const worth = { skitter: 25, shrike: 45, cinder: 55, wrecker: 45, mauler: 80, bulwark: 130 }[kind as MachineKind] ?? 25;
-    this.scrap += worth;
+    this.paid(worth);
     this.xp += 2;
     const pl = this.player;
     pl.reserve = Math.min(pl.stats.spare, pl.reserve + Math.ceil(pl.stats.spare * 0.068));
     this.sound.play('scrap', null, 0.5, rnd(0.9, 1.15));
-    this.hud.tell({ kind: 'scrap', worth });
     void p;
+  }
+
+  private paid(worth: number): void {
+    this.scrap += worth;
+    this.hud.tell({ kind: 'scrap', worth });
   }
 
   public take(boxId: string, itemId: string, toPouch = false): boolean {
@@ -769,6 +796,7 @@ export class Raid implements Arena {
     this.shots.update(dt);
     this.arsenal.update(dt);
     this.kit.update(dt);
+    this.oddities.update(dt);
     this.dropped.update(dt, p.pos, p.alive);
     for (const b of this.boxes) b.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
@@ -1209,7 +1237,7 @@ export class Raid implements Arena {
     h.aim = p.aimK;
     h.scoped = p.scoped;
     h.on = p.assist.on;
-    h.gauge = this.arsenal.gauge;
+    h.gauge = this.arsenal.gauge ?? this.oddities.gauge;
     h.signs = this.kit.signs;
     h.spread = Math.tan(p.spread) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     h.left = this.left;
@@ -1306,6 +1334,7 @@ export class Raid implements Arena {
     this.shots.dispose();
     this.arsenal.dispose();
     this.kit.dispose();
+    this.oddities.dispose();
     this.player.dispose();
     this.chatter.dispose();
     this.portrait.dispose();

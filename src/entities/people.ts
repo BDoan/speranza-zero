@@ -5,6 +5,7 @@ import { EntityLight, entityShading, newEntityLight } from '../world/materials';
 import { Gun } from './guns';
 import { detailReady, draw, hide, refine, rough, shade } from '../engine/detail';
 import { Shape } from './robots';
+import { settle, SITS_ON } from './settle';
 import { beneath, Dress, fitGear, Figure, folkMaterial, Ground, loadWardrobe, skeletonOf, tailor, warmUp } from './wardrobe';
 import { bends, covered, Worn, wornNodes } from './worn';
 
@@ -311,7 +312,11 @@ export class Person {
   public fit(): boolean {
     const next = this.toFit.shift();
     if (next) {
-      this.fitted.push(fitGear(next, this.figure, !bends(next.name), this.ground));
+      const made = fitGear(next, this.figure, !bends(next.name), this.ground);
+      made.name = next.name;
+      const on = this.fitted.find((g) => g.name === SITS_ON[next.name]);
+      if (on) settle(made, on);
+      this.fitted.push(made);
       return false;
     }
     if (this.fitted.length) {

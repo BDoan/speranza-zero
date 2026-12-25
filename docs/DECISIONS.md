@@ -231,7 +231,21 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   or four seconds. The voices are good, but not actors: they do not shout or cry. Texts and recordings belong together, so
   whoever changes `lines.ts` has to run the script.
 
-## ADR-029: Hand-made places, packed with big buildings
+## ADR-029: Odd attachments are household things with one trick
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons and gear, loves wild ideas, and names games with
+  humor as favorites).
+- **Context:** Sights, muzzles, barrels and magazines were small steps in the same few numbers. Nobody stops in front of a shop
+  window for eight percent less kick.
+- **Decision:** 13 attachments that everybody knows from home, from a weathercock to a goldfish bowl. Each does one thing that one
+  sees and hears happen, and each is also a joke: the look, the name, the line in the armory, the sound, often a word of the player's
+  lifter. The trick follows from the thing: opera glasses put people on a stage, a jack-in-the-box ends its tune with a pop. They pay for it with
+  handling, noise, force or price. Rivals get the ones that others can see and hear (horn and fire), and all others with their
+  numbers only. Unusual guns take an odd part only where it makes sense.
+- **Consequences:** All 13 are one file of 1.3 MB that is loaded when somebody carries one or opens the armory. An odd part costs
+  up to 4 draw calls and 8,000 triangles, its shadow included, and a gun with four of them 14 and 20,000. What they do is one class (`src/combat/oddities.ts`), their numbers are in `ballistics.ts` like those
+  of plain parts. Tunes that everybody knows have to be old enough to belong to nobody.
+
+## ADR-030: Hand-made places, packed with big buildings
 - **Status:** Accepted (25 December 2026; the owner asked for huge buildings and big maps, and chose maps packed with big
   buildings over wide open country).
 - **Context:** A map can be made by hand or by a program that makes a new one each time. Places made by a program all feel the
@@ -245,7 +259,7 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   Each building brings its own pictures of stored light, about 3 to 4 MB with everything. Enemies, noises and the search for ways
   had to learn about storeys: somebody one floor up is far away, even when they stand right above.
 
-## ADR-030: What is indoors only exists when somebody is near
+## ADR-031: What is indoors only exists when somebody is near
 - **Status:** Accepted (25 December 2026).
 - **Context:** The hotel has 824 pieces of furniture and up to 25 inhabitants. All of it at once is too much for the phone, and nobody
   can see more than two floors at a time.

@@ -1,5 +1,5 @@
 import { GUN_NAMES } from '../config/names';
-import { AmmoId, BarrelId, ComputedWeaponStats, MagId, MuzzleId, OpticId, WeaponBuild, WeaponPlatformId } from '../types/game';
+import { AmmoId, BarrelId, ComputedWeaponStats, MagId, MuzzleId, OddId, OpticId, WeaponBuild, WeaponPlatformId } from '../types/game';
 
 /** The places on a gun where parts can go. */
 export type PartKind = 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo';
@@ -20,11 +20,13 @@ export interface GunSpec {
   reach: number;
   /** Parts that fit. The others stay in the armory, and are not lost with it. */
   takes: PartKind[];
+  /** Places where the odd parts fit as well. */
+  odd?: PartKind[];
   fires: Fires;
   /** Metres within which auto-fire pulls the trigger. */
   auto: number;
   /** How many shots it holds, when that is not the magazine's own number. */
-  holds?: number | Record<MagId, number>;
+  holds?: number | (Partial<Record<MagId, number>> & { mag30: number });
   /** Full loads that are carried along. */
   spare?: number;
   /** Shots that leave together with one pull of the trigger. */
@@ -51,27 +53,28 @@ export interface GunSpec {
 }
 
 const ALL: PartKind[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'];
+const ODD: PartKind[] = ['optic', 'muzzle', 'barrel', 'mag'];
 
 /** What each gun does before anything is fitted to it. */
 export const GUNS: Record<WeaponPlatformId, GunSpec> = {
-  carbine74: { rpm: 620, pellets: 1, damage: 48, spread: 0.018, recoil: 1.0, handling: 66, reload: 2.1, reach: 40, takes: ALL, fires: 'bullet', auto: 62, foe: { hit: 14, burst: [3, 6], rest: 1, like: 16 } },
-  vesper9: { rpm: 860, pellets: 1, damage: 35, spread: 0.025, recoil: 0.78, handling: 82, reload: 1.65, reach: 20, takes: ALL, fires: 'bullet', auto: 50, foe: { hit: 10, burst: [3, 6], rest: 1, like: 16 } },
-  ferro308: { rpm: 310, pellets: 1, damage: 76, spread: 0.009, recoil: 1.48, handling: 52, reload: 2.45, reach: 95, takes: ALL, fires: 'bullet', auto: 62, foe: { hit: 34, burst: [1, 1], rest: 1.5, like: 26 } },
-  kestrel12: { rpm: 210, pellets: 8, damage: 21, spread: 0.068, recoil: 1.95, handling: 58, reload: 2.6, reach: 9, takes: ALL, fires: 'bullet', auto: 22, holds: { mag20: 7, mag30: 10, drum45: 15 }, foe: { hit: 8, burst: [1, 1], rest: 1, like: 7 } },
+  carbine74: { rpm: 620, pellets: 1, damage: 48, spread: 0.018, recoil: 1.0, handling: 66, reload: 2.1, reach: 40, takes: ALL, odd: ODD, fires: 'bullet', auto: 62, foe: { hit: 14, burst: [3, 6], rest: 1, like: 16 } },
+  vesper9: { rpm: 860, pellets: 1, damage: 35, spread: 0.025, recoil: 0.78, handling: 82, reload: 1.65, reach: 20, takes: ALL, odd: ODD, fires: 'bullet', auto: 50, foe: { hit: 10, burst: [3, 6], rest: 1, like: 16 } },
+  ferro308: { rpm: 310, pellets: 1, damage: 76, spread: 0.009, recoil: 1.48, handling: 52, reload: 2.45, reach: 95, takes: ALL, odd: ODD, fires: 'bullet', auto: 62, foe: { hit: 34, burst: [1, 1], rest: 1.5, like: 26 } },
+  kestrel12: { rpm: 210, pellets: 8, damage: 21, spread: 0.068, recoil: 1.95, handling: 58, reload: 2.6, reach: 9, takes: ALL, odd: ODD, fires: 'bullet', auto: 22, holds: { mag20: 7, mag30: 10, drum45: 15 }, foe: { hit: 8, burst: [1, 1], rest: 1, like: 7 } },
   twiceshy: {
     rpm: 260, pellets: 10, damage: 24, spread: 0.08, recoil: 3.6, handling: 78, reload: 1.25, reach: 8, takes: ['barrel', 'ammo'], fires: 'bullet', auto: 10,
     holds: 2, spare: 14, volley: 2, push: 15, kickback: 5.5, rolls: true, noise: 92, foe: { hit: 4, burst: [1, 1], rest: 1, like: 6 }
   },
   bellringer: {
-    rpm: 92, pellets: 1, damage: 108, spread: 0.011, recoil: 2.1, handling: 60, reload: 2.6, reach: 85, takes: ['optic', 'muzzle', 'ammo'], fires: 'bullet', auto: 62,
+    rpm: 92, pellets: 1, damage: 108, spread: 0.011, recoil: 2.1, handling: 60, reload: 2.6, reach: 85, takes: ['optic', 'muzzle', 'ammo'], odd: ['optic', 'muzzle'], fires: 'bullet', auto: 62,
     holds: 6, spare: 7, foe: { hit: 36, burst: [1, 1], rest: 1.6, like: 26 }
   },
   sawtooth: {
-    rpm: 78, pellets: 1, damage: 150, spread: 0.012, recoil: 1.3, handling: 56, reload: 2.7, reach: 80, takes: ['optic', 'mag'], fires: 'blade', auto: 36,
+    rpm: 78, pellets: 1, damage: 150, spread: 0.012, recoil: 1.3, handling: 56, reload: 2.7, reach: 80, takes: ['optic', 'mag'], odd: ['optic'], fires: 'blade', auto: 36,
     holds: { mag20: 4, mag30: 6, drum45: 9 }, spare: 4, speed: 47, noise: 58, pen: 55, shield: 0.8, shell: 1.2, foe: { hit: 30, burst: [1, 1], rest: 1.9, like: 18 }
   },
   cloudburst: {
-    rpm: 96, pellets: 1, damage: 150, spread: 0.01, recoil: 1.7, handling: 50, reload: 3.4, reach: 56, takes: ['optic', 'ammo'], fires: 'canister', auto: 48,
+    rpm: 96, pellets: 1, damage: 150, spread: 0.01, recoil: 1.7, handling: 50, reload: 3.4, reach: 56, takes: ['optic', 'ammo'], odd: ['optic'], fires: 'canister', auto: 48,
     holds: 6, spare: 3, speed: 31, noise: 62, foe: { hit: 34, burst: [1, 2], rest: 2.4, like: 24 }
   },
   livewire: {
@@ -84,16 +87,38 @@ export const GUNS: Record<WeaponPlatformId, GunSpec> = {
   }
 };
 
+/** The parts with a trick of their own, by the place they go to. */
+export const ODDITIES = { optic: ['weathercock', 'seats', 'orb'], muzzle: ['loud', 'breath', 'cosy'], barrel: ['trombone', 'corkscrew', 'candles'], mag: ['bowl', 'pig', 'jack', 'lunch'], ammo: [] } as const satisfies Record<PartKind, readonly OddId[]>;
+export const isOdd = (part: PartKind, id: string): boolean => (ODDITIES[part] as readonly string[]).includes(id);
+
 /** True when this gun can take another part in this place. */
 export const fits = (gun: WeaponPlatformId, part: PartKind): boolean => GUNS[gun].takes.includes(part);
+/** True when this very part goes on this gun: the odd ones are choosy. */
+export const suits = (gun: WeaponPlatformId, part: PartKind, id: string): boolean => fits(gun, part) && (!isOdd(part, id) || !!GUNS[gun].odd?.includes(part));
 
+/** Where a gun takes no parts, these change nothing. */
 const PLAIN = { optic: 'iron', muzzle: 'flash', barrel: 'standard', mag: 'mag30', ammo: 'fmj' } as const;
+/** What everybody has at home for nothing. */
+const FREE = { ...PLAIN, mag: 'mag20' } as const;
 
-/** The build as it really is: a part that does not fit counts as the plainest one. */
+/** The build as it really is: instead of a part that does not go on this gun it has the plainest one. */
 export function fitted(b: WeaponBuild): WeaponBuild {
   const out: WeaponBuild = { ...PLAIN, platform: b.platform };
-  for (const k of GUNS[b.platform].takes) Object.assign(out, { [k]: b[k] });
+  for (const k of GUNS[b.platform].takes) Object.assign(out, { [k]: suits(b.platform, k, b[k]) ? b[k] : FREE[k] });
   return out;
+}
+
+/** The same gun without anything odd on it. */
+export function plainly(b: WeaponBuild): WeaponBuild {
+  const out = fitted(b);
+  for (const k of ['optic', 'muzzle', 'barrel', 'mag'] as const) if (isOdd(k, out[k])) Object.assign(out, { [k]: FREE[k] });
+  return out;
+}
+
+/** The odd parts on a gun, those that really are on it. */
+export function oddOn(b: WeaponBuild): Set<OddId> {
+  const f = fitted(b);
+  return new Set((['optic', 'muzzle', 'barrel', 'mag'] as const).filter((k) => isOdd(k, f[k])).map((k) => f[k] as OddId));
 }
 
 /** Rounds: against flesh, plates, shields and the shells of Wardens. */
@@ -115,26 +140,46 @@ export const CANISTERS: Record<AmmoId, { radius: number; damage: number; stun: n
 const OPTICS: Record<OpticId, { zoom: number; handling: number; spread: number }> = {
   iron: { zoom: 1.25, handling: 6, spread: 0.48 },
   holo: { zoom: 1.55, handling: 2, spread: 0.34 },
-  scope4x: { zoom: 3.4, handling: -8, spread: 0.16 }
+  scope4x: { zoom: 3.4, handling: -8, spread: 0.16 },
+  weathercock: { zoom: 1.3, handling: 4, spread: 0.42 },
+  seats: { zoom: 2.2, handling: -2, spread: 0.24 },
+  orb: { zoom: 1.5, handling: -4, spread: 0.34 }
 };
 
-const MUZZLES: Record<MuzzleId, { recoil: number; noise: number; quiet: boolean; handling: number }> = {
+const MUZZLES: Record<MuzzleId, { recoil: number; noise: number; quiet: boolean; handling: number; damage?: number }> = {
   flash: { recoil: 1, noise: 68, quiet: false, handling: 0 },
   comp: { recoil: 0.76, noise: 82, quiet: false, handling: -2 },
-  suppressor: { recoil: 0.86, noise: 24, quiet: true, handling: -7 }
+  suppressor: { recoil: 0.86, noise: 24, quiet: true, handling: -7 },
+  loud: { recoil: 0.9, noise: 120, quiet: false, handling: -8 },
+  breath: { recoil: 1, noise: 84, quiet: false, handling: -5 },
+  cosy: { recoil: 0.8, noise: 14, quiet: true, handling: -3, damage: 0.92 }
 };
 
-const BARRELS: Record<BarrelId, { spread: number; damage: number; handling: number; speed: number }> = {
+const BARRELS: Record<BarrelId, { spread: number; damage: number; handling: number; speed: number; /** Shots for one round. */ split?: number }> = {
   compact: { spread: 1.18, damage: 0.94, handling: 9, speed: 135 },
   standard: { spread: 1, damage: 1, handling: 0, speed: 165 },
-  precision: { spread: 0.72, damage: 1.1, handling: -8, speed: 205 }
+  precision: { spread: 0.72, damage: 1.1, handling: -8, speed: 205 },
+  trombone: { spread: 0.9, damage: 1, handling: -8, speed: 165 },
+  corkscrew: { spread: 0.8, damage: 0.95, handling: -4, speed: 185 },
+  candles: { spread: 1.1, damage: 0.45, handling: -5, speed: 165, split: 3 }
 };
 
 const MAGS: Record<MagId, { holds: number; reload: number; handling: number }> = {
   mag20: { holds: 20, reload: 0.84, handling: 7 },
   mag30: { holds: 30, reload: 1, handling: 0 },
-  drum45: { holds: 45, reload: 1.28, handling: -10 }
+  drum45: { holds: 45, reload: 1.28, handling: -10 },
+  bowl: { holds: 26, reload: 1.1, handling: -6 },
+  pig: { holds: 22, reload: 1, handling: 2 },
+  jack: { holds: 25, reload: 1.15, handling: -4 },
+  lunch: { holds: 28, reload: 1.2, handling: -3 }
 };
+
+/** How many shots this magazine is worth in this gun. */
+function holds(gun: GunSpec, mag: MagId): number {
+  if (typeof gun.holds === 'number') return gun.holds;
+  if (!gun.holds) return MAGS[mag].holds;
+  return gun.holds[mag] ?? Math.round((gun.holds.mag30 * MAGS[mag].holds) / MAGS.mag30.holds);
+}
 
 /** What a gun does with these parts on it. */
 export function computeWeaponStats(build: WeaponBuild): ComputedWeaponStats {
@@ -146,15 +191,15 @@ export function computeWeaponStats(build: WeaponBuild): ComputedWeaponStats {
   const b = BARRELS[f.barrel];
   const g = MAGS[f.mag];
   const spreadHip = p.spread * b.spread;
-  const magCapacity = typeof p.holds === 'number' ? p.holds : (p.holds?.[f.mag] ?? g.holds);
+  const magCapacity = holds(p, f.mag);
   // A canister is one thing in any wrapping: its rounds change the burst, see CANISTERS.
   const load = p.fires === 'canister' ? CANISTERS[f.ammo].damage : a.damage;
   return {
     name: GUN_NAMES[f.platform],
     rpm: p.rpm,
     fireInterval: 60 / p.rpm,
-    pellets: p.pellets * (p.volley ?? 1),
-    fleshDamage: Math.round(p.damage * load * b.damage),
+    pellets: p.pellets * (p.volley ?? 1) * (b.split ?? 1),
+    fleshDamage: Math.round(p.damage * load * b.damage * (m.damage ?? 1)),
     penPower: p.pen ?? a.penPower,
     shieldMult: p.shield ?? a.shield,
     arcArmorMult: p.shell ?? a.shell,

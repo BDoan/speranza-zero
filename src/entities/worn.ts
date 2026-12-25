@@ -27,7 +27,7 @@ export const WORN = {
   /** The Canary once its bird has flown. */
   cage: { slot: 'helmet', nodes: ['canary'], covers: ['hair', 'hat', 'hood'] },
   padded: { slot: 'vest', nodes: ['belt', 'padded'] },
-  plates: { slot: 'vest', nodes: ['belt', 'plates', 'pads', 'cap'] },
+  plates: { slot: 'vest', nodes: ['belt', 'plates', 'sign', 'pads', 'cap'] },
   ceramic: { slot: 'vest', nodes: ['belt', 'ceramic', 'pads'] },
   plated: { slot: 'vest', nodes: ['belt', 'plated', 'pads'], covers: ['scarf'] },
   doctor: { slot: 'vest', nodes: ['belt', 'doctor'] },
@@ -44,9 +44,9 @@ export const WORN = {
 export type WornId = keyof typeof WORN;
 const item = (id: string): WornItem | undefined => (WORN as Record<string, WornItem>)[id];
 
-/** Pieces that bend with the body: vests, and what holds a backpack. Helmets and packs keep their form. */
+/** Pieces that bend with the body: vests, and what holds a backpack. Helmets, packs and a road sign keep their form. */
 const SOFT = new Set(['straps', ...Object.values(WORN).filter((it) => it.slot === 'vest').flatMap((it) => it.nodes)]);
-export const bends = (piece: string): boolean => SOFT.has(piece);
+export const bends = (piece: string): boolean => piece !== 'sign' && SOFT.has(piece);
 
 /** The item in each slot, by its id in `WORN`. An empty slot is left out. */
 export type Worn = Partial<Record<WornSlot, WornId>>;

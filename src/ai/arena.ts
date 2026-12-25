@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { WeaponBuild } from '../types/game';
 import { Sound } from '../audio/sound';
 import type { Arsenal } from '../combat/arsenal';
+import type { Oddities } from '../combat/oddities';
 import { ShotSpec } from '../combat/shots';
 import { Target } from '../combat/targets';
 import type { Line } from '../config/lines';
@@ -52,6 +53,8 @@ export interface Arena {
   readonly player: Target;
   /** What the unusual guns do: blades, canisters, lightning. */
   readonly arsenal: Arsenal;
+  /** What the odd parts on guns do: horns, dragons, music. */
+  readonly oddities: Oddities;
   /** Everyone who is still standing, the player included. */
   readonly targets: Target[];
   time: number;

@@ -9,7 +9,7 @@ import { options, T } from '../src/config/tuning';
 import { Controls, noControls } from '../src/engine/player';
 import { Raid, RaidSetup } from '../src/engine/raid';
 import { Stage } from '../src/engine/stage';
-import { GunRack, UNUSUAL } from '../src/entities/guns';
+import { GunFile, GunRack, UNUSUAL } from '../src/entities/guns';
 import { yourLook } from '../src/entities/look';
 import { loadPeople, Person } from '../src/entities/people';
 import { loadMachines } from '../src/entities/robots';
@@ -152,8 +152,8 @@ const test = {
   },
   valley: () => valley,
   rack: () => rack,
-  /** Loads the unusual guns, and lets rivals carry those in `around`. */
-  async guns(load: WeaponPlatformId[] = [...UNUSUAL], around: WeaponPlatformId[] = load) {
+  /** Loads the unusual guns and the odd parts, and lets rivals carry those in `around`. */
+  async guns(load: GunFile[] = [...UNUSUAL, 'oddities'], around: GunFile[] = load) {
     await rack.need([...load, ...around]);
     rack.around = around;
     rack.show([...load, ...around], stage.renderer);

@@ -223,6 +223,9 @@ class Kit:
             bm.faces.new(rings[0][::-1])
             bm.faces.new(rings[-1])
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # Blender guesses wrong about thin things that bend, like petals.
+        if cap and closed and bm.calc_volume(signed=True) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
         return self.add(bm, m=m, **k)
 
     def shell(self, prof, thick, a0, a1, seg=10, m=None, round_=0.0, **k):
@@ -683,3 +686,42 @@ def surface_tree(obs):
         vs += [v.co.copy() for v in ob.data.vertices]
         fs += [[o + i for i in p.vertices] for p in ob.data.polygons]
     return BVHTree.FromPolygons(vs, fs)
+
+
+def rays_from(rng, n):
+    """Directions all round, to look for the open air with."""
+    d = rng.normal(size=(n, 3))
+    return d / np.linalg.norm(d, axis=1)[:, None]
+
+
+def drop_hidden(ob, tree, rng, d, rays=14, far=.25):
+    """Takes away the faces that `tree` hides from everybody further than `far` away. Returns how many."""
+    me = ob.data
+    drop = []
+    for p in me.polygons:
+        n = p.normal
+        c = p.center
+        spots = [c] + [c.lerp(me.vertices[i].co, .7) for i in p.vertices[::max(1, len(p.vertices) // 2)]][:2]
+        free = 0
+        for q in spots:
+            q = q + n * .0008
+            for v in d[int(rng.integers(0, len(d) - rays)):][:rays]:
+                v = Vector(v)
+                if v.dot(n) < 0:
+                    v = -v
+                if tree.ray_cast(q, v, far)[0] is None:
+                    free += 1
+                    if free > 1:
+                        break
+            if free > 1:
+                break
+        if free < 2:
+            drop.append(p.index)
+    if drop:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in drop], context='FACES')
+        bm.to_mesh(me)
+        bm.free()
+    return len(drop)

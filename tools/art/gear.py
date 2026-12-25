@@ -25,7 +25,7 @@ import bl
 from body import top_weights
 from gltf_out import Out, geometry
 from guns import R, T, wood
-from kit import SURFACES, bake, cloth, glow, join, lens, pack_maps, paint, surface_tree, unwrap
+from kit import SURFACES, bake, cloth, drop_hidden, glow, join, lens, pack_maps, paint, rays_from, surface_tree, unwrap
 from people import Figure, read
 
 ARMS = ('upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
@@ -972,7 +972,7 @@ def belt(f, k, s):
     f.belt(lambda a: 1.015 - .012 * math.cos(math.radians(a)), .034, .004, s['strap'], lift=.011)
     for sx in (-1, 1):
         th = f.at('thigh_l') * .45 + f.at('calf_l') * .55
-        f.loop(.765, .040, .005, s['strap'], (th.x * sx, th.y), .12, slope=.025)
+        gives(f.loop(.765, .040, .005, s['strap'], (th.x * sx, th.y), .12, slope=.025))
     for a, z, w, h, d in ((68, .975, .10, .12, .05), (-72, .985, .085, .10, .05), (118, .98, .11, .095, .05), (-122, .975, .12, .11, .055)):
         m = f.stick(a, z, .024)
         k.box((w, h, d), .014, 2, m=m, mat=s['pouch'])
@@ -992,27 +992,51 @@ def pads(f, k, s):
     for sx, S_ in ((1, 'l'), (-1, 'r')):
         kn, ft = f.at(f'calf_{S_}'), f.at(f'foot_{S_}')
         ax = (kn.x, kn.y)
+        # A hard shell on rubber, with two grooves so that it doesn't look like an eye.
         p, _ = f.around(8 * sx, kn.z + .005, ax, .3)
         m = Matrix.Translation(p + Vector((0, .006, 0))) @ R(8 * sx, 'Z') @ R(90, 'X')
-        k.ball(1, 18, 5, m=m @ S(.064, .082, .030), cut=(8, 90), mat=s['hat'], bone=f'calf_{S_}')
-        k.ball(1, 14, 4, m=m @ T(0, 0, .012) @ S(.040, .050, .026), cut=(20, 90), mat=s['dark'], bone=f'calf_{S_}')
+        dome = m @ T(0, 0, .009) @ S(.050, .066, .030)
+        k.ball(1, 12, 2, m=m @ S(.064, .082, .026), cut=(0, 90), mat=s['rubber'], bone=f'calf_{S_}')
+        k.ball(1, 12, 3, m=dome, cut=(14, 90), mat=s['hat'], bone=f'calf_{S_}')
+        for y in (-.34, .34):
+            x = math.sqrt(.93 - y * y)
+            k.tube([dome @ Vector((x * t, y, math.sqrt(max(0, 1 - y * y - (x * t) ** 2)))) for t in (-1, -.5, 0, .5, 1)], .0045, 4, mat=s['dark'], bone=f'calf_{S_}')
         for dz in (.045, -.045):
-            f.loop(kn.z + dz, .022, .004, s['strap'], ax, .14, n=12, bone=f'calf_{S_}')
+            rough = np.array([(f.around(a, kn.z + dz, ax, .14)[0] - Vector((*ax, kn.z + dz))).length for a in range(0, 360, 30)])
+            r = np.maximum(rough, (np.roll(rough, 1) + rough * 2 + np.roll(rough, -1)) / 4) + .004
+            out = [Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0)) for a in range(0, 360, 30)]
+            gives(k.ribbon([Vector((*ax, kn.z + dz)) + d * q for d, q in zip(out, r)], out, .022, .004, closed=True, lift=.002, mat=s['strap']), f'calf_{S_}')
+        # The gaiter: rounds down the leg, so many that wide trousers don't bulge out between two of them. The last one lies on the shoe in front.
+        ahead = f.at(f'ball_{S_}') - ft
+        ahead = Vector((ahead.x, ahead.y, 0)).normalized()
+
+        def width(a, z, c):
+            # From close by, or it finds the other shoe.
+            return (f.around(a, z, (c.x, c.y), .16 if z > .15 else .11)[0] - Vector((c.x, c.y, z))).length
         secs = []
-        for i in range(7):
-            z, u = .385 - i * .048, i / 6
+        last = 9
+        for i in range(last + 1):
+            u, z = i / last, .385 - i * .325 / last
             c = kn.lerp(ft, (kn.z - z) / (kn.z - ft.z))
             ring = []
-            for j in range(16):
-                p, _ = f.around(j * 22.5, z, (c.x, c.y), .16)
-                d = Vector((p.x - c.x, p.y - c.y, 0))
-                ring.append(Vector((c.x, c.y, z)) + d.normalized() * (max(d.length, .052 + .012 * u) + .007 + .003 * math.sin(j * 2.1 + i * 1.7)))
+            for j in range(14):
+                a = math.radians(j * 360 / 14)
+                q = Vector((math.sin(a), -math.cos(a), 0)) * (max(width(math.degrees(a), z, c), .052 + .012 * u) + .012 + .003 * math.sin(j * 2.1 + i * .95))
+                h = z
+                if i == last and math.cos(a) > .4:
+                    q = ahead * .098 * math.cos(a) + ahead.cross(UP) * -.046 * math.sin(a)
+                    h = max(z, f.ray((c.x + q.x, c.y + q.y, .115), -UP, f.whole)[0].z + .008)
+                if z < .16:
+                    # Outside the hem of the trousers, wherever that hangs.
+                    b = math.degrees(math.atan2(q.x, -q.y))
+                    q *= max(1, (max(width(b, y, c) for y in (.090, .102, .114, .126)) + .008) / q.length)
+                ring.append(Vector((c.x + q.x, c.y + q.y, h)))
             secs.append(ring)
         k.loft(secs, cap=False, mat=s['pack'])
-        k.tube(secs[0], .006, 5, closed=True, mat=s['strap'])
-        for i in (1, 4):
-            c = sum(secs[i], Vector()) / 16
-            k.ribbon(secs[i], [p - c for p in secs[i]], .020, .004, closed=True, lift=.002, mat=s['leather'])
+        gives(k.tube(secs[0], .006, 4, closed=True, mat=s['strap']))
+        for i in (2, 5):
+            c = sum(secs[i], Vector()) / 14
+            gives(k.ribbon(secs[i], [p - c for p in secs[i]], .020, .004, closed=True, lift=.002, mat=s['leather']))
     el, wr = f.at('lowerarm_l'), f.at('hand_l')
     d = (wr - el).normalized()
     up = Vector((.55, -.1, .8))
@@ -1115,9 +1139,20 @@ def breast(f, k, s, mat, edge, lift, z0=1.12, z1=1.415, half=52, thick=.010, rid
 
 @piece('cloth')
 def plates(f, k, s):
-    """A road sign, bent to fit: no entry. A steel plate behind."""
+    """What holds the road sign, and a steel plate behind."""
     bodice(f, k, s['pouch'], .006)
     breast(f, k, s, s['steel'], s['dark'], .012, rear=True)
+    for sx in (-1, 1):
+        f.over(.092 * sx, .088 * sx, 6, 168, .050, .010, s['strap'], lift=.006, n=14)
+        for z in (1.095, 1.152):
+            ps, qs = zip(*(f.chest(a * sx, z) for a in range(48, 136, 11)))
+            k.ribbon(ps, qs, .032, .005, lift=.012, mat=s['strap'])
+            bit(k, (.022, .040, .010), f.stick(74 * sx, z, .019), s['steel'])
+
+
+@piece('spine_03')
+def sign(f, k, s):
+    """A road sign, bent to fit: no entry. It moves as a whole, a chest beneath it or not."""
     zc, r = 1.262, .148
 
     def disc(u, v, grow=1.0):
@@ -1149,12 +1184,6 @@ def plates(f, k, s):
         m = frame(p + q * .0222, q)
         k.torus(.0072, .0024, 9, 4, m=m, mat=s['steel'])
         k.cyl(.0066, .0012, bevel=0, seg=8, m=m, mat=s['black'])
-    for sx in (-1, 1):
-        f.over(.092 * sx, .088 * sx, 6, 168, .050, .010, s['strap'], lift=.006, n=14)
-        for z in (1.095, 1.152):
-            ps, qs = zip(*(f.chest(a * sx, z) for a in range(48, 136, 11)))
-            k.ribbon(ps, qs, .032, .005, lift=.012, mat=s['strap'])
-            bit(k, (.022, .040, .010), f.stick(74 * sx, z, .019), s['steel'])
 
 
 def breast_at(f, z0=1.12, z1=1.415, half=52):
@@ -1511,8 +1540,7 @@ def trim(f, names, rays=14, far=.25):
 
     What an arm or a fold under it hides comes to light as soon as it moves: arms only count for what they carry."""
     rng = np.random.default_rng(1)
-    d = rng.normal(size=(rays * 8, 3))
-    d /= np.linalg.norm(d, axis=1)[:, None]
+    d = rays_from(rng, rays * 8)
     gone = kept = 0
     for name in names:
         parts = [ob for ob in f.k.parts if ob['node'] == name]
@@ -1520,37 +1548,10 @@ def trim(f, names, rays=14, far=.25):
         own = lambda ob: ob['bone'].startswith(ARMS)
         trees = {a: surface_tree([f.sleeves if a else f.firm] + [ob for ob in parts if own(ob) == a]) for a in {own(ob) for ob in parts}}
         for ob in parts:
-            me = ob.data
-            tree = trees[own(ob)]
-            drop = []
-            for p in me.polygons:
-                n = p.normal
-                c = p.center
-                spots = [c] + [c.lerp(me.vertices[i].co, .7) for i in p.vertices[::max(1, len(p.vertices) // 2)]][:2]
-                free = 0
-                for q in spots:
-                    q = q + n * .0008
-                    for v in d[int(rng.integers(0, len(d) - rays)):][:rays]:
-                        v = Vector(v)
-                        if v.dot(n) < 0:
-                            v = -v
-                        if tree.ray_cast(q, v, far)[0] is None:
-                            free += 1
-                            if free > 1:
-                                break
-                    if free > 1:
-                        break
-                if free < 2:
-                    drop.append(p.index)
-            kept += len(me.polygons) - len(drop)
-            gone += len(drop)
-            if drop:
-                bm = bmesh.new()
-                bm.from_mesh(me)
-                bm.faces.ensure_lookup_table()
-                bmesh.ops.delete(bm, geom=[bm.faces[i] for i in drop], context='FACES')
-                bm.to_mesh(me)
-                bm.free()
+            # A strap that goes under this lifter's pocket lies open on other trousers.
+            if 'gives' not in ob:
+                gone += drop_hidden(ob, trees[own(ob)], rng, d, rays, far)
+            kept += len(ob.data.polygons)
     f.k.parts = [ob for ob in f.k.parts if len(ob.data.polygons)]
     print(f'faces nobody sees: {gone} of {gone + kept}', flush=True)
 
@@ -1603,6 +1604,35 @@ def stiffen(f, size=.13):
             me.attributes[name].data.foreach_set('color', np.asarray(a, np.float32).ravel())
 
 
+def gives(ob, holds=''):
+    """A strap round a leg: it widens with the trousers beneath it. What it holds in front moves with the bone `holds`."""
+    ob['gives'] = holds or '-'
+    return ob
+
+
+def loosen(f):
+    """The game keeps everything stiff that moves with one bone only, so straps get a little of a second one."""
+    nb = len(f.fig.skel.names)
+    for ob in f.k.parts:
+        if 'gives' not in ob:
+            continue
+        me = ob.data
+        n = len(me.vertices)
+        j, w = read(ob)
+        full = np.zeros((n, nb))
+        for k in range(4):
+            np.add.at(full, (np.arange(n), j[:, k]), w[:, k])
+        if ob['gives'] != '-':
+            t = np.clip((f.at(ob['gives']).y + .01 - np.array([v.co.y for v in me.vertices])) / .05, 0, 1)
+            t = t * t * (3 - 2 * t)
+            full *= 1 - t[:, None]
+            full[:, f.fig.skel.index[ob['gives']]] += t
+        full *= .96
+        full[:, f.fig.skel.index['pelvis']] += .04
+        for name, a in zip(('jo', 'we'), top_weights(full)):
+            me.attributes[name].data.foreach_set('color', np.asarray(a, np.float32).ravel())
+
+
 def write(sc, f, names, out, size):
     """Bakes all pieces into one atlas and writes them with the bones of the people."""
     for ob in f.k.parts:
@@ -1610,6 +1640,7 @@ def write(sc, f, names, out, size):
             ob['bone'] = ''
     f.fig.finish_weights()
     stiffen(f)
+    loosen(f)
     where = apart(sc, f, names)
     ob, nodes = join([o for o in f.k.parts if o['node'] in where], 'worn')
     unwrap(ob, .0012, weights={'strap': .7, 'black': .6, 'rubber': .75, 'roll': .7, 'rope': .8, 'felt': .8, 'pouch': .8, 'grout': .5, 'canvas': .85})
