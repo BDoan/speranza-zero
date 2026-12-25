@@ -11,7 +11,7 @@ interface Say {
   rest: number;
 }
 
-/** How they were recorded: docs/ART.md. */
+/** How they were recorded: docs/SOUND.md. */
 export const LINES = {
   shopping: { text: "Let's go shopping!", weight: 4, rest: 0 },
   weather: { text: 'Here comes the weather!', weight: 4, rest: 0 },

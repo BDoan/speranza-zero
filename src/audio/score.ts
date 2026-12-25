@@ -16,7 +16,7 @@ interface Piece {
   level: number;
 }
 
-/** Cut on the bar lines; E minor, the circus D minor. How they were made: docs/ART.md. */
+/** Cut on the bar lines; E minor, the circus D minor. How they were made: docs/SOUND.md. */
 const PIECES = {
   song: { bar: EASY, bars: 41, level: 0.9 },
   'prowl-a': { bar: EASY, bars: 8, round: true, level: 0.8 },

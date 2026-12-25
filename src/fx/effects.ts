@@ -531,7 +531,7 @@ export class Effects {
     const S = Math.sqrt(size);
     const share = this.share(at);
     const floor = this.ground(at.x, at.z, at.y);
-    this.add(at.x, at.y, at.z, 0, 1, 0, { life: 0.75 * S, size: 3.6 * size + 0.4, color: PLASMA, bright: 11, film: Film.Boom, from: 0.02, till: 0.8, drag: 1 });
+    this.add(at.x, at.y, at.z, 0, 1, 0, { life: 0.75 * S, size: 3.6 * size + 0.4, color: '#a9e6ff', bright: 11, film: Film.Boom, from: 0.02, till: 0.8, drag: 1 });
     this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.13, size: 3.4 * size + 0.6, grow: 2 * size, color: '#a8dcff', bright: 11, light: 1, tile: Tile.Burst });
     const n = Math.round(3 + 4 * S * share);
     for (let i = 0; i < n; i++) {

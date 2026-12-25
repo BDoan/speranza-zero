@@ -30,7 +30,7 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Mobile gunfights feel fair and tactical while preserving visceral field-medicine drama (limping to cover to splint a fractured leg while stopping a heavy bleed).
 
 ## ADR-005: Pure-Code Spatial Web Audio Engine
-- **Status:** Still holds. The sounds were made new in the same way (ADR-013)
+- **Status:** Partly replaced by ADR-023: the music and the loud sounds are recordings now, the quiet ones are still computed
 - **Context:** Audio is central to both games' identity, yet we use zero `.mp3`/`.wav` assets.
 - **Decision:** Build a dedicated `AudioSynth` engine using Web Audio API `AudioContext`, `PannerNode` (HRTF), filtered noise bursts, FM oscillators, and suppressor-aware gun curves. Audio unlocks cleanly on the user's first tap/click per mobile browser autoplay rules.
 - **Consequences:** Zero audio bandwidth overhead, dynamic suppressor/distance/indoor-outdoor sound shaping, and crisp directional awareness.
@@ -154,3 +154,25 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   stripe), not that of another game.
 - **Consequences:** 0.4 MB more to download. A new kind of gear, a new gun or a new trader shows up in the menus by itself.
   Whoever changes the station or the road in front of it has to look at the camera places in `src/engine/lobby.ts`.
+
+## ADR-023: A band, an announcer and recorded sounds
+- **Status:** Accepted (25 December 2026; the owner asked for fun music and outrageous sounds, and picked the music from five
+  tests). Replaces parts of ADR-005.
+- **Context:** Music that is computed stays ambient. A gun or an explosion made of noise and sine waves never sounds big, least
+  of all from the speaker of a phone.
+- **Decision:** Music, announcer and the 44 loudest sounds (in 79 takes) are recordings, nearly all made for this game, and mixed by
+  a script. The music is cut on its bar lines, so the raid can steer it without anybody hearing a seam. Everything small and
+  everything that runs on stays computed. Music and announcer are fetched after the start. Where it all comes from: [SOUND.md](SOUND.md).
+- **Consequences:** 3 MB more to download, 2.5 MB of it in the background. About 65 MB of memory for music at the most. The
+  recordings belong to this game: whoever takes the code for something else has to replace them.
+
+## ADR-024: Effects are written once and drawn by the graphics chip
+- **Status:** Accepted (25 December 2026; the owner asked for outrageous effects, on a phone).
+- **Context:** Moving a few hundred sparks one by one with the processor was the limit for how much could fly about.
+- **Decision:** All fire, smoke, sparks, lightning and light is one list of 4,096 places and one draw call (`src/fx/sprites.ts`).
+  A spark is written into it once, with its start, speed and length of life; the graphics chip works out where it is. Fire and
+  smoke are simulated beforehand and played like short films. A blast also bends the picture, blows it out for a moment and
+  pulls its colours apart at the edges, in the pass that grades the picture anyway.
+- **Consequences:** A blast costs the processor less than a millisecond, once, and next to nothing afterwards (measured on a
+  computer; the end of a giant 2.5), and no draw calls of its own. What limits effects now is how much of the screen they
+  cover: few big ones are better than many. Weaker phones get fewer sprites (`Effects.much`).

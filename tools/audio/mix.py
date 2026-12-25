@@ -1,6 +1,6 @@
 """Mixes the recorded sounds of the game: `python tools/audio/mix.py` (needs numpy, scipy and ffmpeg).
 
-Reads tools/audio/takes (made with AI, the prompts are in docs/ART.md) and tools/audio/free (CC0), layers them with noise,
+Reads tools/audio/takes (made with AI, the prompts are in docs/SOUND.md) and tools/audio/free (CC0), layers them with noise,
 tones and ringing metal, and brings each to the loudness it should have on a phone. Writes to public/assets/audio:
 
   sounds.ogg   every sound, one after another

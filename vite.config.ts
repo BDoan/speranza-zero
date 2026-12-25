@@ -74,6 +74,6 @@ export default defineConfig(({ mode }) => ({
     outDir: mode === 'page' ? 'dist-page' : 'dist',
     sourcemap: false,
     target: 'es2022',
-    chunkSizeWarningLimit: 1100
+    chunkSizeWarningLimit: 1300
   }
 }));

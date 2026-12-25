@@ -38,7 +38,8 @@ saves (`leaper_gyro_core`, `shani`, `arcKills`) are from the first version and s
    before it sends the next one, and never while the player already has more than three enemies close by.
 4. **The lift**: two of the three stations take you home. Pull the lever and the cabin needs 19 seconds. The siren tells
    everybody. It stays for 42 seconds, and its doors need 3.5 seconds to close.
-5. **Up**: 6.5 seconds after the cabin leaves the ground the raid is won.
+5. **Up**: 6.5 seconds after the cabin leaves the ground the raid is won. The view turns to the valley, and Cresta lets off
+   fireworks over it.
 
 A raid lasts 12 minutes at most. With 75 seconds left both lifts come down one last time. Who is not on one stays.
 
@@ -129,13 +130,33 @@ screen held wide and held upright.
 
 ## 7. Sound
 
-No sound files: about 80 sounds and the music are computed when the game starts (`src/audio`). Everything in the valley
-has direction, distance and echo, and walls make it duller. The music has four layers that follow the danger.
+A rowdy party band plays along with the raid. Changes come on the beat.
+
+| When | What plays |
+| :--- | :--- |
+| In town | The song, then the band's quieter pieces |
+| The ride down | The beat |
+| Nobody has seen you | Muted trombone, tuba, finger snaps, and pauses |
+| Somebody looks for you | The beat drops in |
+| A fight | The whole band |
+| A storm, or a giant who has it in for you | The circus |
+| A giant is beaten | The circus goes mad and stops dead |
+| The last ten seconds before a lift opens | Drum roll, and everything breaks loose with the doors |
+| On the way home | The song from "Last lift out!" on, and it goes on in town |
+| You go down | Somebody stops the record |
+
+- An **announcer** shouts when something big happens: machines beaten one right after the other, rare loot, a giant, the last
+  lift. He can be turned off in the settings.
+- The guns, blasts and voices of the machines are recordings, made for this game. Everything in the valley has direction,
+  distance and echo, and walls make it duller. How it is made: [SOUND.md](SOUND.md).
 
 ## 8. Picture
 
 - Light and shadow of the valley are computed once by the art tools and stored; the sun's shadows near the player are
   live. See [ART.md](ART.md).
+- **Effects are loud, bright and a little silly.** Machines burst into gears and springs, giants roar so that the air bends and
+  go out in a chain of blasts with fireworks behind them, rare loot stands in a pillar of light, a storm has real lightning,
+  and the third hit in a row with the Bellringer swings a bell of light as big as a church's (`src/fx`).
 - Goals for the Fold 7: 60 pictures a second, up to 200 draw calls, up to about 900,000 triangles in the biggest fight.
 - **Auto** lowers the number of dots first, then grass and shadow, and tries again after a while of smooth running
   (`Stage.pace`). 120 pictures a second can be switched on.

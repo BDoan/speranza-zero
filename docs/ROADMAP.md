@@ -15,7 +15,8 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 2. Gear: six unusual guns are in the game. Next come helmets, vests and backpacks to pick one by one, each with an effect of
    its own and all of them visible on the character, then more guns.
 3. Menus and title screen are new. Next comes the raid screen: health, ammunition, compass and pick-ups in the same look.
-4. Less to draw where the phone needs it: lighter clothes for people far away, fewer triangles in big fights.
+4. Music, announcer, sounds and effects are new. Next come rooms that sound like rooms, with the first big buildings.
+5. Less to draw where the phone needs it: lighter clothes for people far away, fewer triangles in big fights.
 
 ## Then: more art
 - More outfits and faces for rivals, a second look for each Warden, more to find inside the buildings.

@@ -22,8 +22,23 @@ Sky
 
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
-The machines, guns, buildings, the valley, some of the icons, every sound and the
-music were made for this game.
+Sounds
+  Cash register and springs: "game-sound-effects" (Kenney, authors on
+  OpenGameArt and Freesound). Coins and fireworks: "sfx-brain-kit".
+  A record that is spun back: the samples of Sonic Pi.
+  Trombone: VSCO 2 Community Edition by Sam Gossner and Versilian Studios.
+  (all CC0 1.0)
+
+The machines, guns, buildings, the valley and some of the icons were made for
+this game.
+
+==============================================================================
+MUSIC, ANNOUNCER AND RECORDED SOUNDS
+==============================================================================
+
+Made for this game with AI services (ElevenLabs Music, Seed Audio and Mirelo,
+through Higgsfield) and mixed by us. They belong to this game. Please do not take
+them out of it, use them for something else or put them into a library.
 
 ==============================================================================
 MOST OF THE ICONS: PHOSPHOR ICONS

@@ -504,9 +504,12 @@ function spriteMaterial(): THREE.ShaderMaterial {
           vec3 m = mix( texture2D( uFire, filmUv( vAB.xy, vTiles.xy, vBox ) ).rgb, texture2D( uFire, filmUv( vAB.zw, vTiles.zw, vBox ) ).rgb, vMode.z );
           float much = clamp( ( m.r - vMode.w ) / ( 1.0 - vMode.w ), 0.0, 1.0 ) * vCol.a * smoothstep( - .03, .14, vLine.x );
           // The colour says which parts of the light stay longest while the fire cools: orange, blue, green, anything.
-          vec3 fire = pow( vec3( min( m.b * 1.2, 1.0 ) ), 1.6 + 2.7 * ( 1.0 - vCol.rgb ) ) * ( .03 + .97 * vCol.rgb ) * vMode.y;
+          float heat = min( m.b * 1.2, 1.0 );
+          vec3 fire = pow( vec3( heat ), 1.7 + 1.9 * ( 1.0 - vCol.rgb ) ) * ( .03 + .97 * vCol.rgb ) * vMode.y;
+          // What still burns is black with soot. If the sun shone on it as well, orange would turn into pink.
+          float lit = 1.0 - .9 * smoothstep( .02, .3, heat ) * min( vMode.y, 1.0 );
           float body = vMode.x < 1.5 ? 1.0 : .25;
-          gl_FragColor = vec4( ( ( vShade + vLit * m.g ) * body + fire ) * much, much * body );
+          gl_FragColor = vec4( ( ( vShade + vLit * m.g ) * body * lit + fire ) * much, much * body );
         }
       }`
   });
