@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Beat } from '../audio/score';
 import { TOWNSFOLK } from '../config/lines';
 import { lookOf, yourLook } from '../entities/look';
 import { Habit, Person } from '../entities/people';
@@ -10,7 +11,7 @@ import { ROPE, SILL } from '../world/lift';
 import { Prop, PropKind } from '../world/props';
 import { Valley } from '../world/valley';
 import { Stage } from './stage';
-import { Troupe, Where } from './troupe';
+import { GUILTY, Troupe, Where } from './troupe';
 
 /**
  * Places the camera can be at between raids: the ride on the rope behind the title, the lifter with the valley
@@ -24,6 +25,13 @@ export interface FreeArea {
   y: number;
   w: number;
   h: number;
+}
+
+/** Where the camera sees somebody, in CSS pixels: the middle of the face, and how much there is of them from the hair to the feet. */
+export interface Figure {
+  x: number;
+  y: number;
+  tall: number;
 }
 
 /** A closer look at one thing the lifter wears: height of the middle, metres that have to fit, how far the lifter turns round. */
@@ -55,6 +63,8 @@ const WELCOME: Record<TraderId, [number, number, number]> = { shani: [-0.3, 68.3
 const BENCH = new THREE.Vector3(-3.95, 0, 68.35);
 
 const TOWN = new Set<LobbyView>(['shani', 'vittore', 'dottore', 'bench', 'line', 'alive']);
+/** Where the troupe can be talked to. */
+const TALKS = new Set<LobbyView>(['person', 'alive', 'lost']);
 
 /** Where on the rope the title picture begins and ends, in metres, and how fast the cabin glides. */
 const RIDE = { from: 100, to: 62, speed: 1.15 };
@@ -114,6 +124,7 @@ export class Lobby {
   private gunLong = 1;
   private gunDeep = 0;
   private view: LobbyView = 'person';
+  private camera: THREE.PerspectiveCamera | null = null;
   private since = 0;
   private rope: THREE.CurvePath<THREE.Vector3> = new THREE.CurvePath();
   private ropeLong: number;
@@ -130,7 +141,7 @@ export class Lobby {
   private kit: LifterLoadout | null = null;
   /** The circus people round the station, and where the camera sees them. */
   private troupe: Troupe;
-  private where: Where = null;
+  public where: Where = null;
   private worn = '';
   private riderWorn = '';
   private ground: number;
@@ -286,9 +297,53 @@ export class Lobby {
     return true;
   }
 
-  /** Somebody in town talks for so many seconds. */
-  public talk(who: TraderId, seconds: number): void {
-    this.folk.get(who)?.talk(seconds);
+  /** Somebody says something for so many seconds. */
+  public talk(who: string, seconds: number): void {
+    for (const [id, p] of this.folk) if (TOWNSFOLK[id] === who) return p.talk(seconds);
+    this.troupe.talk(who, seconds);
+  }
+
+  /** Is the lifter ready to go down, with the troupe behind him? */
+  public get ready(): boolean {
+    return this.where === 'road' && this.view === 'person' && !this.flight;
+  }
+
+  /** The lifter looks straight at somebody with a sandwich. */
+  public get caught(): boolean {
+    return this.troupe.watched > GUILTY;
+  }
+
+  /** Gets told when the troupe is about to throw the lifter: big or not, and in how many seconds. */
+  public set onThrow(f: (big: boolean, seconds: number) => void) {
+    this.troupe.onThrow = f;
+  }
+
+  /** The troupe as the camera sees it, in pictures where there is room to talk to them. */
+  public figures(): Map<string, Figure> {
+    const out = new Map<string, Figure>();
+    if (this.flight || !this.camera || !TALKS.has(this.view)) return out;
+    for (const [name, p] of this.troupe.people) {
+      const f = this.figure(p);
+      if (f) out.set(name, f);
+    }
+    return out;
+  }
+
+  /** The lifter, who stands in front of them or flies over their heads. */
+  public get lifter(): Figure | null {
+    const p = this.where === 'station' ? this.rider : this.person;
+    return this.camera && p.root.visible ? this.figure(p) : null;
+  }
+
+  private figure(p: Person): Figure | null {
+    const c = this.camera!;
+    p.bone('Head', v0).y += 0.07;
+    const tall = Math.max(1, v0.y + 0.15 - p.root.position.y);
+    const far = v1.copy(v0).applyMatrix4(c.matrixWorldInverse).z;
+    v0.project(c);
+    if (far > -0.5 || Math.abs(v0.x) > 1.1 || Math.abs(v0.y) > 1.1) return null;
+    const px = window.innerHeight / 2;
+    return { x: ((v0.x + 1) / 2) * window.innerWidth, y: (1 - v0.y) * px, tall: ((tall * c.projectionMatrix.elements[5]) / -far) * px };
   }
 
   public enter(w: WeatherCondition): void {
@@ -440,7 +495,7 @@ export class Lobby {
     return this.view === 'alive' || (this.where === 'station' && this.since < 1.6) ? 'station' : null;
   }
 
-  private figures(dt: number, camera: THREE.PerspectiveCamera): void {
+  private folks(dt: number, camera: THREE.PerspectiveCamera, beat: Beat | null): void {
     const v = this.view;
     const town = TOWN.has(v);
     this.where = this.seen();
@@ -474,11 +529,14 @@ export class Lobby {
         r.light.uAmb.value.setRGB(0.8, 0.8, 0.8);
       }
     }
-    this.troupe.update(dt, this.where, camera, flies ? this.turn : 0.28 + this.turn, r);
+    this.troupe.update(dt, this.where, camera, flies ? this.turn : 0.28 + this.turn, r, beat);
     if (r.root.visible) r.update(dt);
     for (const [, f] of this.folk) {
       f.root.visible = town || !near;
-      if (f.root.visible) f.update(dt);
+      if (!f.root.visible) continue;
+      f.beat = beat?.at ?? null;
+      this.troupe.look(f);
+      f.update(dt);
     }
     this.box.root.visible = !(town && near);
     this.bench.visible = town;
@@ -496,7 +554,8 @@ export class Lobby {
     }
   }
 
-  public update(dt: number, camera: THREE.PerspectiveCamera, free: FreeArea): void {
+  public update(dt: number, camera: THREE.PerspectiveCamera, free: FreeArea, beat: Beat | null = null): void {
+    this.camera = camera;
     this.time += dt;
     this.since += dt;
     this.spin += this.spinSpeed * dt;
@@ -572,7 +631,7 @@ export class Lobby {
     camera.aspect = W / H;
     camera.setViewOffset(W, H, g.sx.v, g.sy.v, W, H);
     camera.updateMatrixWorld();
-    this.figures(dt, camera);
+    this.folks(dt, camera, beat);
     const v = this.view;
     const focus = v === 'title' || f ? camera.position : v === 'shani' || v === 'vittore' || v === 'dottore' ? this.who(v).root.position : TOWN.has(v) ? this.cabin.root.position : this.person.root.position;
     this.valley.update(dt, focus, camera, 0.12);

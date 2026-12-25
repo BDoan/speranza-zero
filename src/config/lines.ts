@@ -1023,32 +1023,143 @@ export const TOWN_VOICES: Record<string, TownVoice> = {
   }
 };
 
+/** What the circus round the station says: `src/engine/troupe.ts`. */
+export interface TroupeVoice {
+  /** The player taps them: one after the other. */
+  poke: string[];
+  /** To nobody in particular. */
+  idle: string[];
+  /** The lifter turns round to them. */
+  turn?: string[];
+  /** While they throw whoever came home alive. */
+  alive: string[];
+  /** To whoever had to be carried home. */
+  lost: string[];
+}
+
+export const TROUPE_VOICES: Record<string, TroupeVoice> = {
+  Lupe: {
+    poke: [
+      'Ladies and gentlemen! And you!',
+      'We missed the last lift by four minutes. That was spring.',
+      'Tonight, live on stage: somebody comes back alive! Maybe!',
+      'I used to tame lions. Now I tame Henk.',
+      "Please don't poke the artists. Arvid bruises like a peach.",
+      'You again! Front row! Fine, one more trick. Ta-da!'
+    ],
+    idle: ['Step right up! Step right... nobody? Same as yesterday, then.', 'And now: one man, one crate, and no plan at all!', 'Thank you! Please hold your applause! ... They are holding it.'],
+    alive: ['Ladies and gentlemen... STILL ALIVE!', 'The brave! The bold! The slightly smelly! Our LIFTER!'],
+    lost: ['The show goes on! You may lie down.', 'Ten points for the fall. Two for the landing.']
+  },
+  Arvid: {
+    poke: [
+      'Nobody told me where to put it. That was in March.',
+      "It's not heavy. It's just lonely.",
+      "I don't know what's inside. We don't talk about it.",
+      'If I put it down... who am I?',
+      'I once held up the whole tent. Nobody said stop.',
+      'You look very light. I mean that as a compliment.'
+    ],
+    idle: ['Big crate. Big man. Coming through.', "There and back. There and back. I'm seeing the world.", "Left foot. Right foot. Left foot. I've got this."],
+    alive: ['You got heavier! I like it!', 'I put the crate down for this!'],
+    lost: ["I carried you home. You snore when you're dead.", "You're much lighter without your things. Bright side!"]
+  },
+  Henk: {
+    poke: [
+      'Sandwich? What sandwich?',
+      'I found it on the ground. In your bag. On the ground.',
+      "It's evidence. I'm hiding it. In my stomach.",
+      "You forgot the mustard. I'm not angry. Just disappointed.",
+      "I'm the human cannonball! Nobody ever brings a cannon.",
+      "It's mostly salad. The salad is mostly ham."
+    ],
+    turn: ['Hi! Lovely weather! No sandwich!', 'What? This is just how I sit.', "There's nothing behind me. Please don't look behind me.", 'I can hear you looking.'],
+    idle: ["Mmm. Tastes like somebody else's lunch.", 'One last bite. And one after that. And then the last one.', 'Whoever lost this had wonderful taste.'],
+    alive: ['Welcome home! I ate nothing! Nothing at all!', "You're early! I mean, hooray!"],
+    lost: ['You died? So nobody is looking for this sandwich?', 'I said a few words at your funeral. With my mouth full.']
+  },
+  Grandma: {
+    poke: [
+      'Did you bring me a microwave?',
+      "I only ever dropped one, dear. That's the lake now.",
+      'Stand up straight, dear. Bigger target, but much prettier.',
+      'I packed you a snack. If it ticks, throw it.',
+      "Robots don't scare me, dear. I raised YOU.",
+      'Wear a scarf! Bullets are one thing. A cold is another.'
+    ],
+    idle: ["Can't talk, dear. I'm lit.", 'One for the Bulwark. One for the Mauler. One for Henk.', "Other people knit. Knitting doesn't go boom."],
+    alive: ["That's MY lifter! Higher! I want to hear screaming!", "You're home! Where's my microwave?"],
+    lost: ['Who did this? I need a name. And a match.', 'Dead again? In THAT shirt?']
+  },
+  Kit: {
+    poke: [
+      'The toaster is fine. The toast is furious.',
+      "I don't fix things. I make them exciting.",
+      'It used to make breakfast. Now it has opinions.',
+      'I also repaired the lift! Have a lovely trip!',
+      "Stand back. No, further. No, that's its favorite distance.",
+      'Red wire, blue wire, spaghetti. Where did my lunch go?'
+    ],
+    idle: ['Fire in the bread hole!', 'Easy now. Good toaster. Nice toaster. DUCK!', 'This time it will work. Everybody hide.'],
+    alive: ["You're alive! So the brakes DID work!", 'Somebody else flying through the air! Finally!'],
+    lost: ["You stopped working? Hold still. I'll hit the side.", 'I can fix you! I have tape! SO much tape!']
+  }
+};
+
 /** The names of the three, by which the save and the jobs know them. */
 export const TOWNSFOLK: Record<TraderId, string> = { shani: 'Odile', vittore: 'Bram', dottore: 'Dr. Seva' };
 
-/** One line of theirs: who, about what, and which of their lines about it. */
-export type TownLine = [TraderId, keyof TownVoice, number];
+/** Somebody says something: who, and the line by the name it is recorded under. */
+export type Said = [string, string];
 
-/** Who has a word for the player when a raid is over, and who answers. `mourn`: only when the player's own gun is gone. */
-export const WELCOMES: Record<'alive' | 'lost' | 'mourn', TownLine[][]> = {
+/**
+ * Who has a word for the player when a raid is over, and who answers. The town and the circus take turns.
+ * `mourn`: only when the player's own gun is gone.
+ */
+export const WELCOMES: Record<'alive' | 'lost' | 'mourn', Said[][]> = {
   alive: [
+    [['Lupe', 'alive0']],
     [
-      ['shani', 'alive', 0],
-      ['vittore', 'alive', 0]
+      ['Odile', 'alive0'],
+      ['Bram', 'alive0']
     ],
-    [['dottore', 'alive', 0]],
-    [['vittore', 'alive', 1]],
-    [['shani', 'alive', 1]],
-    [['dottore', 'alive', 1]]
+    [['Arvid', 'alive0']],
+    [['Dr. Seva', 'alive0']],
+    [['Grandma', 'alive1']],
+    [['Bram', 'alive1']],
+    [['Kit', 'alive0']],
+    [['Odile', 'alive1']],
+    [['Henk', 'alive1']],
+    [['Lupe', 'alive1']],
+    [['Grandma', 'alive0']],
+    [['Dr. Seva', 'alive1']],
+    [['Kit', 'alive1']],
+    [['Henk', 'alive0']],
+    [['Arvid', 'alive1']]
   ],
-  lost: [[['dottore', 'lost', 0]], [['shani', 'lost', 0]], [['shani', 'lost', 1]], [['dottore', 'lost', 1]]],
-  mourn: [[['vittore', 'lost', 0]], [['vittore', 'lost', 1]]]
+  lost: [
+    [['Grandma', 'lost0']],
+    [['Dr. Seva', 'lost0']],
+    [['Henk', 'lost0']],
+    [['Odile', 'lost0']],
+    [['Arvid', 'lost0']],
+    [['Kit', 'lost0']],
+    [['Odile', 'lost1']],
+    [['Lupe', 'lost0']],
+    [['Dr. Seva', 'lost1']],
+    [['Grandma', 'lost1']],
+    [['Henk', 'lost1']],
+    [['Arvid', 'lost1']],
+    [['Kit', 'lost1']],
+    [['Lupe', 'lost1']]
+  ],
+  mourn: [[['Bram', 'lost0']], [['Bram', 'lost1']]]
 };
 
 /** Every line somebody has, by the name it is recorded under. */
 export function script(name: string): Record<string, string> {
   const out: Record<string, string> = {};
-  const all: object = VOICES[name] ? { ...VOICES[name], look: signal(name, 'look'), push: signal(name, 'push'), flank: signal(name, 'flank') } : STAFF_VOICES[name] ?? TOWN_VOICES[name] ?? {};
+  const all: object = VOICES[name] ? { ...VOICES[name], look: signal(name, 'look'), push: signal(name, 'push'), flank: signal(name, 'flank') } : STAFF_VOICES[name] ?? TOWN_VOICES[name] ?? TROUPE_VOICES[name] ?? {};
   for (const [id, text] of Object.entries(all)) {
     if (id === 'tag' || id === 'job') continue;
     if (typeof text === 'string') out[id] = text;

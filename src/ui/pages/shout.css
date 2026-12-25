@@ -1,0 +1,149 @@
+/* What the people behind the lifter say: paper over their heads, with a tip that points at whoever is talking. */
+
+.home > .shout {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.shout > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.shout .said {
+  width: max-content;
+  padding: 7px 13px 10px;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 17px/1.12 var(--head);
+  text-align: center;
+  transition: opacity 0.22s;
+}
+
+/* The shadow and the little jump are its own, so that they do not fight with the place it is moved to. */
+.shout .said::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--paper);
+  box-shadow:
+    0 3px 0 rgba(10, 15, 18, 0.5),
+    0 12px 26px rgba(0, 0, 0, 0.42);
+  animation: pop-up 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+
+.shout .said b {
+  display: block;
+  margin-bottom: 3px;
+  color: #b8400f;
+  font: 800 10.5px/1 var(--wide);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.shout .said p {
+  text-wrap: balance;
+}
+
+.shout .said span {
+  animation: word 0.14s calc(0.08s + var(--n) * var(--pace)) backwards;
+}
+
+.shout .tail {
+  width: 18px;
+  height: 20px;
+  background: var(--paper);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: 50% 0;
+  transition: opacity 0.22s;
+}
+
+.shout .off {
+  opacity: 0;
+}
+
+/* Somebody has got something to say. */
+.shout .dots {
+  display: flex;
+  gap: 3.5px;
+  margin: -21px 0 0 -18px;
+  padding: 7px 8px;
+  border-radius: 11px;
+  background: var(--paper);
+  box-shadow: 0 2px 0 rgba(10, 15, 18, 0.5);
+}
+
+.shout .dots[hidden] {
+  display: none;
+}
+
+.shout .dots::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--paper);
+  border-bottom: 0;
+}
+
+.shout .dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #e8702a;
+  animation: nod 1.3s calc(var(--n, 0) * 0.16s) infinite;
+}
+
+.shout .dots i:nth-child(2) {
+  --n: 1;
+}
+
+.shout .dots i:nth-child(3) {
+  --n: 2;
+}
+
+.shout .dots.pop {
+  animation: pop-in 0.35s backwards;
+}
+
+@keyframes pop-up {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes nod {
+  0%,
+  45%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shout .dots i {
+    animation: none;
+  }
+}
+
+.desk .home .spinner.someone {
+  cursor: pointer;
+}

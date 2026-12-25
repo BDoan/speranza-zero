@@ -21,6 +21,8 @@ export class Voices {
   private places: Places | null = null;
   private files = new Map<string, ArrayBuffer>();
   private wanted = new Map<string, Promise<void>>();
+  /** Lines that are unpacked already, by file and line. */
+  private opened = new Map<string, AudioBuffer>();
 
   constructor(private sound: Sound) {}
 
@@ -41,6 +43,19 @@ export class Voices {
   private async get(id: string): Promise<void> {
     this.places ??= await assets.json<Places>('voices/voices.json');
     if (this.places[id]) this.files.set(id, await assets.sound(`voices/${id}.ogg`));
+  }
+
+  /** Unpacks all lines of somebody, for those that have to come at an exact moment. Only for a few short ones. */
+  public async open(name: string): Promise<void> {
+    const id = fileOf(name);
+    const file = this.files.get(id);
+    for (const [line, [at, n]] of Object.entries((file && this.places?.[id]) ?? {})) this.opened.set(`${id}.${line}`, await this.sound.unpack(file!.slice(at, at + n)));
+  }
+
+  /** Shouts an unpacked line at this moment on the clock of the sound. */
+  public shout(name: string, line: string, when: number, volume = 1): void {
+    const b = this.opened.get(`${fileOf(name)}.${line}`);
+    if (b) this.sound.shout(b, volume, when);
   }
 
   /** How many seconds a line takes; nothing when nobody has recorded it, or when it is not here yet. */

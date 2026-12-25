@@ -126,6 +126,9 @@ export const angleDiff = (a: number, b: number) => {
   return d;
 };
 
+/** The dance: when the knees are bent for the first time, seconds from there to the next time, and between two beats of the music at home. */
+const DANCE = { down: 0.25, long: 0.5, beat: 0.6 };
+
 interface GunPose {
   at: THREE.Vector3;
   pitch: number;
@@ -167,6 +170,8 @@ export class Person {
   public readonly reach: { l: Reach; r: Reach } = { l: { at: V(), fingers: V().set(0, 0, 1), palm: V().set(0, 1, 0), w: 0 }, r: { at: V(), fingers: V().set(0, 0, 1), palm: V().set(0, 1, 0), w: 0 } };
   /** How far the head turns to the left and up, on top of everything else. */
   public readonly gaze = { left: 0, up: 0 };
+  /** Beats since the music began, for those who dance. Without music they dance as they like. */
+  public beat: number | null = null;
 
   private mixer: THREE.AnimationMixer;
   private act = new Map<string, THREE.AnimationAction>();
@@ -447,7 +452,7 @@ export class Person {
     if (this.upper) this.upper.time = 1e9;
   }
 
-  /** Nobody talks without moving their head. */
+  /** Nobody talks without moving their head. 0 = done. */
   public talk(seconds: number): void {
     this.words = seconds;
   }
@@ -466,6 +471,13 @@ export class Person {
     this.flinchSpeed.x += z * 7 * strength;
     this.flinchSpeed.z -= x * 7 * strength;
     this.flinchSpeed.y += (Math.random() - 0.5) * 6 * strength;
+  }
+
+  /** A dancer goes down in the knees with every beat: a little faster or slower until that is so. */
+  private tempo(beat: number): number {
+    const own = (this.idleTime - DANCE.down) / DANCE.long;
+    const late = THREE.MathUtils.euclideanModulo(beat - own + 1, 2) - 1;
+    return (DANCE.long / DANCE.beat) * (1 + clamp(late * 0.5, -0.25, 0.25));
   }
 
   // ------------------------------------------------------------------ pose
@@ -538,7 +550,7 @@ export class Person {
     const back = Math.abs(this.moveAngle) > 1.75 ? 1 : 0;
     this.back = damp(this.back, back, 14, dt);
     this.phase = (this.phase + ((v * dt) / this.stride) * (this.back > 0.5 ? -1 : 1) + 1) % 1;
-    this.idleTime += dt;
+    this.idleTime += dt * (this.pastime === 'dance' && this.beat !== null ? this.tempo(this.beat) : 1);
     const f = this.full;
     if (f) {
       f.time += dt * f.rate;
