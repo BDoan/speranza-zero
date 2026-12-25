@@ -69,6 +69,8 @@ export class HudState {
   public reserve = 0;
   public reload = 0;
   public weapon = '';
+  /** What the gun on the back is called, if there is one. */
+  public second = '';
   public aim = 0;
   public scoped = false;
   public on = false;

@@ -138,7 +138,7 @@ export class Gadgets {
     if (!held) this.spent = false;
     this.wish = held && !this.held && !this.spent ? PATIENCE : this.wish - dt;
     this.held = held;
-    const free = p.alive && !p.car && !p.frozen && !p.rolling;
+    const free = p.alive && !p.car && !p.frozen && !p.rolling && !p.changing;
     const other = ctl.toss === null || ctl.reload || ctl.heal || !!ctl.med || ctl.use || (ctl.aim && !this.was.aim) || (ctl.fire && !this.was.fire);
     this.was.aim = ctl.aim;
     this.was.fire = ctl.fire;

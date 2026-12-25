@@ -314,6 +314,7 @@ export function gearItem(key: string): LootItem {
 
 export const isGear = (i: Pick<LootItem, 'templateId'>): boolean => i.templateId.startsWith('gear:');
 export const gearKey = (i: Pick<LootItem, 'templateId'>): string => i.templateId.slice(5);
+export const isGun = (i: Pick<LootItem, 'templateId'>): boolean => i.templateId.startsWith('gear:gun:');
 
 const FINDS: [string, number][] = [
   ['optic:holo', 5],

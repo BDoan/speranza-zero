@@ -291,6 +291,27 @@
   opacity: 0.42;
 }
 
+/* The gun on the back, and the arrows that bring it to the front. */
+.raid .pad.swap img {
+  width: calc(var(--d) * 1.1);
+  opacity: calc(0.45 + var(--solid) * 0.55);
+  filter: brightness(1.35) drop-shadow(0 1px 1.5px rgba(5, 9, 10, 0.9));
+}
+
+.raid .pad.swap em {
+  position: absolute;
+  bottom: -6px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(8, 14, 17, 0.9);
+  opacity: 1;
+}
+
+.raid .pad.swap .ic {
+  width: 18px;
+  height: 18px;
+}
+
 .raid .pad.use {
   width: auto;
   min-width: calc(var(--d) * 2.1);

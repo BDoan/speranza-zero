@@ -26,7 +26,7 @@ import { Worn } from '../entities/worn';
 import { CHEERS, Effects } from '../fx/effects';
 import { Furniture } from '../fx/furniture';
 import { Gale } from '../fx/gale';
-import { gear, gearItem, gearKey, isGear, keyOf } from '../systems/armory';
+import { gear, gearItem, gearKey, isGear, isGun, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
 import { GadgetId, LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
@@ -68,6 +68,8 @@ export interface RaidEvents {
   onHit(kind: 'hit' | 'weak' | 'shield' | 'plate' | 'kill'): void;
   /** Somebody has been met for the first time ever. Returns how many that makes. */
   onMeet(name: string): number;
+  /** The player has other guns than before, or has them the other way round. */
+  onArm(): void;
   onFinished(s: RaidResultSummary): void;
 }
 
@@ -163,7 +165,6 @@ export class Raid implements Arena {
   private crackle: Loop[] = [];
   private river: Loop;
   private lastHit: { t: Target; age: number } | null = null;
-  private weaponName: string;
   private began = false;
   private last = false;
   /** Seconds until the fire one stands in bites again. */
@@ -204,7 +205,6 @@ export class Raid implements Arena {
     this.skill = Math.min(1.45, 1 + 0.06 * (setup.rank - 1));
     this.player = new Player(this, rack, setup.loadout, setup.dyes);
     this.player.threat = Math.min(1.6, 0.92 + 0.09 * (setup.rank - 1));
-    this.weaponName = this.player.stats.name;
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
     this.arsenal = new Arsenal(this, {
       seen: (d, t, r) => this.seenHit(d, t, r),
@@ -320,7 +320,8 @@ export class Raid implements Arena {
     if (this.over) return;
     this.over = true;
     const won = outcome === 'EXTRACTED';
-    const loot = won ? this.bag : [];
+    const { loot: gun } = this.player.arms;
+    const loot = won ? [...this.bag, ...(gun ? [gun] : [])] : [];
     const value = loot.reduce((a, i) => a + i.value, 0) + (won ? this.scrap : 0);
     this.xp += won ? 220 + Math.round(value * 0.03) : 40;
     this.events.onFinished({
@@ -556,8 +557,7 @@ export class Raid implements Arena {
 
   private wirePlayer(): void {
     const p = this.player;
-    const bullets = GUNS[p.loadout.weapon.platform].fires === 'bullet';
-    p.onShot = (dir, from, muzzle) => (bullets ? this.bullet(dir, from, muzzle) : this.arsenal.fire(dir, from, muzzle));
+    p.onShot = (dir, from, muzzle) => (GUNS[p.loadout.weapon.platform].fires === 'bullet' ? this.bullet(dir, from, muzzle) : this.arsenal.fire(dir, from, muzzle));
     p.onFired = (dir, muzzle) => {
       this.arsenal.fired(dir, muzzle);
       this.oddities.fired(dir, muzzle);
@@ -566,6 +566,10 @@ export class Raid implements Arena {
     p.onSpend = () => this.oddities.forgets();
     p.onLoading = () => this.oddities.loading();
     p.onLoaded = (n) => this.oddities.loaded(n);
+    p.onArm = () => {
+      this.oddities.refit();
+      this.events.onArm();
+    };
     p.onHurt = (d, dealt, shield) => {
       this.stage.hurt = Math.min(0.85, this.stage.hurt + (shield ? 0.12 : 0.28) + dealt * 0.006);
       if (d.kind !== 'fire') this.fx.shake += Math.min(0.35, dealt * 0.012);
@@ -581,6 +585,7 @@ export class Raid implements Arena {
       this.hud.closeAll = true;
     };
     p.onEmpty = () => {
+      if (p.arms.backLeft && p.arms.swap()) return;
       this.events.onFeed('No ammunition left. Scrap from machines has some.', 'bad');
       this.sound.quips.say('dry', 0.2);
     };
@@ -690,8 +695,7 @@ export class Raid implements Arena {
     const worth = { skitter: 25, shrike: 45, cinder: 55, wrecker: 45, mauler: 80, bulwark: 130 }[kind as MachineKind] ?? 25;
     this.paid(worth);
     this.xp += 2;
-    const pl = this.player;
-    pl.reserve = Math.min(pl.stats.spare, pl.reserve + Math.ceil(pl.stats.spare * 0.068));
+    this.player.arms.refill(0.068);
     this.sound.play('scrap', null, 0.5, rnd(0.9, 1.15));
     void p;
   }
@@ -707,12 +711,30 @@ export class Raid implements Arena {
     if (!b || i < 0) return false;
     if (!this.stow(b.items[i], toPouch)) return false;
     const [item] = b.items.splice(i, 1);
+    this.sound.play('take', null, 0.6);
+    this.taken(item);
+    return true;
+  }
+
+  /** Something out of a case or a pack is the player's now. */
+  private taken(item: LootItem): void {
     // There is only one of it: whoever lies there does not hold it any longer.
     if (isGear(item)) for (const f of this.foes) if (f instanceof Rival && !f.alive && f.own && gearKey(item) === `gun:${f.own.id}`) f.disarm();
-    this.sound.play('take', null, 0.6);
     this.banter.took(item);
     this.xp += 6;
     this.hud.tell({ kind: 'item', item });
+  }
+
+  /** Takes a gun into the hands at once, out of a pack or out of the player's own bag. The one it takes the place of goes where it was. */
+  public wield(itemId: string, boxId?: string): boolean {
+    const from = boxId ? this.boxes.find((x) => x.id === boxId)?.items : [this.bag, this.pouch].find((x) => x.some((i) => i.id === itemId));
+    const i = from?.findIndex((x) => x.id === itemId) ?? -1;
+    const item = from?.[i];
+    if (!from || !item || !isGun(item) || !this.player.alive || this.player.armful) return false;
+    const old = this.player.arms.use(item);
+    // All guns take up the same room.
+    from.splice(i, 1, ...(old ? [{ ...old, gx: item.gx, gy: item.gy, rotated: item.rotated }] : []));
+    if (boxId) this.taken(item);
     return true;
   }
 
@@ -760,7 +782,7 @@ export class Raid implements Arena {
   }
 
   public worth(): number {
-    return this.bag.reduce((a, i) => a + i.value, 0) + this.scrap;
+    return this.bag.reduce((a, i) => a + i.value, 0) + (this.player.arms.loot?.value ?? 0) + this.scrap;
   }
 
   // ------------------------------------------------------------------ talking
@@ -1310,7 +1332,8 @@ export class Raid implements Arena {
     h.magCap = p.stats.magCapacity;
     h.reserve = p.reserve;
     h.reload = p.reloadShare;
-    h.weapon = this.weaponName;
+    h.weapon = p.stats.name;
+    h.second = p.arms.backName;
     h.aim = p.aimK;
     h.scoped = p.scoped;
     h.on = p.assist.on;

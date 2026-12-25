@@ -203,7 +203,10 @@ export class Breakwater implements Trick {
     const p = A.me;
     for (let i = this.aims.length - 1; i >= 0; i--) if (this.threaten(this.aims[i], dt)) this.aims.splice(i, 1);
     if (this.gull > 0 && (this.gull -= dt) <= 0) sound.play('gull', null, 0.55, rnd(0.94, 1.08));
-    if (p.loadout.weapon.platform !== 'breakwater') return;
+    if (p.loadout.weapon.platform !== 'breakwater') {
+      this.quiet();
+      return;
+    }
     const k = p.alive ? p.spun : 0;
     // The hum runs up with the lamp as long as the trigger is held, and breaks off when it is let go.
     const rising = k > this.was && p.quiet < 0.06;

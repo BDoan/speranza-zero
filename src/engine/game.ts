@@ -500,12 +500,23 @@ export class Game {
           if (!rehearsal) p.hideout.met = [...all];
           return all.size;
         },
+        onArm: () => this.showArms(),
         onFinished: (s) => {
           this.finished = { s, wait: 0.35 };
           this.sheets.close();
         }
       }
     );
+  }
+
+  /** Pictures of the gun in the player's hands and of the one on the back. */
+  private showArms(): void {
+    const p = this.raid!.player;
+    const { back } = p.arms;
+    void Promise.all([this.pictures.gun(p.loadout.weapon), back ? this.pictures.gun(back) : '']).then(([hand, other]) => {
+      this.gunPicture = hand;
+      this.hud.arm(hand, other);
+    });
   }
 
   private deploy(weather: WeatherCondition, mode: RaidMode): void {
@@ -544,7 +555,7 @@ export class Game {
       this.meter.begin();
       this.hud.show(true);
       this.gunPicture = '';
-      void Promise.resolve(this.pictures.gun(this.raid.player.loadout.weapon)).then((url) => this.hud.arm((this.gunPicture = url)));
+      this.showArms();
       this.hud.tips(this.profile);
       this.input.setActive(true);
     }, { need, patience: 20_000 });

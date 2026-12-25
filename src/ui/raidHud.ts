@@ -125,10 +125,10 @@ export class RaidHud {
     this.pads.forget();
   }
 
-  /** The picture of the gun that is carried. */
-  public arm(url: string): void {
-    this.pads.arm(url);
-    this.read.arm(url);
+  /** The pictures of the gun in the hands and of the one on the back. */
+  public arm(url: string, other = ''): void {
+    this.pads.arm(url, other);
+    this.read.arm(url, other);
   }
 
   /** Shows what can be thrown, and says once how that is done. */

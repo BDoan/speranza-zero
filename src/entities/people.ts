@@ -131,6 +131,7 @@ const V = () => new THREE.Vector3();
 const Q = () => new THREE.Quaternion();
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
+const Z = new THREE.Vector3(0, 0, 1);
 
 /** Which way a hand is built: fingers, across the knuckles, out of the palm. */
 interface HandFrame {
@@ -215,6 +216,8 @@ export class Person {
   public frozen: number | null = null;
   /** A place on the belt, at the left side. What hangs there goes along. */
   public readonly hip = new THREE.Object3D();
+  /** The same on the back, behind whatever is worn there: for a second gun, with its right side to those who follow. */
+  public readonly strap = new THREE.Object3D();
   /** How far the head turns to the left and up, on top of everything else. */
   public readonly gaze = { left: 0, up: 0 };
   /** Beats since the music began, for those who dance. Without music they dance as they like. */
@@ -322,6 +325,9 @@ export class Person {
     this.hip.position.set(0.24, 0.875 * this.legs, 0.05).sub(this.wp[this.i('pelvis')]).applyQuaternion(back);
     this.hip.quaternion.copy(back);
     pelvis.add(this.hip);
+    // Up to the left: the player looks over the right shoulder.
+    this.strap.quaternion.set(0.5, 0.5, -0.5, 0.5).premultiply(tq.setFromAxisAngle(Z, -0.62));
+    this.bones[this.i('spine_03')].add(this.strap);
     pelvis.position.divideScalar(this.legs);
     this.hipsAt.copy(pelvis.position);
     this.clipped = POSED.map((n) => this.bones[this.i(n)]).map((bone) => ({ bone, q: bone.quaternion.clone() }));
@@ -457,6 +463,11 @@ export class Person {
     if (this.gun) this.gun.group.removeFromParent();
     this.gun = g;
     if (g) this.root.add(g.group);
+  }
+
+  /** How far behind the chest a gun lies: close to the back, or behind what hangs there already. */
+  public get behind(): number {
+    return this.outfit.worn.pack || ['bedroll', 'suitcase'].some((n) => this.outfit.dress.pieces.includes(n)) ? 0.42 : 0.23;
   }
 
   /** A move of the whole body: a roll, a fall. `seconds` stretches or squeezes it. */
@@ -891,9 +902,7 @@ export class Person {
       } else if (this.stowed) {
         const c = I('spine_03');
         r.setFromEuler(new THREE.Euler(0.15, 0, 0.62)).multiply(Q().setFromAxisAngle(X, Math.PI / 2)).premultiply(this.wq[c]);
-        // Close to the back, or behind what hangs there already.
-        const behind = this.outfit.worn.pack || ['bedroll', 'suitcase'].some((n) => this.outfit.dress.pieces.includes(n)) ? 0.42 : 0.23;
-        p.set(-0.06, 0.02, -behind).applyQuaternion(this.wq[c]).add(this.wp[c]);
+        p.set(-0.06, 0.02, -this.behind).applyQuaternion(this.wq[c]).add(this.wp[c]);
       }
       rot.slerp(r, 1 - own);
       pos.lerp(p, 1 - own);
