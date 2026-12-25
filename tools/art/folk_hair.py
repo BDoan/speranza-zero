@@ -106,10 +106,14 @@ def around(a, n):
     return np.concatenate([a[:, -n:], a, a[:, :n]], 1)
 
 
-def shell(r, g, skin, field, rim=.006, close=2, smooth=.8):
-    """One clean surface from a scan: small gaps closed, edges led down to the skin.
+def shell(r, g, skin, field, rim=.006, close=2, smooth=.8, soft=1.6, ragged=.0012, dip=.0045, far=None, loose=.035, face=None):
+    """One clean surface from a scan: small gaps closed, edges led down to the skin and a bit under it, so that
+    what one sees of an edge is the line where it dives into the skin, and not the steps of the grid.
 
-    skin: distance of the bare head in the same directions. Returns (distance, brightness, mask)."""
+    skin: distance of the bare head in the same directions. soft: how round the edge gets, in cells. ragged: how
+    uneven, in metres. far: metres to the edge, if they are known. loose: hair further off the skin than this hangs
+    free. face: how far to both sides, in degrees, no hair hangs in front of the face.
+    Returns (distance, brightness, metres to where the surface ends, metres to the edge); below 0 is outside."""
     from scipy import ndimage as nd
     h, w = r.shape
     n = 12
@@ -125,50 +129,87 @@ def shell(r, g, skin, field, rim=.006, close=2, smooth=.8):
     # Single strands that stick out or in.
     R = np.where(M, nd.median_filter(R, 3), R)
     blur = lambda a, s: nd.gaussian_filter(np.where(M, a, 0), s) / np.maximum(nd.gaussian_filter(M.astype(float), s), 1e-3)
-    R = np.where(M, blur(R, smooth), R)
+    # Below the chin hair hangs straight down: no steps along a tail.
+    hangs = np.clip((1.53 - field.rays(np.full(h, .5), (np.arange(h) + .5) / h)[0][:, 1:2]) / .05, 0, 1)
+    R = np.where(M, blur(R, smooth) * (1 - hangs) + blur(R, (6, 1.4)) * hangs, R)
+    ix = nd.distance_transform_edt(~M, return_distances=False, return_indices=True)
+    R = R[tuple(ix)]
     R = np.maximum(R, np.where(S > 0, S + .0025, 0))
-    # Where hair ends on the skin it gets thin; where it hangs free it keeps its edge.
-    at = field.rays(*np.meshgrid((np.arange(w) + .5) / w, (np.arange(h) + .5) / h))[1]
-    step = R * 2 * np.pi / w
-    d = nd.distance_transform_edt(M) * np.minimum(step, .004)
-    on = (S > 0) & (R - S < .035)
-    k = np.clip(d / rim, 0, 1)
+    # Metres to the edge, as a round line; below 0 outside.
+    if far is None:
+        cell = ((np.pi / 2 * .11 + field.long) / h, 2 * np.pi * .085 / w)
+        far = nd.distance_transform_edt(M, cell) - nd.distance_transform_edt(~M, cell)
+        far = nd.gaussian_filter(far, soft, mode='nearest') * (1 - hangs) + nd.gaussian_filter(far, (7, .7), mode='nearest') * hangs
+    else:
+        far = around(far, n)
+    if face:
+        a = (np.arange(-n, w + n) + .5) / w * 360 - 180
+        y = field.rays(np.full(h, .5), (np.arange(h) + .5) / h)[0][:, 1:2] + np.sin(np.clip((field.cap - (np.arange(h) + .5) / h) / field.cap, 0, 1) * np.pi / 2)[:, None] * .10
+        far = np.minimum(far, (np.hypot(a / face, (y - 1.597) / .066) - 1) * .066)
+    if ragged:
+        t = nd.gaussian_filter(np.random.default_rng(4).normal(size=far.shape), (2.2, 1.1))
+        far = far + ragged * t / t.std()
+    # Where hair ends on the skin it gets thin and dives under it; where it hangs free it keeps its edge.
+    lift = np.where(M & (S > 0), R - S, 0)
+    near = tuple(nd.distance_transform_edt(~M, return_distances=False, return_indices=True))
+    lift = lift[near]
+    on = np.clip((loose - lift) / (loose * .3), 0, 1) * (S > 0)
+    on = np.minimum(on, nd.gaussian_filter(on, 1.2))
+    k = np.clip(far / rim, 0, 1)
     k = k * k * (3 - 2 * k)
-    R = np.where(on & M, S - .001 + (R - S + .001) * k, R)
-    grow = nd.binary_dilation(M, np.ones((3, 3)), 1) & ~M & (S > 0)
-    R = np.where(grow, S - .003, R)
-    M = M | grow
-    return R[:, n:-n], G[:, n:-n], M[:, n:-n]
+    led = S + lift * k - (dip + np.clip(-far, 0, .012)) * (1 - k)
+    R = np.where(S > 0, R + (led - R) * on, R)
+    # Out of sight it goes on for a few millimetres more; what hangs free ends right at the edge.
+    seen = (far < 0) & ((S <= 0) | (R > S - .0035))
+    ends = far + .0045 * ~nd.binary_dilation(seen, np.ones((3, 3)))
+    return R[:, n:-n], G[:, n:-n], ends[:, n:-n], far[:, n:-n]
 
 
-def surface(R, M, field, step=2):
-    """Triangles over every `step`-th cell of a shell."""
+def surface(R, ends, field, step=2, extra=None):
+    """Triangles over every `step`-th cell of a shell, cut where `ends` gets to 0, so that no edge shows the steps
+    of the grid. extra: one more number per cell, given back per point."""
     h, w = R.shape
     ys = np.unique(np.r_[np.arange(0, h, step), h - 1])
     xs = np.arange(0, w, step)
     U, V = np.meshgrid((xs + .5) / w, (ys + .5) / h)
     at, out = field.rays(U, V)
     P = at + out * R[np.ix_(ys, xs)][..., None]
-    ok = M[np.ix_(ys, xs)]
-    # The crown is one point.
-    top = np.array([0, CENTRE[1] + R[0, M[0]].mean() if M[0].any() else 0, CENTRE[2]])
+    E = ends[np.ix_(ys, xs)].ravel()
+    more = (E if extra is None else extra[np.ix_(ys, xs)].ravel()).tolist()
     n = len(xs)
-    idx = np.arange(len(ys) * n).reshape(len(ys), n)
-    tris = []
+    pos, cuts, tris = list(P.reshape(-1, 3)), {}, []
+
+    def crossing(i, j):
+        """The point between two corners where the surface ends."""
+        i, j = min(i, j), max(i, j)
+        if (i, j) not in cuts:
+            t = np.clip(E[i] / (E[i] - E[j]), .02, .98)
+            cuts[i, j] = len(pos)
+            pos.append(pos[i] * (1 - t) + pos[j] * t)
+            more.append(more[i] * (1 - t) + more[j] * t)
+        return cuts[i, j]
+
+    def add(corners):
+        c = []
+        for i, j in zip(corners, corners[1:] + corners[:1]):
+            if E[i] > 0:
+                c.append(i)
+            if (E[i] > 0) != (E[j] > 0):
+                c.append(crossing(i, j))
+        tris.extend((c[0], c[k], c[k + 1]) for k in range(1, len(c) - 1))
+
     for y in range(len(ys) - 1):
         for x in range(n):
-            q = [(y, x), (y + 1, x), (y + 1, (x + 1) % n), (y, (x + 1) % n)]
-            c = [idx[i] for i in q if ok[i]]
-            if len(c) == 4:
-                tris += [(c[0], c[1], c[2]), (c[0], c[2], c[3])]
-            elif len(c) == 3:
-                tris.append(tuple(c))
-    pos = np.concatenate([P.reshape(-1, 3), top[None]])
-    if ok[0].any():
-        tris += [(len(pos) - 1, idx[0, x], idx[0, (x + 1) % n]) for x in range(n) if ok[0, x] and ok[0, (x + 1) % n]]
-    tris = np.array(tris)
+            x1 = (x + 1) % n
+            add([y * n + x, (y + 1) * n + x, (y + 1) * n + x1, y * n + x1])
+    # The crown is one point.
+    if (E[:n] > 0).any():
+        pos.append(np.array([0, CENTRE[1] + R[0, ends[0] > 0].mean(), CENTRE[2]]))
+        more.append(float(np.mean(more[:n])))
+        tris += [(len(pos) - 1, x, (x + 1) % n) for x in range(n) if E[x] > 0 and E[(x + 1) % n] > 0]
+    pos, tris, more = np.array(pos), np.array(tris), np.array(more)
     used, inv = np.unique(tris, return_inverse=True)
-    return pos[used], inv.reshape(-1, 3)
+    return (pos[used], inv.reshape(-1, 3)) if extra is None else (pos[used], inv.reshape(-1, 3), more[used])
 
 
 #: Name in the game -> MakeHuman's hairstyle.
@@ -212,26 +253,32 @@ def comb(t, S, name, size=(160, 144)):
     return f.low, r, np.full((h, w), .5), skin
 
 
-def hairstyle(name, combed, tris=720):
+def hairstyle(name, combed, tris=1080):
     """One hairstyle as (position, triangles, uv corners, brightness picture, strand height picture)."""
     low, r, g, skin = combed
     f = Field(low)
     h, w = r.shape
-    R, G, M = shell(r, g, skin, f)
+    # Tails are only a few cells wide, and a crest stands on the skin with walls of its own.
+    own = {'waves': dict(face=46), 'pageboy': dict(face=46), 'curly': dict(face=36), 'mohawk': dict(loose=9.0, rim=.003, soft=.7, ragged=0), 'pony': dict(soft=.8, ragged=.0006), 'braid': dict(soft=.8, ragged=.0006)}
+    R, G, ends, edge = shell(r, g, skin, f, **own.get(name, {}))
+    M = ends > 0
     if name == 'afro':
         # A ball round the head, as thick at the sides as on top, with an edge that rolls in.
         from scipy import ndimage as nd
         r = np.random.default_rng(5)
         tuft = nd.gaussian_filter(r.normal(size=R.shape), (4, 2.2), mode=('nearest', 'wrap'))
         ball = .148 + .016 * np.linspace(1, 0, h)[:, None] + .0035 * tuft / tuft.std()
-        far = nd.distance_transform_edt(np.pad(M, ((0, 0), (12, 12)), mode='wrap'), sampling=[.0013, .005])[:, 12:-12]
-        k = np.clip(far / .038, 0, 1)
-        R = np.where(M & (skin > 0), skin + np.maximum(ball - skin, .02) * np.sqrt(1 - (1 - k) ** 2), R)
+        k = np.clip((edge + .001) / .038, 0, 1)
+        R = np.where(M & (skin > 0), skin - .004 + (.004 + np.maximum(ball - skin, .02)) * np.sqrt(1 - (1 - k) ** 2), R)
     if name == 'bun':
         # The knot is as big as a fist, not as a head.
-        R = np.where(M & (skin > 0) & (R - skin > .035), skin + .035 + (R - skin - .035) * .55, R)
-    pos, tr = surface(R, M, f, 2)
-    pos, tr = decimate(pos, tr.tolist(), tris, None, False)
+        from scipy import ndimage as nd
+        knot = np.pad(M & (skin > 0) & (R - skin > .035), ((0, 0), (12, 12)), mode='wrap')
+        t = nd.gaussian_filter(nd.distance_transform_edt(knot, (.0017, .0045)), 1.0)[:, 12:-12]
+        t = np.clip(t / t.max(), 0, 1)
+        R = np.where(knot[:, 12:-12], skin + .030 + .062 * np.sqrt(1 - (1 - t) ** 2), R)
+    pos, tr, edge = surface(R, ends, f, 1, edge)
+    pos, tr = decimate(pos, tr.tolist(), tris, .55 * np.exp(-(edge / .008) ** 2), False)
     uv = f.place(pos)[tr]
     side = np.sign(pos[tr][:, :, 0].mean(1))[:, None]
     a = uv[:, :, 0]

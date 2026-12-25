@@ -115,6 +115,10 @@ reloading, being hurt, a grenade, losing sight of you, a mate who falls, a truce
 time while they feel unwatched, so whoever sneaks up hears them before seeing them. Peaceful ones say hello first. Nobody
 tells the same joke twice in a raid (`src/ai/chatter.ts`).
 
+**The grand hotel still has its staff.** The Concierge wears a tailcoat and the bell from the reception desk, which rings when
+he is hit on the head. For him the hotel never closed, and everybody with a gun is a guest who has not paid. His Bellhop carries
+somebody's suitcase, is paid in mints and would rather be elsewhere. They are always hostile, and always together.
+
 - The jokes are our own, none from other games, films or real people, and none about where somebody is from, how old they
   are, or whether they are a man or a woman. They are about what somebody wants, thinks of themselves, or gets wrong.
 - A line has at most twelve words. In a fight it is over before it gets in the way.

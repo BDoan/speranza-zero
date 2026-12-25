@@ -5,13 +5,19 @@ import { FILM, Inset } from './stage';
 
 /** Only what is on this layer gets into the picture: one person, and the lights. */
 const LAYER = 6;
-/** How far away the camera is, in metres, and what it looks at: a little below the eyes. */
-const FAR = 1;
+/** The camera's angle, and how much of a person it shows, in metres: as much as this, and always from below the chin to above the hat. */
+const FOV = 25;
+const TALL = 0.39;
+const CHIN = -0.14;
 const COLORS = { hostile: ['#e8481c', '#ffb23e'], neutral: ['#0f8f7c', '#8fe07c'] };
 
-const head = new THREE.Vector3();
 const spot = new THREE.Vector3();
+const to = new THREE.Vector3();
+const face = new THREE.Vector3();
+const head = new THREE.Matrix4();
 const box = new THREE.Vector4();
+
+const headOf = (s: THREE.Skeleton): number => s.bones.findIndex((b) => b.name === 'Head');
 
 /**
  * The face on the card of somebody new, as it is at this moment: cut out like a sticker, in a light of its own, on
@@ -19,13 +25,17 @@ const box = new THREE.Vector4();
  */
 export class Portrait implements Inset {
   private shot = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, samples: 4 });
-  private cam = new THREE.PerspectiveCamera(25, 1, 0.3, 3);
+  private cam = new THREE.PerspectiveCamera(FOV, 1, 0.3, 3);
   private quad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private now: Meeting | null = null;
   private at = new THREE.Vector3();
   private yaw = 0;
   private age = 0;
+  /** The joint of the head as it was modelled, and from where to where the picture reaches, seen from there. */
+  private joint = new THREE.Vector3();
+  private low = 0;
+  private top = 0;
 
   constructor(private sun: THREE.DirectionalLight) {
     this.cam.layers.set(LAYER);
@@ -78,6 +88,13 @@ export class Portrait implements Inset {
       this.quad.material.uniforms.uBack.value.set(back).convertLinearToSRGB();
       this.quad.material.uniforms.uRay.value.set(ray).convertLinearToSRGB();
       this.at.set(NaN, 0, 0);
+      const { geometry, skeleton } = (m.who as Rival).person.mesh;
+      const { joint } = this;
+      joint.setFromMatrixPosition(head.copy(skeleton.boneInverses[headOf(skeleton)]).invert());
+      this.top = 0;
+      const p = geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.12 && Math.abs(p.getZ(i) - joint.z) < 0.15) this.top = Math.max(this.top, p.getY(i) - joint.y + 0.035);
+      this.low = Math.min(CHIN, this.top - TALL);
     }
     this.now = m;
     return !!m?.room;
@@ -97,22 +114,28 @@ export class Portrait implements Inset {
     person.root.visible = true;
     person.detail(0);
     person.root.updateMatrixWorld(true);
-    person.bone('Head', head);
+    const { skeleton } = person.mesh;
+    const i = headOf(skeleton);
+    head.multiplyMatrices(skeleton.bones[i].matrixWorld, skeleton.boneInverses[i]);
+    spot.set(0, (this.low + this.top) / 2, 0).add(this.joint).applyMatrix4(head);
+    face.set(0, 0, 1).transformDirection(head);
     const yaw = person.root.rotation.y;
     if (Number.isNaN(this.at.x)) {
-      this.at.copy(head);
+      this.at.copy(spot);
       this.yaw = yaw;
       this.age = m.age;
     }
     // Follows a moment later, so that one sees them move.
     const dt = m.age - this.age;
     this.age = m.age;
-    this.at.lerp(head, 1 - Math.exp(-22 * dt));
+    this.at.lerp(spot, 1 - Math.exp(-22 * dt));
     this.yaw += Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * (1 - Math.exp(-8 * dt));
     const side = this.yaw + 0.42;
-    spot.set(this.at.x, this.at.y + 0.095, this.at.z);
-    this.cam.position.set(spot.x + Math.sin(side) * FAR, spot.y - 0.02, spot.z + Math.cos(side) * FAR);
-    this.cam.lookAt(spot);
+    // Whoever looks down is seen from below, or there would be nothing but a hat.
+    to.set(Math.sin(side), THREE.MathUtils.clamp(face.y * 0.8, -0.45, 0) - 0.02, Math.cos(side)).normalize();
+    const far = ((this.top - this.low) * head.getMaxScaleOnAxis()) / 2 / Math.tan((FOV * Math.PI) / 360);
+    this.cam.position.copy(this.at).addScaledVector(to, far);
+    this.cam.lookAt(this.at);
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
     this.cam.updateMatrixWorld();
@@ -122,7 +145,7 @@ export class Portrait implements Inset {
     const { uAmb, uSunHere, uFlash } = person.light;
     const old = { at: sun.position.clone(), color: sun.color.clone(), strong: sun.intensity, dark: sun.shadow.intensity, amb: uAmb.value.clone(), here: uSunHere.value, flash: uFlash.value.clone() };
     const key = side + 0.75;
-    sun.position.copy(sun.target.position).add(head.set(Math.sin(key), 0.75, Math.cos(key)).multiplyScalar(60));
+    sun.position.copy(sun.target.position).add(to.set(Math.sin(key), 0.75, Math.cos(key)).multiplyScalar(60));
     sun.color.set('#ffeedd');
     sun.intensity = 4.2;
     sun.shadow.intensity = 0;

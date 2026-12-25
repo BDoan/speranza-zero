@@ -174,7 +174,7 @@ class Tailor(Figure):
 
 
 #: Pieces that must not cut into the skin, however few triangles they have.
-CLOTHES = {'jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'boiler', 'coat', 'robe', 'dungarees', 'jeans', 'cargo', 'breeches', 'slim', 'shorts'}
+CLOTHES = {'jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'boiler', 'coat', 'tails', 'tunic', 'robe', 'dungarees', 'jeans', 'cargo', 'breeches', 'slim', 'shorts'}
 
 
 def facing(me):
@@ -219,6 +219,12 @@ class Cut:
         corner = np.repeat(ok, sizes)
         return Cut(self.pos, [f for f, k in zip(self.faces, ok) if k], self.uv[corner], self.w).tidy()
 
+    def without(self, gone):
+        """Leaves out the faces all of whose points are marked."""
+        ok = np.array([not gone[list(f)].all() for f in self.faces])
+        corner = np.repeat(ok, [len(f) for f in self.faces])
+        return Cut(self.pos, [f for f, k in zip(self.faces, ok) if k], self.uv[corner], self.w).tidy()
+
     def normals(self):
         t = triangles(self.faces)
         a, b, c = self.pos[t[:, 0]], self.pos[t[:, 1]], self.pos[t[:, 2]]
@@ -250,8 +256,10 @@ class Cut:
         if not len(e):
             return [np.zeros((0, 3))] * 4
         a, b = self.pos[e[:, 0]], self.pos[e[:, 1]]
-        q = np.concatenate([a + (b - a) * k for k in (0, .25, .5, .75)])
-        d = np.tile(np.abs((b - a)[:, 1]) / (np.linalg.norm(b - a, axis=1) + 1e-9), 4)
+        # Close enough together that a hem drawn along them is no row of beads.
+        many = 12
+        q = np.concatenate([a + (b - a) * k / many for k in range(many)])
+        d = np.tile(np.abs((b - a)[:, 1]) / (np.linalg.norm(b - a, axis=1) + 1e-9), many)
         arm, _ = t.limbs(q)
         neck = (q[:, 1] > 1.38) & (np.hypot(q[:, 0], q[:, 2] - .02) < .17)
         body = ~neck & (arm < .5)
