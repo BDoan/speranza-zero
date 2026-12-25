@@ -5,25 +5,27 @@ import { assets } from '../assets/loader';
 import { EntityLight, entityShading, newEntityLight } from '../world/materials';
 import { Gun } from './guns';
 import { Shape } from './robots';
-import { Cover, covered, Worn, wornFor, wornNodes } from './worn';
+import { beneath, Dress, fitGear, Figure, folkMaterial, Ground, loadWardrobe, skeletonOf, tailor, warmUp } from './wardrobe';
+import { covered, WORN, Worn, wornNodes } from './worn';
 
-export type Piece = 'body' | 'hood' | 'goggles' | 'mask' | 'scarf';
-
-/** What someone wears: clothes, the gear over them, and the dyes of jacket, pack and headwear. */
+/** What someone looks like: a body with a face and clothes, the gear over them, and the dyes of that gear. See `look.ts`. */
 export interface Outfit {
-  pieces: Piece[];
+  dress: Dress;
   worn: Worn;
   jacket: string;
   pack: string;
   head: string;
+  /** Colour of the armband and its light. */
+  mark: string;
 }
 
-export function outfitFor(armorClass: number, set: Partial<Outfit> = {}): Outfit {
-  return { pieces: ['body', 'mask', 'goggles', 'scarf', 'hood'], worn: wornFor(armorClass), jacket: '#5f9298', pack: '#d98a4a', head: '#e8dcc4', ...set };
-}
+/** The clothes that can be seen under this gear. */
+export const under = (o: Outfit): Dress => beneath(o.dress, covered(o.worn), !!o.worn.helmet);
 
 export type FullBody = 'roll' | 'death' | 'knockback' | 'kneel';
 export type UpperBody = 'heal' | 'use' | 'throw';
+/** What people do who are not in a fight, over and over. */
+export type Habit = 'arms' | 'talk' | 'no' | 'rail' | 'call' | 'sit' | 'sit_talk' | 'dance' | 'lantern' | 'water' | 'phone';
 
 /** Metres covered by one turn of each walking clip. */
 const STRIDE = { walk: 1.37, jog: 5.7, sprint: 6.15, crouch_walk: 1.46 };
@@ -31,9 +33,11 @@ const STRIDE = { walk: 1.37, jog: 5.7, sprint: 6.15, crouch_walk: 1.46 };
 const LAND = { walk: 0.22, jog: 0.17, sprint: 0.18, crouch_walk: 0.38 };
 
 const FINGERS = ['index', 'middle', 'ring', 'pinky', 'thumb'];
+/** Gear that keeps its form, whatever body it is on. */
+const STIFF = new Set(Object.entries(WORN).filter(([, it]) => it.slot !== 'vest').flatMap(([id, it]) => it.nodes ?? [id]));
 
-/** Pieces of one file, close up and with fewer triangles, and the material they share. */
-interface Wardrobe {
+/** The pieces of gear, close up and with fewer triangles, and the material they share. */
+interface Gear {
   fine: Map<string, THREE.SkinnedMesh>;
   light: Map<string, THREE.SkinnedMesh>;
   material: THREE.MeshStandardMaterial;
@@ -42,18 +46,16 @@ interface Wardrobe {
 interface Shared {
   scene: THREE.Object3D;
   clips: Map<string, THREE.AnimationClip>;
-  clothes: Wardrobe;
-  gear: Wardrobe;
+  gear: Gear;
   /** Local turns of arms and fingers holding something in both hands. */
   hold: Map<string, THREE.Quaternion>;
-  merged: Map<string, THREE.BufferGeometry>;
 }
 
 let shared: Shared | null = null;
 
 export async function loadPeople(): Promise<void> {
   if (shared) return;
-  const [gltf, small] = await Promise.all([assets.model('people/lifter.glb'), assets.model('people/lifter_lo.glb')]);
+  const [gltf, small, moves] = await Promise.all([assets.model('people/lifter.glb'), assets.model('people/lifter_lo.glb'), assets.model('people/moves.glb'), loadWardrobe()]);
   const find = (root: THREE.Object3D) => {
     const out = new Map<string, THREE.SkinnedMesh>();
     root.traverse((o) => {
@@ -63,13 +65,13 @@ export async function loadPeople(): Promise<void> {
     return out;
   };
   const fine = find(gltf.scene);
-  const clothes: Wardrobe = { fine, light: find(small.scene), material: fine.get('body')!.material as THREE.MeshStandardMaterial };
   const clips = new Map<string, THREE.AnimationClip>();
   for (const c of gltf.animations) {
     // Fingers get their own fixed curl; leaving them out saves most of the work.
     if (!['heal', 'use', 'throw', 'hold'].includes(c.name)) c.tracks = c.tracks.filter((t) => !FINGERS.some((f) => t.name.startsWith(f)));
     clips.set(c.name, c);
   }
+  for (const c of moves.animations) clips.set(c.name, c);
   const hold = new Map<string, THREE.Quaternion>();
   const pose = cloneSkinned(gltf.scene);
   const mix = new THREE.AnimationMixer(pose);
@@ -77,15 +79,14 @@ export async function loadPeople(): Promise<void> {
   mix.update(0.01);
   pose.traverse((o) => hold.set(o.name, o.quaternion.clone()));
   mix.stopAllAction();
+  const light = find(small.scene);
   shared = {
     scene: gltf.scene,
     clips,
-    clothes,
-    // Until the gear has a file of its own, its pieces come from the lifter's.
-    gear: clothes,
-    hold,
-    merged: new Map()
+    gear: { fine, light, material: [...fine.values()][0].material as THREE.MeshStandardMaterial },
+    hold
   };
+  warmUp([...light.values(), ...fine.values()]);
 }
 
 const V = () => new THREE.Vector3();
@@ -139,7 +140,7 @@ const POSES = {
   reload: pose(0.03, -0.05, -0.02, 0.16, 0.16, -0.42)
 };
 
-/** A person made of the lifter's pieces: walks, aims, holds a gun with both hands, rolls, falls. */
+/** A person out of the wardrobe: walks, aims, holds a gun with both hands, rolls, falls. */
 export class Person {
   public readonly root = new THREE.Group();
   public readonly light: EntityLight = newEntityLight();
@@ -169,6 +170,9 @@ export class Person {
   private wp: THREE.Vector3[] = [];
   private rest: THREE.Quaternion[] = [];
   private phase = Math.random();
+  private pastime: Habit | null = null;
+  /** 1 = nothing but the pastime moves the body. */
+  private ease = 0;
   private idleTime = Math.random() * 2;
   private aim = 0;
   private sprint = 0;
@@ -189,11 +193,29 @@ export class Person {
   private at = new THREE.Vector3();
   private turn = new THREE.Vector3();
   private back = 0;
+  private figure: Figure;
+  /** Length of the legs compared to those the clips were made for. */
+  private legs: number;
+  /** Where the clips want the hips. */
+  private hipsAt = V();
+  /** The wind of walking in loose cloth, and the time. */
+  private flow = { value: new THREE.Vector4() };
+  private flowSpeed = V();
+  private markColor = { value: new THREE.Color('#38c070') };
+  /** The outside of the clothes, for the gear to lie on. Only kept by people who change their gear. */
+  private ground: Ground | undefined;
+  /** What the clothes were last cut for. */
+  private cut = '';
+  /** Pieces of gear that still have to be put on, and those that are ready. */
+  private toFit: THREE.SkinnedMesh[] = [];
+  private fitted: THREE.BufferGeometry[] = [];
   private uniforms = { uDyeA: { value: new THREE.Color() }, uDyeB: { value: new THREE.Color() }, uDyeC: { value: new THREE.Color() } };
 
+  /** `slowly`: the gear is put on piece by piece with `fit()`. */
   constructor(
     public outfit: Outfit,
-    private fine: boolean
+    private fine: boolean,
+    slowly = false
   ) {
     const s = shared!;
     const body = cloneSkinned(s.scene);
@@ -221,14 +243,23 @@ export class Person {
       b.children.forEach((c) => walk(c, i));
     };
     walk(rootBone, -1);
+    const made = tailor(under(outfit));
+    this.figure = made.figure;
+    this.legs = made.figure.legs;
+    this.ground = made.ground;
+    const frame = skeletonOf(made.figure, new Map(this.bones.map((b) => [b.name, b])));
     this.fk();
     this.rest = this.wq.map((q) => q.clone());
 
-    this.mesh = this.skinned(s.clothes, sk);
-    this.gear = this.skinned(s.gear, sk);
+    this.mesh = this.skinned(folkMaterial(this.light, { uFlow: this.flow, uMark: this.markColor }, outfit.dress), frame);
+    this.mesh.geometry = made.geometry;
+    this.gear = this.skinned(this.makeMaterial(s.gear), frame);
     this.root.add(body, this.mesh, this.gear);
-    this.wear(outfit);
+    this.wear(outfit, slowly);
 
+    const pelvis = this.bones[this.i('pelvis')];
+    pelvis.position.divideScalar(this.legs);
+    this.hipsAt.copy(pelvis.position);
     this.mixer = new THREE.AnimationMixer(body);
     for (const n of ['idle', 'walk', 'jog', 'sprint', 'crouch_idle', 'crouch_walk', 'roll', 'death', 'knockback', 'kneel', 'heal', 'use', 'throw']) {
       const a = this.mixer.clipAction(s.clips.get(n)!);
@@ -251,8 +282,8 @@ export class Person {
     for (const [n, q] of s.hold) if (FINGERS.some((f) => n.startsWith(f))) this.bones[this.id.get(n)!]?.quaternion.copy(q);
   }
 
-  private skinned(w: Wardrobe, skeleton: THREE.Skeleton): THREE.SkinnedMesh {
-    const m = new THREE.SkinnedMesh(undefined, this.makeMaterial(w));
+  private skinned(material: THREE.Material, skeleton: THREE.Skeleton): THREE.SkinnedMesh {
+    const m = new THREE.SkinnedMesh(undefined, material);
     m.bind(skeleton, new THREE.Matrix4());
     m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.5);
     m.castShadow = true;
@@ -260,23 +291,7 @@ export class Person {
     return m;
   }
 
-  /** The wanted pieces of one file joined into a single mesh; people who wear the same share it. */
-  private geometry(kind: 'clothes' | 'gear', names: string[]): THREE.BufferGeometry | null {
-    const s = shared!;
-    const w = s[kind];
-    const list = names.filter((n) => w.fine.has(n)).sort();
-    if (!list.length) return null;
-    const key = `${kind}:${this.fine ? 'f' : 'l'}:${list.join(',')}`;
-    let g = s.merged.get(key);
-    if (!g) {
-      const src = this.fine ? w.fine : w.light;
-      g = mergeGeometries(list.map((p) => (src.get(p) ?? w.fine.get(p))!.geometry))!;
-      s.merged.set(key, g);
-    }
-    return g;
-  }
-
-  private makeMaterial(w: Wardrobe): THREE.MeshStandardMaterial {
+  private makeMaterial(w: Gear): THREE.MeshStandardMaterial {
     const m = w.material.clone();
     m.name = 'person';
     m.onBeforeCompile = (sh) => {
@@ -295,19 +310,53 @@ export class Person {
   }
 
   private dye(): void {
+    this.mark(this.outfit.mark);
     this.uniforms.uDyeA.value.set(this.outfit.jacket);
     this.uniforms.uDyeB.value.set(this.outfit.pack);
     this.uniforms.uDyeC.value.set(this.outfit.head);
   }
 
-  public wear(o: Outfit): void {
+  /** Bends the next piece of gear to this body and lays it over these clothes. Says whether everything is on. */
+  public fit(): boolean {
+    const next = this.toFit.shift();
+    if (next) {
+      this.fitted.push(fitGear(next, this.figure, STIFF.has(next.name), this.ground));
+      return false;
+    }
+    if (this.fitted.length) {
+      this.gear.geometry?.dispose();
+      this.gear.geometry = this.fitted.length > 1 ? mergeGeometries(this.fitted) : this.fitted[0];
+      this.gear.visible = true;
+      this.fitted = [];
+    }
+    if (!this.fine) this.ground = undefined;
+    return true;
+  }
+
+  /** Changes the gear. Body, face and clothes stay as they were made, but hair and hats make room for a helmet. */
+  public wear(o: Outfit, slowly = false): void {
+    const cut = JSON.stringify(under(o));
+    if (this.cut && this.cut !== cut) {
+      const made = tailor(under(o));
+      this.mesh.geometry.dispose();
+      this.mesh.geometry = made.geometry;
+      this.ground = made.ground;
+    }
+    this.cut = cut;
     this.outfit = o;
-    const under = covered(o.worn);
-    this.mesh.geometry = this.geometry('clothes', o.pieces.filter((p) => !under.has(p as Cover)))!;
-    const gear = this.geometry('gear', wornNodes(o.worn));
-    this.gear.visible = gear !== null;
-    if (gear) this.gear.geometry = gear;
+    const { fine, light } = shared!.gear;
+    this.toFit = wornNodes(o.worn)
+      .map((n) => (this.fine ? fine.get(n) : light.get(n) ?? fine.get(n)))
+      .filter((m): m is THREE.SkinnedMesh => !!m);
+    this.fitted = [];
+    this.gear.visible = false;
+    while (!slowly && !this.fit());
     this.dye();
+  }
+
+  /** The colour on the arm that tells friend from foe. */
+  public mark(color: string): void {
+    this.markColor.value.set(color);
   }
 
   public hold(g: Gun | null): void {
@@ -326,6 +375,21 @@ export class Person {
     if (this.full) this.full.hold = false;
     this.full = null;
     for (const n of ['roll', 'death', 'knockback', 'kneel']) this.act.get(n)!.setEffectiveWeight(0);
+  }
+
+  /** What somebody does while they stand or sit around; null = on their guard, with both hands on the gun. */
+  public habit(name: Habit | null): void {
+    this.pastime = name;
+    if (!name) return;
+    if (!this.act.has(name)) {
+      const a = this.mixer.clipAction(shared!.clips.get(name)!);
+      a.play();
+      a.paused = true;
+      a.setEffectiveWeight(0);
+      this.act.set(name, a);
+    }
+    // Hands that hold nothing hang half open.
+    for (const [n, q] of shared!.hold) if (FINGERS.some((f) => n.startsWith(f))) this.bones[this.id.get(n)!]?.quaternion.copy(shared!.scene.getObjectByName(n)!.quaternion).slerp(q, 0.3);
   }
 
   /** Something the arms do while the legs go on. */
@@ -403,8 +467,13 @@ export class Person {
       crouch_idle: (1 - move) * c,
       crouch_walk: move * c
     };
+    this.ease = damp(this.ease, this.pastime && move < 0.1 ? 1 : 0, 5, dt);
+    if (this.pastime) {
+      w[this.pastime] = w.idle * this.ease;
+      w.idle *= 1 - this.ease;
+    }
     const strideUp = STRIDE.walk + (STRIDE.jog - STRIDE.walk) * wJog + (STRIDE.sprint - STRIDE.jog) * wSprint;
-    this.stride = strideUp * (1 - c) + STRIDE.crouch_walk * 1.35 * c;
+    this.stride = (strideUp * (1 - c) + STRIDE.crouch_walk * 1.35 * c) * this.legs;
     const back = Math.abs(this.moveAngle) > 1.75 ? 1 : 0;
     this.back = damp(this.back, back, 14, dt);
     this.phase = (this.phase + ((v * dt) / this.stride) * (this.back > 0.5 ? -1 : 1) + 1) % 1;
@@ -439,9 +508,18 @@ export class Person {
       if (!(n in w)) continue;
       a.setEffectiveWeight(w[n] * rest);
       const d = a.getClip().duration;
-      if (n === 'idle' || n === 'crouch_idle') a.time = this.idleTime % d;
+      if (n === 'idle' || n === 'crouch_idle' || n === this.pastime) a.time = this.idleTime % d;
       else a.time = ((this.phase + LAND[n as keyof typeof LAND]) % 1) * d;
     }
+  }
+
+  /** Lets the clips move the bones. The mixer only writes what has changed, so it must find what it wrote last. */
+  private animate(): void {
+    const p = this.bones[this.i('pelvis')].position;
+    p.copy(this.hipsAt);
+    this.mixer.update(0);
+    this.hipsAt.copy(p);
+    p.multiplyScalar(this.legs);
   }
 
   public update(dt: number): void {
@@ -453,18 +531,18 @@ export class Person {
     if (u) {
       const keep = [...this.act].map(([, a]) => a.getEffectiveWeight());
       this.act.forEach((a, n) => a.setEffectiveWeight(n === u.name ? 1 : 0));
-      this.mixer.update(0);
+      this.animate();
       arms = new Map();
       for (const n of ['clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'neck_01', 'Head']) arms.set(this.i(n), this.bones[this.i(n)].quaternion.clone());
       let k = 0;
       this.act.forEach((a) => a.setEffectiveWeight(keep[k++]));
     }
-    this.mixer.update(0);
+    this.animate();
 
     const body = 1 - (f ? f.w : 0);
     this.aim = damp(this.aim, this.aiming && body > 0.5 ? 1 : 0, 16, dt);
     this.sprint = damp(this.sprint, this.sprinting && !this.aiming ? 1 : 0, 9, dt);
-    this.grip = damp(this.grip, body < 0.5 || this.stowed || (u !== null && u.w > 0.3) ? 0 : 1, 14, dt);
+    this.grip = damp(this.grip, body < 0.5 || this.stowed || !this.gun || (u !== null && u.w > 0.3) ? 0 : 1, 14, dt);
     this.kick = Math.max(0, this.kick - this.kick * 11 * dt - dt * 0.4);
     this.kickUp = Math.max(0, this.kickUp - this.kickUp * 8 * dt - dt * 0.2);
     // Flinch: a spring that is pushed by every hit.
@@ -490,7 +568,7 @@ export class Person {
       const head = this.wq[I('Head')].clone();
       this.set(pelvis, tq2.clone().multiply(this.wq[pelvis]));
 
-      const steady = body * (0.55 + 0.3 * this.aim - 0.25 * this.sprint);
+      const steady = body * (0.55 + 0.3 * this.aim - 0.25 * this.sprint) * (1 - this.ease);
       const run = clamp(this.speed / 7, 0, 1) * (1 - this.crouch * 0.5);
       const blade = 0.42 * this.aim - 0.1 * this.sprint;
       const forward = 0.05 + run * 0.16 + this.sprint * 0.12 + this.crouch * 0.34 + this.aim * 0.07;
@@ -516,9 +594,9 @@ export class Person {
       const hd = I('Head');
       const headGoal = look.clone().multiply(this.rest[hd]);
       const neckGoal = look.clone().slerp(Q().setFromEuler(new THREE.Euler(forward, -blade, 0, 'YXZ')), 0.5).multiply(this.rest[nk]);
-      this.set(nk, neck.slerp(neckGoal, 0.8 * body));
+      this.set(nk, neck.slerp(neckGoal, 0.8 * body * (1 - this.ease)));
       this.place(hd);
-      this.set(hd, head.slerp(headGoal, 0.85 * body));
+      this.set(hd, head.slerp(headGoal, 0.85 * body * (1 - 0.6 * this.ease)));
       for (const n of ['clavicle_l', 'clavicle_r']) {
         const i = I(n);
         const h = shared!.hold.get(n)!;
@@ -534,8 +612,23 @@ export class Person {
         this.bones[i].quaternion.slerp(q, u.w * body);
       }
     }
+    this.blow(dt);
     this.root.updateMatrix();
     this.root.matrixWorld.copy(this.root.matrix);
+  }
+
+  /** Capes and skirts trail behind and swing on when somebody stops. */
+  private blow(dt: number): void {
+    const f = this.flow.value;
+    const v = Math.min(this.speed, 7) * 0.075;
+    const k = Math.min(dt, 0.05);
+    const s = this.flowSpeed;
+    s.x += ((-Math.sin(this.moveAngle) * v - f.x) * 55 - s.x * 7) * k;
+    s.z += ((-Math.cos(this.moveAngle) * v - f.z) * 55 - s.z * 7) * k;
+    f.x = clamp(f.x + s.x * k, -0.35, 0.35);
+    // Never forward through the legs.
+    f.z = clamp(f.z + s.z * k, -0.6, 0.04);
+    f.w = (f.w + k) % 1000;
   }
 
   /** Puts the gun where it belongs and the hands on the gun. */
@@ -588,7 +681,7 @@ export class Person {
       if (this.reload >= 0) {
         // Down to the belt for a new magazine and back up.
         const t = clamp(this.reload, 0, 1);
-        const belt = V().set(0.1, 0.98, 0.1).sub(pos).applyQuaternion(rot.clone().invert());
+        const belt = V().set(0.1, 0.98 * this.legs, 0.1).sub(pos).applyQuaternion(rot.clone().invert());
         const mag = g.sockets.mag.clone().add(new THREE.Vector3(0, -0.12, 0));
         const s = (a: number, b: number) => clamp((t - a) / (b - a), 0, 1);
         const ease = (x: number) => x * x * (3 - 2 * x);
@@ -736,6 +829,8 @@ export class Person {
 
   public dispose(): void {
     this.root.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.gear.geometry?.dispose();
     (this.mesh.material as THREE.Material).dispose();
     (this.gear.material as THREE.Material).dispose();
     if (this.gun) (this.gun.body.material as THREE.Material).dispose();

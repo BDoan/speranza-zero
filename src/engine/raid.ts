@@ -3,7 +3,7 @@ import { Arena, NoiseKind, Tokens } from '../ai/arena';
 import { Director } from '../ai/director';
 import { Foe, rnd } from '../ai/foe';
 import { Nav } from '../ai/nav';
-import { Rival, Squad } from '../ai/rival';
+import { dressAhead, Rival, Squad } from '../ai/rival';
 import { makeWarden, Warden } from '../ai/wardens';
 import { Loop, Sound } from '../audio/sound';
 import { Arsenal } from '../combat/arsenal';
@@ -662,6 +662,7 @@ export class Raid implements Arena {
     this.dropped.update(dt, p.pos, p.alive);
     for (const b of this.boxes) b.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
+    dressAhead();
     this.sky(dt, camera);
     this.fx.update(dt);
 

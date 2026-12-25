@@ -1,4 +1,7 @@
-"""The people of Last Lift Out: a realistic body in a field jacket and climbing gear.
+"""The gear people climb and fight in, and how they move: helmet, harness, pads, pack, bones and clips.
+
+It is modelled on a figure in a field jacket that stays here: everybody in the game gets a body and
+clothes of their own from `folk.py`, and the game bends the gear to them.
 
     python -I people.py <ara3d-data assets> <quaternius folder> <out folder> [preview.jpg]
 
@@ -20,7 +23,7 @@ from mathutils.kdtree import KDTree
 import bl
 from body import LEAVES, fit_skeleton, map_weights, top_weights
 from gltf_out import Out, geometry
-from kit import (Kit, SURFACES, bake, cloth, finish, glow, join, lens, pack_maps, paint, srgb, surface_tree, unwrap, xf)
+from kit import (Kit, SURFACES, bake, cloth, finish, glow, join, pack_maps, paint, srgb, surface_tree, unwrap)
 from makehuman import Human
 from rig import Clip, Glb, Skeleton, skin
 
@@ -169,7 +172,6 @@ def surfaces(tex):
     s['glove'] = cloth('glove', '#3b342c', .72, fold=.3, vary=.35)
     s['palm'] = cloth('palm', '#6e4a2c', .66, fold=.2, vary=.35)
     s['pack'] = cloth('pack', '#c8c0b0', .9, fold=.55, weave=.4, mask=(0, 1, 0), grime=.6, vary=.25)
-    s['scarf'] = cloth('scarf', '#c9c2b6', .95, fold=.9, weave=.4, mask=(0, 0, 1), grime=.35)
     s['roll'] = cloth('roll', '#7a7666', .95, fold=.9, weave=.5, vary=.3)
     s['strap'] = cloth('strap', '#2d2a25', .85, weave=.8, vary=.3)
     s['leather'] = cloth('leather', '#6b4325', .58, fold=.3, vary=.45, grime=.6)
@@ -182,14 +184,13 @@ def surfaces(tex):
     s['pad'] = paint('pad', '#45433c', .6, 0, chips=.5, under='#817a6b', under_metal=0, edge=.005, grime=.5, bevel=.004,
                      scale=10)
     s['orange'] = paint('orange', '#d9641e', .5, 0, chips=.4, under='#8c8375', edge=.004, grime=.4, bevel=.003, scale=10)
-    s['lens'] = lens('lens', '#b5561b', .07)
     s['lamp'] = glow('lamp', '#ffe2ad')
     s['screen'] = glow('screen', '#5fd8c4')
     return s
 
 
 def dress(fig, s):
-    """The clothes, then the gear in named pieces that the game can switch on and off."""
+    """The clothes to model on, then the gear in named pieces that the game can switch on and off. Returns the clothes."""
     # In the outfit's texture the jeans fill the lower left, the striped shirt the red strips.
 
     def pick(c, uv):
@@ -318,63 +319,6 @@ def dress(fig, s):
     k.box((.062, .040, .022), .008, 2, m=lamp, mat=s['dark'])
     k.cyl(.0205, .016, seg=20, m=lamp @ Matrix.Translation((0, 0, .014)), mat=s['steel'])
     k.cyl(.0165, .004, seg=18, m=lamp @ Matrix.Translation((0, 0, .0225)), mat=s['lamp'])
-
-    # ---- hood: soft shell for the others
-    k.node, k.bone = 'hood', 'Head'
-    hood = Matrix.Translation(hc + Vector((0, .018, .0))) @ Matrix.Diagonal((.108, .130, .122, 1))
-    secs = []
-    for i in range(15):
-        lat = math.radians(-62 + 152 * i / 14)
-        ring = []
-        for j in range(33):
-            a = math.radians(-152 + 304 * j / 32)
-            r = math.cos(lat) * (1 + .03 * math.sin(a * 5 + i)) + (.12 if i < 2 else 0)
-            y = math.cos(a) * r
-            ring.append(hood @ Vector((math.sin(a) * r, y - (.16 * max(0, -y) if lat > 0 else 0), math.sin(lat))))
-        secs.append(ring)
-    k.loft(secs, closed=False, cap=False, mat=s['scarf'])
-    edge = [r[0] for r in secs] + [r[-1] for r in secs[::-1]]
-    k.tube(edge, .011, 8, mat=s['scarf'])
-
-    # ---- goggles
-    k.node = 'goggles'
-    for sx in (-1, 1):
-        g = Matrix.Translation(hc + Vector((.0335 * sx, -.098, .004))) @ Matrix.Rotation(math.radians(90), 4, 'X') @ Matrix.Rotation(math.radians(-13 * sx), 4, 'Y')
-        k.cyl(.0315, .026, r2=.029, bevel=.004, seg=24, m=g, mat=s['dark'])
-        k.torus(.0265, .0035, 24, 8, m=g @ Matrix.Translation((0, 0, .013)), mat=s['steel'])
-        k.ball(.030, 20, 5, m=g @ Matrix.Translation((0, 0, -.011)), cut=(52, 90), mat=s['lens'])
-        k.prism([(-.03, -.018), (.022, -.024), (.022, .022), (-.03, .016)], .005, .002, m=Matrix.Translation(hc + Vector((.066 * sx, -.071, .003))) @ Matrix.Rotation(math.radians(22 * sx), 4, 'Z'), mat=s['leather'])
-    k.box((.016, .014, .010), .003, 1, m=Matrix.Translation(hc + Vector((0, -.107, .006))), mat=s['dark'])
-    st = [hc + Vector((math.cos(2 * math.pi * i / 36) * .0885, math.sin(2 * math.pi * i / 36) * .102 + .008, .006 + .01 * math.sin(2 * math.pi * i / 36))) for i in range(36)]
-    k.ribbon(st, [(p - hc) for p in st], .024, .004, closed=True, mat=s['strap'])
-
-    # ---- breathing mask
-    k.node = 'mask'
-    mk = hc + Vector((0, -.082, -.066))
-    k.ball(1, 24, 12, m=Matrix.Translation(mk) @ Matrix.Diagonal((.046, .038, .040, 1)), mat=s['dark'])
-    for sx in (-1, 1):
-        c = Matrix.Translation(mk + Vector((.040 * sx, -.018, -.010))) @ Matrix.Rotation(math.radians(90), 4, 'X') @ Matrix.Rotation(math.radians(38 * sx), 4, 'Y')
-        k.cyl(.0235, .026, bevel=.004, seg=22, m=c @ Matrix.Translation((0, 0, .012)), mat=s['orange'])
-        k.cyl(.0195, .006, bevel=.002, seg=22, m=c @ Matrix.Translation((0, 0, .027)), mat=s['dark'])
-    k.cyl(.0145, .014, bevel=.003, seg=16, m=Matrix.Translation(mk + Vector((0, -.036, .004))) @ Matrix.Rotation(math.radians(90), 4, 'X'), mat=s['steel'])
-    k.torus(1, .06, 32, 6, m=Matrix.Translation(hc + Vector((0, .004, -.055))) @ Matrix.Rotation(math.radians(-14), 4, 'X') @ Matrix.Diagonal((.079, .095, .1, 1)), mat=s['strap'])
-
-    # ---- scarf
-    k.node, k.bone = 'scarf', None
-    neck = J('neck_01')
-    for q, (dz, rx, ry, r, tilt) in enumerate(((.012, .088, .094, .030, 10), (-.018, .104, .104, .032, 14))):
-        ring = []
-        for i in range(40):
-            a = 2 * math.pi * i / 40
-            wob = 1 + .06 * math.sin(3 * a + q) + .03 * math.sin(7 * a)
-            y = math.sin(a) * ry * wob
-            ring.append(Vector((math.cos(a) * rx * wob, neck.y + .002 + y, neck.z + dz + .022 + y * math.tan(math.radians(tilt)) + .006 * math.sin(4 * a + q))))
-        k.tube(ring, [r * (1 + .16 * math.sin(5 * i * 2 * math.pi / 40 + q)) for i in range(40)], 10, closed=True, flat=.85, up=(0, 0, 1), mat=s['scarf'])
-    tail = []
-    for i in range(9):
-        p, q = around(-26 - i * 1.2, 1.50 - i * .030)
-        tail.append((p + q * (.010 + .004 * math.sin(i)), q))
-    k.ribbon([p for p, _ in tail], [q for _, q in tail], [.07 + .012 * math.sin(i * .9) + i * .003 for i in range(9)], .012, mat=s['scarf'])
 
     # ---- harness: chest straps, belt, leg loops, pouches, hardware
     k.node, k.bone = 'harness', None
@@ -519,6 +463,7 @@ def dress(fig, s):
     k.cyl(.017, .022, bevel=.004, seg=14, m=T(.166, .100, .130), mat=s['dark'])
     k.cyl(.020, .012, m=T(.130, .200, -.165), axis='Y', mat=s['dark'])
     k.cyl(.013, .016, m=T(.130, .204, -.165), axis='Y', mat=s['lamp'])
+    return base
 
 
 CLIPS = [('idle', 1, 'Idle_Loop'), ('walk', 1, 'Walk_Loop'), ('jog', 1, 'Jog_Fwd_Loop'), ('sprint', 1, 'Sprint_Loop'),
@@ -532,13 +477,14 @@ CLIPS = [('idle', 1, 'Idle_Loop'), ('walk', 1, 'Walk_Loop'), ('jog', 1, 'Jog_Fwd
 def main():
     root, quat, out = sys.argv[1:4]
     preview = sys.argv[4] if len(sys.argv) > 4 else None
-    size = int(os.environ.get('SIZE', 2048))
+    size = int(os.environ.get('SIZE', 1024))
     sc = bl.reset()
     fig = Figure(root, quat)
     s = surfaces(fig.tex)
-    dress(fig, s)
+    clothes = dress(fig, s)
     fig.finish_weights()
-    ob, nodes = join(fig.kit.parts, 'lifter')
+    # The clothes stay behind to shade the gear, and at home.
+    ob, nodes = join([p for p in fig.kit.parts if p not in clothes], 'lifter')
     if os.environ.get('RAW'):
         hide = [nodes.index(n) for n in os.environ['RAW'].split(',') if n in nodes]
         import bmesh
@@ -550,7 +496,7 @@ def main():
         bl.studio(sc)
         shots(sc, preview)
         return
-    unwrap(ob, .0025, weights={'knit': .7, 'boots': .9, 'strap': .85, 'trousers': .9, 'rope': .7, 'pack': 1.1})
+    unwrap(ob, .0025, weights={'strap': .85, 'rope': .7, 'pack': 1.1})
     raw = bake(ob, size, 6, ao_dist=.25, ao_samples=24, margin=6)
     # Someone with light armor wears neither pads nor helmet: what lies under them must not be black.
     cover = [nodes.index(n) for n in ('pads', 'helmet')]

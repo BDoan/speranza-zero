@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { computeWeaponStats, GUNS } from '../combat/ballistics';
 import { T } from '../config/tuning';
-import { callName } from '../config/names';
+import { callName, nextNames } from '../config/names';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { GunRack } from '../entities/guns';
-import { outfitFor, Person } from '../entities/people';
+import { lookOf } from '../entities/look';
+import { Outfit, Person, under } from '../entities/people';
 import { Shape } from '../entities/robots';
+import { cutAhead } from '../entities/wardrobe';
 import { ComputedWeaponStats, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight } from '../world/materials';
 import { Arena } from './arena';
@@ -20,17 +22,9 @@ const dir = new THREE.Vector3();
 
 const pick = <X>(a: readonly X[]): X => a[Math.floor(Math.random() * a.length)];
 
-const LOOKS: Record<'hostile' | 'neutral', { jacket: string; pack: string; head: string }[]> = {
-  hostile: [
-    { jacket: '#8e3a34', pack: '#4a4a48', head: '#b9a98c' },
-    { jacket: '#4f4a52', pack: '#a8402f', head: '#8e8a80' },
-    { jacket: '#6b3b2f', pack: '#3f4644', head: '#c9b48e' }
-  ],
-  neutral: [
-    { jacket: '#c49a4a', pack: '#66724e', head: '#e8dcc4' },
-    { jacket: '#7f8f5a', pack: '#c9a24e', head: '#d8cdb4' }
-  ]
-};
+/** The light on the arm. */
+const MARK = { hostile: '#ff4a24', neutral: '#3fe08a' };
+const markOf = (team: Team): string => MARK[team === 'neutral' ? 'neutral' : 'hostile'];
 
 /** Rivals who hunt together. They share what they see and split up to come from two sides. */
 export class Squad {
@@ -47,9 +41,40 @@ export class Squad {
     this.team = team;
     for (const m of this.members) {
       m.team = team;
+      m.person.mark(markOf(team));
       m.senses.tracks.clear();
     }
   }
+}
+
+/** Who comes next: what they will wear, and those who are being dressed or wait for their turn. */
+const plans = new Map<string, Outfit>();
+const waiting = new Map<string, { person: Person; ready: boolean }>();
+
+function planOf(name: string): Outfit {
+  let o = plans.get(name);
+  if (!o) plans.set(name, (o = lookOf(name, 2 + Math.floor(Math.random() * 4), MARK.hostile)));
+  return o;
+}
+
+/** Works on the next rivals for a moment in every picture, so that a squad can turn up in the middle of a fight without a stutter. */
+export function dressAhead(): void {
+  const name = nextNames(3).find((n) => !waiting.get(n)?.ready);
+  if (!name) return;
+  const w = waiting.get(name);
+  if (w) w.ready = w.person.fit();
+  else if (!plans.has(name)) planOf(name);
+  else if (cutAhead(under(planOf(name)), 1.5)) waiting.set(name, { person: new Person(planOf(name), false, true), ready: false });
+}
+
+function comes(name: string, team: Team): Person {
+  const w = waiting.get(name);
+  const p = w?.person ?? new Person(planOf(name), false);
+  while (w && !p.fit());
+  waiting.delete(name);
+  plans.delete(name);
+  p.mark(markOf(team));
+  return p;
 }
 
 /** `unusual`: the special guns that are around in this raid. */
@@ -105,8 +130,7 @@ export class Rival extends Foe {
       arena
     );
     squad.members.push(this);
-    const armor = 2 + Math.floor(Math.random() * 4);
-    this.person = new Person(outfitFor(armor, pick(LOOKS[squad.team === 'neutral' ? 'neutral' : 'hostile'])), false);
+    this.person = comes(this.call, squad.team);
     const build = randomGun(rack.ready());
     this.stats = computeWeaponStats(build);
     this.mag = this.stats.magCapacity;

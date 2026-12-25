@@ -11,16 +11,16 @@ import { dirname } from 'node:path';
 
 const [, , lib, ...files] = process.argv;
 const need = createRequire(resolve(lib, 'x.js'));
-const { NodeIO } = need('@gltf-transform/core');
-const { ALL_EXTENSIONS } = need('@gltf-transform/extensions');
+const { Logger, NodeIO } = need('@gltf-transform/core');
+const { ALL_EXTENSIONS, EXTMeshoptCompression } = need('@gltf-transform/extensions');
 const { meshopt, dedup, quantize, reorder, simplify, weld, prune } = need('@gltf-transform/functions');
-const { EXTMeshoptCompression } = need('@gltf-transform/extensions');
 const { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } = need('meshoptimizer');
 
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 for (let i = 0; i < files.length; i += 2) {
   const doc = await io.read(files[i]);
+  doc.setLogger(new Logger(Logger.Verbosity.ERROR));
   const skinned = doc.getRoot().listSkins().length > 0;
   if (files[i + 1].endsWith('_lo.glb')) {
     doc.getRoot().listAnimations().forEach((a) => a.dispose());
@@ -31,6 +31,7 @@ for (let i = 0; i < files.length; i += 2) {
     console.log(files[i + 1], n, 'triangles');
   }
   const house = /(shell|level|kit)\.glb$/.exec(files[i + 1])?.[1];
+  const moves = !doc.getRoot().listMeshes().length;
   if (house) {
     await doc.transform(
       reorder({ encoder: MeshoptEncoder, target: 'size' }),
@@ -40,6 +41,8 @@ for (let i = 0; i < files.length; i += 2) {
       join(doc);
       await doc.transform(prune({ keepAttributes: true }));
     }
+  } else if (moves) await doc.transform(dedup());
+  if (house || moves) {
     doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
   } else await doc.transform(dedup(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizationVolume: 'scene', quantizePosition: skinned ? 14 : 16, quantizeNormal: 10, quantizeTexcoord: 14 }));
   mkdirSync(dirname(files[i + 1]), { recursive: true });
