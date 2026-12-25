@@ -62,6 +62,8 @@ export class Game {
   private opened = false;
   private faces: Record<TraderId, string> | null = null;
   private pictures!: Pictures;
+  /** The gun that is carried in this raid. */
+  private gunPicture = '';
   private paused = false;
   private fade = 0;
   private fadeTo = 0;
@@ -109,7 +111,7 @@ export class Game {
       forgetPads: () => this.hud.forget(),
       click: (kind = 'ui') => this.click(kind)
     };
-    this.sheets = new RaidSheets(this.hud.sheets, () => this.raid, { ...act, pause: (on) => this.pause(on), giveUp: () => this.raid?.abort() });
+    this.sheets = new RaidSheets(this.hud.sheets, () => this.raid, { ...act, pause: (on) => this.pause(on), giveUp: () => this.raid?.abort(), gun: () => this.gunPicture });
     this.home = new Home(host, {
       ...act,
       profile: () => this.profile,
@@ -394,6 +396,8 @@ export class Game {
       this.paused = false;
       this.meter.begin();
       this.hud.show(true);
+      this.gunPicture = '';
+      void Promise.resolve(this.pictures.gun(this.raid.player.loadout.weapon)).then((url) => this.hud.arm((this.gunPicture = url)));
       this.hud.tips(this.profile);
       this.input.setActive(true);
     }, { need });

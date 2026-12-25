@@ -1,9 +1,11 @@
-/* The raid screen: buttons for two thumbs, what the player has to know, and the sheets over it. */
+/* The raid screen: buttons for two thumbs, and what the player has to know at a glance. Nothing blurs the picture
+   behind it, and nothing moves for long: the phone needs its strength for the valley. */
 
 .raid,
 .raid .pads,
 .raid .over,
-.raid .scope {
+.raid .scope,
+.sheets {
   position: absolute;
   inset: 0;
 }
@@ -11,6 +13,18 @@
 .raid {
   overflow: hidden;
   font-family: var(--head);
+}
+
+/* Night at the upper edge, so that cream letters stand out against snow and sky. */
+.raid::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 104px;
+  background: linear-gradient(rgba(5, 11, 15, 0.56), rgba(5, 11, 15, 0.3) 46%, transparent);
+  pointer-events: none;
 }
 
 .raid .over {
@@ -37,7 +51,10 @@
   opacity: 1;
 }
 
-.pad {
+/* ---------------------------------------------------------------- buttons */
+
+.raid .pad {
+  --line: rgba(242, 239, 230, calc(var(--solid) * 0.7));
   position: absolute;
   width: var(--d);
   height: var(--d);
@@ -47,471 +64,968 @@
   place-items: center;
   font-family: var(--head);
   color: var(--paper);
-  background: rgba(13, 22, 23, calc(var(--solid) * 0.62));
-  border: 1.5px solid rgba(242, 239, 230, calc(var(--solid) * 0.62));
-  box-shadow: 0 0 0 1px rgba(5, 9, 10, 0.28);
-  transition: opacity 0.16s;
+  background: rgba(8, 14, 17, calc(var(--solid) * 0.64));
+  box-shadow:
+    inset 0 0 0 1.5px var(--line),
+    inset 0 0 0 4px rgba(8, 14, 17, calc(var(--solid) * 0.3));
+  transition:
+    opacity 0.16s,
+    transform 0.14s var(--ease),
+    background 0.14s;
   touch-action: none;
 }
 
-.pad em {
+.raid .pad em {
   display: grid;
-  opacity: calc(0.35 + var(--solid) * 0.65);
+  opacity: calc(0.4 + var(--solid) * 0.6);
 }
 
-.pad .ic {
+.raid .pad .ic {
   width: calc(var(--d) * 0.46);
   height: calc(var(--d) * 0.46);
+  filter: drop-shadow(0 1px 1px rgba(5, 9, 10, 0.5));
 }
 
-.pad.down {
-  background: rgba(242, 239, 230, 0.42);
-}
-
-.pad.off {
+.raid .pad.off {
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
+  transform: scale(0.7);
 }
 
-.pad.on {
-  background: rgba(92, 201, 194, 0.42);
-  border-color: var(--teal);
+/* A wave that runs out from under the thumb. */
+.raid .pad::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2.5px var(--paper);
+  opacity: 0;
+  pointer-events: none;
 }
 
-.pad.fire {
-  background: rgba(214, 84, 26, calc(0.12 + var(--solid) * 0.46));
-  border: 2px solid rgba(255, 176, 128, calc(0.2 + var(--solid) * 0.7));
+.raid .pad.down {
+  transform: scale(0.94);
+  background: rgba(242, 239, 230, 0.4);
 }
 
-.pad.fire .ic {
-  width: calc(var(--d) * 0.4);
-  height: calc(var(--d) * 0.4);
-  stroke-width: 1.7;
+.raid .pad.down::after {
+  animation: wave 0.32s ease-out;
 }
 
-.pad.fire.down {
-  background: rgba(255, 138, 76, 0.78);
+@keyframes wave {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.34);
+  }
 }
 
-.pad.reload {
-  border-color: transparent;
+/* Chosen things are cream with dark signs, as in the menus. */
+.raid .pad.on {
+  background: rgba(242, 239, 230, calc(0.42 + var(--solid) * 0.5));
+  box-shadow: 0 0 0 3px rgba(8, 14, 17, calc(var(--solid) * 0.4));
+  color: var(--ink);
+}
+
+.raid .pad.on em {
+  opacity: 1;
+}
+
+.raid .pad.on .ic {
+  filter: none;
+}
+
+/* The big push button of the cableway: a cream ring, a gap, an orange plate. */
+.raid .pad.fire {
+  background: radial-gradient(circle, rgba(255, 106, 43, calc(0.16 + var(--solid) * 0.74)) 0 calc(var(--d) * 0.405), rgba(8, 14, 17, calc(var(--solid) * 0.5)) calc(var(--d) * 0.415));
+  box-shadow: inset 0 0 0 2.5px rgba(242, 239, 230, calc(var(--solid) * 1.1));
+  color: var(--ink);
+}
+
+.raid .pad.fire em {
+  opacity: calc(0.5 + var(--solid) * 0.5);
+}
+
+.raid .pad.fire .ic {
+  filter: none;
+}
+
+.raid .pad.fire.down {
+  background: radial-gradient(circle, #ffa071 0 calc(var(--d) * 0.42), rgba(8, 14, 17, calc(var(--solid) * 0.5)) calc(var(--d) * 0.43));
+}
+
+.raid .pad.fire.down::after {
+  box-shadow: 0 0 0 2.5px var(--orange);
+}
+
+.raid .pad.reload {
   align-content: center;
+  box-shadow: none;
 }
 
-.pad.reload b {
-  font-size: calc(var(--d) * 0.4);
-  line-height: 0.9;
+.raid .pad.reload b {
+  font-size: calc(var(--d) * 0.42);
+  line-height: 0.88;
   font-weight: 700;
 }
 
-.pad.reload small {
-  font-size: calc(var(--d) * 0.2);
+.raid .pad.reload small {
+  font-size: calc(var(--d) * 0.21);
   line-height: 1.1;
-  color: var(--dim);
+  color: #c2c9c7;
   font-weight: 600;
 }
 
-.pad.reload.busy small {
+.raid .pad.reload.busy small {
   color: var(--amber);
+  letter-spacing: 0.03em;
 }
 
-.pad.reload .ring {
+.raid .pad.reload .ring {
   position: absolute;
-  inset: -2px;
+  inset: 0;
 }
 
-.pad.reload svg {
+.raid .pad.reload svg {
   width: 100%;
   height: 100%;
   transform: rotate(-90deg);
   fill: none;
-  stroke: rgba(242, 239, 230, 0.2);
-  stroke-width: 3.5;
+  stroke: rgba(242, 239, 230, 0.22);
+  stroke-width: 4;
 }
 
-.pad.reload svg .v {
+.raid .pad.reload svg .v {
   stroke: var(--paper);
   stroke-dasharray: 100 100;
 }
 
-.pad.reload.low svg .v,
-.pad.reload.busy svg .v {
+.raid .pad.reload.low svg .v,
+.raid .pad.reload.busy svg .v {
   stroke: var(--amber);
 }
 
-.pad.reload.low b {
+.raid .pad.reload.low b {
   color: var(--amber);
 }
 
-.pad.heal {
-  background: rgba(58, 104, 52, calc(0.2 + var(--solid) * 0.5));
-  border-color: rgba(165, 217, 119, 0.75);
+/* The gun itself, above what is left in it. */
+.raid .pad .gun {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1px);
+  width: calc(var(--d) * 1.6);
+  margin-left: calc(var(--d) * -0.8);
+  opacity: calc(0.3 + var(--solid) * 0.7);
+  filter: brightness(1.25) drop-shadow(0 1px 1px rgba(5, 9, 10, 0.75));
+  pointer-events: none;
 }
 
-.pad.heal small,
-.pad.bag small {
+.raid .pad.heal {
+  background: rgba(46, 84, 40, calc(0.24 + var(--solid) * 0.56));
+  box-shadow: inset 0 0 0 1.5px rgba(166, 220, 116, 0.8);
+}
+
+.raid .pad.heal small,
+.raid .pad.bag small {
   position: absolute;
   bottom: -6px;
-  min-width: 20px;
+  min-width: 21px;
   padding: 0 6px;
-  border-radius: 9px;
-  background: rgba(8, 12, 14, 0.86);
-  font-size: 13px;
+  border-radius: 4px;
+  background: rgba(8, 14, 17, 0.9);
+  font-size: 13.5px;
   font-weight: 700;
   line-height: 18px;
+  text-align: center;
 }
 
-.pad.heal.urgent {
+.raid .pad.heal.urgent {
   animation: beat 0.9s infinite;
 }
 
 @keyframes beat {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(165, 217, 119, 0.7);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(166, 220, 116, 0.9),
+      0 0 0 0 rgba(166, 220, 116, 0.7);
   }
   60% {
-    box-shadow: 0 0 0 13px rgba(165, 217, 119, 0);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(166, 220, 116, 0.9),
+      0 0 0 13px rgba(166, 220, 116, 0);
   }
 }
 
-.pad.use {
+.raid .pad.use {
   width: auto;
   min-width: calc(var(--d) * 2.1);
   height: var(--d);
   margin: 0;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  padding: 0 20px 0 16px;
+  gap: 10px;
+  padding: 0 20px 0 6px;
   border-radius: calc(var(--d) / 2);
-  background: rgba(242, 239, 230, 0.93);
-  color: #0a0f12;
-  border: 0;
-  font-size: calc(var(--d) * 0.36);
+  background: rgba(242, 239, 230, 0.95);
+  box-shadow: 0 3px 14px rgba(5, 9, 10, 0.42);
+  color: var(--ink);
+  font-size: calc(var(--d) * 0.37);
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   white-space: nowrap;
 }
 
-.pad.use em {
+.raid .pad.use em {
+  width: calc(var(--d) * 0.78);
+  height: calc(var(--d) * 0.78);
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
   opacity: 1;
 }
 
-.pad.use .ic {
-  width: calc(var(--d) * 0.44);
-  height: calc(var(--d) * 0.44);
-  stroke-width: 2;
+.raid .pad.use .ic {
+  width: calc(var(--d) * 0.46);
+  height: calc(var(--d) * 0.46);
+  filter: none;
 }
 
-.pad.use.down {
+.raid .pad.use.down {
   background: var(--orange);
 }
 
-.pad.bag.full {
-  border-color: var(--amber);
+.raid .pad.bag small {
   color: var(--amber);
 }
 
-.pad.bag small {
+.raid .pad.bag.full {
+  box-shadow: inset 0 0 0 2px var(--amber);
   color: var(--amber);
 }
 
-.pad.menu {
-  border-color: transparent;
+.raid .pad.bag.took em {
+  animation: hop 0.34s var(--ease);
 }
 
-.vitals {
-  position: absolute;
-  left: 14px;
-  top: 12px;
-  width: min(196px, 27vw);
-  pointer-events: none;
+@keyframes hop {
+  30% {
+    transform: translateY(3px) scale(1.14, 0.86);
+  }
+  60% {
+    transform: translateY(-4px) scale(0.95, 1.08);
+  }
 }
 
-
-.bar.shield i,
-.bar i.s {
-  background: var(--teal);
+.raid .pad.menu {
+  box-shadow: none;
 }
 
-.vitals .bar.shield {
-  height: 6px;
-  margin-bottom: 4px;
-}
+/* ---------------------------------------------------------------- top: compass, clock, the lift, who is being shot at */
 
-.vitals .bar.hp {
-  height: 17px;
-}
-
-.vitals .bar i.lag {
-  background: rgba(255, 74, 61, 0.75);
-}
-
-.vitals .bar i.low {
-  background: var(--red);
-}
-
-.vitals .bar b {
-  position: absolute;
-  left: 7px;
-  top: 0;
-  font-size: 14px;
-  line-height: 17px;
-  font-weight: 700;
-  color: #0a0f12;
-  mix-blend-mode: normal;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 6px;
-}
-
-.chips span {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 20px;
-  padding: 0 7px 0 4px;
-  border-radius: 4px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  background: rgba(8, 12, 14, 0.72);
-}
-
-.chips .ic {
-  width: 14px;
-  height: 14px;
-  stroke-width: 2.2;
-}
-
-.chips .bad {
-  color: #ff8c80;
-}
-
-.chips .warn {
-  color: var(--amber);
-}
-
-.chips .cold {
-  color: #a9ddff;
-}
-
-.chips .good {
-  color: var(--green);
-}
-
-.top {
+.raid .top {
   position: absolute;
   left: 50%;
-  top: 42px;
+  top: 7px;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
   pointer-events: none;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 }
 
-[data-shape='tall'] .top {
-  top: 118px;
+.raid .compass {
+  transition:
+    opacity 0.45s,
+    transform 0.5s var(--ease);
 }
 
-.top .time {
-  font-size: 17px;
-  line-height: 1;
-  font-weight: 600;
+.raid .compass canvas {
+  display: block;
+}
+
+.raid .time {
+  margin-top: 1px;
+  font: 800 15px/1 var(--wide);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+  text-shadow: 0 0 5px rgba(5, 9, 10, 0.8);
+  transition: opacity 0.45s;
 }
 
-.top .time.hot {
-  color: var(--red);
-  font-weight: 700;
+.raid .time.hot {
+  color: #ff7d72;
+  animation: throb 1s infinite;
 }
 
-.top .goal:empty {
+@keyframes throb {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.raid .lift {
   display: none;
+  position: relative;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  min-width: 232px;
+  margin-top: 8px;
+  padding: 5px 13px 9px 8px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--orange);
+  color: var(--ink);
 }
 
-.top .goal {
-  padding: 3px 12px 4px;
-  border-radius: 5px;
-  background: rgba(214, 84, 26, 0.86);
-  font-size: 18px;
-  line-height: 1.15;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+.raid .lift.show {
+  display: grid;
+  animation: fall 0.4s var(--ease);
+}
+
+@keyframes fall {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+.raid .lift[data-state='open'] {
+  background: var(--green);
+}
+
+.raid .lift[data-state='closing'] {
+  background: var(--paper);
+}
+
+.raid .lift em {
+  display: grid;
+}
+
+.raid .lift .ic {
+  width: 32px;
+  height: 32px;
+}
+
+.raid .lift b {
+  display: block;
+  font: 800 14px/1.15 var(--wide);
   white-space: nowrap;
 }
 
-.top .foe {
-  width: 172px;
+.raid .lift small {
+  display: block;
+  font: 600 14.5px/1.05 var(--head);
+  white-space: nowrap;
+}
+
+.raid .lift span {
+  min-width: 34px;
+  text-align: right;
+  font: 800 25px/1 var(--wide);
+}
+
+.raid .lift .bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  border-radius: 0;
+  background: rgba(10, 15, 18, 0.26);
+  box-shadow: none;
+}
+
+.raid .lift .bar i {
+  background: var(--ink);
+}
+
+.raid .foe {
+  width: 178px;
+  margin-top: 8px;
   text-align: center;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.2;
+  font: 700 15px/1.2 var(--head);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  text-shadow: 0 0 4px rgba(5, 9, 10, 0.9);
   opacity: 0;
   transition: opacity 0.2s;
 }
 
-.top .foe.show {
+.raid .foe.show {
   opacity: 1;
 }
 
-.top .foe .bar {
-  height: 5px;
+.raid .foe .bar {
+  height: 6px;
+  margin-top: 1px;
+  border-radius: 1px;
 }
 
-.top .foe .bar.shield {
+.raid .foe .bar.shield {
   height: 3px;
   margin-top: 2px;
+  background: none;
+  box-shadow: none;
 }
 
-.top .foe .bar i:not(.s) {
+.raid .foe .bar i {
   background: #ff8a5c;
 }
 
-.feed {
+.raid .foe .bar i.s {
+  background: var(--teal);
+}
+
+/* The cabin on its rope: how high it is. */
+.raid .ride {
   position: absolute;
-  left: 14px;
-  top: 88px;
-  width: min(250px, 40vw);
+  left: 0;
+  right: 0;
+  top: 15px;
+  text-align: center;
   pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  align-items: flex-start;
-}
-
-[data-shape='tall'] .feed {
-  top: 176px;
-  width: 60vw;
-}
-
-.feed div {
-  padding: 2px 8px 3px;
-  border-radius: 4px;
-  background: rgba(8, 12, 14, 0.6);
-  font-size: 15px;
-  line-height: 1.2;
-  font-weight: 600;
-  animation: slide 0.2s ease-out;
+  opacity: 0;
   transition: opacity 0.5s;
 }
 
-.feed .good {
-  color: var(--green);
+.raid .ride.show {
+  opacity: 1;
 }
 
-.feed .bad {
-  color: #ffa296;
+.raid .ride small {
+  display: block;
+  font: 700 14px/1 var(--head);
+  letter-spacing: 0.16em;
 }
 
-.feed .out {
+.raid .ride b {
+  font: 800 38px/1.1 var(--wide);
+  font-variant-numeric: tabular-nums;
+}
+
+.raid .ride i {
+  margin-left: 7px;
+  font: 800 16px/1 var(--wide);
+}
+
+/* ---------------------------------------------------------------- left: where you are, what you took */
+
+.raid .side {
+  position: absolute;
+  left: 12px;
+  top: 40px;
+  width: min(262px, 44vw);
+  pointer-events: none;
+}
+
+.raid .place {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 26px;
   opacity: 0;
+  transition: opacity 0.4s;
+  text-shadow: 0 0 6px rgba(5, 9, 10, 0.8);
 }
 
-@keyframes slide {
+.raid .place.show {
+  opacity: 1;
+}
+
+.raid .place b {
+  font: 800 16px/1 var(--wide);
+  white-space: nowrap;
+}
+
+.raid .place.show .mk {
+  animation: rope 0.5s var(--ease);
+}
+
+.raid .place.show b {
+  animation: slide 0.5s var(--ease) backwards;
+}
+
+@keyframes rope {
   from {
-    transform: translateX(-14px);
+    transform: skewX(-22deg) translateX(-30px);
     opacity: 0;
   }
 }
 
-.gain {
-  position: absolute;
-  right: 20px;
-  top: 74px;
-  color: var(--amber);
-  font-size: 22px;
-  font-weight: 700;
+@keyframes slide {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+}
+
+.raid .feed {
+  position: relative;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.raid .card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  min-height: 34px;
+  margin-bottom: 4px;
+  padding-right: 12px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(8, 14, 17, 0.8);
+  font: 600 16px/1.1 var(--head);
+  animation: enter 0.3s var(--ease);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+
+@keyframes enter {
+  from {
+    margin-top: -38px;
+    transform: translateX(-46px);
+    opacity: 0;
+  }
+}
+
+.raid .card.out {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateX(-18px);
+}
+
+.raid .card i {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  flex: none;
+  width: 38px;
+  color: color-mix(in srgb, var(--r) 45%, #fff);
+  background: color-mix(in srgb, var(--r) 40%, #131d22);
+  box-shadow: inset 3px 0 0 var(--r);
+}
+
+.raid .card i .ic {
+  width: 23px;
+  height: 23px;
+}
+
+.raid .card b {
+  margin-left: 3px;
+  font: 800 13px/1 var(--wide);
+  color: var(--amber);
+}
+
+.raid .card.scrap {
+  --r: #b9925c;
+}
+
+.raid .card.more b,
+.raid .pops .more b {
+  animation: bump 0.26s var(--ease);
+}
+
+@keyframes bump {
+  40% {
+    transform: scale(1.28);
+  }
+}
+
+.raid .card.msg {
+  padding-left: 9px;
+  gap: 7px;
+  line-height: 1.12;
+  padding-block: 6px;
+}
+
+.raid .card.msg .ic {
+  width: 19px;
+  height: 19px;
+  color: var(--teal);
+}
+
+.raid .card.msg.good .ic {
+  color: var(--green);
+}
+
+.raid .card.msg.bad .ic {
+  color: #ff8f84;
+}
+
+/* ---------------------------------------------------------------- under the aim */
+
+.raid .pops {
+  position: absolute;
+  left: 50%;
+  top: 66%;
+  width: 300px;
+  margin-left: -150px;
+  pointer-events: none;
+  text-align: center;
+}
+
+.raid .pops div {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 8px;
+  height: 21px;
+  font: 700 16px/21px var(--head);
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 0 4px rgba(5, 9, 10, 0.95),
+    0 1px 2px rgba(5, 9, 10, 0.9);
+  animation: rise 0.28s var(--ease);
   transition:
     opacity 0.25s,
     transform 0.25s;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-  pointer-events: none;
 }
 
-.gain.show {
-  opacity: 1;
-  transform: none;
+.raid .pops b {
+  font: 800 16px/21px var(--wide);
+  color: var(--amber);
 }
 
-.title {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 17%;
-  padding: 0 24px;
-  text-align: center;
-  pointer-events: none;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+.raid .pops .out {
   opacity: 0;
+  transform: translateY(-8px);
 }
 
-.title b {
-  display: block;
-  font-size: clamp(34px, 8.4vmin, 62px);
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(1.12);
+  }
 }
 
-.title span {
-  display: block;
-  margin-top: 6px;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: 0.13em;
-}
-
-.work {
+.raid .work {
   position: absolute;
   left: 50%;
-  top: 62%;
+  top: 60%;
   width: 176px;
   margin-left: -88px;
   text-align: center;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font: 700 16px/1.2 var(--head);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 0 4px rgba(5, 9, 10, 0.9);
   opacity: 0;
   pointer-events: none;
 }
 
-.work.show {
+.raid .work.show {
   opacity: 1;
 }
 
-.work .bar {
-  margin-top: 4px;
+.raid .work .bar {
+  margin-top: 3px;
+  height: 6px;
 }
 
-/* While riding or dead there is nothing to press but the menu. */
-.raid[data-phase='down'] .pad:not(.menu),
-.raid[data-phase='up'] .pad:not(.menu),
-.raid[data-phase='dead'] .pad,
+.raid .work .bar i {
+  background: var(--orange);
+}
+
+/* ---------------------------------------------------------------- bottom: shield, health, breath */
+
+.raid .vitals {
+  position: absolute;
+  left: 50%;
+  bottom: 13px;
+  width: 254px;
+  /* The bars lie in the middle, under the aim; the number stands before them. */
+  margin-left: -155px;
+  display: grid;
+  grid-template-columns: 47px 1fr;
+  column-gap: 9px;
+  align-items: center;
+  pointer-events: none;
+  transition:
+    opacity 0.45s,
+    transform 0.5s var(--ease);
+}
+
+.raid .vitals::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -26px -70px -13px -14px;
+  background: radial-gradient(50% 100% at 50% 100%, rgba(5, 11, 15, 0.5), transparent);
+}
+
+.raid .vitals > b {
+  text-align: right;
+  font: 800 21px/1 var(--wide);
+  text-shadow: 0 0 5px rgba(5, 9, 10, 0.7);
+}
+
+.raid .vitals.low > b {
+  color: #ff7d72;
+}
+
+.raid .cells {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 4px;
+}
+
+.raid .cells span {
+  position: relative;
+  flex: 1;
+  height: 7px;
+  border-radius: 1.5px;
+  background: rgba(6, 11, 14, 0.62);
+  box-shadow: inset 0 0 0 1px rgba(111, 214, 205, 0.34);
+}
+
+.raid .cells i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #6fd6cd;
+  transform-origin: 0 50%;
+}
+
+.raid .cells.none span {
+  box-shadow: inset 0 0 0 1px rgba(255, 125, 114, 0.75);
+}
+
+.raid .cells .burst {
+  animation: burst 0.42s ease-out;
+}
+
+@keyframes burst {
+  0% {
+    background: #fff;
+    transform: scale(1.12, 2.3);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.raid .life {
+  position: relative;
+  height: 13px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(6, 11, 14, 0.62);
+}
+
+.raid .life i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+}
+
+.raid .life .lag {
+  background: var(--red);
+}
+
+.raid .life .v {
+  background: var(--paper);
+}
+
+.raid .vitals.low .life .v {
+  background: #ff7d72;
+  animation: throb 0.8s infinite;
+}
+
+.raid .vitals.hurt .bars {
+  animation: jolt 0.28s;
+}
+
+@keyframes jolt {
+  20% {
+    transform: translate(-4px, 1px);
+  }
+  50% {
+    transform: translate(3px, -1px);
+  }
+  80% {
+    transform: translate(-1px, 0);
+  }
+}
+
+.raid .air {
+  height: 3px;
+  margin-top: 4px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: rgba(6, 11, 14, 0.6);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.raid .air.spent {
+  opacity: 1;
+}
+
+.raid .air i {
+  display: block;
+  height: 100%;
+  background: var(--amber);
+  transform-origin: 0 50%;
+}
+
+.raid .air.out i {
+  background: #ff7d72;
+}
+
+.raid .chips {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.raid .chips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px 0 5px;
+  border-radius: 4px;
+  background: rgba(8, 14, 17, 0.8);
+  font: 700 14px/1 var(--head);
+  letter-spacing: 0.04em;
+  animation: rise 0.28s var(--ease);
+}
+
+.raid .chips .ic {
+  width: 15px;
+  height: 15px;
+}
+
+.raid .chips .bad {
+  background: #7e1f19;
+  color: #ffe1dc;
+}
+
+.raid .chips .ice {
+  color: #a9e2ff;
+}
+
+/* ---------------------------------------------------------------- arriving */
+
+.raid .arrival {
+  position: absolute;
+  left: 30px;
+  right: 24px;
+  bottom: 15%;
+  pointer-events: none;
+  text-shadow: 0 2px 16px rgba(5, 9, 10, 0.72);
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+.raid .arrival.show {
+  opacity: 1;
+}
+
+.raid .arrival b,
+.raid .arrival span {
+  display: block;
+  overflow: hidden;
+}
+
+.raid .arrival b {
+  font: 800 clamp(26px, 7.6vmin, 54px) / 1.06 var(--wide);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+.raid .arrival span {
+  margin-top: 5px;
+  font: 700 18px/1.2 var(--head);
+  letter-spacing: 0.15em;
+}
+
+.raid .arrival .rope {
+  display: block;
+  width: min(46vw, 330px);
+  height: 11px;
+  margin-bottom: 12px;
+  background: linear-gradient(var(--orange) 0 7px, transparent 7px 9px, var(--paper) 9px 11px);
+  transform-origin: 0 50%;
+}
+
+.raid .arrival.show .rope {
+  animation: draw 0.8s var(--ease) backwards;
+}
+
+.raid .arrival.show b {
+  animation: unveil 0.7s 0.18s var(--ease) backwards;
+}
+
+.raid .arrival.show span {
+  animation: unveil 0.7s 0.36s var(--ease) backwards;
+}
+
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes unveil {
+  from {
+    clip-path: inset(0 100% 0 0);
+    transform: translateX(-22px);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* ---------------------------------------------------------------- what shows when */
+
+.raid[data-phase='down'] .compass,
+.raid[data-phase='up'] .compass,
+.raid[data-phase='down'] .time,
+.raid[data-phase='up'] .time {
+  opacity: 0;
+  transform: translateY(-18px);
+}
+
 .raid[data-phase='down'] .vitals,
-.raid[data-phase='up'] .vitals,
-.raid[data-phase='dead'] .vitals,
-.raid[data-phase='dead'] .top,
+.raid[data-phase='up'] .vitals {
+  opacity: 0;
+  transform: translateY(26px);
+}
+
+.raid[data-phase='down'] .pad:not(.menu),
+.raid[data-phase='up'] .pad:not(.menu) {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.5);
+}
+
+.raid[data-phase='raid'] .pad {
+  transition-delay: 0s;
+}
+
 .raid[data-phase='down'] .feed,
+.raid[data-phase='dead'] .top,
+.raid[data-phase='dead'] .vitals,
+.raid[data-phase='dead'] .pad,
+.raid[data-phase='dead'] .place,
+.raid[data-phase='dead'] .pops,
 .raid.mouse .pad:not(.reload):not(.use):not(.bag):not(.menu):not(.heal) {
   opacity: 0;
   visibility: hidden;
@@ -521,243 +1035,202 @@
 .raid.editing .pad {
   opacity: 1 !important;
   visibility: visible !important;
-  pointer-events: auto;
+  transform: none !important;
+  pointer-events: auto !important;
 }
 
 .raid.editing .pad.chosen {
-  outline: 2px dashed var(--amber);
+  outline: 2.5px dashed var(--amber);
   outline-offset: 4px;
 }
 
 .raid.editing .pads {
-  background: rgba(8, 12, 14, 0.45);
+  background: rgba(8, 12, 14, 0.5);
 }
 
-.raid.editing .vitals,
-.raid.editing .top,
-.raid.editing .feed {
-  opacity: 0.3;
+.raid.editing .vitals {
+  opacity: 0.35;
 }
 
-.editbar {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  width: min(396px, calc(100% - 20px));
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--plate);
-  border: 1px solid var(--f2);
-  font-family: var(--head);
-}
-
-.editbar p {
-  text-align: center;
-  color: var(--dim);
-  font-size: 16px;
-  margin-bottom: 8px;
-}
-
-.editbar .row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  margin-top: 6px;
-}
-
-.editbar .name {
-  min-width: 66px;
-  font-weight: 700;
-  font-size: 18px;
-  color: var(--amber);
-}
-
-.editbar .gap {
-  flex: 1;
-}
-
-
-.sheets {
-  position: absolute;
-  inset: 0;
+/* While a sheet is open the thumbs have nothing to do behind it. */
+.raid.busy .pad:not(.menu),
+.raid.busy .over,
+.raid.busy .pops,
+.raid.busy .work {
+  opacity: 0;
   pointer-events: none;
-}
-
-.sheets > * {
-  pointer-events: auto;
-}
-
-/* ---------------------------------------------------------------- sheets over the raid */
-
-.loot {
-  position: absolute;
-  right: 14px;
-  top: 84px;
-  width: min(318px, 46vw);
-  max-height: calc(100% - 100px);
-}
-
-.sheets .bagsheet,
-.sheets .pause,
-.sheets .tune {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  max-width: calc(100% - 20px);
-  max-height: calc(100% - 20px);
-}
-
-.bagsheet .cols {
-  display: flex;
-  gap: 16px;
-  padding: 14px;
-  overflow: auto;
-}
-
-.bagsheet .side {
-  width: 214px;
-}
-
-.bagsheet .side h3 {
-  margin-bottom: 6px;
-}
-
-.bagsheet .side .grid {
-  --cell: 46px;
-}
-
-.sheets .about {
-  margin-top: 12px;
-  min-height: 116px;
-}
-
-.sheets .about b {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 18px;
-  line-height: 1.1;
-  color: var(--r);
-}
-
-.sheets .about p {
-  margin-top: 4px;
-  font: 500 14px/1.3 var(--body);
-  color: var(--dim);
-}
-
-.sheets .about .acts {
-  display: flex;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.sheets .about .acts .btn {
-  flex: 1;
-  min-height: 44px;
-  padding: 0 8px;
-  font-size: 15px;
-}
-
-.sheets .pause,
-.sheets .tune {
-  width: 520px;
-}
-
-.sheets .pause .rows {
-  padding: 10px 12px 0;
-}
-
-[data-shape='wide'] .loot {
-  top: 8px;
-  right: 8px;
-  max-height: calc(100% - 16px);
-}
-
-[data-shape='wide'] .bagsheet .grid {
-  --cell: 40px;
-}
-
-[data-shape='wide'] .bagsheet .cols {
-  padding: 10px 12px;
-}
-
-[data-shape='wide'] .bagsheet .about {
-  margin-top: 8px;
-  min-height: 0;
-}
-
-[data-shape='tall'] .editbar {
-  top: 58px;
-}
-
-[data-shape='tall'] .loot {
-  left: 10px;
-  right: 10px;
-  top: auto;
-  bottom: 96px;
-  width: auto;
-  max-height: 46%;
-}
-
-[data-shape='tall'] .bagsheet .cols {
-  flex-direction: column;
-}
-
-[data-shape='tall'] .bagsheet .side {
-  width: auto;
 }
 
 .raid.held .pad,
 .raid.held .over,
 .raid.held .hintline,
-.raid.held .gain,
+.raid.held .pops,
+.raid.held .top,
+.raid.held .ride,
+.raid.held .vitals,
+.raid.held .side,
+.raid.held .work,
+.raid.held .arrival,
 .raid.editing .hintline,
 .raid.editing .over,
-.raid.held .top,
-.raid.held .vitals,
-.raid.held .feed,
-.raid.held .title {
+.raid.editing .side,
+.raid.editing .top,
+.raid.editing .ride,
+.raid.editing .arrival {
   visibility: hidden;
 }
 
 /* ---------------------------------------------------------------- hints for the first raids */
 
-.hintline {
+.raid .hintline {
   position: absolute;
   left: 50%;
-  top: 112px;
-  transform: translate(-50%, -8px);
+  top: 104px;
+  translate: -50% 0;
   width: max-content;
-  max-width: 64%;
-  padding: 8px 18px 9px;
-  border-radius: 8px;
-  background: rgba(8, 12, 14, 0.72);
+  max-width: 66%;
+  padding: 10px 18px 11px 20px;
+  border-radius: 6px;
+  background: rgba(8, 14, 17, 0.84);
+  box-shadow: inset 4px 0 0 var(--orange);
   font: 600 19px/1.25 var(--head);
-  text-align: center;
-  letter-spacing: 0.01em;
   opacity: 0;
+  transform: translateY(-10px);
   transition:
     opacity 0.3s,
-    transform 0.3s;
+    transform 0.3s var(--ease);
   pointer-events: none;
 }
 
-.hintline.show {
+.raid .hintline.show {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: none;
 }
 
-[data-shape='tall'] .hintline {
-  top: 212px;
-  max-width: 86%;
+/* ---------------------------------------------------------------- the phone folded and held wide */
+
+.raid[data-shape='wide'] .top {
+  top: 4px;
 }
 
-/* While a sheet is open the thumbs have nothing to do behind it. */
-.raid.busy .pad:not(.bag):not(.menu) {
-  opacity: 0.25;
-  pointer-events: none;
+.raid[data-shape='wide'] .time {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 9px;
 }
 
+.raid[data-shape='wide'] .lift {
+  margin-top: 0;
+  padding-block: 3px 7px;
+}
+
+.raid[data-shape='wide'] .foe {
+  margin-top: 3px;
+}
+
+.raid[data-shape='wide'] .side {
+  width: 230px;
+  top: 8px;
+}
+
+.raid[data-shape='wide'] .feed {
+  margin-top: 4px;
+}
+
+.raid[data-shape='wide'] .card {
+  min-height: 30px;
+  font-size: 15px;
+}
+
+.raid[data-shape='wide'] .vitals {
+  bottom: 8px;
+  width: 224px;
+  margin-left: -140px;
+}
+
+.raid[data-shape='wide'] .pops {
+  top: 62%;
+}
+
+.raid[data-shape='wide'] .work {
+  top: 58%;
+}
+
+.raid[data-shape='wide'] .ride b {
+  font-size: 30px;
+}
+
+.raid[data-shape='wide'] .hintline {
+  top: 70px;
+}
+
+/* ---------------------------------------------------------------- the phone folded and held upright */
+
+.raid[data-shape='tall']::before {
+  height: 156px;
+}
+
+.raid[data-shape='tall'] .top {
+  top: 66px;
+}
+
+.raid[data-shape='tall'] .lift {
+  min-width: 252px;
+}
+
+.raid[data-shape='tall'] .vitals {
+  left: 12px;
+  top: 15px;
+  bottom: auto;
+  width: 232px;
+  margin: 0;
+  grid-template-columns: 1fr 44px;
+}
+
+.raid[data-shape='tall'] .vitals > b {
+  order: 2;
+  text-align: left;
+}
+
+.raid[data-shape='tall'] .chips {
+  position: absolute;
+  top: 34px;
+  margin: 0;
+  justify-content: flex-start;
+}
+
+.raid[data-shape='tall']::after {
+  display: none;
+}
+
+.raid[data-shape='tall'] .side {
+  top: 142px;
+  width: 66vw;
+}
+
+.raid[data-shape='tall'] .feed {
+  margin-top: 6px;
+}
+
+.raid[data-shape='tall'] .pops {
+  top: 62%;
+}
+
+.raid[data-shape='tall'] .work {
+  top: 57%;
+}
+
+.raid[data-shape='tall'] .arrival {
+  left: 22px;
+  bottom: 20%;
+}
+
+.raid[data-shape='tall'] .hintline {
+  top: 176px;
+  max-width: 88%;
+}
+
+.raid[data-shape='tall'][data-phase='down'] .vitals,
+.raid[data-shape='tall'][data-phase='up'] .vitals {
+  transform: translateY(-26px);
+}
