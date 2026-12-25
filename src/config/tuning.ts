@@ -96,11 +96,13 @@ export interface Options {
   speed: boolean;
   volume: number;
   music: number;
+  /** Of the picture, 1 as it is meant. More of it helps in daylight. */
+  bright: number;
   /** The player's lifter comments on everything. */
   quips: boolean;
 }
 
-export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, haptics: true, detail: 'auto', autoDetail: 'high', fast: false, speed: false, volume: 0.9, music: 0.6, quips: true };
+export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, haptics: true, detail: 'auto', autoDetail: 'high', fast: false, speed: false, volume: 0.9, music: 0.6, bright: 1, quips: true };
 
 const OPT = 'sz_options_v1';
 

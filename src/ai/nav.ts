@@ -464,6 +464,11 @@ export class Nav {
     return found;
   }
 
+  /** Whoever stands there can walk on, to the rest of the valley. */
+  public leads(p: THREE.Vector3): boolean {
+    return this.stand(p, SLIM) >= 0;
+  }
+
   public snap(p: THREE.Vector3, wide = 0.7): THREE.Vector3 {
     return this.place(this.nearest(p, wide), p);
   }

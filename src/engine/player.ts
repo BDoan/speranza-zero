@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Arena } from '../ai/arena';
 import { Feet, PULL } from '../world/fall';
+import { findVault, onVault, Vault } from './vault';
 import { weatherUniforms } from '../world/materials';
 import { angleBetween, rnd, turnTo } from '../ai/foe';
 import { AMMO_SPECS, computeWeaponStats, fits, GUNS, GunSpec } from '../combat/ballistics';
@@ -677,7 +678,11 @@ export class Player implements Target {
     if (!sprint && c.moveY < 0) top *= 1 + c.moveY * 0.18;
     // A little stick is a slow walk.
     const share = push < 0.12 ? 0 : push > 0.8 ? 1 : 0.3 + (push - 0.12) * 1.03;
-    if (c.roll && this.rollWait <= 0 && this.stamina >= 18 && !this.leg) {
+    const toX = push > 0.15 ? mx : fx;
+    const toZ = push > 0.15 ? mz : fz;
+    if (c.roll && this.rollWait <= 0 && this.getOver(toX, toZ, SHEER)) {
+      // Something low was in the way: over it instead of against it.
+    } else if (c.roll && this.rollWait <= 0 && this.stamina >= 18 && !this.leg) {
       this.roll = ROLL;
       this.rollWait = ROLL + 0.12;
       this.burn = 0;
@@ -685,8 +690,7 @@ export class Player implements Target {
       this.breath = 0.7;
       this.stopTask();
       this.cancelReload();
-      if (push > 0.15) this.rollDir.set(mx, 0, mz);
-      else this.rollDir.set(fx, 0, fz);
+      this.rollDir.set(toX, 0, toZ);
       this.person.act_('roll', ROLL + 0.08);
       A.sound.play('roll', null, 0.6);
       A.noise(this.pos, 7, this, 'steps');
@@ -695,7 +699,12 @@ export class Player implements Target {
       if (this.perks.leap && !this.feet.falling) this.leap();
     }
     this.rollWait -= dt;
-    if (this.roll > 0) {
+    const over = this.over;
+    if (over) {
+      this.roll -= dt;
+      const k = over.to.distanceTo(over.from) / over.secs;
+      this.vel.set(this.rollDir.x * k, 0, this.rollDir.z * k);
+    } else if (this.roll > 0) {
       this.roll -= dt;
       const t = 1 - Math.max(0, this.roll) / ROLL;
       const v = (T.rollDist.v / ROLL) * 1.6 * (1 - 0.75 * t);
@@ -711,10 +720,20 @@ export class Player implements Target {
     const s = A.solids;
     const wasX = this.pos.x;
     const wasZ = this.pos.z;
-    this.pos.x += this.vel.x * dt;
-    this.pos.z += this.vel.z * dt;
-    s.push(this.pos, 0.34, this.crouched || this.roll > 0 ? 1.1 : 1.75);
-    for (const o of A.targets) {
+    if (over) {
+      onVault(over, Math.min(1, 1 - Math.max(0, this.roll) / over.secs), this.pos);
+      this.feet.stop();
+      if (this.roll <= 0) this.over = null;
+    } else {
+      this.pos.x += this.vel.x * dt;
+      this.pos.z += this.vel.z * dt;
+      s.push(this.pos, 0.34, this.crouched || this.roll > 0 ? 1.1 : 1.75);
+      // Running straight against something for a moment takes him over it.
+      const went = (this.pos.x - wasX) * mx + (this.pos.z - wasZ) * mz;
+      this.against = sprint && !this.feet.falling && went < T.jog.v * 0.35 * dt ? this.against + dt : 0;
+      if (this.against > 0.1 && this.against < 0.3) this.getOver(mx, mz, 1.3);
+    }
+    if (!this.over) for (const o of A.targets) {
       if (o === this || !o.alive) continue;
       const r = ((o as { spec?: { radius: number } }).spec?.radius ?? 0.36) + 0.34;
       const dx = this.pos.x - o.pos.x;
@@ -725,8 +744,8 @@ export class Player implements Target {
       this.pos.x += (dx / d) * (r - d) * 0.5;
       this.pos.z += (dz / d) * (r - d) * 0.5;
     }
-    this.brink = !sprint && this.roll <= 0 && !this.feet.falling && this.holdBack(wasX, wasZ);
-    const hit = this.feet.step(this.pos, s.height(this.pos.x, this.pos.z, this.pos.y), dt, 18);
+    this.brink = !over && !sprint && this.roll <= 0 && !this.feet.falling && this.holdBack(wasX, wasZ);
+    const hit = this.over ? 0 : this.feet.step(this.pos, s.height(this.pos.x, this.pos.z, this.pos.y), dt, 18);
     if (hit) this.landed(hit);
 
     // ---- breath
@@ -791,6 +810,30 @@ export class Player implements Target {
       }
     }
   }
+
+  /** Gets over something low right ahead, if there is a way that ends no more than `drop` metres farther down. */
+  private getOver(dx: number, dz: number, drop: number): boolean {
+    if (this.over || this.roll > 0 || this.feet.falling || this.leg) return false;
+    const A = this.arena;
+    const v = findVault(A.solids, A.nav, this.pos, dx, dz, drop);
+    if (!v) return false;
+    this.over = v;
+    this.against = 0;
+    this.roll = v.secs;
+    this.rollWait = v.secs + 0.1;
+    this.rollDir.set(dx, 0, dz);
+    this.stamina = Math.max(0, this.stamina - 8 * this.perks.effort);
+    this.breath = 0.5;
+    this.stopTask();
+    this.person.act_('roll', v.secs + 0.1);
+    A.sound.play('roll', null, 0.5);
+    A.noise(this.pos, 7, this, 'steps');
+    buzz(10);
+    return true;
+  }
+  /** On the way over something, and for how many seconds he has been running against it. */
+  private over: Vault | null = null;
+  private against = 0;
 
   /**
    * Nobody walks over an edge by accident when the fall would hurt: he stops there, or goes along it.
