@@ -81,7 +81,7 @@ export class Yard implements Home {
     const own = valley.house.group.parent!.children.filter((m): m is THREE.Mesh<THREE.BufferGeometry> => m instanceof THREE.Mesh && m.name.startsWith('solid_'));
     const rows = own.map((mesh) => {
       const xyz = spots(mesh);
-      return { mesh, xyz, bounds: new THREE.Box3().setFromArray(xyz), taken: new Uint8Array(xyz.length / 3) };
+      return { mesh, xyz, bounds: new THREE.Box3().setFromArray(xyz), taken: new Uint8Array(xyz.length / 3), mark: new Uint8Array(xyz.length / 3) };
     });
     for (const { sort, at, yaw } of places) {
       // The machine hall has crates and barrels of its own.
@@ -231,6 +231,8 @@ interface Block {
   mesh: THREE.Mesh<THREE.BufferGeometry>;
   xyz: Float32Array;
   taken: Uint8Array;
+  /** For notes during one search: a look in here is much faster than in a map, and there are very many corners. */
+  mark: Uint8Array;
 }
 
 function spots(m: THREE.Mesh<THREE.BufferGeometry>): Float32Array {
@@ -242,7 +244,7 @@ function spots(m: THREE.Mesh<THREE.BufferGeometry>): Float32Array {
 }
 
 /** Everything in the bounds of a thing that hangs together and does not reach out of them. */
-function search({ mesh, xyz, taken }: Block, sort: Sort, at: THREE.Vector3, yaw: number): Found | null {
+function search({ mesh, xyz, taken, mark }: Block, sort: Sort, at: THREE.Vector3, yaw: number): Found | null {
   const g = mesh.geometry;
   const color = g.getAttribute('color');
   const only = sort.only ? KINDS.indexOf(sort.only) : -1;
@@ -274,19 +276,24 @@ function search({ mesh, xyz, taken }: Block, sort: Sort, at: THREE.Vector3, yaw:
     up.set(i, same === undefined ? i : root(same));
   }
   if (!up.size) return null;
+  for (const i of up.keys()) mark[i] = 1;
   const index = g.index!.array;
   const inside: number[] = [];
   const torn: number[] = [];
   for (let t = 0; t < index.length; t += 3) {
-    const [i, j, k] = [index[t], index[t + 1], index[t + 2]];
-    const [a, b, d] = [up.has(i), up.has(j), up.has(k)];
-    if (a && b && d) {
+    const i = index[t];
+    const j = index[t + 1];
+    const k = index[t + 2];
+    const n = mark[i] + mark[j] + mark[k];
+    if (n === 0) continue;
+    if (n === 3) {
       const r = root(i);
       up.set(root(j), r);
       up.set(root(k), r);
       inside.push(t / 3);
-    } else if (a || b || d) torn.push(...[i, j, k].filter((q) => up.has(q)));
+    } else torn.push(...[i, j, k].filter((q) => mark[q]));
   }
+  for (const i of up.keys()) mark[i] = 0;
   const not = new Set(torn.map(root));
   if (only >= 0) for (const i of up.keys()) if (Math.round(color.getW(i) * 255) !== only) not.add(root(i));
   const corners = [...up.keys()].filter((i) => !not.has(root(i)));

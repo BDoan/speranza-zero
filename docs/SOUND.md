@@ -66,6 +66,16 @@ What nobody can record (what a hit tells you, shields, the beeps of machines and
 - **A navigation system** turns people round. `gps-1` to `gps-6` are its six lines, each with a name of its own, so that the words on the screen can be the ones one hears:
   "Recalculating.", "Make a U-turn when possible.", "You have arrived. Just not here.", "Please turn around. And keep going.", "Your destination is
   behind you.", "Wrong way. Again." `tools/audio/gps.py` speaks them (Kokoro, a voice of its own between `af_heart` and `bf_emma`).
+- **What stands about in the valley** (`traffic()`): the signals of a car, a lorry and a bus (`motor-horn`, `motor-beep`, `motor-bell`) and the chime of an open
+  door (`motor-chime`), bullets in sheet metal (`motor-hit`), the radiator that boils until the bang (`motor-boils`, 2.65 seconds, played so fast or slow that it
+  ends with it), what comes down again (`motor-falls`, `motor-lands`), wheels (`motor-tyre`), a lamp post (`post-creaks`, on the ground after 2.2 seconds, `post-falls`)
+  and a solar panel (`short-circuit`).
+- **The vehicles speak.** `car-1` to `car-4`, `car-fire`, `car-after`, and the same for `truck` and `bus`; the words are in `src/fx/traffic.ts`. `tools/audio/machines.py` says
+  them with Kokoro in three voices: `af_nova` with `af_sarah` in the dashboard, `am_onyx` with `bm_george` behind the grille, `bf_isabella` with `bf_emma` over the seats.
+  Whatever a thing says, these and the navigation system, is in `SPOKEN` in `sound.ts`: it carries far, the band steps back as long as it lasts, and the
+  mountains hardly answer, because nobody understands words with an echo on them.
+- **For the town of Stillwater** (`town()`), before it is open: `train-rolls` (round and round, heard from 130 m), `train-brakes`, `level-crossing` (round and round), `cow`,
+  `church-bell`, `wheel-rolls` (round and round), `squash` and `polka` (round and round: eight bars of our own for accordion, tuba, drums and a cow, written as notes).
 - **Nine sounds of odd parts and household guns** (`cock`, `coin`, `gun-riveter`, `alarm`, `gun-stoker`, `gun-breakwater`, `gull`, `umbrella`, `carried`) exist twice in
   `mix.py`: in `household()` out of recordings that were made for them and are not here yet, and in `found()` out of free ones, which are heard until then.
 - **Feet** (`Sound.foot()`) sound like what they stand on, rivals' too: ground, stone, metal, wood, and snow outdoors in a cold snap.
@@ -146,10 +156,12 @@ him from getting on one's nerves (`Quips.say()`):
 | Guns there is only one of: `bass-drum`, `car-horn`, `car-passes`, `cash-register`, `frame-drum`, `gavel`, `slapstick`, `snore`, `tom-floor`, `tractor` | earshot, from CC0 recordings by BigSoundBank (Joseph Sardin), clubmydia+, Karoryfer Samples, Versilian Studios, vsco and Zott820 | MIT, as above |
 | `card`, `jump-spring`, `singing-bowl`, `stamp` | the same package, computed by earshot | MIT, as above |
 | Odd parts and household guns: `coins-floor`, `doorbell`, `fire-whoosh`, `flag`, `pig`, `rooster`, `stapler` | earshot, from CC0 recordings by BigSoundBank (Joseph Sardin), egomassive, EpicSoundEffects, martian and qubodup | MIT, as above |
+| Valley and town: `brake-drum`, `cow`, `elevator-ding`, `fly`, `impact-car`, `skateboard`, `splash-plunge`, `subway`, `train-passes`, `truck-reverse`, `water-plop` | earshot, from CC0 recordings by BenjaminNelan, BigSoundBank (Joseph Sardin), Bruno_Garcez, dslrguide, idomusics, Kenney, Qvantor, rombart, TRP, Versilian Studios, visionear and XfiXy8 | MIT, as above |
+| `quake` | the same package, computed by earshot | MIT, as above |
 | `glass-heavy-*`, `glass-light-*`, `tin-*`; `dig`, `hammer-crack`, `hammer-hit`, `smash-*` | Kenney: Impact Sounds; npm `game-sound-effects` 0.2.5 | CC0 1.0 |
 | `bird-1`, `bird-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
 | `ice-1` to `ice-4`, `squish-3` to `squish-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
-| Strings, brass, bass, two guitars, drums, music box, harp, celesta, recorder (`band-*`), single notes taken out by `bank.py` | Fluid R3 GM by Frank Wen and friends, from Ubuntu's package `fluid-soundfont-gm` | MIT, its text is in `public/licences.txt` |
+| Strings, brass, bass, two guitars, drums, music box, harp, celesta, recorder, accordion, tuba (`band-*`), single notes taken out by `bank.py` | Fluid R3 GM by Frank Wen and friends, from Ubuntu's package `fluid-soundfont-gm` | MIT, its text is in `public/licences.txt` |
 | `bottle-1`, `bottle-2`, `dishes-3`, `flush`, `leaves-2`, `leaves-3`, `paper-*`; `coins`, `pot` | npm `game-sound-effects` 0.2.5; Kenney: RPG Audio | CC0 1.0 |
 | Wind (`wind`) | Felix Blume, freesound.org 217506, from Blanket 0.8.0 | CC0 1.0 |
 | Fireplace (`fireplace`, eight seconds of it) | ezwa, soundbible.com 1543, from Blanket 0.8.0 | public domain |
@@ -158,6 +170,7 @@ him from getting on one's nerves (`Quips.say()`):
 | Trombone, sad and otherwise (`trombone-*`) | VSCO 2 Community Edition, Sam Gossner and Versilian Studios | CC0 1.0 |
 | Voices of rivals and townspeople (`public/assets/voices`) | made for this game with Kokoro-82M, a free speech model that runs on any computer (weights: npm `kokoro-fp32a-shards`, `-b-`, `-c-` 1.0.0; speakers: npm `kokoro-js` 1.2.1), then changed by `tools/audio/voices.py` | model Apache 2.0; the recordings: as this repository |
 | The navigation system (`tools/audio/takes/gps-*`) | made for this game with the same model by `tools/audio/gps.py` | as above |
+| The car, the lorry and the bus (`tools/audio/takes/car-*`, `truck-*`, `bus-*`) | made for this game with the same model by `tools/audio/machines.py` | as above |
 | Everything computed in `src/audio` | made for this game | as this repository |
 
 Rules for more: CC0 (or MIT with its text in `public/licences.txt`), or made for this game. Good places to look: Ubuntu's archive

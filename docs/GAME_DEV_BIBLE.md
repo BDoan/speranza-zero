@@ -448,6 +448,11 @@ A rowdy party band plays along with the raid. Changes come on the beat.
   chandelier comes down on whoever stands below it (up to 170 damage), a locked door falls out of its frame and shows what the management
   has put behind it, red barrels do what red barrels do in every game, and a fire extinguisher flies round the room. The first of each kind gets
   a remark ("Royal flush", "Now in B flat"), and the hotel writes a bill that nobody will ever pay.
+- **The valley answers, too.** Three cars, two lorries and the bus of line 42 can be shot, and are not happy about it. They sound their alarm, which lures up to
+  four enemies who are near enough to hear it, and say what they think ("Please step away from the vehicle."). When they have had enough they burn, blow up
+  (up to 210 damage, 9 m), fly five metres high, come down on whoever stands there, and have a last word when it is quiet again ("Door ajar."). Lamp posts
+  fall away from whoever shot them, solar panels let a whole sunny afternoon out at once, and crates and barrels do what they do indoors. All of it stands
+  there again in the next raid.
 - **A storm carries the circus away.** Umbrellas, balloons, a beach ball and somebody's washing cross the picture with the gusts, a clown
   rides by who is nothing but a hat, a nose, gloves and shoes, the lifter's lost sandwich floats past his nose, and once the whole
   tent flies over the valley in a flash of lightning. Nothing of it hurts, and all of it can be shot.

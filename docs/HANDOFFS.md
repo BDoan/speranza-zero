@@ -5,6 +5,44 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #043: The valley answers back
+- **Date:** 25 December 2026
+- **What it is:** what stands about outdoors can be shot and blown up, like the furniture indoors (#023, #037): three cars, two lorries, the bus of line 42, eight lamp
+  posts, six solar panels, 14 large crates, eight barrels and three braziers. The vehicles sound an alarm that lures enemies, talk, burn, blow up, land again
+  and have a last word. Eight sounds for the town of Stillwater come along, and are silent until it opens. Why like this: ADR-051.
+- **What comes next:** the crashed supply pod takes off once more, the dam leaks where it is shot, a blast in the pool throws up a column of water, birds fly out of
+  trees. Then the town: its eight vehicles are part of its shell, and its new pieces need lines in `PARTS`, `ENDS` and `PRICES` (#037).
+
+### Where things are
+- `src/fx/yard.ts` (`Yard`): finds these things in the valley's one large model, by the size of their solid boxes and posts (`SORTS`), and takes one out of it when it is
+  hit first. To the furniture it is a house like the hotel (`Home` in `wrecks.ts`), called `valley`.
+- `src/fx/traffic.ts` (`Traffic`): cars, lorries and the bus. `MODELS` has everything that is different from one to the next: where its wheels are, its signal, what it says, how
+  many seconds pass between the fire and the bang, how far that reaches.
+- `src/fx/street.ts` (`Street`): lamp posts that come down, solar panels that go off.
+- `src/fx/speaker.ts` (`Speaker`): a thing that says something, so that the raid screen can write its words above it.
+- `src/fx/furniture.ts`: the new answers `shell` and `sun`. `src/fx/ruins.ts`: three new ways to end, `motor`, `timber` and `short`. `src/fx/bill.ts`: what it costs.
+- `tools/audio/mix.py`: `traffic()`, `town()` and `polka()`. `tools/audio/machines.py` speaks the fifteen lines.
+
+### Good to know
+- **One more car in the level** works at once, wherever it stands and however it is turned. Another kind of car needs a line in `SORTS` (its box as in `tools/art/build.py`), `ENDS`,
+  `PARTS`, `PRICES` and `MODELS`.
+- Nothing is copied before the first bullet. Then the thing gets a mesh of its own on the valley's material: one more draw call for each thing that was hit.
+- The bill (`summary.bill`) has a new house, `valley`. Whoever draws it needs a name for that.
+- `Host.say()` and `Host.speak()` give back what ends the sound early: the bang interrupts the lorry in the middle of its sentence.
+- `Effects.update()` moves the furniture before it draws flames. `fx.fire()` lasts for one picture only, so whoever burns has to ask for it before that.
+- `Wrecks.refit()` measures what is left of a wreck anew, after its wheels have come off. Without that it hangs in the air on the box it once had.
+- What things say belongs into `SPOKEN` in `src/audio/sound.ts` (first part of the name, metres).
+- The names of the sounds for the town: `train-rolls`, `level-crossing`, `wheel-rolls` and `polka` go round and round (`sound.loop()`), `train-brakes`, `cow`, `church-bell` and `squash` are
+  played once. The polka has 120 beats a minute.
+
+### Checked
+- Every kind of thing in pictures, from the first bullet to the last smoke: cars that land on their belly and on their roof, the lorry whose cab comes off, the bus.
+- Eleven raids by the bot in all three weathers, most of them two in a row in the same valley, while it shot at everything it came by: no errors, and everything stood there again in the
+  second raid. All of it takes 0.02 to 0.05 ms of a picture on average here, and once about 8 ms when the bus is hit first.
+- Every new sound with a recogniser that says what it hears. The old ones are the same as before, to the last bit.
+- The finished website and the finished page by touch, up to the middle of a raid.
+- **Not checked:** the real phone, what all of it sounds like to a person, and whether three to five seconds are enough to run away.
+
 ## Handoff #042: Tricks for the guns there is only one of
 - **Date:** 25 December 2026
 - **What it is:** 28 of the fifty guns that belong to somebody (#034, #038) do something now that no other gun does, and say so in comic words over whoever
