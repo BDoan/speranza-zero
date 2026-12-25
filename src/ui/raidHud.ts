@@ -15,6 +15,9 @@ import { PadLayer } from './raid/pads';
 import { Readout } from './raid/readout';
 import { Vitals } from './raid/vitals';
 
+/** So much of the screen's width is under the thumb that walks. */
+const THUMB = 1 / 6;
+
 /**
  * The raid screen: few buttons for the thumbs, everything else thin or gone until it matters. Compass, clock and the
  * lift on top; what was taken on the left; health at the bottom between the thumbs.
@@ -33,7 +36,8 @@ export class RaidHud {
   /** Where the picture of a thing to throw comes from, by its key in the armory. */
   public pictureOf: ((key: string) => string | Promise<string>) | null = null;
   private carried = '';
-  /** How to throw has been explained. */
+  /** Which of the buttons that not everybody has are there. */
+  private slots = '';
   /** What has been explained already. */
   private told = new Set<string>();
   /** Stands over the valley until the browser hands over the mouse. */
@@ -56,7 +60,11 @@ export class RaidHud {
     parent: HTMLElement,
     private input: Input
   ) {
-    this.over = new Overlay(input, (top, bottom) => (ui.device === 'touch' ? this.pads.gap(top, bottom) : [0, this.w]));
+    this.over = new Overlay(
+      input,
+      (top, bottom) => this.gap(top, bottom),
+      (top, bottom) => this.room(top, bottom)
+    );
     this.foe.box.e.append(this.foe.name.e, el('div.bar', {}, this.foe.hp.e), el('div.bar.shield', {}, this.foe.shield.e));
     this.work.box.e.append(this.work.label.e, el('div.bar', {}, this.work.bar.e));
     this.title.box.e.append(el('i.rope'), this.title.a.e, this.title.b.e);
@@ -109,6 +117,36 @@ export class RaidHud {
     this.compass.fit(this.shape === 'tall' ? w - 24 : Math.min(372, w * 0.47), dpr);
     this.pads.fit(this.shape, w, h);
     this.meet.fit();
+    // What nobody in the picture says stands above the bars of health.
+    this.over.foot = this.shape === 'tall' ? h * 0.24 : this.shape === 'wide' ? 80 : 86;
+    this.settle();
+  }
+
+  /** The points know the buttons round them. */
+  private settle(): void {
+    this.cards.fit((top, bottom) => (this.shape === 'inner' ? this.gap(top, bottom) : [0, this.w]));
+  }
+
+  /** From where to where the screen is free of buttons between two heights. */
+  private gap(top: number, bottom: number): [number, number] {
+    return ui.device === 'touch' ? this.pads.gap(top, bottom) : [0, this.w];
+  }
+
+  /** Where words at the bottom can be read: between the buttons, and not under the thumb that walks. */
+  private room(top: number, bottom: number): [number, number] {
+    let [from, to] = this.gap(top, bottom);
+    if (this.shape === 'tall') return [from, to];
+    const thumb = ui.device === 'touch' ? this.w * THUMB : 0;
+    // On a low screen the points stand beside the aim, on the side of the buttons.
+    const past = this.shape === 'wide' ? 24 : this.w / 2;
+    if (options.leftHanded) {
+      from = Math.max(from, this.w / 2 - past);
+      to = Math.min(to, this.w - thumb);
+    } else {
+      from = Math.max(from, thumb);
+      to = Math.min(to, this.w / 2 + past);
+    }
+    return [from, to];
   }
 
   /** Lets the player drag the buttons about. */
@@ -117,6 +155,7 @@ export class RaidHud {
     this.root.hidden = false;
     this.fit();
     this.pads.edit(() => {
+      this.settle();
       this.root.hidden = hidden;
       done();
     });
@@ -125,6 +164,7 @@ export class RaidHud {
   /** Back to the standard places on this screen. */
   public forget(): void {
     this.pads.forget();
+    this.settle();
   }
 
   /** The pictures of the gun in the hands and of the one on the back. */
@@ -200,6 +240,11 @@ export class RaidHud {
     const touch = ui.device === 'touch';
     if (touch) this.pads.update(h, this.input.controls.aim);
     else this.read.update(h, !!this.input.controls.toss);
+    const slots = `${!!h.gadget} ${!!h.second}`;
+    if (slots !== this.slots) {
+      this.slots = slots;
+      this.settle();
+    }
     if (h.news.length && this.cards.news(h.news.splice(0))) (touch ? this.pads : this.read).packed();
     this.cards.update(h, dt);
     this.root.classList.toggle('due', h.goal !== null);
@@ -220,6 +265,7 @@ export class RaidHud {
     this.tell(dt);
     this.scope.cls('show', h.scoped);
     this.over.draw(h, dt);
+    if (this.shape !== 'wide') this.cards.above(this.over.words - 6, this.h / 2);
   }
 
   private enemy(h: HudState): void {
