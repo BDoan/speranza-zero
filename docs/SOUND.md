@@ -17,8 +17,7 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,270 lines, and the "Hip, hip, hooray!" of all five | 5.1 MB, 58 to 118 KB each |
 
 What nobody can record (what a hit tells you, shields, the beeps of machines and buttons: 13 sounds) is computed when the game starts
-(`src/audio/clips.ts`). Everything that exists out there is a recording. Nine more, for the four guns out of the household and two odd
-attachments, are computed until their recordings are in (`householdClips.ts`, `oddClips.ts`).
+(`src/audio/clips.ts`). Everything that exists out there is a recording.
 
 - **`src/audio/score.ts`** plays the music. Every piece is cut on its bar lines, so any piece can follow any other: a change
   waits for the next bar (after at most 2.4 seconds), loops go round without a gap, and the drums before a lift start so that
@@ -58,6 +57,17 @@ attachments, are computed until their recordings are in (`householdClips.ts`, `o
   Two of them are instruments and have to keep their pitch, because the game plays them faster or slower to make other notes:
   `brass` is the B flat below middle C (233 Hz), `jack-note` the C above it (523 Hz). `millrace-up` takes 0.66 seconds to its full
   speed, as the gun does, and `millrace-spin` goes on at that pitch.
+- **The generator on the crane** (`rotor()`): `sling-snaps`, when its four steel ropes tear one after another, and `rotor-falls`, when 40 tons go
+  through the floor of the machine hall. The music steps back for that one.
+- **Guns there is only one of** (`ownguns()`) have 18 sounds for what they do besides shooting: `till`, `drum`, `again`, `shush`, `boing`, `bowl`, `stamp`,
+  `shutter`, `chord-1` to `chord-3`, `drop`, `bus`, `gavel`, `snore`, `shrink`, `card` and `like`. Some begin before their blow, so start them
+  early: `again` hits at its very end, `stamp` after 0.09 seconds, `drop` after 0.35 and again after 0.95, and `bus` blows its horn after 0.3 and is
+  closest after 1.0.
+- **A navigation system** turns people round. `gps-1` to `gps-6` are its six lines, each with a name of its own, so that the words on the screen can be the ones one hears:
+  "Recalculating.", "Make a U-turn when possible.", "You have arrived. Just not here.", "Please turn around. And keep going.", "Your destination is
+  behind you.", "Wrong way. Again." `tools/audio/gps.py` speaks them (Kokoro, a voice of its own between `af_heart` and `bf_emma`).
+- **Nine sounds of odd parts and household guns** (`cock`, `coin`, `gun-riveter`, `alarm`, `gun-stoker`, `gun-breakwater`, `gull`, `umbrella`, `carried`) exist twice in
+  `mix.py`: in `household()` out of recordings that were made for them and are not here yet, and in `found()` out of free ones, which are heard until then.
 - **Feet** (`Sound.foot()`) sound like what they stand on, rivals' too: ground, stone, metal, wood, and snow outdoors in a cold snap.
 - Music and voice are fetched after the game has started. Without them it plays on in silence.
 - Of the voice only the bytes are kept. A line is unpacked in the quarter of a second before it is said: all 334 seconds
@@ -71,16 +81,16 @@ attachments, are computed until their recordings are in (`householdClips.ts`, `o
   `tools/audio/free` and brings each to its loudness. A phone's speaker plays next to nothing below 180 Hz, so basses get
   overtones and loudness is measured above that line. Several places for one name in `sounds.json` are takes of the same
   sound; the game never plays the same one twice in a row.
-- **A new sound:** one entry in `mix.py`, then `sound.play('name', place)`. How far it carries: `REACH` in `sound.ts`. A recorded
-  sound takes the place of a computed one with the same name, so a game can start with a computed one.
-- **A recording that is not here yet** stops nobody: `mix.py` leaves out what is made of it and says so. The game keeps the
-  computed sound of that name, if there is one.
+- **A new sound:** one entry in `mix.py`, then `sound.play('name', place)`. How far it carries: `REACH` in `sound.ts`. Put a new group at the
+  end of the list in `main()`: all groups draw their noise from one source, so everything before it stays as it is, to the last bit.
+- **A recording that is not here yet** stops nobody: `mix.py` leaves out what is made of it and says so. A name that has no sound is simply not heard.
 - **A sound that goes round and round:** `endless()` in `mix.py`, `sound.loop('name')` in the game.
 - **Music that we play ourselves** (the lounge, the music box, the disco) is written as notes in `mix.py`. `played('strings', 76, 0.5)` is a note of an
   orchestra: `BAND` in `tools/audio/bank.py` says which instruments and notes are here. For another one add it there and run
   `python tools/audio/bank.py FluidR3_GM.sf2`; where to get that file (148 MB, free) is written at its top.
 - **Does it sound like what it should be?** Whoever cannot listen can ask a sound recogniser: YAMNet (`yamnet.tflite` of MediaPipe,
   4 MB, with the Python package `ai-edge-litert`) or `ast-finetuned-audioset`. Both are free and run without a graphics card.
+  Play everything to it at the same loudness, about -20 dB: at full level it takes a snore for a lorry.
   Repeat the sound with uneven pauses, take away everything below 250 Hz as a phone does, and compare with the old one. It
   took our computed footsteps for a drum machine, the wind for the sea and the quiet guns for breaking glass. It cannot say what
   is good. And measure how loud it is to the ear (A-weighted) next to what it replaces.
@@ -133,10 +143,13 @@ him from getting on one's nerves (`Quips.say()`):
 | Leftovers: `chainsaw`, `freewheel`, `fridge-hum`, `grinder`, `heart-beat`, `kettle-whistle`, `stream`, `vacuum-cleaner`, `whoosh-low`, `whoosh-spin`, `wings-flap` | earshot, from CC0 recordings by AO-SoundPawz, BigSoundBank (Joseph Sardin), Capashen, crharvey12, DJT4NN3R, Kinoton, ohrpilot and Sadiquecat | MIT, as above |
 | Furniture that breaks: `drain-gurgle`, `drink-pour`, `drop-sack`, `floor-creak`, `hammer-drop`, `impact-slam`, `knock-table`, `land-wood`, `metal-drop`, `nail-drop`, `plate-break`, `rocket-launch`, `slam-door`, `step-floorboard`, `trap-snap`, `waves-sand` | earshot, from CC0 recordings by BenjaminNelan, BigSoundBank (Joseph Sardin), Capashen, DJT4NN3R, Kenney, Kinoton, lorenzgillner, qubodup, Sadiquecat and thatkellytrna | MIT, as above |
 | `break-glass`, `break-rock`, `hit-wood`, `land-soft` | the same package, computed by earshot | MIT, as above |
+| Guns there is only one of: `bass-drum`, `car-horn`, `car-passes`, `cash-register`, `frame-drum`, `gavel`, `slapstick`, `snore`, `tom-floor`, `tractor` | earshot, from CC0 recordings by BigSoundBank (Joseph Sardin), clubmydia+, Karoryfer Samples, Versilian Studios, vsco and Zott820 | MIT, as above |
+| `card`, `jump-spring`, `singing-bowl`, `stamp` | the same package, computed by earshot | MIT, as above |
+| Odd parts and household guns: `coins-floor`, `doorbell`, `fire-whoosh`, `flag`, `pig`, `rooster`, `stapler` | earshot, from CC0 recordings by BigSoundBank (Joseph Sardin), egomassive, EpicSoundEffects, martian and qubodup | MIT, as above |
 | `glass-heavy-*`, `glass-light-*`, `tin-*`; `dig`, `hammer-crack`, `hammer-hit`, `smash-*` | Kenney: Impact Sounds; npm `game-sound-effects` 0.2.5 | CC0 1.0 |
 | `bird-1`, `bird-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
 | `ice-1` to `ice-4`, `squish-3` to `squish-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
-| Strings, brass, bass, guitar, drums, music box, harp, celesta (`band-*`), single notes taken out by `bank.py` | Fluid R3 GM by Frank Wen and friends, from Ubuntu's package `fluid-soundfont-gm` | MIT, its text is in `public/licences.txt` |
+| Strings, brass, bass, two guitars, drums, music box, harp, celesta, recorder (`band-*`), single notes taken out by `bank.py` | Fluid R3 GM by Frank Wen and friends, from Ubuntu's package `fluid-soundfont-gm` | MIT, its text is in `public/licences.txt` |
 | `bottle-1`, `bottle-2`, `dishes-3`, `flush`, `leaves-2`, `leaves-3`, `paper-*`; `coins`, `pot` | npm `game-sound-effects` 0.2.5; Kenney: RPG Audio | CC0 1.0 |
 | Wind (`wind`) | Felix Blume, freesound.org 217506, from Blanket 0.8.0 | CC0 1.0 |
 | Fireplace (`fireplace`, eight seconds of it) | ezwa, soundbible.com 1543, from Blanket 0.8.0 | public domain |
@@ -144,6 +157,7 @@ him from getting on one's nerves (`Quips.say()`):
 | Record that is spun back | samples of Sonic Pi (`vinyl_backspin`) | CC0 1.0 |
 | Trombone, sad and otherwise (`trombone-*`) | VSCO 2 Community Edition, Sam Gossner and Versilian Studios | CC0 1.0 |
 | Voices of rivals and townspeople (`public/assets/voices`) | made for this game with Kokoro-82M, a free speech model that runs on any computer (weights: npm `kokoro-fp32a-shards`, `-b-`, `-c-` 1.0.0; speakers: npm `kokoro-js` 1.2.1), then changed by `tools/audio/voices.py` | model Apache 2.0; the recordings: as this repository |
+| The navigation system (`tools/audio/takes/gps-*`) | made for this game with the same model by `tools/audio/gps.py` | as above |
 | Everything computed in `src/audio` | made for this game | as this repository |
 
 Rules for more: CC0 (or MIT with its text in `public/licences.txt`), or made for this game. Good places to look: Ubuntu's archive

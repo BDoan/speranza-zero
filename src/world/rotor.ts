@@ -100,7 +100,7 @@ export class Rotor {
     fx.sparks(v0, v1.set(0, 0.6, 0), 40, 3, 13, 1.1, '#ffc060', 10, 0.03, 0.9);
     fx.blink(v0.clone(), '#ffb060', 7, 0.25);
     fx.dust(v0, 1.2, 5);
-    sound.play('crash', v0, 0.8, 1.7);
+    sound.play('sling-snaps', v0);
     sound.play('groan', v0, 1, 1.5);
     this.speed += 0.9;
     fx.shake += 0.25 * Math.max(0, 1 - player.pos.distanceTo(v0) / 40);
@@ -179,9 +179,7 @@ export class Rotor {
 
     const far = player.pos.distanceTo(hall);
     fx.shake += 1.5 * Math.max(0, 1 - far / 75);
-    sound.play('bigboom', pit, 1, 0.72);
-    sound.play('slam', pit, 1, 0.55);
-    sound.play('ringer-big', pit, 1, 0.5);
+    sound.play('rotor-falls', pit);
     raid.later(0.55, () => sound.play('groan', pit, 0.9, 0.8));
 
     // Sparks shoot out of the pit like a fountain, and dust runs over both floors.
