@@ -1,6 +1,7 @@
 """Repeating surfaces for the valley, made with numpy, plus the CC0 photos it uses.
 
-    python -I textures.py <aframe-enviropacks asset folder> <out folder>
+    python -I textures.py <aframe-enviropacks asset folder> <out folder> [names]
+    python -I textures.py <folder with fitout-assets pictures> <out folder> parquet
 
 Each surface gives <name>_c (colour), <name>_n (normal), <name>_d (red: how much of it takes the
 paint colour of the mesh, green: roughness, blue: metal). Everything wraps at the edges.
@@ -245,6 +246,152 @@ def plaster():
     return c, normal(blur(h, .7), .9), (1 - bare) * (1 - crack * .6) * (1 - damp * .3), .93 - .05 * tone, np.zeros((N, N))
 
 
+# ------------------------------------------------------------------ inside the hotel
+def veins(seed, warp=.16):
+    """Thin branching lines, as in marble."""
+    a = np.abs(spec(seed, 2.5, 2) - .5 + (spec(seed + 1, 2.0, 4) - .5) * warp)
+    return 1 - step(a, .0, .035), step(spec(seed + 2, 2.4, 1), .35, .8)
+
+
+def marble():
+    """Polished slabs, light and dark in turn, 1 m each on a 2 m tile. Dull, cracked and dusty by now."""
+    y, x = np.mgrid[0:N, 0:N] / N
+    fx, fy = (x * 2) % 1, (y * 2) % 1
+    dark = (np.floor(x * 2) + np.floor(y * 2)) % 2
+    # A small square of the other colour where four slabs meet.
+    cx, cy = np.abs(fx - np.round(fx)), np.abs(fy - np.round(fy))
+    key = (cx + cy) < .16
+    dark = np.where(key, 0, dark)
+    v, soft = veins(120)
+    w, _ = veins(130, .3)
+    pale = mix(solid('#d8cfbd'), rgb('#b9ab95'), soft * .8)
+    pale = mix(pale, rgb('#8d7f6c'), np.clip(v * .55 + w * .25, 0, 1))
+    deep = mix(solid('#2c3a35'), rgb('#40524a'), soft)
+    deep = mix(deep, rgb('#9fb0a2'), np.clip(v * .5 + w * .22, 0, 1))
+    c = mix(pale, deep, dark.astype(float))
+    ed = np.minimum(np.minimum(cx, cy), 1)
+    joint = np.maximum(1 - step(ed, .004, .009), (1 - step(np.abs(cx + cy - .16), .004, .009)))
+    d1, d2, _ = cells(133, 24, .10, 140)
+    crack = (1 - step(d2 - d1, .0004, .0022)) * step(spec(134, 2.2, 2), .52, .66)
+    dust = step(spec(135, 2.3, 1) * .75 + spec(136, 1.2, 12) * .25, .40, .85)
+    c = mix(c, rgb('#8a7a62'), dust * .42)
+    c = mix(c, rgb('#2a251e'), np.clip(joint * .7 + crack * .8, 0, 1))
+    h = -joint * 3 - crack * 3 + spec(137, 1.4, 20) * .7
+    return c, normal(blur(h, .6), .8), np.zeros((N, N)), np.clip(.16 + dust * .55 + crack * .3 + joint * .4 + .06 * spec(138, 1, 20), 0, 1), np.zeros((N, N))
+
+
+def carpet():
+    """Fans in rows, as grand hotels had them; grey, so that every floor can dye it. 1 m tile."""
+    y, x = np.mgrid[0:N, 0:N] / N
+    rows, cols = 8, 4
+    best = np.full((N, N), 9.0)
+    for j in range(-1, rows + 2):
+        cy = (j + .92) / rows
+        cx = (np.round(x * cols - .5 * (j % 2)) + .5 * (j % 2)) / cols
+        d = np.hypot((x - cx) * cols, (y - cy) * cols)
+        best = np.where((d < .5) & (y <= cy + .001), d, best)
+    ring = np.abs(((best * 2) * 3) % 1 - .5) * 2
+    line = step(ring, .62, .80) * (best < .5)
+    heart = 1 - step(best, .05, .07)
+    pile = spec(150, .3, 120) * .6 + spec(151, .8, 40) * .4
+    wear = step(spec(152, 2.2, 1) * .7 + spec(153, 1.2, 10) * .3, .52, .86)
+    c = solid('#c9c5bd') * (.72 + .30 * pile)[..., None]
+    c = mix(c, rgb('#f6eccb'), np.clip(line * .8 + heart, 0, 1) * .85)
+    c = mix(c, rgb('#5d5648'), wear * .5)
+    c = mix(c, rgb('#2c261f'), step(spec(154, 1.9, 2), .80, .96) * .55)
+    h = pile * 3 + line * 1.5 - wear * 1.4
+    return c, normal(blur(h, .5), 1.0), np.clip(1 - .75 * np.clip(line + heart, 0, 1) - .35 * wear, 0, 1), .97 - .03 * pile, np.zeros((N, N))
+
+
+def paper():
+    """Wallpaper with a damask pattern over plaster that shows where it has peeled. 2 m tile, dyed by the mesh."""
+    y, x = np.mgrid[0:N, 0:N] / N
+    u, v = x * 4, y * 3
+    row = np.floor(v)
+    fx = (u + .5 * (row % 2)) % 1 - .5
+    fy = v % 1 - .5
+    a = np.arctan2(fx * 1.35, fy)
+    r = np.hypot(fx * 1.35, fy)
+    leaf = .30 + .10 * np.cos(a * 4) + .05 * np.cos(a * 8 + .6) + .035 * np.cos(a * 12)
+    p = np.clip(step(leaf - r, .0, .012) - step(leaf * .62 - r, .0, .012) + step(leaf * .36 - r, .0, .012), 0, 1)
+    vine = 1 - step(np.abs(np.abs(fx) - .40 - .05 * np.sin(fy * np.pi * 4)), .010, .022)
+    p = np.maximum(p, vine)
+    seam = 1 - step(np.abs(u / 2 - np.round(u / 2)) / 2, .0004, .0016)
+    a = norm01(spec(160, 2.3, 2) * .7 + spec(161, 1.4, 9, aspect=(1.6, 1)) * .3)
+    bare = step(a, .845, .853)
+    curl = step(a, .800, .845) * (1 - bare)
+    damp = step(spec(162, 1.9, 1, aspect=(1, 7)), .55, .95)
+    c = solid('#bdb7ab') * (.86 + .16 * spec(163, 2.2, 1))[..., None]
+    c = mix(c, rgb('#ece4d2'), p * .62)
+    c = mix(c, rgb('#7d705b'), damp * .55)
+    c = mix(c, rgb('#5c5142'), seam * .5)
+    c = mix(c, rgb('#efe9db'), curl * .65)
+    wall = solid('#b3a48c') * (.80 + .30 * spec(164, 1.4, 8))[..., None]
+    c = mix(c, wall, bare)
+    h = (1 - bare) * 5 + curl * 5 + p * .8 + spec(165, 1.2, 14) * 1.2 - seam * 1.5
+    return c, normal(blur(h, .7), .9), np.clip((1 - bare) * (1 - .35 * p) * (1 - damp * .3), 0, 1), .90 - .22 * p * (1 - damp), np.zeros((N, N))
+
+
+def panel():
+    """Wooden wall panels with a moulding, 1 m wide and 1 m high each on a 2 m tile."""
+    y, x = np.mgrid[0:N, 0:N] / N
+    fx, fy = (x * 2) % 1, (y * 2) % 1
+    e = np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy) + .02)
+    # Frame, moulding, sunk field with a raised middle.
+    h = np.where(e < .10, 1.0, np.where(e < .135, 1 - np.sin((e - .10) / .035 * np.pi) * .4 - (e - .10) / .035 * .55, np.where(e < .19, .45 + (e - .135) / .055 * .35, .80)))
+    joint = (np.abs(fx - np.round(fx)) < .0022) | ((np.abs(fy - np.round(fy)) < .0022))
+    side = (np.minimum(fx, 1 - fx) < np.minimum(fy, 1 - fy)) & (e < .10)
+    grain_v = spec(170, 1.3, 3, aspect=(1, .07))
+    grain_h = spec(171, 1.3, 3, aspect=(.07, 1))
+    g = np.where((e >= .10) | side, grain_v, grain_h)
+    c = mix(solid('#7a5136'), rgb('#a5744c'), g)
+    c = c * (.86 + .24 * spec(172, 2.2, 1))[..., None]
+    line = np.clip(blur(((e > .097) & (e < .14)).astype(float), 1.6) * 1.1, 0, 1)
+    c = mix(c, rgb('#35231a'), line * .55)
+    c = mix(c, rgb('#1f1611'), joint * .8)
+    worn = step(spec(173, 1.7, 3), .66, .92)
+    c = mix(c, rgb('#b39a7c'), worn * .4)
+    damp = step(1 - fy, .82, 1.0) * step(spec(174, 1.8, 2), .4, .8)
+    c = mix(c, rgb('#4a3b2c'), damp * .5)
+    f = blur(h, 1.2) * 26 + g * 1.2 - joint * 3
+    return c, normal(blur(f, .5), .9), np.zeros((N, N)), np.clip(.44 + worn * .35 + damp * .2 + .1 * g, 0, 1), np.zeros((N, N))
+
+
+def glaze():
+    """White wall and floor tiles, 10 cm, dyed by the mesh; some are gone. 1.5 m tile."""
+    y, x = np.mgrid[0:N, 0:N] / N
+    k = 15
+    fx, fy = (x * k) % 1, (y * k) % 1
+    ix, iy = np.floor(x * k).astype(int), np.floor(y * k).astype(int)
+    r = np.random.default_rng(18)
+    tone = r.random((k, k))[iy, ix]
+    away = (r.random((k, k))[iy, ix] + spec(180, 2.4, 1)[(iy * N // k) % N, (ix * N // k) % N] * .9) > 1.62
+    e = np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy))
+    tile = step(e, .02, .09)
+    d1, d2, _ = cells(181, 40, .06, 185)
+    crack = (1 - step(d2 - d1, .0004, .0022)) * step(spec(182, 2.2, 2), .5, .64)
+    dirt = step(spec(183, 1.8, 1, aspect=(1, 5)), .5, .95)
+    c = solid('#e6e2d6') * (.86 + .14 * tone)[..., None]
+    c = mix(c, rgb('#8b7c60'), dirt * .5)
+    c = mix(c, rgb('#5b5244'), np.clip((1 - tile) * .75 + crack * .8, 0, 1))
+    under = solid('#8f8270') * (.74 + .4 * spec(184, 1.2, 12))[..., None]
+    c = np.where(away[..., None], under, c)
+    h = np.where(away, spec(185, 1.4, 14) * 3, tile * 7 - crack * 2)
+    rough = np.where(away, .95, .18 + dirt * .45 + (1 - tile) * .5)
+    return c, normal(blur(h, .8), .9), np.where(away, 0, tile * (1 - dirt * .3)), rough, np.zeros((N, N))
+
+
+def parquet(folder):
+    """Oak in a herringbone, a CC0 photo surface (Poly Haven)."""
+    d = f'{folder}/floor.oak-herringbone'
+    load = lambda k: np.asarray(Image.open(f'{d}_{k}.webp').convert('RGB').resize((512, 512), Image.LANCZOS), float) / 255
+    c, n, arm = load('c'), load('n'), load('arm')
+    c = c * (.6 + .4 * load('ao')[..., :1])
+    c = c * (rgb('#8a6440') / c.reshape(-1, 3).mean(0))
+    z = np.zeros((512, 512))
+    return np.clip(c, 0, 1), n, z, np.clip(arm[..., 1] * 1.05, 0, 1), z
+
+
 def photo(folder, name, ext, size=N, tone=None, sat=1.0):
     """A CC0 photo surface: colour, normal and roughness."""
     d = f'{folder}/{name}_2k_jpg/{name}'
@@ -279,7 +426,8 @@ def main():
     os.makedirs(out, exist_ok=True)
     if len(sys.argv) > 3:
         for name in sys.argv[3:]:
-            save(out, name, globals()[name]())
+            f = globals()[name]
+            save(out, name, f(src) if f.__code__.co_argcount else f())
         return
     for f in (concrete, plate, corrugated, steel, asphalt, stone, tiles, plaster):
         save(out, f.__name__, f())

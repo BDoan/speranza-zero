@@ -222,26 +222,32 @@ export class Valley {
     const size = 160 / parts;
     const H = this.solids.heights;
     const N = new THREE.Vector3();
+    // Round the outside runs one more row that hangs straight down, or the sky would shine through between this ground and the far one.
+    const HEM = 1.2;
+    const inside = (i: number): number => Math.max(0, Math.min(n - 1, i));
     for (let pz = 0; pz < parts; pz++) {
       for (let px = 0; px < parts; px++) {
-        const k = size + 1;
-        const pos = new Float32Array(k * k * 3);
-        const nor = new Float32Array(k * k * 3);
-        const uv = new Float32Array(k * k * 2);
+        const x0 = px ? px * size : -1;
+        const z0 = pz ? pz * size : -1;
+        const k = (px < parts - 1 ? (px + 1) * size : n) - x0 + 1;
+        const rows = (pz < parts - 1 ? (pz + 1) * size : n) - z0 + 1;
+        const pos = new Float32Array(k * rows * 3);
+        const nor = new Float32Array(k * rows * 3);
+        const uv = new Float32Array(k * rows * 2);
         const idx: number[] = [];
-        for (let j = 0; j < k; j++) {
+        for (let j = 0; j < rows; j++) {
           for (let i = 0; i < k; i++) {
-            const gi = px * size + i;
-            const gj = pz * size + j;
+            const gi = inside(x0 + i);
+            const gj = inside(z0 + j);
             const o = j * k + i;
-            pos.set([gi - 80, H[gj * n + gi], gj - 80], o * 3);
+            pos.set([gi - 80, H[gj * n + gi] - (gi === x0 + i && gj === z0 + j ? 0 : HEM), gj - 80], o * 3);
             const l = H[gj * n + Math.max(0, gi - 1)];
             const r = H[gj * n + Math.min(n - 1, gi + 1)];
             const u = H[Math.max(0, gj - 1) * n + gi];
             const d = H[Math.min(n - 1, gj + 1) * n + gi];
             N.set(l - r, 2, u - d).normalize().toArray(nor, o * 3);
             uv.set([gi / 160, gj / 160], o * 2);
-            if (i < k - 1 && j < k - 1) idx.push(o, o + k, o + 1, o + 1, o + k, o + k + 1);
+            if (i < k - 1 && j < rows - 1) idx.push(o, o + k, o + 1, o + 1, o + k, o + k + 1);
           }
         }
         const g = new THREE.BufferGeometry();
