@@ -355,7 +355,7 @@ def levers(w, state='go'):
 
 @piece
 def signalman(w):
-    """His chair, his blanket, his duck. He has gone to bed; the train has not noticed that either."""
+    """His chair and his blanket. He has gone to bed; the train has not noticed that either."""
     bx(w, 'planks', (.52, .50, .06), (0, 0, .46), WOODY, .01)
     for x in (-.22, .22):
         for y in (-.21, .21):
@@ -396,3 +396,6 @@ def train(w, d):
     d.swaps['signal'] = d.swap(len(d.rows) - 1, 'signal_stop')
     d.put('levers_go', -66.25, -215.0, 3.3, 90)
     d.swaps['levers'] = d.swap(len(d.rows) - 1, 'levers_stop')
+    d.put('signalman', -62.6, -213.5, 3.3, 200)
+    # None of the cars is there when the light is computed: they would leave their shadows on the platform.
+    d.spare |= set(d.loose.values())

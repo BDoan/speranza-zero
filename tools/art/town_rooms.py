@@ -75,14 +75,14 @@ def bakery(w, d, r, ways):
     d.fire(x0 + 1.25, y0 + .70, .97, .6)
     w.solid((2.5, 1.25, CEIL), (x0 + 1.25, y0 + .62, CEIL / 2), 0, STONE)
     w.b('planks', (.04, 2.2, .03), (x0 + 2.75, y0 + .9, 1.15), rot=(62, 0, 0), tint=PINE, bevel=0, solid=False)
-    for i in range(4):
+    for i in range(3):
         d.put('bar', x0 + 2.75 + i * 1.02, y0 + 2.9, CURB, 180, '#8a5a34')
     d.put('bread_rack', x0 + 4.2, y0 + .26, CURB, 180)
-    d.wall('bread_rack', 'E', x1, y0 + 3.6, CURB)
+    d.wall('bread_rack', 'E', x1, y0 + 5.0, CURB)
     d.wall('sideboard', 'W', x0, y1 - 1.7, CURB)
-    d.put('sandbags_low', x1 - .55, y0 + 1.5, CURB, 90, '#e6dcc6')
+    d.put('sandbags_low', x1 - .90, y0 + .40, CURB, 0, '#e6dcc6')
     d.search('fridge', 'W', x0, y0 + 2.6, CURB)
-    d.case(x1 - 1.9, y0 + 1.3, CURB, 12)
+    d.case(x1 - 1.6, y0 + 1.1, CURB, 12)
     d.put('table_cafe', x0 + 1.4, y1 - 3.0, CURB, 20)
     d.put('dining_chair', x0 + 1.5, y1 - 2.3, CURB, 172)
     hang(d, x0 + 3.0, y1 - 2.2)
@@ -171,15 +171,14 @@ def toys(w, d, r, ways):
     for i in range(2):
         d.put(f'toy_rack{i}', x0 + 3.3 + i * 2.4, y1 - .22, CURB, 0)
         d.put(f'toy_rack{2 - i}', x0 + 2.2 + i * 2.4, y0 + .22, CURB, 180)
-    d.put('duck', x0 + 4.9, y0 + 3.1, CURB, -62)
+    d.put('duck', x0 + 4.4, y0 + 2.95, CURB, -62)
     d.put('big_robot', x0 + 1.1, y0 + 1.5, CURB, -76, '#c8443c')
-    d.put('cubes', x0 + 3.2, y0 + 1.7, CURB, 8)
-    d.put('bar', x1 - 1.2, y1 - 1.7, CURB, 90, '#5f8f86')
-    d.put('bar', x1 - 1.2, y1 - 2.7, CURB, 90, '#5f8f86')
+    d.put('cubes', x0 + 2.9, y0 + 1.6, CURB, 8)
+    d.put('bar', x1 - 1.2, y1 - 1.15, CURB, 90, '#5f8f86')
     railway(w, x0 + 2.5, y0 + 3.9)
     hang(d, x0 + 2.4, y0 + 3.2, '#ffd9a0', 6)
     hang(d, x0 + 5.0, y0 + 3.4, '#ffd9a0', 6)
-    d.case(x1 - .55, y1 - 1.9, CURB, 90)
+    d.case(x1 - .55, y1 - 1.35, CURB, 90)
     d.search('locker', 'E', x1, y0 + 1.6, CURB)
 
 
@@ -276,7 +275,7 @@ def courtyard(w, d):
         curbs(w, g, z1, .10, 'plate', k['tint'])
         w.rail([(out, y0 + .05, z1), (out, y2 - .04, z1), (x, y2 - .04, z1)], 1.0, 1.4, IRON)
         if i == 2:
-            w.rail([(x, y2 - .04, z1), (x, y0 + .15 + wide, z1)], 1.0, 1.4, IRON)
+            w.rail([(x, y0 + .15 + wide, z1), (x, y0 + .05, z1)], 1.0, 1.4, IRON)
         w.b('plate', (.10, .10, z1), (out, y2 - .05, z1 / 2), tint=k['tint'], bevel=0, solid=False)
         w.solid((.14, .14, z1), (out, y2 - .05, z1 / 2), 0, METAL)
     # The well.

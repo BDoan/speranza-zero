@@ -223,7 +223,7 @@ def ramp(w):
     """The way down for carts, and for machines that do not climb stairs."""
     x0, x1, x2, wide = plan.RAMP
     y0 = W0 - wide
-    floors(w, box(x0, y0, x1, W0), UP, 'concrete', SLAB)
+    floors(w, box(x0, y0, x1, W0), UP, 'concrete', SLAB, thick=1.2)
     quad(w, (x1, y0, UP), (x2, y0, 0), (x2, W0, 0), (x1, W0, UP), 'concrete', SLAB)
     w.floor((x2 - x1, wide), ((x1 + x2) / 2, (y0 + W0) / 2), UP, .02, kind=STONE)
     f = Face((x0, y0), (x2, y0))
@@ -609,36 +609,38 @@ def signalbox(w, d):
     x0, y0, x1, y1 = -67, -217.5, -61, -212.5
     F = 3.3
     r = (x0, y0, x1, y1)
+    DOOR = 1.5
     for k, f in sides(r).items():
-        f.sheet(w, box(0, -.3, f.len, F + .9), 0, 'brick', (.95, .9, .86))
-        f.sheet(w, box(.12, F, f.len - .12, F + .9), -.14, 'planks', BOARDS, back=True)
+        way = DOOR if k == 'E' else 0               # the door is at the southern end of the east side
+        gap = box(.14, F, way, F + .9) if way else Polygon()
+        f.sheet(w, box(0, -.3, f.len, F + .9).difference(gap), 0, 'brick', (.95, .9, .86))
+        f.sheet(w, box(.12, F, f.len - .12, F + .9).difference(gap), -.14, 'planks', BOARDS, back=True)
         n = round(f.len / 1.25)
-        door = {'E': 1}.get(k)
         old, w.room = w.room, .4
         for i in range(n + 1):
-            f.box(w, 'planks', (.12, .14, 1.7), min(max(f.len * i / n, .06), f.len - .06), F + 1.75, -.07, (.95, .9, .8))
-        f.box(w, 'planks', (f.len, .18, .12), f.len / 2, F + .93, -.05, (.95, .9, .8))
+            u = min(max(f.len * i / n, .06), f.len - .06)
+            f.box(w, 'planks', (.12, .14, 1.7), way if .5 < u < way else u, F + 1.75, -.07, (.95, .9, .8))
+        f.box(w, 'planks', (f.len - way, .18, .12), (f.len + way) / 2, F + .93, -.05, (.95, .9, .8))
         f.box(w, 'planks', (f.len, .16, .22), f.len / 2, F + 2.62, -.07, (.95, .9, .8))
+        if way:
+            f.box(w, 'planks', (.10, .16, .98), way, F + .45, -.07, (.95, .9, .8))
         w.room = old
         for i in range(n):
-            if (i * 7 + ord(k)) % 5 > 1:
+            if (i * 7 + ord(k)) % 5 > 1 and f.len * i / n >= way:
                 f.sheet(w, box(f.len * i / n + .06, F + .98, f.len * (i + 1) / n - .06, F + 2.5), -.06, 'glass')
-        if k == 'E':
-            w.solid((.14, f.len - 1.6, .95), (x1 - .07, y0 + .8 + (f.len) / 2, F + .47), 0, STONE)
-        else:
-            q = f.p(f.len / 2, F + .47, -.07)
-            w.solid((f.len, .14, .95) if abs(f.along.x) > .5 else (.14, f.len, .95), q, 0, STONE)
+        q = f.p((f.len + way) / 2, F + .47, -.07)
+        w.solid((f.len - way, .14, .95) if abs(f.along.x) > .5 else (.14, f.len - way, .95), q, 0, STONE)
     inner = box(x0 + .14, y0 + .14, x1 - .14, y1 - .14)
     floors(w, inner, F, 'planks', (.8, .7, .6), thick=.3, kind=WOOD)
     sheet(w, inner, (0, 0, F + 2.72), (1, 0, 0), (0, 1, 0), -Z, 'planks', (.85, .78, .7))
     w.solid((x1 - x0, y1 - y0, F - .3), ((x0 + x1) / 2, (y0 + y1) / 2, F / 2 - .15), 0, STONE)
     roof(w, r, F + 2.75, 'hip', .5, (.8, .8), None)
-    w.decal('stillwater', 3.0, (x1 + .02, (y0 + y1) / 2 + .6, 2.2), (1, 0, 0))
+    w.decal('stillwater', 2.4, (x1 + .02, y1 - 1.35, 2.80), (1, 0, 0))
     w.decal('lever', 1.25, (x0 + .16, -215.0, F + 2.35), (1, 0, 0), lift=.03)
     # Stairs along the east side to a small landing before the door.
     y = y0 + .8
     steps(w, (x1 + .7, y1 - .1, 0), (x1 + .7, y + .75, F), 1.3, 18, sides_=(1, 1))
-    floors(w, box(x1, y - .85, x1 + 1.35, y + .75), F, 'planks', (.8, .7, .6), thick=.2, kind=WOOD)
+    floors(w, box(x1 - .14, y - .85, x1 + 1.35, y + .75), F, 'planks', (.8, .7, .6), thick=.2, kind=WOOD)
     curbs(w, box(x1, y - .85, x1 + 1.35, y + .75), F, .2, 'planks', (.6, .5, .42))
     w.rail([(x1 + 1.3, y1 - .1, .1), (x1 + 1.3, y + .75, F), (x1 + 1.3, y - .8, F), (x1 + .05, y - .8, F)], 1.0, 1.7, GREEN)
     w.b('planks', (.14, .14, F), (x1 + 1.25, y - .7, F / 2), tint=(.6, .5, .42), bevel=0)

@@ -303,9 +303,11 @@ class World(Kit):
                 self.tube([p, p + Vector((0, 0, h))], r, 4, mat=mat, tint=tint, cap=False)
             for z in (h, h * .52):
                 self.tube([a + Vector((0, 0, z)), b + Vector((0, 0, z))], r, 4, mat=mat, tint=tint, cap=False)
-            if solid:
-                d = b - a
-                self.solid((d.length, .08, h), (a + b) / 2 + Vector((0, 0, h / 2)), math.degrees(math.atan2(d.y, d.x)), METAL, 2)
+            d = b - a
+            flat, n = math.hypot(d.x, d.y), max(1, math.ceil(abs(d.z) / .6))
+            if solid and flat > .05:                # on stairs in short pieces, each at its own height
+                for i in range(n):
+                    self.solid((flat / n, .08, h), a.lerp(b, (i + .5) / n) + Vector((0, 0, h / 2)), math.degrees(math.atan2(d.y, d.x)), METAL, 2)
 
     def rope(self, a, b, sag=.3, r=.02, n=10, mat='plain', tint=DARK, sides=4):
         a, b = Vector(a), Vector(b)

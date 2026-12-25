@@ -83,7 +83,7 @@ def pot(w, d):
             pts = [(q * c, q * s, z) for q, z in path] + [((3.19 if low < 3 else 3.27) * c, (3.19 if low < 3 else 3.27) * s, low)]
             w.tube(pts, [k * .9, k * .8, k * .7, k * .7, k * .65, k * .6] + ([k * .55] if low < 3.0 else []) + [k * .85], 6, mat='plain', tint=CHEESE)
         for k in range(4):
-            w.floor((2 * 2.95 * .92, 2 * 2.95 * .40), (0, 0), deck, yaw=45 * k, thick=.6, kind=STONE)
+            w.floor((2 * 2.98, 2 * 2.98 * .415), (0, 0), deck, yaw=45 * k, thick=.6, kind=STONE)      # reaches under the rim: no slit to fall through
         for k in range(8):
             a = math.radians(45 * k)
             w.floor((.34, 2.75), (3.12 * math.cos(a), 3.12 * math.sin(a)), rim, yaw=45 * k, thick=.5, kind=METAL)
@@ -112,8 +112,8 @@ def pot(w, d):
             a_, b_ = n * (out - .10) - t * (out - .10) * half, n * (out - .10) + t * (out - .10) * half
             if k in (2, 6):
                 # Beside the head of the stairs.
-                e = t * .95
-                for u, v in ((a_, n * (out - .10) - e), (n * (out - .10) + e, b_)):
+                c, e = n * (out - .10) + Vector((.5, 0, 0)), t * .95
+                for u, v in ((a_, c - e), (c + e, b_)):
                     w.rail([u + Z * deck, v + Z * deck], 1.0, 2.0, IRON)
             else:
                 # Boards to hide behind, with gaps to shoot through.
@@ -135,7 +135,7 @@ def pot(w, d):
             if s < 0:
                 w.b('planks', (.17, .17, deck + 1.0), (q.x, q.y, (deck + 1.0) / 2), 45 * k, tint=OAKEN, bevel=0, solid=False)
         for s in (-1, 1):
-            treads(w, (0, s * (out + 5.6), 0), (0, s * out, deck), 1.8, 18)
+            treads(w, (.5, s * (out + 5.6), 0), (.5, s * out, deck), 1.8, 18)      # over the middle of a square, so that machines find it
         # On the menu.
         for x, y, z, yaw, k, tilt in ((-1.5, .9, 3.25, 24, 'a', None), (.9, -1.4, 3.30, -38, 'b', (6, -9)), (1.35, 1.35, 3.05, 61, 'c', None)):
             d.put(f'bread_{k}', x, y, z, yaw, tilt=tilt, solid=((1.1, 1.1, 1.1), (0, 0, .55)) if tilt else None)
@@ -145,8 +145,9 @@ def pot(w, d):
         d.put('fork', -5.6, -2.6, 5.05, 14, '#9c3f33', tilt=(0, 14), solid=False)
         d.put('fork', 8.2, 6.4, .12, 196, '#3f5f4a', solid=False)
         for y, s in ((out + .02, 1), (-out - .02, -1)):
-            w.b('planks', (2.5, .05, .72), (s * 2.35, y, deck - .48), tint=OAKEN, bevel=0, solid=False)
-            w.decal('fondue', 2.4, (s * 2.35, y + s * .03, deck - .48), (0, s, 0))
+            x = s * 2.35 + .45
+            w.b('planks', (2.5, .05, .72), (x, y, deck - .48), tint=OAKEN, bevel=0, solid=False)
+            w.decal('fondue', 2.4, (x, y + s * .03, deck - .48), (0, s, 0))
         w.room = old
 
 
@@ -379,6 +380,6 @@ def freight(w, d):
 
 def loot(d):
     """Cases in places that ask for a detour."""
-    for x, y, z, yaw in ((14.2, -226.4, .95, 30), (35.4, -217.4, .95, 100), (-62.2, -216.2, 3.3, 90), (-66.2, -108.4, 0, 80), (-43.0, plan.WALL + .9, 0, 10), (54.6, -128.6, BED, 20), (59.9, -198.0, CURB, 90),
+    for x, y, z, yaw in ((14.2, -226.4, .95, 30), (35.4, -217.4, .95, 100), (-65.3, -213.4, 3.3, 172), (-66.2, -108.4, 0, 80), (-43.3, -83.8, 0, 8), (54.6, -128.6, BED, 20), (59.9, -198.0, CURB, 90),
                          (-53.4, -226.4, 0, 30), (69.6, -161.0, CURB, 60), (40.4, -152.9, 0, 0)):
         d.case(x, y, z, yaw)
