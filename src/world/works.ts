@@ -21,6 +21,7 @@ export type Offer = (at: THREE.Vector3, reach: number, kind: string, label: stri
 /** The raid, as far as the machine hall needs to know it. */
 export interface Yard extends Stagehand {
   readonly player: Player;
+  readonly boxes: LootBox[];
   readonly kit: Kit;
   readonly hud: HudState;
   /** Somebody who is ready takes part from now on. */
@@ -103,7 +104,7 @@ export class Works {
     rank: number
   ) {
     const h = (this.house = valley.works);
-    this.hoist = new Hoist(raid, h, valley.gates, () => [raid.player, ...raid.foes]);
+    this.hoist = new Hoist(raid, h, valley.gates, () => [raid.player, ...raid.foes, ...raid.boxes.filter((b) => b.kind === 'bag')]);
     lift.dead = true;
     this.vault(false);
     this.clock(STOPPED);

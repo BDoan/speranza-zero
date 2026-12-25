@@ -134,6 +134,13 @@ export class LootBox {
     return this.opened && this.items.length === 0;
   }
 
+  /** Lies on something that goes up or down. */
+  public rise(by: number): void {
+    this.pos.y += by;
+    this.sign.y += by;
+    if (this.prop) this.prop.root.position.y += by;
+  }
+
   /** Somebody was here first. */
   public loot(): void {
     this.items = [];

@@ -14,9 +14,10 @@ const HALF = [2.2, 1.95] as const;
 /** Its gates: at the machine hall, and at the road on the dam. */
 const ENDS = ['below', 'above'] as const;
 
-/** Whoever stands on the platform. */
+/** Whoever stands on the platform, and what lies there. */
 interface Rider {
   readonly pos: THREE.Vector3;
+  rise?(by: number): void;
 }
 
 /**
@@ -35,11 +36,13 @@ export class Hoist {
   /** Seconds since somebody has sent it off. */
   private time = 0;
   private speed = 0;
+  /** Where the gate is that it has left last. */
+  private sill = 0;
   private readonly storey: number;
   private hum: Loop | null = null;
   private tune: Loop | null = null;
 
-  /** `gates`: what is in the way while they are shut. `riders`: everybody who may stand on it. */
+  /** `gates`: what is in the way while they are shut. `riders`: everybody and everything that may be on it. */
   constructor(
     private arena: Arena,
     private house: House,
@@ -93,9 +96,12 @@ export class Hoist {
     const left = Math.abs(way);
     this.speed = Math.min(SPEED, this.speed + SOFT * dt, Math.sqrt(2 * SOFT * left) + 0.03);
     const step = Math.sign(way) * Math.min(left, this.speed * dt);
-    const on = this.riders().filter((r) => this.under(r.pos));
+    const on = this.aboard();
     this.at.y += step;
-    for (const r of on) r.pos.y += step;
+    for (const r of on) {
+      if (r.rise) r.rise(step);
+      else r.pos.y += step;
+    }
     this.lay();
     this.hum ??= sound.loop('winch');
     this.hum.set(this.at, 0.7, 0.55 + 0.15 * this.speed);
@@ -124,10 +130,16 @@ export class Hoist {
     this.bar(this.end, open);
     this.arena.sound.play(open ? 'doors' : 'latch', this.at, 0.8, 0.75);
     if (open) return;
-    // Nobody is left between the gate and the platform: whoever is through it comes along.
-    const [bar] = this.house.data.shut![ENDS[this.end]];
-    const edge = this.at.x - HALF[0] + 0.45;
-    for (const { pos } of this.riders()) if (pos.x > bar && pos.x < edge && Math.abs(pos.z - this.at.z) < HALF[1] && Math.abs(pos.y - this.at.y) < 0.7) pos.x = edge;
+    this.sill = this.house.data.shut![ENDS[this.end]][0];
+    this.aboard();
+  }
+
+  /** Who rides along. Nobody is left between the gate and the platform, and nobody walks off its edge on the way. */
+  private aboard(): Rider[] {
+    const { x, y, z } = this.at;
+    const on = this.riders().filter(({ pos }) => pos.x > this.sill && pos.x < x + HALF[0] && Math.abs(pos.z - z) < HALF[1] && Math.abs(pos.y - y) < 0.7);
+    for (const { pos } of on) pos.x = Math.max(pos.x, x - HALF[0] + 0.45);
+    return on;
   }
 
   public dispose(): void {
