@@ -1091,6 +1091,15 @@
   color: #b23e05;
 }
 
+/* What the shop has to say about the piece that is looked at. */
+.home .piece q {
+  display: block;
+  margin-top: 4px;
+  color: #a33703;
+  font: italic 600 14px/1.25 var(--body);
+  quotes: none;
+}
+
 /* Dots: how many are there of how many. */
 .home .piece s {
   display: flex;

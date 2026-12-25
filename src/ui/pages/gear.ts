@@ -174,7 +174,7 @@ export class GearPage implements Page {
         }
         this.d.draw();
       } });
-      b.innerHTML = `${kind === 'gun' ? '' : `<i>${icon(ico)}</i>`}<span>${esc(x.name)}<small>${esc(x.line)}</small></span>${x.key === now ? `<em class="is">${icon('check')}ON</em>` : n === Infinity ? '<em>FREE</em>' : n ? `<em>${n} AT HOME</em>` : coins(x.price)}`;
+      b.innerHTML = `${kind === 'gun' ? '' : `<i>${icon(ico)}</i>`}<span>${esc(x.name)}<small>${esc(x.line)}</small>${x.key === shown ? `<q>${esc(x.quip)}</q>` : ''}</span>${x.key === now ? `<em class="is">${icon('check')}ON</em>` : n === Infinity ? '<em>FREE</em>' : n ? `<em>${n} AT HOME</em>` : coins(x.price)}`;
       if (kind === 'gun') b.prepend(gunPicture(a, { ...p.loadout.weapon, platform: x.id as WeaponPlatformId }, x.key === shown));
       return b;
     });
