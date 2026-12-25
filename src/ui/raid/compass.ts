@@ -116,7 +116,7 @@ export class Compass {
     g.fill();
     for (const { m, side, x } of signs) {
       const color = markColor(m);
-      g.globalAlpha = side ? 0.75 : 1;
+      g.globalAlpha = side && m.kind !== 'liftcoming' && m.kind !== 'liftopen' ? 0.75 : 1;
       g.fillStyle = 'rgba(8,14,17,.86)';
       g.beginPath();
       g.arc(x, 16, 11.5, 0, 7);

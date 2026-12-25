@@ -11,8 +11,10 @@ plays with a gamepad or with keyboard and mouse.
 | :---: | :---: | :---: |
 | ![Home](docs/pictures/home.jpg) | ![The armory](docs/pictures/armory.jpg) | ![Odile in the town](docs/pictures/town.jpg) |
 | Where to, and in what | The armory | People in town |
-| ![The ride down](docs/pictures/ride.jpg) | ![A Mauler gets ready to leap under the broken bridge](docs/pictures/fight.jpg) | ![A fight in the storm](docs/pictures/storm.jpg) |
-| The lift down | A Mauler gets ready to leap | A fight in the storm |
+| ![The ride down](docs/pictures/ride.jpg) | ![A fight with a Mauler in front of the house by lift 3](docs/pictures/fight.jpg) | ![A fight in the storm](docs/pictures/storm.jpg) |
+| The lift down | A fight with a Mauler | The same place in the storm |
+| ![A case, and beside it the bag](docs/pictures/case.jpg) | ![Running to the lift while it comes](docs/pictures/lift.jpg) | ![Moving the buttons](docs/pictures/buttons.jpg) |
+| A case and your bag | The lift is coming | Every button can be moved |
 
 All pictures are taken in the game.
 
@@ -46,6 +48,8 @@ gone, but a free kit always waits at the station.
 | Aim | Tap AIM once; tap again to stop, or hold it |
 | Shoot | FIRE (drag while holding to keep aiming) |
 | Heal, open, talk, call the lift | A button appears when there is something to do |
+| Search a case | LOOK INSIDE, then tap what you want, or TAKE ALL. Your left thumb still walks; a tap beside the sheet shuts it |
+| Bag | Top right: tap a medicine to use it, tap a thing to drop it or to put it into the inner pocket, which always comes home |
 
 Every button can be moved and resized (pause, MOVE BUTTONS), separately for the inner and the cover screen. TUNE in the
 same menu puts every number behind the feel of the game on sliders, and COPY gives the changed ones as text.
