@@ -3,6 +3,7 @@ import { LobbyView } from '../../engine/lobby';
 import { fillMeds, fillPrice, freeKit, gear, insurePrice, kitWorth, MED_FULL, rebuy, rebuyPrice, worn } from '../../systems/armory';
 import { levelOf, levelShare } from '../../systems/saveGame';
 import { RaidMode, WeatherCondition } from '../../types/game';
+import { menuKey } from '../caps';
 import { el, esc, money } from '../dom';
 import { icon } from '../icons';
 import { choice, progress, toggle } from '../parts';
@@ -132,8 +133,8 @@ export class RaidPage implements Page {
   }
 
   private down(): HTMLElement {
-    const b = el('button.btn.go.big.down', { 'data-in': '', click: () => this.d.a.deploy(this.weather, this.mode) });
-    b.innerHTML = `${icon('lift')}<span>GO DOWN</span><i class="fall">${icon('down')}${icon('down')}</i>`;
+    const b = el('button.btn.go.big.enter.down', { 'data-in': '', click: () => this.d.a.deploy(this.weather, this.mode) });
+    b.innerHTML = `${icon('lift')}<span>GO DOWN</span>${menuKey('Enter')}<i class="fall">${icon('down')}${icon('down')}</i>`;
     return b;
   }
 

@@ -379,6 +379,184 @@
   padding-block: 12px 6px;
 }
 
+/* ---------------------------------------------------------------- the menus */
+
+.home .turn {
+  display: none;
+}
+
+.desk .btn.down > .cap {
+  position: static;
+  font-size: 14px;
+}
+
+.desk .home .spinner {
+  cursor: grab;
+}
+
+.desk .home .spinner:active {
+  cursor: grabbing;
+}
+
+/* A wide window: the cable runs along the top from edge to edge, and the tabs hang from it in the middle. */
+@container (min-width: 820px) and (min-height: 520px) {
+  .desk .home {
+    --bar: 82px;
+    --nav: 16px;
+    --side: 28px;
+  }
+
+  .desk .home .scrim {
+    background: linear-gradient(rgba(6, 10, 13, 0.94), rgba(6, 10, 13, 0.7) 66px, transparent 156px);
+  }
+
+  .desk .home .scrim::before {
+    background: linear-gradient(270deg, rgba(8, 13, 16, 0.92), rgba(8, 13, 16, 0.72) 428px, transparent 640px);
+  }
+
+  .desk .home[data-size='broad'] .scrim::before {
+    background: linear-gradient(270deg, rgba(8, 13, 16, 0.93), rgba(8, 13, 16, 0.78) 488px, transparent 720px);
+  }
+
+  .desk .home .bar-top {
+    padding: 0 16px 0 28px;
+  }
+
+  .desk .home nav {
+    inset: 0 auto auto 50%;
+    translate: -50%;
+    width: min(560px, 45cqw);
+    height: var(--bar);
+    padding: 0;
+  }
+
+  .desk .home .rope {
+    inset: 11px -100cqw auto;
+  }
+
+  .desk .home .turn {
+    display: block;
+    position: absolute;
+    right: calc(100% + 10px);
+    top: 38px;
+    font-size: 14px;
+  }
+
+  .desk .home .turn.next {
+    right: auto;
+    left: calc(100% + 10px);
+  }
+
+  .desk .home .page.side {
+    width: 400px;
+  }
+
+  .desk .home .page.broad {
+    width: 460px;
+  }
+
+  .desk .home .page.full {
+    max-width: 1100px;
+    margin-inline: auto;
+  }
+
+  .desk .home .me {
+    left: 28px;
+  }
+
+  .desk .home .me::before {
+    content: '';
+    position: absolute;
+    inset: -70px -130px -40px -28px;
+    z-index: -1;
+    background: radial-gradient(100% 100% at 0 100%, rgba(5, 11, 15, 0.72), transparent 72%);
+  }
+
+  .desk .home .map {
+    height: 128px;
+  }
+
+  /* Everything that is worn at a glance: the gun lies large on the crate beside it anyway. */
+  .desk .home .gun-card {
+    grid-template-columns: 54% 1fr;
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: 16px;
+    padding: 8px 38px 8px 14px;
+  }
+
+  .desk .home .gun-card img {
+    grid-row: 1 / 5;
+  }
+
+  .desk .home .gun-card b {
+    grid-row: 2;
+  }
+
+  .desk .home .gun-card span {
+    grid-row: 3;
+  }
+
+  .desk .home .gun-card .go-on {
+    top: calc(50% - 10px);
+  }
+
+  .desk .home .stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* No room for the name of the game beside the tabs. */
+@container (max-width: 1039px) and (min-height: 520px) {
+  .desk .home .mark b {
+    display: none;
+  }
+}
+
+/* What lies on the shelves says its name. */
+.desk .home .tile::before {
+  content: attr(data-name);
+  position: absolute;
+  inset: 6px 6px auto 7px;
+  font: 600 13px/1.02 var(--head);
+  text-align: left;
+  color: var(--paper);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.desk .home .tile .ic {
+  width: calc(var(--cell) * 0.48);
+  height: calc(var(--cell) * 0.48);
+  margin-top: calc(var(--cell) * 0.13);
+}
+
+/* Long lists have a bar at the side: not every mouse has a wheel. */
+.desk .home .page > .scroll {
+  scrollbar-width: auto;
+  scrollbar-gutter: stable;
+  margin-right: -16px;
+  padding-right: 10px;
+}
+
+.desk .home .page > .scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.desk .home .page > .scroll::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgba(242, 239, 230, 0.3);
+}
+
+.desk .home .page > .scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(242, 239, 230, 0.55);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .desk .home .page > .scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(242, 239, 230, 0.3) transparent;
+  }
+}
+
 /* ---------------------------------------------------------------- what the arrow lies on */
 
 .desk .btn:hover,
@@ -408,6 +586,28 @@
 
 .desk .line:hover {
   background: linear-gradient(90deg, color-mix(in srgb, var(--r) 46%, transparent), var(--f2) 72%);
+}
+
+.desk .home :is(.kit, .slot, .piece, .offer, .job, .gun-card, .meds):hover {
+  outline: 1.5px solid rgba(242, 239, 230, 0.42);
+  outline-offset: -1.5px;
+}
+
+.desk .home :is(.kit, .slot, .piece, .offer, .job, .gun-card, .meds):not(.on, .ready):hover {
+  filter: brightness(1.22);
+}
+
+.desk .home nav button:not(.on):hover,
+.desk .home .doorplates button:not(.on):hover {
+  color: var(--paper);
+}
+
+.desk .home nav button:not(.on):hover .ic {
+  transform: translateY(-3px);
+}
+
+.desk .home .doorplates button:not(.on):hover {
+  background: var(--f3);
 }
 
 .desk .tile:not(.chosen):hover {

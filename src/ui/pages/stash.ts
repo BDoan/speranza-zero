@@ -2,6 +2,7 @@ import { LobbyView } from '../../engine/lobby';
 import { bestOffer, CATEGORY_NAME, offerFor, sell } from '../../systems/hideoutData';
 import { cells, normalizeGridItems, pack, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from '../../systems/stashGrid';
 import { LootItem } from '../../types/game';
+import { press } from '../caps';
 import { el, esc, money } from '../dom';
 import { icon, lootIcon } from '../icons';
 import { button, grid } from '../parts';
@@ -75,7 +76,7 @@ export class StashPage implements Page {
   private about(item: LootItem | null): HTMLElement {
     const { a } = this.d;
     const p = a.profile();
-    if (!item) return el('div.about.empty', {}, el('p.hint', {}, p.stash.length ? 'Tap something to see what it is worth.' : 'Nothing here yet. What you carry home goes on these shelves.'));
+    if (!item) return el('div.about.empty', {}, el('p.hint', {}, p.stash.length ? `${press(true)} something to see what it is worth.` : 'Nothing here yet. What you carry home goes on these shelves.'));
     const inPocket = p.securePouch.some((i) => i.id === item.id);
     const o = bestOffer(p, item);
     const box = el(`div.about.${item.rarity}`);

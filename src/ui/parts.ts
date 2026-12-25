@@ -24,7 +24,7 @@ export function grid(items: LootItem[], cols: number, rows: number, opts: { chos
 }
 
 function tile(i: LootItem, style: string, opts: { chosen?: string | null; onTap?: (i: LootItem) => void }): HTMLElement {
-  const b = el(`button.tile.${i.rarity}${opts.chosen === i.id ? '.chosen' : ''}`, { style, 'data-item': i.id, 'aria-label': `${i.name}, worth ${i.value}` });
+  const b = el(`button.tile.${i.rarity}${opts.chosen === i.id ? '.chosen' : ''}`, { style, 'data-item': i.id, 'data-name': i.name, 'aria-label': `${i.name}, worth ${i.value}` });
   b.innerHTML = `${icon(lootIcon(i.templateId))}<small>${money(i.value)}</small>`;
   if (opts.onTap) b.addEventListener('click', () => opts.onTap!(i));
   return b;
