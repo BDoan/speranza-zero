@@ -245,6 +245,7 @@ export class Raid implements Arena {
     this.sight = w === 'hurricane' ? 0.6 : w === 'cold_snap' ? 0.75 : 1;
     this.fx.ambient = w === 'hurricane' ? 0.5 : w === 'cold_snap' ? 0.9 : 1;
     if (w === 'hurricane') this.rain = this.sound.loop('rain');
+    this.sound.snow = w === 'cold_snap';
   }
 
   // ------------------------------------------------------------------ start and end
@@ -1101,6 +1102,7 @@ export class Raid implements Arena {
       this.shelter = room ?? (lift ? `LIFT ${lift.sign}` : hut ? hut[4] : null);
       // The roof garden has a name but no roof.
       this.dry = room ? house.floor(p.pos.y) < 6 : !!this.shelter;
+      this.sound.around(this.dry && !this.ride ? this.walls(p.pos) : null);
       p.hidden = false;
       if (p.crouched) for (const b of this.valley.data.bushes) if (Math.hypot(p.pos.x - b[0], p.pos.z - b[2]) < 0.95 * b[3] + 0.35) p.hidden = true;
     }
@@ -1169,14 +1171,24 @@ export class Raid implements Arena {
     }
   }
 
+  /** How far the walls around a place are, in metres, over the furniture and the doors. A long corridor does not count as a hall. */
+  private walls(p: THREE.Vector3): number {
+    let sum = 0;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      sum += this.solids.ray(p.x, p.y + 2.3, p.z, Math.sin(a), 0, Math.cos(a), 12)?.dist ?? 12;
+    }
+    return sum / 6;
+  }
+
   /** Braziers, and what still burns in the hotel: `size` tells how much of a room. */
   private burn(dt: number): void {
     const p = this.player;
     const near: [number, THREE.Vector3][] = [];
     this.fires.forEach((f, i) => {
       const d = f.p.distanceTo(p.pos);
-      if (d < 16) near.push([d, f.p]);
-      // Through ceilings nobody sees them.
+      // Through ceilings nobody hears them, or sees them.
+      if (d < 16 && Math.abs(f.p.y - p.pos.y) < 3) near.push([d, f.p]);
       if (d > 80 || (f.size && d > 14 && Math.abs(f.p.y - p.pos.y) > 6)) return;
       this.fx.fire(f.p, f.size ? 1.3 * f.size : 0.8, i * 0.37, dt);
       if (!f.size) return;
@@ -1188,7 +1200,7 @@ export class Raid implements Arena {
       if (p.alive && !this.ride && Math.abs(p.pos.y - f.p.y) < 1 && Math.hypot(p.pos.x - f.p.x, p.pos.z - f.p.z) < burns(f.size)) this.scorch(dt);
     });
     near.sort((a, b) => a[0] - b[0]);
-    this.crackle.forEach((l, i) => l.set(near[i]?.[1] ?? null, near[i] ? 0.8 : 0));
+    this.crackle.forEach((l, i) => l.set(near[i]?.[1] ?? null, near[i] ? 1 : 0));
   }
 
   /** Standing in a fire. */
@@ -1360,6 +1372,7 @@ export class Raid implements Arena {
     this.stage.waves = [];
     this.stage.eyes = 1;
     this.sound.blocked = null;
+    this.sound.around(null);
     this.sound.quips.onSay = null;
     this.sound.score.enter('home');
     void this.boarded;

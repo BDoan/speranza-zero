@@ -5,6 +5,68 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #021: A circus lives round the station
+- **Date:** 25 December 2026
+- **What it is:** five people behind the lifter in the menus, each with something to do all day, and a welcome for whoever comes home
+  alive: all five throw the lifter into the air. Who they are: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 4. Nothing new to download:
+  they wear pieces that were there already, and their things are made of simple shapes in code.
+
+### Where things are
+- `src/engine/troupe.ts` (`Troupe`): one class for each of their days (`Act`): `Snack`, `Porter`, `Dancer`, `Juggler`, `Fixer`; `Toss` is the
+  welcome. `THROWS` says how many beats of the song a throw takes, how high it goes and how often the lifter turns over.
+- `src/entities/look.ts`, `TROUPE`: what they wear. `bare` means no light on the arm.
+- `src/engine/lobby.ts`, `seen()`: whether the camera sees the road or the station. They change places while it sees neither.
+- `src/entities/people.ts`: `reach` takes a hand to any place, `gaze` turns the head, `fist()` closes the hands, `habit(name, true)`
+  begins a pastime at once. Works for everybody who holds no gun.
+
+### Good to know
+- They are dressed while the title is on the screen, 4 ms of every picture. Who is not ready joins when the camera is far away or
+  looks somewhere else, never in view.
+- More than 9 m away they move in every second picture, and who is outside the picture does not move at all.
+- Two pastimes used to run into each other, because the first one never let go. `Person.weights()` fades them now.
+- The lifter wears no backpack and holds no gun while he flies.
+- In frost the snow settles on them and their things like on everybody else (`entityShading`).
+
+### Checked
+- Raid page, gear, stash, town, home alive and lost, on the inner screen, the cover screen and a wide window; sun, frost and storm.
+- From the title with a tap at once, and from the welcome back to the road: nobody appears or vanishes in view.
+- Raid page 116 to 136 draw calls and about 610,000 triangles (96 and 553,000 before), welcome 88 and 431,000 (71 and 355,000). All five
+  together take 0.2 ms of a picture on the test computer, dressing them 0.3 seconds in all.
+- One robot raid in the valley and one in the hotel, the four pages of the town, both builds: no faults.
+- **Not checked:** speed on the phone.
+
+## Handoff #020: Real steps, doors and weather, and rooms that echo
+- **Date:** 25 December 2026
+- **What it is:** 44 sounds that the game used to compute are recordings now: feet, reloading, silenced guns, doors, chests, bandages,
+  falls, hits on walls, motors, steam, wind, rain, fire. Rooms and halls have an echo of their own. Before it, in pull request 22:
+  the words and moments of 103 more jokes, for wild attachments, for whatever one puts on for the first time, and for the four guns
+  that come next. Why like this: ADR-034. How it is done, and whose recordings they are: [SOUND.md](SOUND.md).
+
+### Where things are
+- `tools/audio/mix.py`: `everyday()` makes them, from `tools/audio/free`. `endless()` is for what goes round and round.
+- `src/audio/sound.ts`: `ECHOES`, `around()`, `foot(what, how loud, whose)`, `DULLED` (what is muffled by ceilings although it does not
+  carry far), `snow`.
+- `src/engine/raid.ts`: `walls()` measures a room. `burn()`: fires are heard on their own floor only.
+- `src/audio/banter.ts`: `ROOMS`, his remarks about places. Every room of the hotel that has one was tried.
+
+### What waits
+- 30 recordings (jokes l to s, a rooster, a pig, a gull, a stapler, an alarm clock, an umbrella, flames, a foghorn, a slide whistle) are
+  finished but not here: they have to come through the owner. They go into `tools/audio/takes`, then `mix.py` puts in 103 lines and nine
+  sounds (`cock`, `coin`, `alarm`, `gull`, `umbrella`, `carried`, `gun-riveter`, `gun-stoker`, `gun-breakwater`). Until then he keeps
+  quiet at those moments, and rooster and pig are computed. Afterwards `cock` and `coin` can go from `oddClips.ts`.
+- `pop`, `tada`, `honk`, `crystal` and `cork` are asked for since pull request 22.
+
+### Good to know
+- A floor sounds like the `kind` of its solid. For steel stairs or floorboards in a new building nothing else has to be done.
+- A place with a roof counts as indoors when `House.place()` or a shelter has a name for it (`Raid.dry`).
+
+### Checked
+- Loudness of every new sound next to the one it replaces, out of the packed file. What a sound recogniser takes them for, before and after.
+- Shots, steps and a chest in the open, in a bedroom, the ballroom, the lobby and the turbine hall: half a second later the lobby is
+  about 6 dB louder than the bedroom.
+- Three raids of the bot, one in each weather, and both finished builds by touch: no errors.
+- **Not checked:** how it sounds to a person.
+
 ## Handoff #019: The hotel's staff, and hair with round edges
 - **Date:** 25 December 2026
 - **What it is:** clothes, faces, voices and 38 lines for The Concierge and his Bellhop on the fourth floor, and new shapes for all

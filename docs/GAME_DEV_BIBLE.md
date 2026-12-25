@@ -119,6 +119,12 @@ tells the same joke twice in a raid (`src/ai/chatter.ts`).
 he is hit on the head. For him the hotel never closed, and everybody with a gun is a guest who has not paid. His Bellhop carries
 somebody's suitcase, is paid in mints and would rather be elsewhere. They are always hostile, and always together.
 
+**A circus lives round the station.** It missed the last lift and has been there ever since. Henk eats the sandwich the lifter has
+been looking for, and hides it behind his back as soon as the lifter turns round (turn him with a finger). Lupe, the ringmaster,
+dances on a road barrier. Arvid carries a crate back and forth, because nobody has told him where to put it. Kit repairs a toaster
+that shoots back. The fifth is no circus artist but the lifter's Grandma, who juggles bombs. Whoever comes home alive is thrown into
+the air by all of them.
+
 - The jokes are our own, none from other games, films or real people, and none about where somebody is from, how old they
   are, or whether they are a man or a woman. They are about what somebody wants, thinks of themselves, or gets wrong.
 - A line has at most twelve words. In a fight it is over before it gets in the way.
@@ -275,8 +281,10 @@ A rowdy party band plays along with the raid. Changes come on the beat.
   "Wisecracks" in the settings turns him off.
 - **Rivals speak** from where they stand. They are understood up to about 40 metres, never more than two at once unless it
   cannot wait. The band steps back for them, and your lifter lets them finish.
-- The guns, blasts and voices of the machines are recordings, made for this game. Everything in the valley has direction,
-  distance and echo, and walls make it duller. How it is made: [SOUND.md](SOUND.md).
+- The guns, blasts and voices of the machines are recordings, made for this game. Steps, doors, hands on a gun, wind, rain and fire
+  are real too. One hears what somebody walks on: gravel and grass, stone, steel stairs, floorboards, and snow in a cold snap.
+- Everything in the valley has direction, distance and echo, and walls make it duller. A shot rolls between the mountains, cracks
+  in a bedroom and thunders in the lobby of the hotel. How it is made: [SOUND.md](SOUND.md).
 
 ## 8. Picture
 
