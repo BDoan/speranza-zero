@@ -1,17 +1,18 @@
-# Architecture Decision Records (ADRs) — SPERANZA ZERO
+# Decisions
 
-All major technical and game-design choices are logged here with rationale and trade-offs.
+Every large technical or design choice, with its reasons. The newest are at the end. ADR-001 to ADR-012 belong to the
+first version of the game, "Speranza Zero"; the ones marked below no longer hold.
 
 ---
 
 ## ADR-001: 100% Pure-Code Procedural WebGL2 Engine (Three.js + TypeScript + Vite)
-- **Status:** Accepted (Dec 2026)
+- **Status:** Replaced by ADR-013 (24 December 2026)
 - **Context:** The user requires a zero-external-asset ("create the game with only code") browser 3D extraction shooter running smoothly on a Samsung Galaxy Z Fold 7 (Snapdragon 8 Elite / Adreno 830).
 - **Decision:** Build on **TypeScript + Vite + Three.js (WebGL2)** with custom procedural geometry builders, runtime Canvas2D PBR textures (diffuse, roughness, bump maps for Mediterranean concrete, rust, tarmac, ceramic ARC plating), custom sky/atmosphere shaders, and pure Web Audio synthesis.
 - **Consequences:** Tiny bundle size (< 1 MB), instantaneous loading on mobile browsers, infinite procedural mod/enemy visual combinatorics, zero licensing or broken-asset issues. Requires disciplined instancing and draw-call budgeting (`< 150` draw calls, DPR capped at `2.0`).
 
 ## ADR-002: Third-Person Over-the-Shoulder + First-Person Tarkov ADS Optic Toggle
-- **Status:** Accepted (Dec 2026)
+- **Status:** Partly replaced by ADR-015: aiming stays over the shoulder, only the long scope looks through the glass
 - **Context:** *ARC Raiders* thrives on third-person movement readability and dodge rolls, while *Tarkov*'s iconic gunfeel centers on looking down modular optics.
 - **Decision:** Default to a smooth spring-arm third-person camera with collision pullback; engaging ADS seamlessly shifts the camera to a first-person optic sightline with optic-specific zoom (`1.25×` Iron, `1.5×` Reflex Holo, `3.5×` 4× Tactical Scope) and procedural reticle overlay.
 - **Consequences:** Delivers the best of both worlds—kinetic spatial awareness while moving and precision weakpoint sniping while aiming.
@@ -23,19 +24,19 @@ All major technical and game-design choices are logged here with rationale and t
 - **Consequences:** Feels genuinely native whether played unfolded with thumbs, clipped into a Backbone/Xbox controller, folded one-handed in Hideout, or tested on desktop.
 
 ## ADR-004: Layered Energy Shield + 7-Zone Tarkov Limb Health & Ballistics
-- **Status:** Accepted (Dec 2026)
+- **Status:** Replaced by ADR-015: one health bar with shield, vest and three injuries
 - **Context:** Tarkov's instant one-taps punish mobile touch aiming unfairly, whereas pure HP bars lack Tarkov's gripping medical tension.
 - **Decision:** Pair an *ARC Raiders* rechargeable Capacitor Shield (no 1-shots while Shield > 0) with a true Tarkov 7-zone body model (Head, Thorax, Stomach, 2 Arms, 2 Legs), bleed/fracture afflictions, and ammo-vs-armor penetration math (*Flesh, FMJ, AP, EMP-Ion*).
 - **Consequences:** Mobile gunfights feel fair and tactical while preserving visceral field-medicine drama (limping to cover to splint a fractured leg while stopping a heavy bleed).
 
 ## ADR-005: Pure-Code Spatial Web Audio Engine
-- **Status:** Accepted (Dec 2026)
+- **Status:** Still holds. The sounds were made new in the same way (ADR-013)
 - **Context:** Audio is central to both games' identity, yet we use zero `.mp3`/`.wav` assets.
 - **Decision:** Build a dedicated `AudioSynth` engine using Web Audio API `AudioContext`, `PannerNode` (HRTF), filtered noise bursts, FM oscillators, and suppressor-aware gun curves. Audio unlocks cleanly on the user's first tap/click per mobile browser autoplay rules.
 - **Consequences:** Zero audio bandwidth overhead, dynamic suppressor/distance/indoor-outdoor sound shaping, and crisp directional awareness.
 
 ## ADR-006: Autonomous Rival AI Raiders + Ceasefire PvE Toggle
-- **Status:** Accepted (Dec 2026)
+- **Status:** Replaced by ADR-014
 - **Context:** Single-player mobile sessions still need the unpredictable third-party tension of PvPvE without dead matchmaking queues, alongside *ARC Raiders*' Dec 2026 *Ceasefire* PvE option.
 - **Decision:** Build a finite-state-machine AI Raider system that genuinely loots containers, engages ARC machines, heals behind cover, extracts, and responds to player "Hold Fire / Truce" pings—with a raid-launch toggle for **Standard PvPvE** vs. **Ceasefire PvE** (friendly scavengers + elevated ARC density).
 - **Consequences:** Every raid feels alive immediately on launch with zero matchmaking wait times.
@@ -52,25 +53,25 @@ All major technical and game-design choices are logged here with rationale and t
 - **Decision:** Every milestone commits directly to `BDoan/speranza-zero`, updates `README.md` with the latest live URL and milestone status, appends an entry to `docs/HANDOFFS.md`, and verifies live gameplay before notifying the user.
 
 ## ADR-009: Tap-to-Place 2D Grid Stash Tetris & Backward-Compatible Cloud Serialization
-- **Status:** Accepted (Dec 2026 — Milestone 2)
+- **Status:** Partly replaced: bags sort themselves, one tap moves a thing
 - **Context:** Classic desktop drag-and-drop Tarkov inventory Tetris is finicky on mobile touchscreens where accidental drags scroll the page. Meanwhile, Milestone 2 adds Trader reputation, 8 active Contracts, Hideout station levels, Gear Insurance, and 2D item coordinates (`gx`, `gy`, `rotated`) on top of existing Milestone 1 Firestore cloud saves.
 - **Decision:** Implement a **Fold 7 touch-first Tap-to-Select + Highlight Valid Cells + Rotate 90° + Auto-Sort** 2D occupancy grid engine (`src/systems/stashGrid.ts`), and serialize all new Milestone 2 state inside the existing schema-validated `loadoutJson`, `stashJson`, and `hideoutJson` strings of `raiders/{raiderId}` with automatic legacy M1 migration via `normalizeGridItems` and `DEFAULT_HIDEOUT`.
 - **Consequences:** Zero friction on 8.0" unfolded and 6.5" cover screens, zero breaking changes for M1 players' cloud saves, and the existing 5/5 audited `firestore.rules` remain airtight without schema churn.
 
 ## ADR-010: Pure-Code PBR Normal Maps, PMREM Sky Reflections & Selective HDR UnrealBloom Pipeline
-- **Status:** Accepted (Dec 2026 — Milestone 2.5)
+- **Status:** Replaced by ADR-013
 - **Context:** Early vertical-slice geometry relied on flat box primitives and bump maps without environment reflections or post-processing. The user asked whether visuals would evolve closer to *ARC Raiders*' sunlit cassette-futurist Rust Belt aesthetic while maintaining our 100% pure-code constraint and Galaxy Z Fold 7 frame pacing.
 - **Decision:** Upgrade the procedural material pipeline to generate Sobel tangent-space PBR normal maps from 512×512 height canvases, synthesize a golden-hour Mediterranean `PMREMGenerator` environment map for metallic/ceramic reflections, sculpt a vertex-displaced heightfield with curved `ExtrudeGeometry` arches, `LatheGeometry` aerospace ARCs, and single-draw-call GPU-instanced swaying grass, and render through Three.js `EffectComposer` + `UnrealBloomPass` + `ACESFilmic` `OutputPass` with a 1-tap `ULTRA` vs `FAST (120Hz)` toggle (`localStorage` persisted).
 - **Consequences:** Dramatic leap toward *ARC Raiders*' atmospheric look-and-feel at < 300 kB gzipped total bundle size with zero external textures/models, while letting Fold 7 users choose between cinematic HDR Bloom (`DPR ≤ 2.0`) and ultra-fluid 120Hz battery mode (`DPR ≤ 1.5`, direct forward pass).
 
 ## ADR-011: Responsive Percentage-Anchored Movable & Resizable Touch HUD Architecture
-- **Status:** Accepted (Dec 2026 — Milestone 2.5)
+- **Status:** Still holds for moving and resizing buttons; layouts are kept in `src/ui/layout.ts`
 - **Context:** The Galaxy Z Fold 7's near-square `1.11:1` unfolded inner display and tall `21:9` cover display suit wildly different thumb reaches and grip styles (dual-thumb vs. 4-finger claw). The user requested the ability to move and resize HUD buttons.
 - **Decision:** Decouple all 9 combat and quick-action touch buttons from static CSS grids into free-positioned viewport-percentage coordinates (`xPct`, `yPct`, `scale` `0.65–1.75`, `opacity` `0.35–1.0`) persisted per form factor (`fold-unfolded`, `fold-cover`, `desktop`) in `src/systems/hudLayout.ts`. Provide a unified drag-and-resize **HUD Layout Editor** accessible both from Hideout `Controls` and mid-raid (`HUD` button, pausing combat input safely), complete with 1-tap `Default`, `4-Finger Claw`, and `Big Thumbs` presets and automatic profile switching when the Fold 7 folds or unfolds.
 - **Consequences:** Controls adapt effortlessly across fullscreen transitions, orientation changes, and fold states with zero accidental combat inputs while editing.
 
 ## ADR-012: Multi-Touch Pointerdown Interaction, Dynamic Weather Survival Loops & Rival Comms Wheel
-- **Status:** Accepted (Dec 2026 — Milestone 3)
+- **Status:** Partly replaced: weather and truces stay, the wheel became one TALK button (ADR-015)
 - **Context:** Live Galaxy Z Fold 7 playtesting revealed that players could not reliably open loot chests on Android Chrome due to four compounding mobile web traps: (1) missing explicit text color on the `<button>` interact prompt causing black-on-dark invisibility, (2) relying on `click` events which Android Chrome suppresses while a second finger holds the virtual thumbstick (`touch-action: none`) or when HUD ticks mutate `textContent` mid-tap, (3) `.center-prompts` sitting at `z-index: 15` beneath `.hud-movable-btn` (`z-index: 16`), and (4) 3D Euclidean distance checks shortened by terrain elevation offsets. Simultaneously, Milestone 3 introduced apex bosses (*Bastion, Firefly, Comet*), dynamic weather survival (*Cold Snap, Hurricane*), and multi-raider diplomacy.
 - **Decision:**
   1. Standardize in-raid interactive touch triggers (`#hud-interact-btn` and quick-action pills) on **`pointerdown` with `e.preventDefault(); e.stopPropagation();`**, guard button DOM text/display mutations with dirty checks, raise `.center-prompts` to `z-index: 23` with high-contrast safety-orange styling, use generous `4.6m` 2D horizontal interaction checks, pause/resume `InputManager` cleanly around raid modals, and add a 1-tap **Take All** button.
@@ -78,4 +79,54 @@ All major technical and game-design choices are logged here with rationale and t
   3. Upgrade single-button Truce into a 4-option **Rival Comms Diplomacy Wheel** (*Truce, Focus ARC Boss, Trade Med for Salvage, Warning: ARC Inbound*) backed by visible vertical sky flares and 3 autonomous Rival Raiders while keeping the existing HUD button ID (`truce`) 100% backward-compatible with players' saved custom HUD layouts.
 - **Consequences:** Chest looting and quick actions respond instantaneously on Galaxy Z Fold 7 even during simultaneous thumbstick movement, weather raids fundamentally reshape positioning around shelters without hurting 120Hz frame pacing, and Rival AI alliances create emergent boss-raid teamwork.
 
+## ADR-013: Real models and stored light instead of code only
+- **Status:** Accepted (24 December 2026). Replaces ADR-001 and ADR-010.
+- **Context:** The owner was unhappy with how the game looked and allowed art files. Free art only; the repository is public.
+- **Decision:** Models and pictures are built by scripts in `tools/art` from CC0 sources and from our own shapes, and stored
+  as compressed glTF and WebP. The valley's light is computed once with path tracing. Sounds and music stay code.
+- **Consequences:** About 20 MB to download, kept by the browser afterwards. Far better light for less work on the phone.
+  A change to the valley means running the tools again (some minutes). The web server must send a real 404 for missing files.
 
+## ADR-014: Enemies that sense, warn and disagree with each other
+- **Status:** Accepted (24 December 2026). Replaces ADR-006.
+- **Context:** Before, enemies knew the player's distance and nothing else, rivals and machines could not hurt each other,
+  and standing still for 30 minutes cost one hit.
+- **Decision:** Sight with cones and walls, hearing with loudness and walls, four states of mind, a grid for finding ways and
+  cover, attacks that are announced, a director that spaces fights out, and one damage system for everybody.
+- **Consequences:** Hiding, luring and waiting work. Fights can be balanced by a bot (`dev/bot.ts`) without a phone.
+
+## ADR-015: Fewer buttons and one kind of health
+- **Status:** Accepted (24 December 2026). Replaces ADR-004, parts of ADR-002 and ADR-012.
+- **Context:** Nine buttons and seven body zones are too much for two thumbs.
+- **Decision:** Five fixed buttons, the rest appear when needed. Shield, vest, one health bar; bleeding, leg and arm injuries
+  are healed by one HEAL button that picks the right thing. Strong aim help and optional auto-fire.
+- **Consequences:** Easier to learn. The depth moves to position, noise, gear and when to leave.
+
+## ADR-016: Own gear is lost, a free kit is not
+- **Status:** Accepted (24 December 2026, chosen by the owner).
+- **Context:** Before, death cost nothing, so nothing was at stake.
+- **Decision:** Gear is owned in pieces and lost on death. The free kit cannot be lost. Insurance and "same kit again" soften
+  the blow. The inner pocket always comes home.
+- **Consequences:** The stash and the traders have a purpose. A run of bad luck never blocks the player.
+
+## ADR-017: Saved on the device first
+- **Status:** Accepted (24 December 2026).
+- **Context:** Without signing in, progress was gone after closing the page.
+- **Decision:** Everything is saved in the browser at once. Signing in with Google adds a copy in the same Firestore documents
+  as before. If the phone and the cloud hold two different games, the player is asked.
+- **Consequences:** No database change. Old cloud saves load, and what was worn before counts as owned.
+
+## ADR-018: One player
+- **Status:** Accepted (24 December 2026, decided by the owner).
+- **Consequences:** No servers for matches, no waiting, no cheating. Rivals stay computer-controlled.
+
+## ADR-019: New name, own names
+- **Status:** Accepted (24 December 2026, chosen by the owner).
+- **Decision:** The game is called "Last Lift Out". Robots, places, people, guns and things have names of their own, all in
+  `src/config/names.ts` and the item lists. The website address, the repository, the database and ids in saves keep the first name.
+
+## ADR-020: Quality that adjusts itself
+- **Status:** Accepted (24 December 2026).
+- **Decision:** 60 pictures a second by default (120 can be chosen). When they come late, the picture first gets fewer dots,
+  then less grass and shadow; after a while of smooth running it tries again and is slower to try if that failed.
+  A report with speed numbers can be copied from the settings.

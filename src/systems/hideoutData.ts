@@ -1,19 +1,16 @@
-import {
-  LootCategory,
-  LOOT_TEMPLATES,
-  LootItem,
-  RaiderProfileData,
-  RaidResultSummary,
-  TraderId
-} from '../types/game';
+import { LootCategory, LootItem, LifterProfile, RaidResultSummary, template, TraderId } from '../types/game';
+import { add, MED_FULL } from './armory';
+import { cells } from './stashGrid';
 
+/** People in Cresta who buy things and hand out jobs. Ids are from the first version and stay for old saves. */
 export interface TraderSpec {
   id: TraderId;
   name: string;
   role: string;
   bio: string;
-  favoredCategories: LootCategory[];
-  payoutBonus: number; // e.g., 1.15 = +15% on favored loot
+  likes: LootCategory[];
+  /** What they pay on top for things they like: 1.2 = a fifth more. */
+  bonus: number;
 }
 
 export interface ContractDef {
@@ -39,299 +36,206 @@ export interface ContractDef {
     | 'crafts';
 }
 
+export const CATEGORY_NAME: Record<LootCategory, string> = { arc_core: 'machine parts', weapon_part: 'gun and vest parts', medical: 'medicine', intel: 'papers and radios', valuable: 'valuables' };
+
+export const TRADERS: Record<TraderId, TraderSpec> = {
+  shani: {
+    id: 'shani',
+    name: 'ODILE',
+    role: 'Radio and maps',
+    bio: 'Listens to the machines at night and marks where they walk. Pays a fifth more for machine parts, papers and radios.',
+    likes: ['arc_core', 'intel'],
+    bonus: 1.2
+  },
+  vittore: {
+    id: 'vittore',
+    name: 'BRAM',
+    role: 'Guns and vests',
+    bio: 'Has kept every gun in Cresta alive for thirty years. Pays a fifth more for gun parts and valuables.',
+    likes: ['weapon_part', 'valuable'],
+    bonus: 1.2
+  },
+  dottore: {
+    id: 'dottore',
+    name: 'DR. SEVA',
+    role: 'Doctor',
+    bio: 'Would rather see lifters talk than bleed. Pays a quarter more for medicine.',
+    likes: ['medical'],
+    bonus: 1.25
+  }
+};
+
+const job = (id: string, trader: TraderId, title: string, objective: string, goal: number, metric: ContractDef['metric'], rewardCredits: number, rewardXp: number, rewardRep: number): ContractDef => ({ id, trader, title, objective, goal, metric, rewardCredits, rewardXp, rewardRep });
+
+export const CONTRACTS: ContractDef[] = [
+  job('shani_sky_sweep', 'shani', 'Clipped wings', 'Shoot 2 rotors off Shrikes', 2, 'wasp_rotors', 1600, 500, 15),
+  job('shani_arc_cull', 'shani', 'Fewer of them', 'Destroy 6 Wardens', 6, 'arc_kills', 1800, 600, 20),
+  job('shani_apex_hunt', 'shani', 'The thing by the dam', 'Destroy a Mauler', 1, 'leaper_kill', 4200, 1100, 30),
+  job('shani_siege_breaker', 'shani', 'Pull its teeth', 'Shoot 2 gun pods off a Bulwark', 2, 'bastion_turrets', 4600, 1300, 35),
+  job('vittore_scav_run', 'vittore', 'Open everything', 'Search 6 cases', 6, 'crates_searched', 1300, 450, 15),
+  job('vittore_silent_work', 'vittore', 'Quiet hands', 'Win 4 fights with a suppressed gun', 4, 'suppressed_kills', 2400, 750, 22),
+  job('vittore_bench_craft', 'vittore', 'Learn the bench', 'Make 2 things at the workbench', 2, 'crafts', 1500, 500, 18),
+  job('vittore_titan_slayer', 'vittore', 'Bring down the Bulwark', 'Destroy a Bulwark', 1, 'bastion_kill', 7500, 2000, 45),
+  job('dottore_survivor', 'dottore', 'Twice home', 'Come home alive 2 times', 2, 'extractions', 1800, 700, 25),
+  job('dottore_peacekeeper', 'dottore', 'Put it down', 'Make a truce with another lifter', 1, 'truces', 1700, 700, 25),
+  job('dottore_storm_runner', 'dottore', 'Bad weather', 'Come home alive in frost or storm', 1, 'storm_extract', 2600, 900, 30)
+];
+
+/** Something that can be made at home. */
 export interface CraftRecipe {
   id: string;
   station: 'workbench' | 'medstation';
   minLevel: number;
   title: string;
   subtitle: string;
+  icon: string;
   costCredits: number;
-  requiredTemplateId?: string;
-  requiredCategory?: LootCategory;
-  requiredCount: number;
-  outputSummary: string;
-  applyEffect: (profile: RaiderProfileData) => string;
+  /** Things from the stash that go into it. */
+  needs: { category: LootCategory; n: number } | null;
+  make: (p: LifterProfile) => string;
 }
-
-export const TRADERS: Record<TraderId, TraderSpec> = {
-  shani: {
-    id: 'shani',
-    name: 'SHANI',
-    role: 'Topside Recon & ARC Telemetry',
-    bio: 'Tracks orbital drop patterns across coastal Italy. Pays +20% premium on ARC Cores and Encrypted Telemetry.',
-    favoredCategories: ['arc_core', 'intel'],
-    payoutBonus: 1.2
-  },
-  vittore: {
-    id: 'vittore',
-    name: 'VITTORE',
-    role: 'Speranza Armorer & Gunsmith',
-    bio: 'Maintains the bunker armory, ballistic plates, and recovery runners. Pays +20% for Weapon Parts & Valuables.',
-    favoredCategories: ['weapon_part', 'valuable'],
-    payoutBonus: 1.2
-  },
-  dottore: {
-    id: 'dottore',
-    name: 'DOTTORE',
-    role: 'Subterranean Trauma MedTech',
-    bio: 'Keeps Raiders breathing after shield collapse. Pays +25% on Medical Isotopes and rewards Topside truces.',
-    favoredCategories: ['medical'],
-    payoutBonus: 1.25
-  }
-};
-
-export const CONTRACTS: ContractDef[] = [
-  {
-    id: 'shani_sky_sweep',
-    trader: 'shani',
-    title: 'Sky Sweep: Clip Their Wings',
-    objective: 'Destroy 2 ARC Wasp rotors Topside',
-    goal: 2,
-    rewardCredits: 4200,
-    rewardXp: 650,
-    rewardRep: 15,
-    metric: 'wasp_rotors'
-  },
-  {
-    id: 'shani_apex_hunt',
-    trader: 'shani',
-    title: 'Apex Predator Takedown',
-    objective: 'Eliminate the ARC Leaper at Dam Overlook',
-    goal: 1,
-    rewardCredits: 8500,
-    rewardXp: 1200,
-    rewardRep: 30,
-    metric: 'leaper_kill'
-  },
-  {
-    id: 'shani_siege_breaker',
-    trader: 'shani',
-    title: 'Siege Breaker',
-    objective: 'Shoot off 2 shoulder Gatling turrets from the ARC Bastion',
-    goal: 2,
-    rewardCredits: 9500,
-    rewardXp: 1450,
-    rewardRep: 35,
-    metric: 'bastion_turrets'
-  },
-  {
-    id: 'shani_arc_cull',
-    trader: 'shani',
-    title: 'Rust Belt Attrition',
-    objective: 'Destroy 6 ARC machines across any raids',
-    goal: 6,
-    rewardCredits: 5000,
-    rewardXp: 800,
-    rewardRep: 20,
-    metric: 'arc_kills'
-  },
-  {
-    id: 'vittore_titan_slayer',
-    trader: 'vittore',
-    title: 'Titan Slayer: Bastion Down',
-    objective: 'Destroy the heavy ARC Bastion Hex-Walker Boss',
-    goal: 1,
-    rewardCredits: 14000,
-    rewardXp: 2100,
-    rewardRep: 45,
-    metric: 'bastion_kill'
-  },
-  {
-    id: 'vittore_silent_work',
-    trader: 'vittore',
-    title: 'Quiet Operator',
-    objective: 'Score 4 eliminations using a Titan Suppressor',
-    goal: 4,
-    rewardCredits: 5200,
-    rewardXp: 850,
-    rewardRep: 22,
-    metric: 'suppressed_kills'
-  },
-  {
-    id: 'vittore_scav_run',
-    trader: 'vittore',
-    title: 'Supply Line Reclamation',
-    objective: 'Search 6 Topside supply containers',
-    goal: 6,
-    rewardCredits: 3600,
-    rewardXp: 550,
-    rewardRep: 15,
-    metric: 'crates_searched'
-  },
-  {
-    id: 'vittore_bench_craft',
-    trader: 'vittore',
-    title: 'Forge & Improvise',
-    objective: 'Complete 2 Speranza Hideout Workbench crafts',
-    goal: 2,
-    rewardCredits: 4400,
-    rewardXp: 600,
-    rewardRep: 18,
-    metric: 'crafts'
-  },
-  {
-    id: 'dottore_storm_runner',
-    trader: 'dottore',
-    title: 'Storm Runner',
-    objective: 'Extract alive during a Cold Snap or Hurricane raid',
-    goal: 1,
-    rewardCredits: 7500,
-    rewardXp: 1300,
-    rewardRep: 30,
-    metric: 'storm_extract'
-  },
-  {
-    id: 'dottore_peacekeeper',
-    trader: 'dottore',
-    title: 'Signal of Peace',
-    objective: 'Form 1 Truce with a hostile Rival Raider Topside',
-    goal: 1,
-    rewardCredits: 4800,
-    rewardXp: 900,
-    rewardRep: 25,
-    metric: 'truces'
-  },
-  {
-    id: 'dottore_survivor',
-    trader: 'dottore',
-    title: 'Home Alive',
-    objective: 'Complete 2 successful Ascender Extractions',
-    goal: 2,
-    rewardCredits: 6000,
-    rewardXp: 950,
-    rewardRep: 25,
-    metric: 'extractions'
-  }
-];
 
 export const CRAFT_RECIPES: CraftRecipe[] = [
   {
     id: 'craft_emp_pack',
     station: 'workbench',
     minLevel: 1,
-    title: 'EMP Ion Charge Kit',
-    subtitle: 'Equips EMP-Ion rounds + adds +3 Shield Cells',
-    costCredits: 900,
-    requiredCategory: 'arc_core',
-    requiredCount: 1,
-    outputSummary: 'Loads EMP-Ion ammo & +3 Shield Cells',
-    applyEffect: (profile) => {
-      profile.loadout.weapon.ammo = 'emp_ion';
-      profile.loadout.meds.shieldCell = Math.min(8, profile.loadout.meds.shieldCell + 3);
-      return 'Forged EMP-Ion Charge Kit (+3 Shield Cells & EMP loaded).';
+    title: 'Spark rounds',
+    subtitle: 'Rounds that burn shields, and 2 shield cells',
+    icon: 'fire',
+    costCredits: 350,
+    needs: { category: 'arc_core', n: 1 },
+    make: (p) => {
+      add(p, 'ammo:emp_ion');
+      p.loadout.meds.shieldCell = Math.min(8, p.loadout.meds.shieldCell + 2);
+      return 'Spark rounds are in your armory';
     }
   },
   {
     id: 'craft_titan_plate',
     station: 'workbench',
     minLevel: 1,
-    title: 'Reforge Class 4 Ceramic Carrier',
-    subtitle: 'Converts salvaged Weapon Part into Class 4 Armor',
-    costCredits: 1100,
-    requiredCategory: 'weapon_part',
-    requiredCount: 1,
-    outputSummary: 'Upgrades active rig to Class 4 Plate',
-    applyEffect: (profile) => {
-      profile.loadout.armorClass = Math.max(profile.loadout.armorClass, 4) as 2 | 3 | 4 | 5;
-      return 'Reforged Class 4 Ceramic Ballistic Plate Carrier!';
+    title: 'Ceramic vest',
+    subtitle: 'Takes a quarter of every hit',
+    icon: 'vest',
+    costCredits: 1300,
+    needs: { category: 'weapon_part', n: 2 },
+    make: (p) => {
+      add(p, 'armor:4');
+      return 'A ceramic vest is in your armory';
     }
   },
   {
     id: 'craft_apex_rig',
     station: 'workbench',
     minLevel: 2,
-    title: 'Apex Shield Mk.III + Class 5 Titan',
-    subtitle: 'Requires Workbench Lv.2 & 1 ARC Core',
-    costCredits: 2800,
-    requiredCategory: 'arc_core',
-    requiredCount: 1,
-    outputSummary: 'Equips Class 5 Titan Plate & Shield Mk.III (125)',
-    applyEffect: (profile) => {
-      profile.loadout.armorClass = 5;
-      profile.loadout.shieldTier = 3;
-      return 'Assembled Class 5 Titan Armor + Shield Capacitor Mk.III (125 CAP)!';
-    }
-  },
-  {
-    id: 'craft_caravan_module',
-    station: 'workbench',
-    minLevel: 1,
-    title: 'Caravan Expedition Bulkhead',
-    subtitle: 'Accelerates voluntary Expedition Caravan progress (+2 Parts)',
-    costCredits: 1200,
-    requiredCategory: 'arc_core',
-    requiredCount: 1,
-    outputSummary: '+2 Expedition Caravan Parts & +450 XP',
-    applyEffect: (profile) => {
-      profile.hideout.caravanParts += 2;
-      profile.xp += 450;
-      if (profile.hideout.caravanParts >= profile.hideout.caravanGoal) {
-        profile.hideout.expeditionsCompleted += 1;
-        profile.hideout.caravanParts -= profile.hideout.caravanGoal;
-        profile.credits += 12000;
-        return 'CARAVAN EXPEDITION COMPLETE! +12,000 CR & Expedition Prestige +1!';
-      }
-      return 'Installed Caravan Bulkhead (+2 Caravan Parts, +450 XP).';
+    title: 'Shield pack III',
+    subtitle: 'Holds 125',
+    icon: 'shield',
+    costCredits: 2600,
+    needs: { category: 'arc_core', n: 3 },
+    make: (p) => {
+      add(p, 'shield:3');
+      return 'A shield pack III is in your armory';
     }
   },
   {
     id: 'craft_trauma_bundle',
     station: 'medstation',
     minLevel: 1,
-    title: 'Speranza Field Trauma Bundle',
-    subtitle: 'Full Tarkov medical kit restock at discounted crafting cost',
-    costCredits: 750,
-    requiredCount: 0,
-    outputSummary: '4 Shield Cells, 4 Bandages, 3 TQ, 3 Splints, 3 Medkits',
-    applyEffect: (profile) => {
-      profile.loadout.meds = {
-        shieldCell: Math.max(4, profile.loadout.meds.shieldCell),
-        bandage: Math.max(4, profile.loadout.meds.bandage),
-        tourniquet: Math.max(3, profile.loadout.meds.tourniquet),
-        splint: Math.max(3, profile.loadout.meds.splint),
-        medkit: Math.max(3, profile.loadout.meds.medkit)
-      };
-      return 'Synthesized Full Speranza Field Trauma Bundle!';
+    title: "Doctor's bag",
+    subtitle: 'Fills your medicine up',
+    icon: 'heal',
+    costCredits: 450,
+    needs: { category: 'medical', n: 1 },
+    make: (p) => {
+      for (const k of Object.keys(MED_FULL) as (keyof typeof MED_FULL)[]) p.loadout.meds[k] = Math.max(MED_FULL[k], p.loadout.meds[k]);
+      return 'Your medicine is full';
     }
   },
   {
     id: 'craft_isotope_synth',
     station: 'medstation',
     minLevel: 2,
-    title: 'Synthesize Med-Isotope Vial',
-    subtitle: 'Produces high-value 1×1 Isotope for Secure Pouch or Dottore sale',
-    costCredits: 1500,
-    requiredCount: 0,
-    outputSummary: 'Adds 1×1 Speranza Med-Isotope (3,400 CR value) to Stash',
-    applyEffect: (profile) => {
-      const tpl = LOOT_TEMPLATES.find((t) => t.templateId === 'isotope_vial')!;
-      profile.stash.push({ ...tpl, id: `craft_iso_${Date.now()}` });
-      return 'Synthesized 1×1 Speranza Med-Isotope into your Grid Stash!';
+    title: 'Isotope vial',
+    subtitle: 'Small and worth 1,450',
+    icon: 'isotope_vial',
+    costCredits: 600,
+    needs: { category: 'medical', n: 1 },
+    make: (p) => {
+      p.stash.push({ ...template('isotope_vial'), id: `craft_iso_${Date.now().toString(36)}` });
+      return 'An isotope vial is in your stash';
     }
   }
 ];
 
-export function getTraderSellPrice(item: LootItem, traderId: TraderId, rep: number): number {
-  const t = TRADERS[traderId];
-  const favored = t.favoredCategories.includes(item.category) ? t.payoutBonus : 0.92;
-  const repBonus = 1 + Math.min(0.25, rep / 200);
-  return Math.round(item.value * favored * repBonus);
+/** The second cable line: what everybody in Cresta is saving parts for. */
+export const LINE = { partCredits: 900, needs: 'weapon_part' as LootCategory, reward: 9000, xp: 450 };
+
+/** Puts one part into the new line. True when that was the last one. */
+export function giveLinePart(p: LifterProfile): boolean {
+  p.hideout.caravanParts += 1;
+  p.xp += LINE.xp;
+  if (p.hideout.caravanParts < p.hideout.caravanGoal) return false;
+  p.hideout.caravanParts = 0;
+  p.hideout.expeditionsCompleted += 1;
+  p.credits += LINE.reward;
+  return true;
 }
 
-export function getContractState(profile: RaiderProfileData, contractId: string): { progress: number; claimed: boolean } {
+export const stationPrice = (level: number): number => level * 3200;
+export const STATION_TOP = 3;
+
+const pays = (item: LootItem, t: TraderSpec, rep: number): number => Math.round(item.value * (t.likes.includes(item.category) ? t.bonus : 0.92) * (1 + Math.min(0.25, rep / 200)));
+
+/** Who pays the most for something, and how much. */
+export function bestOffer(p: LifterProfile, item: LootItem): { trader: TraderSpec; price: number } {
+  return Object.values(TRADERS)
+    .map((trader) => ({ trader, price: pays(item, trader, p.hideout.traderRep[trader.id] ?? 0) }))
+    .sort((a, b) => b.price - a.price)[0];
+}
+
+export const offerFor = (p: LifterProfile, items: LootItem[]): number => items.reduce((a, i) => a + bestOffer(p, i).price, 0);
+
+/** Sells things out of the stash or the pocket. */
+export function sell(p: LifterProfile, ids: string[]): number {
+  let sum = 0;
+  const go = (list: LootItem[]): LootItem[] =>
+    list.filter((i) => {
+      if (!ids.includes(i.id)) return true;
+      sum += bestOffer(p, i).price;
+      return false;
+    });
+  p.stash = go(p.stash);
+  p.securePouch = go(p.securePouch);
+  p.credits += sum;
+  return sum;
+}
+
+/** The cheapest things in the stash that a recipe would take, or null. */
+export function takeFor(p: LifterProfile, category: LootCategory, n: number): LootItem[] | null {
+  const fit = p.stash.filter((i) => i.category === category).sort((a, b) => a.value - b.value || cells([b]) - cells([a]));
+  return fit.length >= n ? fit.slice(0, n) : null;
+}
+
+export function getContractState(profile: LifterProfile, contractId: string): { progress: number; claimed: boolean } {
   const existing = profile.hideout.contracts?.find((c) => c.id === contractId);
   return existing ? { progress: existing.progress, claimed: existing.claimed } : { progress: 0, claimed: false };
 }
 
-export function incrementContractMetric(
-  profile: RaiderProfileData,
-  metric: ContractDef['metric'],
-  delta: number
-): string[] {
-  if (delta <= 0) return [];
-  if (!profile.hideout.contracts) profile.hideout.contracts = [];
-  const newlyCompleted: string[] = [];
+export function claim(p: LifterProfile, def: ContractDef): boolean {
+  const c = p.hideout.contracts.find((x) => x.id === def.id);
+  if (!c || c.claimed || c.progress < def.goal) return false;
+  c.claimed = true;
+  p.credits += def.rewardCredits;
+  p.xp += def.rewardXp;
+  p.hideout.traderRep[def.trader] = (p.hideout.traderRep[def.trader] ?? 0) + def.rewardRep;
+  return true;
+}
 
+export function incrementContractMetric(profile: LifterProfile, metric: ContractDef['metric'], delta: number): string[] {
+  if (delta <= 0) return [];
+  const done: string[] = [];
   for (const def of CONTRACTS) {
     if (def.metric !== metric) continue;
     let entry = profile.hideout.contracts.find((c) => c.id === def.id);
@@ -342,28 +246,25 @@ export function incrementContractMetric(
     if (entry.claimed) continue;
     const before = entry.progress;
     entry.progress = Math.min(def.goal, entry.progress + delta);
-    if (before < def.goal && entry.progress >= def.goal) {
-      newlyCompleted.push(`${TRADERS[def.trader].name}: ${def.title}`);
-    }
-  }
-  return newlyCompleted;
-}
-
-export function applyRaidSummaryToContracts(profile: RaiderProfileData, summary: RaidResultSummary): string[] {
-  const done: string[] = [];
-  done.push(...incrementContractMetric(profile, 'arc_kills', summary.metrics.arcKills));
-  done.push(...incrementContractMetric(profile, 'wasp_rotors', summary.metrics.waspRotorsBroken));
-  if (summary.metrics.leaperKilled) done.push(...incrementContractMetric(profile, 'leaper_kill', 1));
-  done.push(...incrementContractMetric(profile, 'bastion_turrets', summary.metrics.bastionTurretsBroken || 0));
-  if (summary.metrics.bastionKilled) done.push(...incrementContractMetric(profile, 'bastion_kill', 1));
-  done.push(...incrementContractMetric(profile, 'suppressed_kills', summary.metrics.suppressedKills));
-  done.push(...incrementContractMetric(profile, 'truces', summary.metrics.trucesFormed));
-  done.push(...incrementContractMetric(profile, 'crates_searched', summary.metrics.cratesSearched));
-  if (summary.outcome === 'EXTRACTED') {
-    done.push(...incrementContractMetric(profile, 'extractions', 1));
-    if (summary.weather && summary.weather !== 'clear') {
-      done.push(...incrementContractMetric(profile, 'storm_extract', 1));
-    }
+    if (before < def.goal && entry.progress >= def.goal) done.push(def.title);
   }
   return done;
+}
+
+export function applyRaidSummaryToContracts(profile: LifterProfile, summary: RaidResultSummary): string[] {
+  const m = summary.metrics;
+  const home = summary.outcome === 'EXTRACTED';
+  const up = (metric: ContractDef['metric'], n: number): string[] => incrementContractMetric(profile, metric, n);
+  return [
+    ...up('arc_kills', m.arcKills),
+    ...up('wasp_rotors', m.waspRotorsBroken),
+    ...up('leaper_kill', m.leaperKilled ? 1 : 0),
+    ...up('bastion_turrets', m.bastionTurretsBroken || 0),
+    ...up('bastion_kill', m.bastionKilled ? 1 : 0),
+    ...up('suppressed_kills', m.suppressedKills),
+    ...up('truces', m.trucesFormed),
+    ...up('crates_searched', m.cratesSearched),
+    ...up('extractions', home ? 1 : 0),
+    ...up('storm_extract', home && summary.weather !== 'clear' ? 1 : 0)
+  ];
 }

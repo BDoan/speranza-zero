@@ -1,10 +1,37 @@
-# SPERANZA ZERO — Development Roadmap & Playable Checkpoints
+# Roadmap
 
-> Every milestone culminates in a **verified, live-deployed playable checkpoint** on Google Cloud Run and a synchronized commit + `README.md` + `docs/HANDOFFS.md` update on `BDoan/speranza-zero`.
+Every step ends with something to play. The newest state is in [HANDOFFS.md](HANDOFFS.md).
+
+## Now: one really good fight (first checkpoint of Last Lift Out)
+- **Status:** built on a branch, waiting for the owner to play it. The live site does not change until they approve.
+- New look: real models, the valley with stored light, weather, effects. One map: Stillwater Dam.
+- Enemies that see, hear, warn, flank, take cover and fight each other. Six Wardens, computer-run rivals.
+- New gun feel: the gun in view while aiming, recoil, hits that show, aim help, optional auto-fire.
+- The whole loop: ride down, search, fight, call the lift, ride home, sell, buy, go again. Free kit, own gear, insurance.
+- New menus, five buttons, progress saved on the device, a picture that adjusts itself to the phone.
+
+## Next: after the first play on the phone
+1. What the owner finds: feel (TUNE), speed (speed report), anything that breaks.
+2. Helmets, vests and backpacks to pick one by one, all of them visible on the character.
+3. Less to draw where the phone needs it: lighter clothes for people far away, fewer triangles in big fights.
+
+## Then: more art
+- More outfits and faces for rivals, a second look for each Warden, more to find inside the buildings.
+- Wind in trees and cloth, water in the basin, better snow and rain on surfaces.
+
+## Then: reasons to go down again
+- Spawns, cases and weather that change more from raid to raid; events in the valley.
+- Jobs with a story: Odile, Bram and Dr. Seva want different things.
+- Wardens that grow with the player, one big hunt per week.
+
+## Then: more places
+- A second map (the town below the dam) and a third (the pass in the snow), each with its own light and its own Warden.
 
 ---
 
-## Milestone 0 — Studio Bootstrap & Infrastructure
+# History: the first version, "Speranza Zero"
+
+### Milestone 0 — Studio Bootstrap & Infrastructure
 - **Status:** ✅ Complete (Dec 23, 2026)
 - **Deliverables:**
   - Deep comparative research dossier (*Escape from Tarkov* & *ARC Raiders* through Dec 2026 + Galaxy Z Fold 7 hardware profile)
@@ -13,7 +40,7 @@
 
 ---
 
-## Milestone 1 — First Playable Vertical Slice: *Topside Combat & Extraction*
+### Milestone 1 — First Playable Vertical Slice: *Topside Combat & Extraction*
 - **Status:** ✅ Complete & Live (Dec 23, 2026) — `https://speranza-zero-152217429270.us-east1.run.app`
 - **Goal:** A genuinely thrilling, playable 3D extraction raid loop running smoothly in Chrome/Samsung Internet on Galaxy Z Fold 7 and desktop browsers, with cloud-synced Speranza Stash persistence.
 - **Playable Features:**
@@ -28,7 +55,7 @@
 
 ---
 
-## Milestone 2 — Deep Tarkov Fusion: *Grid Stash Tetris, Hideout Workbench & Traders*
+### Milestone 2 — Deep Tarkov Fusion: *Grid Stash Tetris, Hideout Workbench & Traders*
 - **Status:** ✅ Complete & Live (Dec 23, 2026) — `https://speranza-zero-152217429270.us-east1.run.app`
 - **Deliverables:**
   - True physical 2D **Grid Stash Tetris** (`8×6` Stash + `2×2` Death-Proof Secure Pouch) with tap-to-place collision highlights, 90° rotation, Auto-Sort Tetris packer, and mid-raid `BAG [TAB]` Secure Pouch transfer (`src/systems/stashGrid.ts`)
@@ -39,7 +66,7 @@
 
 ---
 
-## Milestone 2.5 — Rust Belt Visual Overhaul & Custom HUD Layout
+### Milestone 2.5 — Rust Belt Visual Overhaul & Custom HUD Layout
 - **Status:** ✅ Complete & Live (Dec 24, 2026) — `https://speranza-zero-152217429270.us-east1.run.app`
 - **Deliverables:**
   - **Pure-Code PBR Normal Maps & PMREM Sky Reflections (`src/engine/textures.ts`):** Runtime 512×512 Sobel tangent-space normal maps across terrain, poured concrete, peeling terracotta brick, ribbed corrugated rust-steel, cracked tarmac, and beveled ARC ceramic armor + golden-hour Mediterranean `PMREMGenerator` environment reflections
@@ -50,7 +77,7 @@
 
 ---
 
-## Milestone 3 — Living Rust Belt: *Bosses, Dynamic Weather & Diplomacy*
+### Milestone 3 — Living Rust Belt: *Bosses, Dynamic Weather & Diplomacy*
 - **Status:** ✅ Complete & Live (Dec 24, 2026) — `https://speranza-zero-152217429270.us-east1.run.app`
 - **Deliverables:**
   - **New Apex ARCs (`src/entities/actors.ts`, `src/engine/raidEngine.ts`):**
@@ -66,13 +93,3 @@
     - Ejected bouncing brass/12-gauge shell casings, sustained-fire glowing overheating gun barrels, pooled dynamic muzzle & explosion point lights, persistent ground blast scorch decals, camera recoil/explosion shake, strung overhead utility power cables, and a rusted abandoned utility rover
   - **3 New M3 Trader Contracts (`src/systems/hideoutData.ts`):** *Siege Breaker* (Shani), *Titan Slayer* (Vittore), and *Storm Runner* (Dottore)
   - **Galaxy Z Fold 7 Multi-Touch Chest-Opening Fix:** High-contrast orange `OPEN` prompt raised to `z-index: 23`, dirty-checked DOM updates, instant `pointerdown` handling across interact & quick pills (eliminating Android Chrome multi-touch click suppression while holding the thumbstick), `4.6m` 2D horizontal crate reach, modal combat-input lock/resume, and 1-tap **Take All** looting
-
----
-
-## Milestone 4 — Endgame, Multi-Map & 120Hz Fold 7 Mastery
-- **Status:** 📋 Planned
-- **Deliverables:**
-  - **3 Distinct Procedural Biomes:** *Dam Overlook*, *Buried Plaza* (tight vertical urban ruins), and *Pendola Pass* (alpine snowfields + Frigate wreck)
-  - **Caravan Expedition Prestige:** Optional *ARC Raiders*-style voluntary reset building a Caravan for permanent carry-over buffs & cosmetics
-  - **4 Irreversible Story Endings (*Terminal* Arc):** *Savior, Survivor, Debtor, and Fallen* finale raid sequences
-  - **Fold 7 Finishing Polish:** Dedicated 6.5" Cover-Screen Hideout Companion polish, 120Hz adaptive resolution scaler, and PWA manifest ("Add to Home Screen" full-screen app experience on Galaxy Z Fold 7)

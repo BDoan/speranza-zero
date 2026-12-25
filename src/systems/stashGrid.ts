@@ -116,7 +116,7 @@ export function normalizeGridItems(items: LootItem[], cols: number, rows: number
 }
 
 /**
- * Tarkov-style Auto-Sort Tetris Packer (largest area first, then highest credit value).
+ * Sorts a bag: the largest things first, then the most valuable.
  */
 export function autoSortGrid(items: LootItem[], cols: number, rows: number): LootItem[] {
   const sorted = [...items].sort((a, b) => {
@@ -137,3 +137,16 @@ export function autoSortGrid(items: LootItem[], cols: number, rows: number): Loo
   }
   return packed;
 }
+
+/** Puts everything in its place, the biggest first. Null when it does not fit. */
+export function pack(items: LootItem[], cols: number, rows: number): LootItem[] | null {
+  const out: LootItem[] = [];
+  for (const raw of [...items].sort((a, b) => b.w * b.h - a.w * a.h || b.value - a.value)) {
+    const spot = findFreePlacement(out, cols, rows, raw.w, raw.h);
+    if (!spot) return null;
+    out.push({ ...raw, ...spot });
+  }
+  return out;
+}
+
+export const cells = (items: LootItem[]): number => items.reduce((a, i) => a + i.w * i.h, 0);

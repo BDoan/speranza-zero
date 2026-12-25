@@ -1,0 +1,1027 @@
+import * as THREE from 'three';
+import { Arena, NoiseKind, Tokens } from '../ai/arena';
+import { Director } from '../ai/director';
+import { Foe, rnd } from '../ai/foe';
+import { Nav } from '../ai/nav';
+import { Rival, Squad } from '../ai/rival';
+import { makeWarden, Warden } from '../ai/wardens';
+import { Loop, Sound } from '../audio/sound';
+import { Shots, ShotSpec } from '../combat/shots';
+import { Damage, enemies, firstTarget, HitResult, Target } from '../combat/targets';
+import { GAME, WARDEN } from '../config/names';
+import { T } from '../config/tuning';
+import { GunRack } from '../entities/guns';
+import { MachineKind } from '../entities/robots';
+import { Effects } from '../fx/effects';
+import { gear, gearItem } from '../systems/armory';
+import { cells, pack, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
+import { LootItem, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
+import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
+import { heartOf, LootBox, Scrap } from '../world/loot';
+import { Solids, Surface } from '../world/solids';
+import { Valley } from '../world/valley';
+import { HudState } from './hud';
+import { Controls, MED_INFO, Player } from './player';
+import { Stage } from './stage';
+
+export const RAID_SECONDS = 720;
+export const BAG_COLS = 6;
+export const BAG_ROWS = 4;
+/** Seconds of the ride down at the start. */
+const RIDE_IN = 8.2;
+
+export interface RaidSetup {
+  loadout: LifterLoadout;
+  pouch: LootItem[];
+  weather: WeatherCondition;
+  mode: RaidMode;
+  /** The player's level decides who is waiting. */
+  rank: number;
+  /** Brought nothing of value: nothing to lose. */
+  free: boolean;
+  dyes?: { jacket?: string; pack?: string; head?: string };
+}
+
+export interface RaidEvents {
+  onOpen(box: LootBox): void;
+  onFeed(text: string, kind: 'info' | 'good' | 'bad'): void;
+  onHit(kind: 'hit' | 'weak' | 'shield' | 'plate' | 'kill'): void;
+  onFinished(s: RaidResultSummary): void;
+}
+
+/** How far each gun keeps its full force. */
+const REACH = { vesper9: 20, carbine74: 40, ferro308: 95, kestrel12: 9 } as const;
+/** How far each kind of noise carries, against the radius it is made with. */
+const NOISE: Record<NoiseKind, number> = { shot: 0.55, quiet: 0.7, steps: 1, blast: 0.6, lift: 0.7, thing: 1 };
+const XP: Record<MachineKind, number> = { skitter: 35, shrike: 120, cinder: 160, wrecker: 140, mauler: 520, bulwark: 1300 };
+
+const v0 = new THREE.Vector3();
+const v1 = new THREE.Vector3();
+const v2 = new THREE.Vector3();
+const n0 = new THREE.Vector3();
+const blowing = new THREE.Vector2();
+
+/** One trip into the valley, from the lift down to the lift up. */
+export class Raid implements Arena {
+  public readonly scene = new THREE.Group();
+  public readonly solids: Solids;
+  public readonly fx: Effects;
+  public readonly tokens = new Tokens({ melee: 2, ranged: 2, grenade: 1 });
+  public readonly player: Player;
+  public readonly foes: Foe[] = [];
+  /** Everyone awake and alive, the player first. */
+  public targets: Target[] = [];
+  public time = 0;
+  public sight = 1;
+  public readonly skill: number;
+  public readonly boxes: LootBox[] = [];
+  public readonly lifts: Lift[] = [];
+  public bag: LootItem[] = [];
+  public pouch: LootItem[];
+  public scrap = 0;
+  public left = RAID_SECONDS;
+  public readonly hud = new HudState();
+  public over = false;
+  /** 0..1: the picture going dark at the end. */
+  public fade = 0;
+  public xp = 0;
+  private entry!: Lift;
+  private shots = new Shots(this);
+  private dropped = new Scrap(this);
+  private director: Director;
+  private squads: Squad[] = [];
+  private paths = 0;
+  private stop = 0;
+  private slow = 1;
+  private frame = 0;
+  private ride: { lift: Lift; up: boolean } | null = null;
+  private boarded: Lift | null = null;
+  private kills = { arc: 0, rival: 0 };
+  private metrics: RaidEventMetrics;
+  private solidMark: { boxes: number; cyls: number };
+  private frost = 0;
+  private gust = 0;
+  private gustGoal = 0;
+  private lookUp = 0;
+  private covered = true;
+  private storm = 9;
+  private thunder = -1;
+  private shelter: string | null = null;
+  private shelterWait = 0;
+  private wind: Loop;
+  private rain: Loop | null = null;
+  private fires: { p: THREE.Vector3; loop: Loop; wait: number }[] = [];
+  private river: Loop;
+  private lastHit: { t: Target; age: number } | null = null;
+  private weaponName: string;
+  private began = false;
+  private last = false;
+  private pending: { at: number; fn: () => void }[] = [];
+  private closing = 0;
+
+  constructor(
+    private valley: Valley,
+    public readonly nav: Nav,
+    private rack: GunRack,
+    public readonly sound: Sound,
+    private stage: Stage,
+    root: THREE.Scene,
+    public readonly setup: RaidSetup,
+    private events: RaidEvents
+  ) {
+    this.solids = valley.solids;
+    this.solidMark = this.solids.mark();
+    this.fx = new Effects((x, z) => this.solids.height(x, z));
+    this.scene.add(this.fx.group);
+    root.add(this.scene);
+    this.pouch = setup.pouch.map((i) => ({ ...i }));
+    this.skill = Math.min(1.45, 1 + 0.06 * (setup.rank - 1));
+    this.player = new Player(this, rack, setup.loadout, setup.dyes);
+    this.player.threat = Math.min(1.6, 0.92 + 0.09 * (setup.rank - 1));
+    this.weaponName = this.player.stats.name;
+    this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
+    this.wirePlayer();
+    this.shots.onWhizz = (p) => sound.play('whizz', p, 0.8, rnd(0.85, 1.2));
+    this.shots.onHit = (d, t, r) => this.seenHit(d, t, r);
+    this.dropped.onTake = (kind, p) => this.takeScrap(kind, p);
+
+    valley.data.stations.forEach((s) => {
+      const path = valley.data.lifts.find((l) => l.sign === s.sign)!.path;
+      const l = new Lift(s, path, this);
+      if (s.exit) this.lifts.push(l);
+      else this.entry = l;
+    });
+    const rich = setup.weather === 'cold_snap' ? 1.35 : setup.weather === 'hurricane' ? 1.5 : 1;
+    valley.data.crates.forEach((c, i) => {
+      const pod = c[4] === 'pod';
+      if (!pod && Math.random() < 0.12) return;
+      this.boxes.push(new LootBox(pod ? 'pod' : 'case', pod ? 'SUPPLY POD' : ['TRAVEL CASE', 'TOOL CASE', 'FIELD CASE'][i % 3], v0.set(c[0], c[1], c[2]), c[3], this, rich));
+    });
+    this.weather(root);
+    this.wind = sound.loop('wind');
+    this.river = sound.loop('water');
+    for (const b of valley.data.braziers) this.fires.push({ p: new THREE.Vector3(...b), loop: sound.loop('fire'), wait: 0 });
+    sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
+    sound.score.on = true;
+
+    this.director = new Director(this, setup.rank);
+    this.director.begin();
+    this.startRide();
+  }
+
+  private weather(root: THREE.Scene): void {
+    const w = this.setup.weather;
+    this.valley.setWeather(w, root);
+    this.sight = w === 'hurricane' ? 0.6 : w === 'cold_snap' ? 0.75 : 1;
+    this.fx.ambient = w === 'hurricane' ? 0.5 : w === 'cold_snap' ? 0.9 : 1;
+    if (w === 'hurricane') this.rain = this.sound.loop('rain');
+  }
+
+  // ------------------------------------------------------------------ start and end
+
+  private startRide(): void {
+    const l = this.entry;
+    l.arrive(RIDE_IN);
+    this.ride = { lift: l, up: false };
+    const p = this.player;
+    p.car = l.car;
+    p.carAt.set(0.1, 0, 0.62);
+    l.update(0);
+    l.car.updateMatrixWorld();
+    // Looking out over the valley, the way the cabin goes.
+    p.place(l.car.position, l.car.rotation.y + Math.PI);
+    p.pitch = -0.16;
+    this.hud.title = { name: GAME.map, sub: { clear: 'A CLEAR MORNING', cold_snap: 'HARD FROST · STAY WARM', hurricane: 'STORM · THUNDER HIDES YOUR STEPS' }[this.setup.weather], age: 0 };
+  }
+
+  private endRideIn(): void {
+    const p = this.player;
+    const l = this.entry;
+    l.car.updateMatrixWorld(true);
+    v0.copy(p.carAt).applyMatrix4(l.car.matrixWorld);
+    v0.y = this.solids.height(v0.x, v0.z);
+    p.car = null;
+    const yaw = p.yaw;
+    const pitch = p.pitch;
+    p.place(v0, yaw);
+    p.pitch = pitch;
+    this.ride = null;
+    this.began = true;
+    this.events.onFeed('Take what you can. Call a lift to get home.', 'info');
+    // The cabin goes back up without you.
+    this.later(26, () => l.state === 'open' && !l.inside(p.pos) && l.leave(false));
+  }
+
+  private later(seconds: number, fn: () => void): void {
+    this.pending.push({ at: this.time + seconds, fn });
+  }
+
+  private finish(outcome: 'EXTRACTED' | 'KIA'): void {
+    if (this.over) return;
+    this.over = true;
+    const won = outcome === 'EXTRACTED';
+    const loot = won ? this.bag : [];
+    const value = loot.reduce((a, i) => a + i.value, 0) + (won ? this.scrap : 0);
+    this.xp += won ? 220 + Math.round(value * 0.03) : 40;
+    this.events.onFinished({
+      outcome,
+      mapId: 'stillwater_dam',
+      mode: this.setup.mode,
+      weather: this.setup.weather,
+      durationSec: Math.round(this.time),
+      extractedLoot: loot,
+      securedLoot: this.pouch,
+      lootValue: value,
+      arcKills: this.kills.arc,
+      rivalKills: this.kills.rival,
+      trucesFormed: this.metrics.trucesFormed,
+      xpEarned: Math.round(this.xp),
+      insurancePayout: 0,
+      metrics: this.metrics,
+      causeOfDeath: won ? undefined : this.player.killer,
+      scrap: won ? this.scrap : 0,
+      freeKit: this.setup.free,
+      medsLeft: { ...this.player.meds }
+    });
+  }
+
+  /** Gives up from the menu. */
+  public abort(): void {
+    if (this.over || !this.player.alive) return;
+    this.player.die(null, 'giving up');
+  }
+
+  // ------------------------------------------------------------------ what enemies need (Arena)
+
+  public light(x: number, z: number, out: THREE.Color): void {
+    this.valley.lightAt(x, z, out);
+  }
+
+  public mayPath(): boolean {
+    return this.paths-- > 0;
+  }
+
+  public noise(p: THREE.Vector3, radius: number, from: Target | null, kind: NoiseKind): void {
+    // Rain and wind swallow sound; fights between others carry less far.
+    const loud = radius * (this.setup.weather === 'hurricane' ? 0.62 : 1) * (from === this.player ? 1 : 0.6) * NOISE[kind];
+    const who = this.foes.filter((f) => f.alive && f !== from && f.pos.distanceToSquared(this.player.pos) < 76 * 76 && f.senses.hears(p, loud, from));
+    if (!who.length) return;
+    // Only the closest few come and look, the rest listen.
+    who.sort((a, b) => a.pos.distanceToSquared(p) - b.pos.distanceToSquared(p));
+    let busy = 0;
+    for (const f of who) if (f.mode === 'fight' || f.mode === 'search') busy++;
+    who.forEach((f, i) => {
+      const curious = f.mode === 'fight' || f.mode === 'search' || i + busy < 4;
+      f.senses.hear(p, loud, from, curious);
+      if (kind === 'shot' && from && curious && f.pos.distanceTo(p) < 15) f.senses.know(from, p);
+    });
+  }
+
+  public shoot(s: ShotSpec): void {
+    this.shots.add(s);
+  }
+
+  public blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push = 5): void {
+    const big = radius / 5;
+    this.fx.explosion(p, big);
+    this.sound.play(radius > 4 ? 'boom' : 'pop', p, 1, radius > 7 ? 0.8 : 1);
+    const pd = this.player.pos.distanceTo(p);
+    this.fx.shake += Math.max(0, 1.1 - pd / (radius * 3.2));
+    if (pd < radius * 1.1 && this.player.alive) {
+      this.sound.stun(0.9);
+      if (pd < radius * 0.8) this.sound.play('ring', null, 0.3);
+    }
+    for (const t of [...this.targets]) {
+      if (!t.alive) continue;
+      const own = t === from;
+      if (from && !own && !enemies(from.team, t.team)) continue;
+      if (own && t !== this.player) continue;
+      t.center(v0);
+      const d = Math.max(0, v0.distanceTo(p) - t.reach * 0.4);
+      if (d > radius) continue;
+      const open = this.solids.clear(p.x, p.y + 0.35, p.z, v0.x, v0.y, v0.z);
+      const k = (1 - (d / radius) ** 1.5) * (open ? 1 : 0.22) * (own ? 0.4 : 1);
+      if (k <= 0.03) continue;
+      v1.subVectors(v0, p);
+      if (v1.lengthSq() < 1e-4) v1.set(0, 1, 0);
+      v1.normalize();
+      const dmg: Damage = { amount: damage * k, dir: v1.clone(), point: v0.clone(), zone: 'body', from, kind: 'blast', pen: 45, shield: 1, armor: 1 };
+      const r = t.hurt(dmg);
+      this.seenHit(dmg, t, r);
+      t.vel.addScaledVector(v1, push * k);
+    }
+    this.noise(p, 70, from, 'blast');
+  }
+
+  public alarm(from: Target, about: Target, at: THREE.Vector3, radius: number): void {
+    for (const f of this.foes) {
+      if (!f.alive || f === from || f.team !== from.team) continue;
+      if (from instanceof Rival && !(f instanceof Rival && f.squad === from.squad)) continue;
+      const d = f.pos.distanceTo(from.pos);
+      if (d > radius) continue;
+      const place = at.clone();
+      this.later(0.25 + d * 0.02 + Math.random() * 0.4, () => f.alive && f.senses.know(about, place));
+    }
+  }
+
+  public say(who: Target, text: string): void {
+    const d = who.pos.distanceTo(this.player.pos);
+    // Too far away, or a mate is saying just that.
+    if (d > 38 || this.hud.captions.some((c) => c.who !== who && c.text === text)) return;
+    this.sound.play('radio', who.pos, 0.6, rnd(0.85, 1.15));
+    this.hud.caption(who, text);
+  }
+
+  public killed(who: Target, by: Target | null): void {
+    const mine = by === this.player;
+    if (who instanceof Warden) {
+      if (mine) {
+        this.kills.arc++;
+        this.metrics.arcKills++;
+        this.xp += XP[who.kind];
+        if (who.kind === 'mauler') this.metrics.leaperKilled = true;
+        if (who.kind === 'bulwark') this.metrics.bastionKilled = true;
+        if (this.player.stats.suppressed) this.metrics.suppressedKills++;
+        this.events.onFeed(`${WARDEN[who.kind].toUpperCase()} DESTROYED`, 'good');
+        const h = heartOf(who.kind);
+        if (h) this.giveItem(h, who.pos);
+      }
+    } else if (who instanceof Rival) {
+      if (mine) {
+        this.kills.rival++;
+        this.metrics.rivalKills++;
+        this.xp += 180;
+        if (this.player.stats.suppressed) this.metrics.suppressedKills++;
+        this.events.onFeed(`${who.name.toUpperCase()} IS DOWN`, 'good');
+      }
+    }
+    if (mine) {
+      this.stop = Math.max(this.stop, T.hitStop.v * (who instanceof Warden && (who.kind === 'mauler' || who.kind === 'bulwark') ? 3 : 1));
+      this.sound.play('kill', null, 0.7);
+      this.events.onHit('kill');
+    }
+  }
+
+  private giveItem(item: LootItem, p: THREE.Vector3): void {
+    // Lies in the wreck: walk there to take it.
+    const box = new LootBox('bag', 'MACHINE CORE', this.nav.snap(p.clone(), 0.5), Math.random() * 6, this, 1);
+    box.items = [item];
+    this.boxes.push(box);
+  }
+
+  public salvage(p: THREE.Vector3, n: number, kind: string): void {
+    this.dropped.drop(p, n, kind);
+  }
+
+  public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild): void {
+    const box = new LootBox('bag', `${owner.toUpperCase()}'S PACK`, p, Math.random() * 6, this, 1);
+    // What they carried is there to be taken: the gun, or a part of it.
+    const parts = [`gun:${gun.platform}`, `optic:${gun.optic}`, `muzzle:${gun.muzzle}`, `barrel:${gun.barrel}`, `mag:${gun.mag}`].filter((k) => gear(k)!.price > 0);
+    if (gear(parts[0])?.kind === 'gun' && Math.random() < 0.5) box.items.unshift(gearItem(parts[0]));
+    else if (parts.length && Math.random() < 0.8) box.items.unshift(gearItem(parts[Math.floor(Math.random() * parts.length)]));
+    this.boxes.push(box);
+  }
+
+  // ------------------------------------------------------------------ who is here
+
+  public addWarden(kind: MachineKind, at: THREE.Vector3): Foe | null {
+    const f = makeWarden(kind, this);
+    f.place(this.nav.snap(at.clone(), f.spec.wide), Math.random() * 6.28);
+    this.foes.push(f);
+    return f;
+  }
+
+  public addSquad(team: 'hostile' | 'neutral', n: number, at: THREE.Vector3): Rival[] {
+    const sq = new Squad(this.setup.mode === 'ceasefire' ? 'neutral' : team);
+    this.squads.push(sq);
+    for (let i = 0; i < n; i++) {
+      const r = new Rival(this, this.rack, sq);
+      r.place(this.nav.snap(v0.set(at.x + rnd(-1.6, 1.6), 0, at.z + rnd(-1.6, 1.6)).clone(), 0.7));
+      this.foes.push(r);
+    }
+    return sq.members;
+  }
+
+  public notify(text: string): void {
+    this.events.onFeed(text, 'info');
+  }
+
+  // ------------------------------------------------------------------ the player's gun and pain
+
+  private wirePlayer(): void {
+    const p = this.player;
+    p.onShot = (dir, from, muzzle) => this.bullet(dir, from, muzzle);
+    p.onHurt = (d, dealt, shield) => {
+      this.stage.hurt = Math.min(0.85, this.stage.hurt + (shield ? 0.12 : 0.28) + dealt * 0.006);
+      if (d.kind !== 'fire') this.fx.shake += Math.min(0.35, dealt * 0.012);
+    };
+    p.onDeath = (by, how) => {
+      this.slow = 0.35;
+      this.sound.stun(1);
+      this.sound.play('fallen', null, 0.7);
+      this.sound.play('lose', null, 0.7);
+      this.events.onFeed(by ? `Taken down by ${by.name}` : `Lost to ${how}`, 'bad');
+      this.hud.closeAll = true;
+    };
+    p.onEmpty = () => this.events.onFeed('No ammunition left. Scrap from machines has some.', 'bad');
+  }
+
+  /** One bullet of the player: who does it meet first? */
+  private bullet(dir: THREE.Vector3, from: THREE.Vector3, muzzle: THREE.Vector3): void {
+    const S = this.solids;
+    const p = this.player;
+    const st = p.stats;
+    const max = 170;
+    let wall = S.ray(from.x, from.y, from.z, dir.x, dir.y, dir.z, max);
+    let far = wall ? wall.dist : max;
+    let kind = wall ? wall.kind : Surface.Ground;
+    if (wall) n0.set(wall.nx, wall.ny, wall.nz);
+    let hit = firstTarget(this.targets, from, dir, far, (t) => t === p, 0.035);
+    v0.copy(from).addScaledVector(dir, hit ? hit.dist : far);
+    // Something right in front of the barrel stops the bullet, although the eye sees past it.
+    v1.subVectors(v0, muzzle);
+    const d = v1.length();
+    v1.divideScalar(d || 1);
+    if (d > 1) {
+      const near = S.ray(muzzle.x, muzzle.y, muzzle.z, v1.x, v1.y, v1.z, Math.min(d - 0.3, 1.6));
+      if (near) {
+        wall = near;
+        far = near.dist;
+        kind = near.kind;
+        n0.set(near.nx, near.ny, near.nz);
+        hit = null;
+        v0.copy(muzzle).addScaledVector(v1, near.dist);
+      }
+    }
+    if (!st.suppressed || Math.random() < 0.6) this.fx.tracer(muzzle, v0, st.tracerColor, 4.2);
+    if (!hit) {
+      if (wall) {
+        this.fx.impact(v0, n0, kind, st.pellets > 1 ? 0.55 : 1);
+        this.sound.impact(v0, kind);
+        // Bullets that strike close make enemies duck and look.
+        for (const f of this.foes) if (f.alive && f.pos.distanceToSquared(v0) < 9) f.senses.hear(p.pos, 90, p);
+      }
+      return;
+    }
+    const w = p.loadout.weapon;
+    const reach = REACH[w.platform];
+    const fall = Math.max(0.42, 1 - Math.max(0, hit.dist - reach) / (reach * 2.6));
+    const dmg: Damage = {
+      amount: st.fleshDamage * T.damage.v * fall,
+      dir: dir.clone(),
+      point: v0.clone(),
+      zone: hit.zone,
+      from: p,
+      kind: 'bullet',
+      pen: st.penPower,
+      shield: st.shieldMult,
+      armor: st.arcArmorMult
+    };
+    const r = hit.target.hurt(dmg);
+    this.seenHit(dmg, hit.target, r);
+  }
+
+  /** Shows a hit: sparks, sounds, the marks round the reticle. */
+  private seenHit(d: Damage, t: Target, r: HitResult): void {
+    if (r.feel === 'none') return;
+    const mine = d.from === this.player;
+    if (t instanceof Warden) {
+      if (d.kind === 'bullet') this.fx.clang(d.point, d.dir, r.feel === 'weak');
+      if (d.kind === 'bullet' && !mine && t.pos.distanceTo(this.player.pos) < 24) this.sound.play('plate', d.point, 0.5, rnd(0.8, 1.2));
+    } else if (d.kind === 'bullet') this.fx.thud(d.point, d.dir, r.feel === 'shield');
+    if (r.broke && mine) {
+      if (r.broke.startsWith('rotor')) this.metrics.waspRotorsBroken++;
+      if (r.broke.startsWith('pod')) this.metrics.bastionTurretsBroken++;
+    }
+    if (!mine || t === this.player) return;
+    this.lastHit = { t, age: 0 };
+    if (r.killed) return;
+    const kind = r.feel === 'weak' ? 'weak' : r.feel === 'shield' ? 'shield' : r.feel === 'plate' ? 'plate' : 'hit';
+    this.sound.play(kind === 'shield' ? 'shieldhit' : kind, null, kind === 'weak' ? 0.6 : 0.42, rnd(0.95, 1.05));
+    this.events.onHit(kind);
+  }
+
+  // ------------------------------------------------------------------ loot
+
+  private takeScrap(kind: string, p: THREE.Vector3): void {
+    const worth = { skitter: 25, shrike: 45, cinder: 55, wrecker: 45, mauler: 80, bulwark: 130 }[kind as MachineKind] ?? 25;
+    this.scrap += worth;
+    this.xp += 2;
+    const pl = this.player;
+    const cap = pl.stats.magCapacity * 5;
+    pl.reserve = Math.min(cap, pl.reserve + Math.ceil(pl.stats.magCapacity * 0.34));
+    this.sound.play('scrap', null, 0.5, rnd(0.9, 1.15));
+    this.hud.gain(worth);
+    void p;
+  }
+
+  public take(boxId: string, itemId: string, toPouch = false): boolean {
+    const b = this.boxes.find((x) => x.id === boxId);
+    const i = b?.items.findIndex((x) => x.id === itemId) ?? -1;
+    if (!b || i < 0) return false;
+    if (!this.stow(b.items[i], toPouch)) return false;
+    const [item] = b.items.splice(i, 1);
+    this.sound.play(item.rarity === 'epic' || item.rarity === 'mythic' ? 'rare' : 'take', null, 0.6);
+    this.xp += 6;
+    this.hud.gain(item.value);
+    return true;
+  }
+
+  /** Finds room for something in the bag or in the inner pocket. */
+  private stow(item: LootItem, toPouch: boolean): boolean {
+    const full = toPouch ? pack([...this.pouch, item], POUCH_COLS, POUCH_ROWS) : pack([...this.bag, item], BAG_COLS, BAG_ROWS);
+    if (!full) {
+      this.sound.play('deny', null, 0.6);
+      return false;
+    }
+    if (toPouch) this.pouch = full;
+    else this.bag = full;
+    return true;
+  }
+
+  /** Between the bag and the inner pocket. What is in the pocket comes home even if the player does not. */
+  public shift(itemId: string): boolean {
+    const inBag = this.bag.some((x) => x.id === itemId);
+    const from = inBag ? this.bag : this.pouch;
+    const item = from.find((x) => x.id === itemId);
+    if (!item || !this.stow(item, inBag)) return false;
+    if (inBag) this.bag = this.bag.filter((x) => x.id !== itemId);
+    else this.pouch = this.pouch.filter((x) => x.id !== itemId);
+    this.sound.play('take', null, 0.5);
+    return true;
+  }
+
+  /** Leaves something on the ground. */
+  public drop(itemId: string): void {
+    const item = [...this.bag, ...this.pouch].find((x) => x.id === itemId);
+    if (!item) return;
+    this.bag = this.bag.filter((x) => x.id !== itemId);
+    this.pouch = this.pouch.filter((x) => x.id !== itemId);
+    const p = this.player.pos;
+    let box = this.boxes.find((b) => b.label === 'LEFT BEHIND' && b.pos.distanceTo(p) < 2.5);
+    if (!box) {
+      box = new LootBox('bag', 'LEFT BEHIND', this.nav.snap(p.clone(), 0.5), Math.random() * 6, this, 1);
+      box.items = [];
+      box.opened = true;
+      this.boxes.push(box);
+    }
+    box.items.push(item);
+    this.sound.play('land', null, 0.3);
+  }
+
+  public worth(): number {
+    return this.bag.reduce((a, i) => a + i.value, 0) + this.scrap;
+  }
+
+  // ------------------------------------------------------------------ talking
+
+  private talk(): void {
+    const p = this.player;
+    let best: Rival | null = null;
+    let near = 30;
+    for (const f of this.foes) {
+      if (!(f instanceof Rival) || !f.alive) continue;
+      const d = f.pos.distanceTo(p.pos);
+      if (d < near) {
+        near = d;
+        best = f;
+      }
+    }
+    if (!best) return;
+    this.hud.caption(p, best.squad.truce ? 'Stay close. We go together.' : 'Easy! I am not here to fight!');
+    const b = best;
+    this.later(0.9, () => {
+      const q = b.squad;
+      if (!b.alive || q.truce) return;
+      if (q.team === 'neutral') {
+        q.truce = true;
+        this.metrics.trucesFormed++;
+        this.xp += 90;
+        this.say(b, 'All right. We watch your back.');
+        this.events.onFeed('TRUCE: they fight beside you', 'good');
+      } else if (!q.betrayed && Math.random() < (b.hp < b.maxHp * 0.6 ? 0.6 : 0.34)) {
+        q.turn('neutral');
+        q.truce = true;
+        this.metrics.trucesFormed++;
+        this.xp += 90;
+        this.say(b, 'Fine. Not worth dying for.');
+        this.events.onFeed('TRUCE: they let you go', 'good');
+      } else this.say(b, ['Not today!', 'Nice try.', 'Drop your pack, then we talk.'][Math.floor(Math.random() * 3)]);
+      q.betrayed = q.betrayed || q.team === 'hostile';
+    });
+  }
+
+  private talker(): Rival | null {
+    for (const f of this.foes) if (f instanceof Rival && f.alive && !f.squad.truce && !f.squad.betrayed && f.pos.distanceTo(this.player.pos) < 26) return f;
+    return null;
+  }
+
+  // ------------------------------------------------------------------ every frame
+
+  public update(real: number, c: Controls, camera: THREE.PerspectiveCamera): void {
+    this.frame++;
+    this.paths = 2;
+    const step = Math.min(0.05, real);
+    this.stop -= step;
+    const dt = step * (this.stop > 0 ? 0.06 : this.slow);
+    this.time += dt;
+    const p = this.player;
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      if (this.time < this.pending[i].at) continue;
+      const [x] = this.pending.splice(i, 1);
+      x.fn();
+    }
+    this.rideOn(dt, c);
+    if (this.began && p.alive && !this.ride) this.interact(dt, c);
+    if (c.talk && p.alive) this.talk();
+
+    // Who is awake.
+    this.targets = [p];
+    for (const f of this.foes) if (f.alive && f.pos.distanceToSquared(p.pos) < 74 * 74) this.targets.push(f);
+
+    // The cabin moves first: whoever stands in it, and the camera, goes with it.
+    this.entry.update(dt);
+    for (const l of this.lifts) l.update(dt);
+    p.car?.updateMatrixWorld();
+    p.update(dt, c, camera);
+    camera.updateMatrixWorld();
+    this.enemies(dt);
+    this.shots.update(dt);
+    this.dropped.update(dt, p.pos, p.alive);
+    for (const b of this.boxes) b.update(dt, p.pos);
+    if (this.began && p.alive) this.director.update(dt);
+    this.sky(dt, camera);
+    this.fx.update(dt);
+
+    if (!p.alive) {
+      this.slow = Math.min(1, this.slow + real * 0.12);
+      if (p.deadFor > 1.7) this.fade = Math.min(1, (p.deadFor - 1.7) / 1.1);
+      if (p.deadFor > 2.9) this.finish('KIA');
+    }
+    this.stage.hurt = Math.max(0, this.stage.hurt - real * 1.5);
+    this.stage.faint = p.alive ? Math.max(0, 1 - p.hp / 38) : 1;
+    this.stage.frost = Math.min(1, this.frost / 90);
+    this.sound.listener(camera.position, camera.getWorldDirection(v0));
+    this.music();
+    this.report(real, camera);
+  }
+
+  private music(): void {
+    let x = 0.05;
+    const p = this.player;
+    for (const f of this.foes) {
+      if (!f.alive) continue;
+      const n = f.notice();
+      const d = f.pos.distanceTo(p.pos);
+      if (d > 62) continue;
+      if (f.mode === 'fight' && f.track?.target === p) x = Math.max(x, d < 45 ? 1 : 0.7);
+      else if (n > 0.3) x = Math.max(x, 0.5);
+      else if (f.mode === 'fight') x = Math.max(x, 0.4);
+    }
+    if (this.lifts.some((l) => l.state !== 'away')) x = Math.max(x, 0.75);
+    if (this.ride) x = 0.12;
+    if (!p.alive) x = 0;
+    this.sound.score.tension = x;
+  }
+
+  private enemies(dt: number): void {
+    const p = this.player.pos;
+    let bodies = 0;
+    for (let i = this.foes.length - 1; i >= 0; i--) {
+      const f = this.foes[i];
+      const d = f.pos.distanceTo(p);
+      if (!f.alive) {
+        bodies++;
+        if (f.deadFor > 60 || (bodies > 7 && d > 18) || (f.deadFor > 20 && d > 60)) {
+          f.dispose();
+          this.foes.splice(i, 1);
+          continue;
+        }
+      } else if (d > 76) {
+        // Far away nobody moves until somebody is near enough to notice.
+        f.draw(0);
+        continue;
+      }
+      // Far ones think half as often.
+      if (d > 48) {
+        if ((this.frame + f.id) % 2) f.update(dt * 2);
+      } else f.update(dt);
+    }
+  }
+
+  private rideOn(dt: number, c: Controls): void {
+    const r = this.ride;
+    if (!r) return;
+    const p = this.player;
+    if (!r.up) {
+      if (r.lift.state === 'open' && r.lift.doors > 0.55) this.endRideIn();
+      return;
+    }
+    if (r.lift.time > LIFT_RIDE - 1.2) this.fade = Math.min(1, this.fade + dt * 0.9);
+    if (r.lift.time > LIFT_RIDE) {
+      p.frozen = true;
+      this.finish('EXTRACTED');
+    }
+    void c;
+  }
+
+  private interact(dt: number, c: Controls): void {
+    const p = this.player;
+    this.hud.prompt = null;
+    // The lift: walk in and wait for the doors.
+    let inCar: Lift | null = null;
+    for (const l of this.lifts) {
+      if ((l.state === 'open' || l.state === 'closing') && l.inside(p.pos)) inCar = l;
+      if (l.state === 'open' && !inCar && l.time > LIFT_STAY && !this.last) l.leave(false);
+    }
+    if (inCar) {
+      if (inCar.state === 'open') {
+        inCar.state = 'closing';
+        inCar.time = 0;
+        this.closing = LIFT_SHUT;
+        this.sound.play('beep', null, 0.7);
+      }
+      const before = Math.ceil(this.closing);
+      this.closing -= dt;
+      if (Math.ceil(this.closing) < before && this.closing > 0) this.sound.play('beep', null, 0.6);
+      if (this.closing <= 0) {
+        this.boarded = inCar;
+        inCar.leave(true);
+        this.ride = { lift: inCar, up: true };
+        inCar.car.updateMatrixWorld(true);
+        v0.copy(p.pos);
+        inCar.car.worldToLocal(v0);
+        p.carAt.set(THREE.MathUtils.clamp(v0.x, -0.3, 0.5), 0, 0.5);
+        p.car = inCar.car;
+        p.stopTask();
+        this.sound.play('win', null, 0.8);
+        this.shots.clear();
+        return;
+      }
+    } else {
+      for (const l of this.lifts) {
+        if (l.state === 'closing') {
+          l.state = 'open';
+          l.time = Math.min(l.time, LIFT_STAY - 12);
+        }
+      }
+      this.closing = 0;
+    }
+
+    // Things within reach: the closest one in front.
+    let best: { label: string; kind: string; act: () => void } | null = null;
+    let top = Infinity;
+    const fx = -Math.sin(p.yaw);
+    const fz = -Math.cos(p.yaw);
+    const offer = (at: THREE.Vector3, reach: number, kind: string, label: string, act: () => void): void => {
+      const dx = at.x - p.pos.x;
+      const dz = at.z - p.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > reach || Math.abs(at.y - p.pos.y) > 2) return;
+      const s = d - (dx * fx + dz * fz) / (d + 0.3);
+      if (s < top) {
+        top = s;
+        best = { label, kind, act };
+      }
+    };
+    for (const b of this.boxes) {
+      if (b.empty) continue;
+      offer(b.pos, 2.1, b.kind === 'bag' ? 'bag' : 'case', b.opened ? 'LOOK INSIDE' : 'OPEN', () => this.open(b));
+    }
+    for (const l of this.lifts) if (l.canCall()) offer(l.lever, 2.2, 'lift', 'CALL THE LIFT', () => this.callLift(l));
+    const pick = best as { label: string; kind: string; act: () => void } | null;
+    if (pick && !p.task) {
+      this.hud.prompt = { label: pick.label, kind: pick.kind };
+      if (c.use) pick.act();
+    }
+  }
+
+  private open(b: LootBox): void {
+    const p = this.player;
+    if (b.opened) {
+      this.events.onOpen(b);
+      return;
+    }
+    this.sound.play('latch', b.pos, 0.8);
+    p.start('OPENING', b.kind === 'bag' ? 0.7 : 1.1, () => {
+      b.opened = true;
+      this.metrics.cratesSearched++;
+      this.xp += 20;
+      if (b.kind !== 'bag') this.sound.play('lid', b.pos, 0.9);
+      this.events.onOpen(b);
+      this.noise(b.pos, 9, p, 'thing');
+    }, 1.2);
+    p.person.gesture('use', b.kind === 'bag' ? 0.7 : 1.1);
+  }
+
+  private callLift(l: Lift): void {
+    const p = this.player;
+    p.start('CALLING THE LIFT', 1.3, () => {
+      l.call();
+      this.events.onFeed(`LIFT ${l.name} is on its way. Hold out!`, 'info');
+      this.noise(l.beacon, 78, p, 'lift');
+      this.director.onLift(l);
+    }, 1.3);
+    p.person.gesture('use', 1.3);
+  }
+
+  /** Weather, wind, light and the clock. */
+  private sky(dt: number, camera: THREE.PerspectiveCamera): void {
+    const p = this.player;
+    const w = this.setup.weather;
+    if (this.began && !this.ride && p.alive) this.left -= dt;
+    this.shelterWait -= dt;
+    if (this.shelterWait <= 0) {
+      this.shelterWait = 0.3;
+      this.shelter = null;
+      for (const s of this.valley.data.shelters) if (Math.abs(p.pos.x - s[0]) < s[2] && Math.abs(p.pos.z - s[1]) < s[3]) this.shelter = s[4];
+      for (const s of this.valley.data.stations) if (Math.hypot(p.pos.x - s.center[0], p.pos.z - s.center[2]) < 6) this.shelter = `LIFT ${s.sign}`;
+      p.hidden = false;
+      if (p.crouched) for (const b of this.valley.data.bushes) if (Math.hypot(p.pos.x - b[0], p.pos.z - b[2]) < 0.95 * b[3] + 0.35) p.hidden = true;
+    }
+    if (Math.random() < dt * 0.4) this.gustGoal = Math.random();
+    this.gust += (this.gustGoal - this.gust) * (1 - Math.exp(-0.7 * dt));
+    if (this.began && !this.ride && p.alive) {
+      if (w === 'cold_snap') {
+        const warm = this.shelter || this.fires.some((f) => f.p.distanceTo(p.pos) < 5.5);
+        this.frost = THREE.MathUtils.clamp(this.frost + (warm ? -15 : 1.9) * dt, 0, 100);
+        if (this.frost > 78) p.wound(1.6 * dt, 'the cold');
+      }
+      if (w === 'hurricane' && this.gust > 0.72 && !this.shelter) p.shield = Math.max(0, p.shield - 1.6 * dt);
+    }
+    if (w === 'hurricane') {
+      this.storm -= dt;
+      if (this.storm <= 0) {
+        this.storm = rnd(7, 15);
+        this.valley.lightning(1);
+        this.thunder = rnd(0.4, 1.8);
+        this.later(0.09, () => this.valley.lightning(0.25));
+        this.later(0.16, () => this.valley.lightning(0.9));
+        this.later(0.3, () => this.valley.lightning(0));
+      }
+      if (this.thunder > 0) {
+        this.thunder -= dt;
+        if (this.thunder <= 0) this.sound.play('thunder', null, rnd(0.6, 0.9), rnd(0.8, 1.1));
+      }
+    }
+    const indoors = !!this.shelter && !this.ride;
+    const blow = w === 'hurricane' ? 0.5 + 0.4 * this.gust : w === 'cold_snap' ? 0.34 + 0.2 * this.gust : 0.16 + 0.1 * this.gust;
+    this.wind.set(null, blow * (indoors ? 0.45 : 1) * (this.ride ? 1.25 : 1), w === 'hurricane' ? 1.25 : 1);
+    this.rain?.set(null, indoors ? 0.2 : 0.42, indoors ? 0.8 : 1);
+    this.river.set(v0.set(THREE.MathUtils.clamp(p.pos.x, -24, 24), 0, -62), 0.5);
+    for (const f of this.fires) {
+      const d = f.p.distanceTo(p.pos);
+      f.loop.set(f.p, d < 14 ? 0.8 : 0);
+      f.wait -= dt;
+      if (d < 60 && f.wait <= 0) {
+        f.wait = 0.05;
+        v0.set(f.p.x + rnd(-0.16, 0.16), f.p.y + 0.05, f.p.z + rnd(-0.16, 0.16));
+        this.fx.flame(v0, v1.set(0, 1.1, 0), 0.34);
+        if (Math.random() < 0.2) this.fx.glow(v0.setY(f.p.y + 0.35), 1.7, '#ff8a30', 0.5, 0.2);
+        if (Math.random() < 0.07) this.fx.smoke(v0.setY(f.p.y + 0.9), 0.6, 0.3, 0.14);
+      }
+    }
+    if (w !== 'clear') {
+      this.lookUp -= dt;
+      if (this.lookUp <= 0) {
+        // Roofs, the bridge and the cabin keep the weather off.
+        this.lookUp = 0.12;
+        const at = camera.position;
+        this.covered = !!this.ride || !!p.car || !!this.shelter || !!this.solids.ray(at.x, at.y, at.z, 0, 1, 0, 14, undefined, false);
+      }
+      this.fx.weather(w === 'hurricane' ? 'rain' : 'snow', camera.position, blowing.set(0.13 + this.gust * 0.4, 0.09 + this.gust * 0.22), dt, this.covered);
+    }
+    this.valley.update(dt, p.pos, camera, w === 'hurricane' ? 0.5 + this.gust : w === 'cold_snap' ? 0.3 : this.gust * 0.12);
+
+    // The last lift.
+    if (this.began && p.alive && !this.ride) {
+      if (!this.last && this.left < 75) {
+        this.last = true;
+        this.events.onFeed('LAST CALL: both lifts come down one more time', 'bad');
+        for (const l of this.lifts) {
+          if (l.state === 'away' || l.state === 'leaving') {
+            l.state = 'away';
+            l.rest = 0;
+            l.call();
+          }
+        }
+        this.noise(p.pos, 90, p, 'lift');
+      }
+      if (this.left <= 0) {
+        this.left = 0;
+        for (const l of this.lifts) if (l.state === 'open') l.leave(false);
+        p.die(null, 'missing the last lift');
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ the screen
+
+  private report(real: number, camera: THREE.PerspectiveCamera): void {
+    const h = this.hud;
+    const p = this.player;
+    h.tick(real);
+    if (this.lastHit) {
+      this.lastHit.age += real;
+      if (this.lastHit.age > 2.6) this.lastHit = null;
+    }
+    h.phase = !p.alive ? 'dead' : this.ride ? (this.ride.up ? 'up' : 'down') : 'raid';
+    h.hp = p.hp / p.maxHp;
+    h.shield = p.shield / p.maxShield;
+    h.bleed = p.bleed;
+    h.leg = p.leg;
+    h.stamina = p.stamina / 100;
+    h.mag = p.mag;
+    h.magCap = p.stats.magCapacity;
+    h.reserve = p.reserve;
+    h.reload = p.reloadShare;
+    h.weapon = this.weaponName;
+    h.aim = p.aimK;
+    h.scoped = p.scoped;
+    h.on = p.assist.on;
+    h.spread = Math.tan(p.spread) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    h.left = this.left;
+    h.yaw = p.yaw;
+    h.crouched = p.crouched;
+    h.hidden = p.hidden;
+    const med = p.nextMed();
+    h.med = med ? { id: med, label: MED_INFO[med].label, n: p.meds[med], urgent: p.bleed > 0 || p.hp < 45 } : null;
+    h.task = p.task ? { label: p.task.label, share: 1 - p.task.left / p.task.long } : this.closing > 0 ? { label: 'DOORS CLOSING', share: 1 - this.closing / LIFT_SHUT } : null;
+    h.bag = { n: cells(this.bag), cap: BAG_COLS * BAG_ROWS, worth: this.worth() };
+    h.talk = this.began && p.alive && !!this.talker();
+    h.frost = this.frost;
+    h.shelter = this.shelter;
+    h.hits = p.hits.map((x) => ({ angle: this.toward(x.from), age: x.age, hard: x.hard }));
+    h.grenades = this.shots
+      .threats()
+      .filter((g) => enemies(g.from.team, 'player') && g.p.distanceTo(p.pos) < g.r * 1.7)
+      .map((g) => ({ angle: this.toward(g.p), left: g.left }));
+    // Who is about to notice you.
+    h.notices.length = 0;
+    for (const f of this.foes) {
+      if (!f.alive || !enemies(f.team, 'player')) continue;
+      const n = f.notice();
+      const d = f.pos.distanceTo(p.pos);
+      if (n < 0.06 || d > 60) continue;
+      h.notices.push({ angle: this.toward(f.pos), level: n, fight: f.mode === 'fight' && f.track?.target === p });
+    }
+    h.notices.sort((a, b) => b.level - a.level);
+    h.notices.length = Math.min(5, h.notices.length);
+    // The enemy in question.
+    const t = (this.lastHit?.t as Foe | undefined) ?? (p.assist.focus as Foe | null);
+    h.target = null;
+    if (t && t.alive && t instanceof Foe && (this.lastHit || p.aimK > 0.5)) {
+      h.target = { name: t.name, hp: Math.max(0, t.hp / t.maxHp), shield: t.maxShield > 0 ? t.shield / t.maxShield : 0, team: t.team };
+    }
+    // Lifts, the pod, packs.
+    h.markers.length = 0;
+    for (const l of this.lifts) {
+      const d = l.center.distanceTo(p.pos);
+      const text = l.state === 'coming' ? `${Math.ceil(l.eta())} s` : l.state === 'open' || l.state === 'closing' ? 'HERE' : l.state === 'away' && l.rest <= 0 ? '' : 'GONE';
+      h.markers.push({ kind: l.state === 'open' || l.state === 'closing' ? 'liftopen' : l.state === 'coming' ? 'liftcoming' : 'lift', name: l.name, text, dist: d, angle: this.toward(l.center), at: v2.copy(l.center).setY(l.center.y + 3.4).clone() });
+    }
+    const pod = this.boxes.find((b) => b.kind === 'pod' && !b.empty);
+    if (pod && pod.pos.distanceTo(p.pos) < 60) h.markers.push({ kind: 'pod', name: 'POD', text: '', dist: pod.pos.distanceTo(p.pos), angle: this.toward(pod.pos), at: v2.copy(pod.pos).setY(pod.pos.y + 1.3).clone() });
+    const busy = this.lifts.find((l) => l.state === 'coming' || l.state === 'open' || l.state === 'closing');
+    h.goal = this.ride
+      ? null
+      : busy
+        ? busy.state === 'coming'
+          ? { text: `LIFT ${busy.name} IN ${Math.ceil(busy.eta())} s`, hot: true }
+          : { text: busy.state === 'closing' ? 'STAY INSIDE' : `GET INTO LIFT ${busy.name}`, hot: true }
+        : null;
+    h.project(camera, this.player);
+  }
+
+  /** Angle on the compass between where the player looks and a place: 0 = ahead, positive = right. */
+  private toward(q: THREE.Vector3): number {
+    const p = this.player;
+    const a = Math.atan2(-(q.x - p.pos.x), -(q.z - p.pos.z));
+    let d = (p.yaw - a) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  public dispose(): void {
+    this.foes.forEach((f) => f.dispose());
+    this.foes.length = 0;
+    this.boxes.forEach((b) => b.dispose());
+    this.lifts.forEach((l) => l.dispose());
+    this.entry.dispose();
+    this.dropped.dispose();
+    this.shots.clear();
+    this.player.dispose();
+    this.fx.dispose();
+    this.wind.stop();
+    this.rain?.stop();
+    this.river.stop();
+    this.fires.forEach((f) => f.loop.stop());
+    this.scene.removeFromParent();
+    this.solids.release(this.solidMark);
+    this.stage.hurt = this.stage.faint = this.stage.frost = 0;
+    this.sound.blocked = null;
+    this.sound.score.tension = 0;
+    void this.boarded;
+  }
+}

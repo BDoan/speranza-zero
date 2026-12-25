@@ -1,0 +1,390 @@
+"""Bakes the light that falls on the valley and writes the files the game loads.
+
+    python -I light.py uv     <tex> <work> [size]        unwrap for the light map -> level.uv.blend
+    python -I light.py bake   <tex> <work> <part> <pass> [samples]
+                              part: level | ground | probe,  pass: sky | bounce | sun
+    python -I light.py finish <tex> <work> <game asset folder>
+
+Passes: `sky` = light of the sky and the lamps with every bounce, `bounce` = sunlight after its first
+hit, `sun` = where the sun itself reaches (the game multiplies its live sun with it).
+"""
+import json
+import math
+import os
+import sys
+
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+import bpy
+import numpy as np
+
+import bl
+import ground
+import terrain
+
+TOP = 2.2          # brightest light the pictures hold
+SIZES = {'level': 2048, 'ground': 1024, 'probe': 160}
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+# ------------------------------------------------------------------ unwrapping
+def uv(tex, work, size=2048):
+    bpy.ops.wm.open_mainfile(filepath=f'{work}/level.raw.blend')
+    ob = bpy.data.objects['level']
+    me = ob.data
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    lm = me.uv_layers.new(name='light')
+    me.uv_layers.active = lm
+    lm.active_render = True
+    n = len(me.polygons)
+    lit = np.zeros(n, np.int32)
+    me.attributes['lit'].data.foreach_get('value', lit)
+    mat = np.zeros(n, np.int32)
+    me.polygons.foreach_get('material_index', mat)
+    names = [m.name for m in me.materials]
+    lit[np.isin(mat, [names.index(x) for x in ('lamp', 'glass') if x in names])] = 0
+    # Unlit faces (ropes, lamps, glass) keep out of the way: all in one corner that is always open sky.
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_mode(type='FACE')
+    bpy.ops.mesh.select_all(action='DESELECT')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    me.polygons.foreach_set('select', lit.astype(bool))
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0, scale_to_bounds=False)
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # Less room for what is far away or only a sticker.
+    scale = np.zeros(n, np.float32)
+    me.attributes['room'].data.foreach_get('value', scale)
+    scale[mat == names.index('decal')] = .30
+    start = np.zeros(n, np.int32)
+    me.polygons.foreach_get('loop_start', start)
+    total = np.zeros(n, np.int32)
+    me.polygons.foreach_get('loop_total', total)
+    pol = np.repeat(np.arange(n), total)
+    u = np.zeros(len(me.loops) * 2, np.float32)
+    me.uv_layers['light'].data.foreach_get('uv', u)
+    u = u.reshape(-1, 2)
+    u = u * scale[pol][:, None]      # islands get packed again below, so only their size matters
+    me.uv_layers['light'].data.foreach_set('uv', u.ravel())
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', margin_method='ADD', margin=1.6 / size, shape_method='CONCAVE')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    v = np.zeros(len(me.loops) * 2, np.float32)
+    me.uv_layers['light'].data.foreach_get('uv', v)
+    v = v.reshape(-1, 2)
+    keep = lit[pol].astype(bool)
+    k = 1 - 10 / size
+    v = v * k + 8 / size
+    v[~keep] = 3.5 / size
+    me.uv_layers['light'].data.foreach_set('uv', v.ravel())
+    a = v[keep]
+    log('light uv bounds', a.min(0), a.max(0))
+    # How many texels a metre gets.
+    co = np.zeros(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get('co', co)
+    area3 = np.zeros(n, np.float32)
+    me.polygons.foreach_get('area', area3)
+    x, y = v[:, 0], v[:, 1]
+    nx = np.arange(len(x)) + 1
+    nx[start + total - 1] = start
+    tw = np.bincount(pol, (x * y[nx] - x[nx] * y) / 2, n)
+    big = (lit > 0) & (area3 > .2) & (scale > .9)
+    log('texels per metre', np.sqrt(np.abs(tw[big]).sum() / area3[big].sum()) * size, 'used', np.abs(tw[lit > 0]).sum())
+    bpy.ops.wm.save_as_mainfile(filepath=f'{work}/level.uv.blend', compress=False, relative_remap=False)
+
+
+# ------------------------------------------------------------------ baking
+def tree_shades(work):
+    """Rough crowns, so that trees shade the ground and the walls."""
+    d = json.load(open(f'{work}/level.json'))
+    m = bpy.data.materials.new('crown')
+    m.use_nodes = True
+    n, l = m.node_tree.nodes, m.node_tree.links
+    b = n['Principled BSDF']
+    b.inputs['Base Color'].default_value = (.05, .08, .03, 1)
+    t = n.new('ShaderNodeTexNoise')
+    t.inputs['Scale'].default_value = 3.2
+    r = n.new('ShaderNodeMapRange')
+    r.inputs[1].default_value, r.inputs[2].default_value = .40, .50
+    c = n.new('ShaderNodeTexCoord')
+    l.new(c.outputs['Object'], t.inputs[0])
+    l.new(t.outputs[0], r.inputs[0])
+    l.new(r.outputs[0], b.inputs['Alpha'])
+    import bmesh
+    for kind, x, z, y, s, a in d['trees']:
+        if max(abs(x), abs(y)) > 110:
+            continue
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
+        me = bpy.data.meshes.new('crown')
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(m)
+        o = bpy.data.objects.new('crown', me)
+        o.location, o.scale = ((x, -y, z + 7.2 * s), (3.7 * s, 3.7 * s, 1.35 * s)) if kind == 'pine' else ((x, -y, z + 4.4 * s), (.9 * s, .9 * s, 4.0 * s))
+        bpy.context.scene.collection.objects.link(o)
+
+
+def lamps(work):
+    d = json.load(open(f'{work}/level.json'))
+    for x, z, y, col, power, reach in d['lamps']:
+        o = bpy.data.objects.new('lamp', bpy.data.lights.new('lamp', 'POINT'))
+        o.data.energy, o.data.shadow_soft_size = power * 14, .25
+        o.data.color = tuple((int(col[i:i + 2], 16) / 255) ** 2.2 for i in (1, 3, 5))
+        o.location = (x, -y, z)
+        bpy.context.scene.collection.objects.link(o)
+
+
+def bake(tex, work, part, what, samples=0):
+    bpy.ops.wm.open_mainfile(filepath=f'{work}/level.uv.blend')
+    bpy.ops.preferences.addon_enable(module='cycles')
+    s = bpy.context.scene
+    s.render.engine, s.cycles.device = 'CYCLES', 'CPU'
+    close = terrain.build(tex)
+    tree_shades(work)
+    terrain.sky(s, None if what != 'sky' else f'{work}/sky.exr', sun=0 if what == 'sky' else 4.2)
+    if what == 'sky':
+        lamps(work)
+    else:
+        s.world.node_tree.nodes['Background'].inputs[1].default_value = 0
+    s.cycles.samples = samples or {'sky': 144, 'bounce': 144, 'sun': 24}[what]
+    s.cycles.use_adaptive_sampling = False
+    s.cycles.max_bounces, s.cycles.diffuse_bounces = 5, 5
+    s.cycles.glossy_bounces, s.cycles.transparent_max_bounces = 0, 6
+    s.cycles.sample_clamp_indirect = 3.0
+    s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
+    level = bpy.data.objects['level']
+    # Glossy reflections do not matter here and only add noise.
+    for m in bpy.data.materials:
+        if m.use_nodes and 'Principled BSDF' in m.node_tree.nodes:
+            b = m.node_tree.nodes['Principled BSDF']
+            for k in ('Metallic', 'Roughness', 'Normal'):
+                for ln in list(b.inputs[k].links):
+                    m.node_tree.links.remove(ln)
+            b.inputs['Metallic'].default_value, b.inputs['Roughness'].default_value = 0, 1
+            b.inputs['Specular IOR Level'].default_value = 0
+    if part == 'level':
+        ob, layer = level, 'light'
+    elif part == 'ground':
+        ob, layer = close, 'map'
+    else:
+        ob, layer = probe_plane(), 'map'
+    size = SIZES[part]
+    im = bpy.data.images.new('bake', size, size, alpha=True, float_buffer=True)
+    im.colorspace_settings.name = 'Non-Color'
+    for m in ob.data.materials:
+        n = m.node_tree.nodes
+        t = n.new('ShaderNodeTexImage')
+        t.image = im
+        n.active = t
+        t.select = True
+    ob.data.uv_layers.active = ob.data.uv_layers[layer]
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    import time
+    t0 = time.time()
+    f = {'sky': {'DIRECT', 'INDIRECT'}, 'bounce': {'INDIRECT'}, 'sun': {'DIRECT'}}[what]
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter=f, uv_layer=layer, margin=0, use_clear=True)
+    a = np.empty(size * size * 4, np.float32)
+    im.pixels.foreach_get(a)
+    np.save(f'{work}/bake_{part}_{what}.npy', a.reshape(size, size, 4)[::-1].astype(np.float16))
+    log('bake', part, what, s.cycles.samples, 'samples', round(time.time() - t0), 's')
+    if what == 'sun' and part != 'probe':
+        # Facing of each texel, to turn sunlight into "sun reaches here".
+        s.cycles.samples = 1
+        s.render.bake.normal_space = 'OBJECT'
+        bpy.ops.object.bake(type='NORMAL', uv_layer=layer, margin=0, use_clear=True, normal_space='OBJECT')
+        im.pixels.foreach_get(a)
+        np.save(f'{work}/bake_{part}_normal.npy', a.reshape(size, size, 4)[::-1].astype(np.float16))
+
+
+def probe_plane():
+    """A sheet at chest height that feels the light people stand in, without casting any shadow."""
+    n = 81
+    a = np.linspace(-ground.HALF, ground.HALF, n)
+    x, y = np.meshgrid(a, -a)
+    p = np.stack([x.ravel(), y.ravel(), ground.heights(x, y).ravel() + 1.15], 1)
+    i = np.arange(n * n).reshape(n, n)
+    q = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], 2).reshape(-1, 4)
+    m = bpy.data.materials.new('probe')
+    m.use_nodes = True
+    ob = terrain.grid_mesh('probe', p, q, m)
+    lay = ob.data.uv_layers.new(name='map')
+    vi = np.zeros(len(ob.data.loops), np.int32)
+    ob.data.loops.foreach_get('vertex_index', vi)
+    lay.data.foreach_set('uv', ((p[vi][:, :2] + ground.HALF) / (2 * ground.HALF)).astype(np.float32).ravel())
+    ob.visible_diffuse = ob.visible_glossy = ob.visible_shadow = ob.visible_transmission = ob.visible_camera = False
+    return ob
+
+
+# ------------------------------------------------------------------ pictures and geometry for the game
+def spread(a, mask, n=6):
+    """Grows the light past the edges of its islands."""
+    a, m = a.copy(), mask.copy()
+    for _ in range(n):
+        s, c = np.zeros_like(a), np.zeros(m.shape, np.float32)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            q = np.roll(m, (dy, dx), (0, 1))
+            s += np.roll(a, (dy, dx), (0, 1)) * q[..., None]
+            c += q
+        new = ~m & (c > 0)
+        a[new] = s[new] / c[new][:, None]
+        m |= new
+    return a, m
+
+
+def denoise(a):
+    import pyoidn
+    return pyoidn.denoise(np.ascontiguousarray(a.astype(np.float32)), hdr=True, filter_type='RTLightmap')
+
+
+def light(work, part):
+    b = {k: np.load(f'{work}/bake_{part}_{k}.npy').astype(np.float32) for k in ('sky', 'bounce', 'sun', 'normal') if os.path.exists(f'{work}/bake_{part}_{k}.npy')}
+    mask = b['sky'][..., 3] > .5
+    out = {}
+    for k in ('sky', 'bounce'):
+        a, m = spread(b[k][..., :3], mask, 10)
+        a[~m] = np.median(a[mask], 0)
+        out[k] = np.clip(denoise(a), 0, None)
+    if 'normal' in b:
+        n = b['normal'][..., :3] * 2 - 1
+        n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-4)
+        f = (n * terrain.sun_vector()).sum(2)
+        lum = b['sun'][..., :3].mean(2) / (4.2 * np.mean((1, .83, .62)) / math.pi)
+        v = np.clip(lum / np.maximum(f, .06), 0, 1)
+        v = np.where(f < .06, 0, v)
+        v, _ = spread(v[..., None], mask & (f > .06), 6)
+        out['sun'] = v[..., 0]
+    out['mask'] = mask
+    return out
+
+
+def save_light(a, path, q=90):
+    from PIL import Image
+    e = np.clip(a / TOP, 0, 1)
+    e = np.where(e < .0031308, e * 12.92, 1.055 * np.maximum(e, 1e-9) ** (1 / 2.4) - .055)   # sRGB, undone by the GPU
+    Image.fromarray((e * 255 + .5).astype(np.uint8)).save(path, quality=q, method=5)
+
+
+def finish(tex, work, game):
+    from PIL import Image
+    from scipy import ndimage
+    import gltf_out
+    os.makedirs(game, exist_ok=True)
+    white = None
+    for part in ('level', 'ground'):
+        L = light(work, part)
+        c = L['sky'] + L['bounce']
+        if part == 'ground':
+            open_ = np.percentile(c.mean(2), 85)
+            white = c[np.abs(c.mean(2) - open_) < .02].mean(0)
+            log('open ground light', white)
+        else:
+            lv = (c, L['sun'])
+            continue
+        save_light(c, f'{game}/ground_light.webp')
+        Image.fromarray((L['sun'] * 255).astype(np.uint8)).save(f'{game}/ground_sun.webp', quality=82, method=5)
+    c, v = lv
+    c[-8:, :8], v[-8:, :8] = white, 1
+    save_light(c, f'{game}/level_light.webp')
+    Image.fromarray((v * 255).astype(np.uint8)).save(f'{game}/level_sun.webp', quality=84, method=5)
+    # Light around people: skip what was measured inside solid things.
+    p = np.load(f'{work}/bake_probe_sky.npy').astype(np.float32)[..., :3] + np.load(f'{work}/bake_probe_bounce.npy').astype(np.float32)[..., :3]
+    bad = p.mean(2) < .02
+    p, _ = spread(p, ~bad, 12)
+    p = ndimage.gaussian_filter(p, (.8, .8, 0))
+    save_light(p, f'{game}/probe.png')
+    shapes(work, game)
+    geometry(tex, work, game)
+
+
+def openness(p):
+    """How much of the sky a point above the ground sees, 0..1."""
+    s = np.zeros(len(p))
+    for k in range(10):
+        t = 2 * math.pi * k / 10
+        top = np.zeros(len(p))
+        for d in (12, 30, 70, 150, 300):
+            top = np.maximum(top, (ground.heights(p[:, 0] + math.cos(t) * d, p[:, 1] + math.sin(t) * d) - p[:, 2]) / d)
+        s += 1 - np.sin(np.arctan(top))
+    return s / 10
+
+
+def shapes(work, game):
+    """Heights of the ground, what covers it, the mountains, and the light on each plant."""
+    from PIL import Image
+    d = json.load(open(f'{work}/level.json'))
+    for key, up in (('trees', 6.0), ('bushes', .8)):
+        q = np.array([t[-5:] for t in d[key]], float)
+        at = np.stack([q[:, 0], -q[:, 2], q[:, 1] + up * q[:, 3]], 1)
+        sun, sky = ground.sunlit(at), openness(at)
+        for t, a, b in zip(d[key], sun, sky):
+            t += [round(float(a), 2), round(float(min(1, b * 1.12)), 2)]
+    json.dump(d, open(f'{game}/level.json', 'w'), separators=(',', ':'))
+    _, _, h = ground.close()
+    np.round(h * 100).astype('<i2').tofile(f'{game}/ground.bin')
+    w = ground.layers(1024)
+    Image.fromarray((w[..., :3] * 255 + .5).astype(np.uint8)).save(f'{game}/splat.webp', quality=88, method=5)
+    mountains(game)
+
+
+def mountains(game):
+    """The land beyond the valley floor: rings of points, with sun and openness for each."""
+    p, _ = ground.backdrop()
+    around = 232
+    sun, open_ = ground.sunlit(p), openness(p)
+    with open(f'{game}/far.bin', 'wb') as f:
+        np.array([len(p) // around, around], '<u4').tofile(f)
+        (p[:, :2] * 20).round().astype('<i2').tofile(f)
+        np.round(p[:, 2] * 20).astype('<i2').tofile(f)
+        (np.clip(sun, 0, 1) * 255).astype(np.uint8).tofile(f)
+        (np.clip(open_, 0, 1) * 255).astype(np.uint8).tofile(f)
+    log('far', len(p))
+
+
+def geometry(tex, work, game):
+    import gltf_out
+    bpy.ops.wm.open_mainfile(filepath=f'{work}/level.uv.blend')
+    ob = bpy.data.objects['level']
+    me = ob.data
+    names = [m.name for m in me.materials]
+    n = len(me.polygons)
+    mat = np.zeros(n, np.int32)
+    me.polygons.foreach_get('material_index', mat)
+    c = np.zeros(n * 3, np.float32)
+    me.polygons.foreach_get('center', c)
+    c = c.reshape(-1, 3)
+    # Pieces for culling: the dam, and four quarters of the valley.
+    zone = np.where(c[:, 1] > 68, 4, (c[:, 0] > 0).astype(int) + 2 * (c[:, 1] > -2).astype(int))
+    zone = np.where((np.abs(c[:, 0]) > 78) | (c[:, 1] < -78), 5, zone)
+    part = me.attributes.new('part', 'INT', 'FACE')
+    part.data.foreach_set('value', (zone * 32 + mat).astype(np.int32))
+    G = gltf_out.level_geometry(ob)
+    out = gltf_out.Out()
+    mats = {k: out.material(k, rough=1, metal=0) for k in names}
+    tri = 0
+    for key, g in sorted(G.items()):
+        z, m = divmod(key, 32)
+        out.node(f'{names[m]}_{z}', None, mesh=out.mesh(f'{names[m]}_{z}', [out.prim(g, mats[names[m]])]))
+        tri += len(g['index']) // 3
+    out.save(f'{work}/level.raw.glb')
+    log('level', tri, 'triangles in', len(G), 'pieces', os.path.getsize(f'{work}/level.raw.glb') // 1024, 'KB')
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    P = [os.path.abspath(a[1]), os.path.abspath(a[2])]
+    if a[0] == 'uv':
+        uv(*P, *[int(x) for x in a[3:]])
+    elif a[0] == 'bake':
+        bake(*P, a[3], a[4], *[int(x) for x in a[5:]])
+    else:
+        finish(*P, os.path.abspath(a[3]))

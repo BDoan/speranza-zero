@@ -1,8 +1,62 @@
-# Studio Handoff Ledger — SPERANZA ZERO
+# Handoffs
 
-This document tracks every development checkpoint, live URL, architectural milestone, verification evidence, and exact handoff state for future continuation.
+The current state of the game for whoever works on it next. The newest entry is at the top; entries #000 to #005 belong to
+the first version, "Speranza Zero", oldest first.
 
 ---
+
+## Handoff #006: Last Lift Out, first checkpoint
+- **Date:** 24 December 2026
+- **Where:** branch `claude/project-thread-tc2leu`, with a pull request to `main`. The live site still runs `main` as of
+  handoff #005. Merging does not change the site: somebody has to deploy (see "Going live").
+- **What it is:** the game built again from the ground up, except the save data and the web server. New engine code, enemies,
+  models, sounds, menus. One map, one complete raid loop. What it does and why: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md),
+  [DECISIONS.md](DECISIONS.md) from ADR-013 on.
+
+### Where to look first
+- `src/engine/game.ts`: loading, home, raids, saving, quality. `src/engine/raid.ts`: one raid.
+- `src/config/tuning.ts`: every number behind the feel, also on sliders in the game (TUNE).
+- `src/config/names.ts`: every name the player reads. Do not use names from other games.
+- `src/types/game.ts` + `src/systems/saveGame.ts`: what is saved. Old ids stay as they are; `repair()` fills what is missing.
+
+### Testing without a phone
+- `npm run dev`, then `/dev/lab.html` (models and valley) or `/dev/raid.html` (a raid at once; `dev/bot.ts` plays by itself).
+- In development `window.game` is the running game. With `?still` in the address its clock stands still and
+  `game.step(1 / 60, false)` moves it on without drawing: a whole raid takes a few seconds that way.
+- Without a graphics card a picture takes about a second. Look at single pictures, do not play in real time.
+
+- `npm run build:page` makes a copy for a private test page (`dist-page/`). It works without a server of its own: no
+  sign-in, no cloud save, relative addresses, and models as text files, because such pages do not serve model files.
+
+### Checked for this checkpoint
+- Types, production build, the web server with the build (packed files, 404 for missing ones).
+- About 500 raids played by the bot. With the free kit it came home in 25 of 26 raids at level 1, 53 of 73 at level 2,
+  33 of 55 at level 3, 20 of 31 at level 4 and 11 of 22 at level 6. Nobody got stuck.
+- All menus and raid screens at 728 × 536, 656 × 608, 384 × 780 and 840 × 330.
+- Two thumbs at once, tap and hold on AIM, saving across a reload and in the middle of a raid, sound after the first touch,
+  steady pictures on 60, 90, 120 and 144 Hz screens, quality going down and up again.
+
+### Not checked yet
+- **Speed on the real phone.** Only a phone can tell. Settings, SOUND & PICTURE, COPY A SPEED REPORT gives the numbers.
+  The report also lists faults (`src/systems/faults.ts`): errors, shaders the phone cannot build, a page that ended without
+  warning. When something breaks, a note at the top of the screen offers to copy it. Nothing is sent anywhere by itself.
+  To find the place in the minified file, build the same commit with `npx vite build --sourcemap`.
+- Tilting to aim, gamepad, wake lock and full screen on a real device.
+- Signing in with Google and the cloud save with the new code (same database, same form of data).
+
+### Going live
+The site is a Cloud Run service (`speranza-zero`, `us-east1`) that is deployed from the owner's Google chat:
+`npm install`, `npm run build`, then upload with `server.js`, `dist/` and the production `node_modules`. `dist/` is now about
+34 MB (models plus their packed copies) instead of 1 MB. Rules and database stay unchanged.
+
+### Known limits
+- One map. Spawns vary, the valley does not.
+- Vests change pads and helmet; choosing helmets, vests and backpacks one by one comes next.
+- The far mountains and the snow on them are simple.
+
+---
+
+# Older entries: "Speranza Zero"
 
 ## Handoff #000 — Project Genesis & Infrastructure Lock
 - **Date:** 2026-12-23

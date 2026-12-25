@@ -1,0 +1,577 @@
+import * as THREE from 'three';
+import { Nav } from '../ai/nav';
+import { assets } from '../assets/loader';
+import { Sound } from '../audio/sound';
+import { loadOptions, loadTuning, options, saveOptions, tuningText } from '../config/tuning';
+import { Input } from '../controls/input';
+import { GunRack } from '../entities/guns';
+import { loadPeople } from '../entities/people';
+import { loadMachines, MachineKind } from '../entities/robots';
+import { freeKit, insurePrice } from '../systems/armory';
+import { fault, faultText, watchFaults, words } from '../systems/faults';
+import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
+import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, WeatherCondition } from '../types/game';
+import { el, money } from '../ui/dom';
+import { CloudState, Home } from '../ui/home';
+import { RaidHud } from '../ui/raidHud';
+import { RaidSheets } from '../ui/raidSheets';
+import { copyButton, SettingsActions } from '../ui/settings';
+import { loadProps } from '../world/props';
+import { Valley } from '../world/valley';
+import { Lobby } from './lobby';
+import { Raid } from './raid';
+import { chipName, Meter } from './meter';
+import { Detail, DETAIL, Stage } from './stage';
+
+type Mode = 'loading' | 'home' | 'raid';
+
+/** What the cloud module offers. It is only loaded when somebody may be signed in. */
+type Cloud = typeof import('../cloud/firebase');
+
+const breathe = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
+
+/** The whole game: loading, home, raids, saving. */
+export class Game {
+  public readonly stage: Stage;
+  public readonly scene = new THREE.Scene();
+  public readonly camera = new THREE.PerspectiveCamera(64, 1, 0.08, 2600);
+  public readonly sound = new Sound();
+  public readonly input: Input;
+  public readonly hud: RaidHud;
+  public readonly sheets: RaidSheets;
+  public readonly home: Home;
+  public readonly meter = new Meter();
+  public mode: Mode = 'loading';
+  public raid: Raid | null = null;
+  public profile: LifterProfile;
+  /** Test pages step the clock themselves. */
+  public manual = false;
+  private touched = false;
+  private valley!: Valley;
+  private nav!: Nav;
+  private rack!: GunRack;
+  private lobby!: Lobby;
+  private last = 0;
+  private paused = false;
+  private fade = 0;
+  private fadeTo = 0;
+  private then: (() => void) | null = null;
+  private saveWait = 0;
+  private cloudWait = 0;
+  private cloud: Cloud | null = null;
+  private cloudState: CloudState = { name: null, text: '', busy: false, off: import.meta.env.MODE === 'page' || import.meta.env.VITE_NO_CLOUD === '1' };
+  private lock: { release(): Promise<void> } | null = null;
+  private finished: { s: RaidResultSummary; wait: number } | null = null;
+  private speed = el('div.speed', { hidden: true });
+  /** A cloud save that came in during a raid. */
+  private arrived: LifterProfile | null = null;
+  private choosing = false;
+
+  constructor(private host: HTMLElement) {
+    loadTuning();
+    loadOptions();
+    const saved = loadLocal();
+    this.profile = saved?.profile ?? repair(createDefaultProfile());
+    this.touched = !!saved?.touched;
+    this.stage = new Stage(host);
+    this.stage.exposure = 1.55;
+    this.input = new Input(this.stage.renderer.domElement);
+    this.hud = new RaidHud(host, this.input);
+    this.stage.onDetail = (d) => {
+      options.autoDetail = d;
+      saveOptions();
+      this.valley.setDetail(DETAIL[d].shadow, DETAIL[d].grass);
+    };
+    this.meter.onSecond = () => {
+      if (options.speed) this.speed.textContent = `${this.meter.fps.toFixed(0)} fps · ${Math.round(this.meter.late * 100)} % late · script ${this.meter.script.toFixed(1)} ms · ${this.stage.size} · ${this.stage.detail}`;
+    };
+    const act: SettingsActions = {
+      input: this.input,
+      report: () => this.report(),
+      apply: () => this.applyOptions(),
+      movePads: () => this.hud.edit(() => (this.mode === 'raid' ? this.sheets.again() : this.home.refresh())),
+      forgetPads: () => this.hud.forget(),
+      click: (kind = 'ui') => this.click(kind)
+    };
+    this.sheets = new RaidSheets(this.hud.sheets, () => this.raid, { ...act, pause: (on) => this.pause(on), giveUp: () => this.raid?.abort() });
+    this.home = new Home(host, {
+      ...act,
+      profile: () => this.profile,
+      changed: () => this.changed(),
+      deploy: (w, m) => this.deploy(w, m),
+      view: (v) => this.lobby?.show(v),
+      weather: (w) => this.lobby?.weather(w),
+      dress: (l) => this.lobby?.dress(l),
+      drag: (dx) => this.lobby?.drag(dx),
+      portraits: () => this.lobby.portraits(),
+      cloud: () => this.cloudState,
+      signIn: () => void this.signIn(),
+      signOut: () => void this.signOut(),
+      fullscreen: () => this.fullscreen(true),
+      wipe: () => this.wipe()
+    });
+    host.append(this.speed);
+    this.faults(host);
+    this.input.onButton = (id) => {
+      if (this.mode !== 'raid' || !this.raid) return;
+      if (id === 'bag' && this.raid.player.alive) this.sheets.bag();
+      if (id === 'menu') this.sheets.pause();
+    };
+    this.applyOptions();
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('pointerdown', () => this.sound.unlock(), { capture: true });
+    window.addEventListener('pointerup', () => this.sound.unlock(), { capture: true });
+    document.addEventListener('visibilitychange', () => this.seen(!document.hidden));
+    window.addEventListener('pagehide', () => this.save());
+  }
+
+  private click(kind: string): void {
+    this.sound.play(kind, null, kind === 'ui' || kind === 'back' ? 0.5 : 0.6);
+  }
+
+  // ------------------------------------------------------------------ loading
+
+  /** Loads everything. `tell` gets 0..1 for the loading bar. */
+  public async load(tell: (share: number) => void): Promise<void> {
+    let files = 0;
+    let sounds = 0;
+    const show = (rest = 0): void => tell(Math.min(1, files * 0.78 + sounds * 0.12 + rest));
+    const off = assets.onProgress((p) => {
+      files = Math.max(files, p.done / Math.max(p.total, 60_000 / 6));
+      show();
+    });
+    const parts = Promise.all([Valley.load(this.stage.renderer), GunRack.load(), loadPeople(), loadMachines(), loadProps()]);
+    const noises = this.sound.prepare(breathe, (k) => {
+      sounds = k;
+      show();
+    });
+    const [valley, rack] = await parts;
+    off();
+    files = 1;
+    show();
+    this.valley = valley;
+    this.rack = rack;
+    const d = DETAIL[this.stage.detail];
+    valley.setDetail(d.shadow, d.grass);
+    this.scene.add(valley.group);
+    this.scene.environment = valley.environment;
+    await breathe();
+    this.nav = new Nav(valley.solids);
+    this.lobby = new Lobby(valley, rack, this.scene, this.stage);
+    await noises;
+    sounds = 1;
+    show(0.03);
+    await breathe();
+    await this.rehearse(() => show(0.07));
+    tell(1);
+  }
+
+  /** Draws one of everything behind the loading picture, so that the first fight does not stutter. */
+  private async rehearse(tell: () => void): Promise<void> {
+    const raid = this.makeRaid('clear', 'pvpve', true);
+    const p = raid.player.pos;
+    const none = this.input.controls;
+    raid.update(1 / 30, none, this.camera);
+    const at = new THREE.Vector3();
+    (['skitter', 'shrike', 'cinder', 'wrecker', 'mauler', 'bulwark'] as MachineKind[]).forEach((k, i) => {
+      const f = raid.addWarden(k, at.set(p.x - 6 + i * 2.4, 0, p.z - 12));
+      f?.pos.set(p.x - 5 + i * 2, p.y - 1, p.z - 9);
+    });
+    raid.addSquad('hostile', 2, at.set(p.x, 0, p.z - 10));
+    tell();
+    await breathe();
+    const w = this.stage.scale;
+    this.stage.scale = 0.25;
+    this.stage.resize();
+    raid.fx.explosion(at.set(p.x, p.y, p.z - 7), 1);
+    for (let i = 0; i < 2; i++) {
+      raid.update(1 / 30, none, this.camera);
+      this.stage.render(this.scene, this.camera, 0);
+      this.valley.afterRender();
+      await breathe();
+    }
+    this.stage.scale = w;
+    this.stage.resize();
+    raid.dispose();
+  }
+
+  /** Opens the front door. */
+  public start(): void {
+    this.mode = 'home';
+    this.goHome();
+    this.last = performance.now();
+    let shown = this.last;
+    let gap = 1000 / 60;
+    const frame = (t: number): void => {
+      requestAnimationFrame(frame);
+      // Time between two pictures of this screen. One late picture does not make it a slower screen.
+      const wait = t - shown;
+      shown = t;
+      gap = wait < gap ? wait : gap + (Math.min(wait, 40) - gap) * 0.02;
+      // About 60 pictures a second keep the phone cool: a 120 Hz screen shows every second one.
+      if (!options.fast && gap < 9.6 && t - this.last < 1000 / 60 - 3) return;
+      const dt = Math.min(0.25, Math.max(0, (t - this.last) / 1000));
+      this.last = t;
+      if (this.manual) return;
+      const begin = performance.now();
+      this.step(dt, true);
+      const goal = options.fast ? 1 / 90 : 1 / 48;
+      this.meter.tick(dt, performance.now() - begin, goal);
+      // Fewer dots do not help when it is the script that takes too long.
+      if (options.detail === 'auto' && this.meter.script < goal * 700) this.stage.pace(dt, goal);
+    };
+    requestAnimationFrame(frame);
+    if (!this.cloudState.off) setTimeout(() => void this.watchCloud(), 1200);
+  }
+
+  // ------------------------------------------------------------------ every frame
+
+  public step(dt: number, draw: boolean): void {
+    this.fade += Math.sign(this.fadeTo - this.fade) * Math.min(Math.abs(this.fadeTo - this.fade), dt * 3.2);
+    if (this.then && this.fade === this.fadeTo) {
+      const f = this.then;
+      this.then = null;
+      f();
+    }
+    if (this.saveWait > 0 && (this.saveWait -= dt) <= 0) this.save();
+    if (this.cloudWait > 0 && (this.cloudWait -= dt) <= 0) void this.push();
+    try {
+      if (this.mode === 'raid' && this.raid) this.raidStep(dt);
+      else if (this.mode === 'home') {
+        this.lobby.update(Math.min(dt, 0.1), this.camera, this.home.free());
+        this.sound.score.tension = 0;
+        this.stage.fade = this.fade;
+      }
+      this.sound.update(dt);
+    } catch (e) {
+      // One broken part must not freeze the picture.
+      console.error(e);
+      fault(words(e));
+    }
+    if (!draw || this.mode === 'loading') return;
+    this.stage.render(this.scene, this.camera, this.raid?.time ?? performance.now() / 1000);
+    this.valley.afterRender();
+  }
+
+  private raidStep(dt: number): void {
+    const r = this.raid!;
+    if (!this.paused) {
+      const c = this.input.poll(dt);
+      if (this.sheets.isOpen) c.fire = c.aim = c.heal = c.use = false;
+      r.update(dt, c, this.camera);
+      this.input.done();
+      this.hud.update(r.hud, dt);
+      this.sheets.update();
+      this.hud.root.classList.toggle('busy', this.sheets.isOpen);
+      if (this.raid !== r) return;
+    }
+    this.stage.fade = Math.max(r.over ? 1 : r.fade, this.fade);
+    if (this.finished) {
+      this.finished.wait -= dt;
+      if (this.finished.wait <= 0) this.endRaid();
+    }
+  }
+
+  // ------------------------------------------------------------------ home and raid
+
+  private through(act: () => void): void {
+    this.fadeTo = 1;
+    this.then = () => {
+      act();
+      this.fadeTo = 0;
+    };
+  }
+
+  private goHome(): void {
+    this.lobby.enter('clear');
+    this.home.show('raid');
+    this.fade = 1;
+    this.fadeTo = 0;
+  }
+
+  private makeRaid(weather: WeatherCondition, mode: RaidMode, rehearsal = false): Raid {
+    const p = this.profile;
+    const own = p.hideout.kit === 'own';
+    return new Raid(
+      this.valley,
+      this.nav,
+      this.rack,
+      this.sound,
+      this.stage,
+      this.scene,
+      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own },
+      {
+        onOpen: (b) => this.sheets.loot(b),
+        onFeed: (t, k) => rehearsal || this.hud.feed(t, k),
+        onHit: (k) => this.hud.hit(k),
+        onFinished: (s) => {
+          this.finished = { s, wait: 0.35 };
+          this.sheets.close();
+        }
+      }
+    );
+  }
+
+  private deploy(weather: WeatherCondition, mode: RaidMode): void {
+    if (this.then) return;
+    const p = this.profile;
+    if (p.hideout.kit !== 'own') p.loadout.insured = false;
+    else if (p.loadout.insured) {
+      const cost = insurePrice(p.loadout);
+      if (p.credits >= cost) p.credits -= cost;
+      else p.loadout.insured = false;
+    }
+    this.click('lever');
+    this.fullscreen(false);
+    void this.stayAwake();
+    this.changed();
+    this.through(() => {
+      this.home.hide();
+      this.lobby.leave(this.camera);
+      this.raid = this.makeRaid(weather, mode);
+      this.mode = 'raid';
+      this.paused = false;
+      this.meter.begin();
+      this.hud.show(true);
+      this.hud.tips(this.profile);
+      this.input.setActive(true);
+    });
+  }
+
+  private endRaid(): void {
+    const { s } = this.finished!;
+    this.finished = null;
+    this.input.setActive(false);
+    this.sheets.close();
+    this.hud.show(false);
+    this.raid!.dispose();
+    this.raid = null;
+    this.mode = 'home';
+    this.fade = 1;
+    this.fadeTo = 0;
+    const h = comeHome(this.profile, s);
+    this.changed();
+    void this.logRaid(s);
+    this.lobby.enter('clear');
+    this.home.after(h);
+    if (this.arrived) {
+      const p = this.arrived;
+      this.arrived = null;
+      this.merge(p);
+    }
+    void this.lock?.release().catch(() => undefined);
+    this.lock = null;
+  }
+
+  private pause(on: boolean): void {
+    this.paused = on;
+    this.hud.root.classList.toggle('held', on);
+    this.input.release();
+    this.sound.pause(on && document.hidden);
+    this.sound.mute(on);
+  }
+
+  private seen(on: boolean): void {
+    if (on) {
+      this.sound.pause(false);
+      this.last = performance.now();
+      if (this.mode === 'raid') void this.stayAwake();
+      return;
+    }
+    this.save();
+    if (this.mode === 'raid' && this.raid && !this.raid.over && !this.sheets.isPaused) this.sheets.pause();
+    this.sound.pause(true);
+  }
+
+  private resize(): void {
+    this.stage.resize();
+    this.hud.fit();
+    this.lobby?.settle();
+    if (this.mode === 'home') this.home.refresh();
+  }
+
+  private applyOptions(): void {
+    this.sound.apply();
+    this.speed.hidden = !options.speed;
+    const d: Detail = options.detail === 'auto' ? options.autoDetail : options.detail;
+    if (d !== this.stage.detail) {
+      this.stage.setDetail(d);
+      this.valley?.setDetail(DETAIL[d].shadow, DETAIL[d].grass);
+    } else if (options.detail !== 'auto' && this.stage.scale !== 1) {
+      this.stage.scale = 1;
+      this.stage.resize();
+    }
+    this.hud?.fit(true);
+  }
+
+  /** What to tell whoever works on the game: how it runs here, and what was changed by feel. */
+  private report(): string {
+    const s = this.stage;
+    return [
+      tuningText(),
+      '',
+      `Picture: ${s.size} on ${window.innerWidth}×${window.innerHeight} at ${+(window.devicePixelRatio || 1).toFixed(2)}, ${options.detail === 'auto' ? 'auto, now ' : ''}${s.detail} ${Math.round(s.scale * 100)} %${options.fast ? ', 120 wanted' : ''}`,
+      `Speed: ${this.meter.summary()}`,
+      `Chip: ${chipName(s.renderer.getContext())}`,
+      faultText()
+    ].join('\n');
+  }
+
+  /** Tells the player when something breaks, and offers the details to paste into the chat. */
+  private faults(host: HTMLElement): void {
+    const pill = copyButton('Something went wrong. Tap to copy the details', { click: () => this.click('ui'), report: () => this.report() }, '.fault', (ok) => {
+      if (ok) setTimeout(() => (pill.hidden = true), 1500);
+    });
+    pill.hidden = true;
+    host.append(pill);
+    watchFaults(
+      () => (this.mode === 'raid' && this.raid ? `raid, ${Math.round(this.raid.time)} s, ${this.raid.setup.weather}, ${this.stage.detail} ${this.stage.size}` : this.mode === 'loading' ? 'loading' : ''),
+      () => (pill.hidden = false)
+    );
+  }
+
+  private fullscreen(asked: boolean): void {
+    const e = document.documentElement;
+    if (document.fullscreenElement) {
+      if (asked) void document.exitFullscreen().catch(() => undefined);
+      return;
+    }
+    if (!asked && !window.matchMedia('(pointer: coarse)').matches) return;
+    void e.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined);
+  }
+
+  /** The screen may not go dark in the middle of a raid. */
+  private async stayAwake(): Promise<void> {
+    try {
+      const nav = navigator as unknown as { wakeLock?: { request(k: 'screen'): Promise<{ release(): Promise<void> }> } };
+      this.lock = (await nav.wakeLock?.request('screen')) ?? null;
+    } catch {
+      this.lock = null;
+    }
+  }
+
+  // ------------------------------------------------------------------ saving
+
+  private changed(): void {
+    this.touched = true;
+    this.profile.level = levelOf(this.profile.xp);
+    this.profile.updatedAt = new Date().toISOString();
+    this.saveWait = 0.4;
+    if (this.cloudState.name) this.cloudWait = 4;
+  }
+
+  private save(): void {
+    this.saveWait = 0;
+    if (this.touched && !storeLocal(this.profile, true)) this.cloudState.text = 'This browser keeps nothing: progress is lost when the page closes.';
+  }
+
+  private wipe(): void {
+    forgetLocal();
+    this.profile = repair(createDefaultProfile());
+    this.touched = false;
+    this.click('back');
+    this.home.show('raid');
+    this.home.toast('A new beginning');
+  }
+
+  private async module(): Promise<Cloud | null> {
+    if (import.meta.env.MODE === 'page' || this.cloudState.off) return null;
+    try {
+      this.cloud ??= await import('../cloud/firebase');
+      return this.cloud;
+    } catch {
+      return null;
+    }
+  }
+
+  private say(text: string): void {
+    this.cloudState.text = text;
+    this.home.refresh();
+  }
+
+  private async watchCloud(): Promise<void> {
+    const c = await this.module();
+    c?.subscribeToCloudState({
+      onAuthChange: (u) => {
+        this.cloudState.name = u ? u.displayName || 'your account' : null;
+        this.home.refresh();
+      },
+      onProfileLoaded: (p) => this.merge(p),
+      onLogsLoaded: () => undefined,
+      onError: () => this.say('The cloud save cannot be reached right now. Your progress is safe on this device.')
+    });
+  }
+
+  /** The cloud holds a save too. Two games of one player: the newer one. Two different games: the player says which. */
+  private merge(p: LifterProfile): void {
+    if (this.mode !== 'home') {
+      this.arrived = p;
+      return;
+    }
+    const mine = this.profile;
+    const begun = (x: LifterProfile): boolean => x.xp > 0 || x.raidsCompleted + x.raidsKia > 0;
+    const keepMine = (): void => {
+      mine.ownerId = p.ownerId;
+      this.changed();
+      this.cloudWait = 0.5;
+    };
+    const takeCloud = (): void => {
+      this.profile = repair(p);
+      this.touched = true;
+      this.save();
+      this.home.refresh();
+    };
+    if (mine.ownerId === p.ownerId) return Date.parse(mine.updatedAt) >= Date.parse(p.updatedAt) ? keepMine() : takeCloud();
+    if (!begun(mine)) return takeCloud();
+    if (!begun(p)) return keepMine();
+    this.choosing = true;
+    const line = (x: LifterProfile): string => `Level ${levelOf(x.xp)}, ${money(x.credits)} tokens, ${x.raidsCompleted} raids survived`;
+    this.home.ask('TWO SAVED GAMES', 'This phone and the cloud each hold a game of yours. Which one do you want to go on with? The other one is replaced.', [
+      { label: 'THE ONE ON THIS PHONE', sub: line(mine) },
+      { label: 'THE ONE FROM THE CLOUD', sub: line(p) }
+    ], (n) => {
+      this.choosing = false;
+      if (n === 0) keepMine();
+      else takeCloud();
+    });
+  }
+
+  private async push(): Promise<void> {
+    if (!this.cloudState.name || this.choosing || this.arrived) return;
+    const c = await this.module();
+    try {
+      await c?.saveProfileToCloud(this.profile);
+    } catch {
+      this.cloudState.text = 'The cloud save did not work just now. Your progress is safe on this device.';
+    }
+  }
+
+  private async logRaid(s: RaidResultSummary): Promise<void> {
+    if (!this.cloudState.name) return;
+    const c = await this.module();
+    try {
+      await c?.recordRaidLogToCloud({ mapId: s.mapId, mode: s.mode, outcome: s.outcome, durationSec: s.durationSec, lootValue: s.lootValue, arcKills: s.arcKills, rivalKills: s.rivalKills, trucesFormed: s.trucesFormed });
+    } catch {
+      // The list of raids is only a nicety.
+    }
+  }
+
+  private async signIn(): Promise<void> {
+    this.cloudState.busy = true;
+    this.home.refresh();
+    const c = await this.module();
+    const r = await c?.signInWithGoogle();
+    this.cloudState.busy = false;
+    if (r?.user) {
+      this.cloudState.name = r.user.displayName || 'your account';
+      this.cloudWait = 6;
+      this.say('');
+    } else this.say(r?.errorMessage ?? 'Signing in did not work.');
+  }
+
+  private async signOut(): Promise<void> {
+    await (await this.module())?.signOutLifter();
+    this.cloudState.name = null;
+    this.say('');
+  }
+}
