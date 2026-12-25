@@ -113,7 +113,10 @@ export class Hush implements Trick {
     const { scene, sound } = this.A.arena;
     if (!this.closed) {
       this.closed = new Many(scene, this.A.loose('hush', 'shot', this.light), 40);
-      this.opened = new Many(scene, this.A.loose('hush', 'open', this.light), 48, true);
+      const open = this.A.loose('hush', 'open', this.light);
+      // Daylight falls through the paper: whoever is carried off is mostly seen from below.
+      open?.paint.setValues({ emissive: '#ffffff', emissiveMap: open.paint.map, emissiveIntensity: 0.3 });
+      this.opened = new Many(scene, open, 48, true);
     }
     const at = this.A.begin(from, muzzle, new THREE.Vector3());
     const far = goal.distanceTo(at);

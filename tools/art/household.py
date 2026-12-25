@@ -163,6 +163,8 @@ def surfaces():
     s['foot'] = wool('foot', '#c2242c', '#efe3cb', .0115, (0, .96, -.28))
     s['heel'] = wool('heel', '#1d6f70', '#1d6f70', .0115, (0, .3, .95))
     s['blossom'] = paper('blossom', 'hush_open')
+    # Thin paper: the print can be seen from below as well.
+    s['under'] = paper('under', 'hush_open', base='#ecd9b4', petal='#b03048', heart='#dca02c', rim='#b03048')
     s['inside'] = paint('inside', '#d8c7a4', .85, 0, chips=0, vary=.3, grime=.4, bevel=0, scale=60)
     for name, c in (('pink', '#ec4f8c'), ('lemon', '#f2c21c'), ('mint', '#25a38c'), ('mango', '#f07a1c')):
         s[name] = paint(name, c, .75, 0, chips=0, vary=.25, grime=.75, grime_color='#3a1420', grime_dist=.008, bevel=0, scale=60)
@@ -394,7 +396,7 @@ def hush(k, s):
         outer.append(a_)
         inner.append(b_)
     k.loft(outer, cap=False, mat=s['blossom'])
-    under = k.loft(inner[::-1], cap=False, mat=s['inside'])
+    under = k.loft(inner[::-1], cap=False, mat=s['under'])
     face(under, V((0, 1, 0)))
     for i in range(5):
         a = TAU * i / 5
@@ -402,7 +404,7 @@ def hush(k, s):
         k.tube([V((0, top + .050, 0)) + d * .003, V((0, top + .020, 0)) + d * .050], .0011, 4, cap=False, mat=s['pine'])
     face(k.parts[-7], V((0, -1, 0)))
     SOCKETS[g] = dict(barrel=[0, .340, zs + .004], lengths={}, mag=[0, y, -.010], optic=[0, -.030, .0855], eject=[.030, .060, .060], left=[0, .212, -.010], right=[0, -.012, -.045],
-                      stock=[0, -.302, .004], move='string', pivot=[0, .2560, zs], bolt=.12, pop=[0, .0600 + .135, zs + .0040], tip=.06)
+                      stock=[0, -.302, .004], move='string', pivot=[0, .2560, zs], bolt=.12, pop=[0, .0600 + .135, zs + .0040], tip=.06, iron=.034)
 
 
 def face(ob, d):
@@ -947,7 +949,7 @@ def breakwater(k, s):
     zg = z0 + R_(yg)
     gull(k, s, T(0, yg, zg - .0006), f'{g}_pop')
     SOCKETS[g] = dict(barrel=[0, ym, z0], lengths={}, mag=[0, .0960, -.0120], optic=[0, -.0250, z0 + .0680], eject=[.030, .040, .040], left=[0, yc, zb - .0320], right=[0, -.012, -.050],
-                      stock=[0, -.3060, .0150], move='lamp', pivot=[0, yl, z0], bolt=14, pop=[0, yg, zg], tip=.03)
+                      stock=[0, -.3060, .0150], move='lamp', pivot=[0, yl, z0], bolt=14, pop=[0, yg, zg], tip=.03, iron=.062)
 
 
 GUNS = dict(hush=hush, riveter=riveter, stoker=stoker, breakwater=breakwater)

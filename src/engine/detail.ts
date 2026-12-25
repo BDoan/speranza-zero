@@ -63,8 +63,11 @@ function join(all: THREE.BufferGeometry[], g: THREE.BufferGeometry): void {
   });
 }
 
-/** Makes the next simpler step of a shape. Says whether all are there. */
-export function refine(g: THREE.BufferGeometry): boolean {
+/**
+ * Makes the next simpler step of a shape. Says whether all are there. What is painted on it stays whole, which costs
+ * a few triangles more; `torn`: it may come apart where two pieces of the paint meet.
+ */
+export function refine(g: THREE.BufferGeometry, torn = false): boolean {
   if (!works || !g.index) return true;
   const all = family(g);
   const step = STEPS[all.length - 1];
@@ -72,7 +75,7 @@ export function refine(g: THREE.BufferGeometry): boolean {
   const from = all[all.length - 1];
   // Never more than there are: the tool takes that badly.
   const most = Math.min(from.index!.count, Math.round((all[0].index!.count / 3) * step[0]) * 3);
-  const [index] = tool.simplify(new Uint32Array(from.index!.array), spread(g, corners(g)), 3, most, step[1], ['ErrorAbsolute', 'Prune', 'Permissive']);
+  const [index] = tool.simplify(new Uint32Array(from.index!.array), spread(g, corners(g)), 3, most, step[1], ['ErrorAbsolute', 'Prune', ...(torn ? (['Permissive'] as const) : [])]);
   const simple = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(g.attributes)) simple.setAttribute(name, a);
   simple.morphAttributes = g.morphAttributes;

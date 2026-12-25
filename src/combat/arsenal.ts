@@ -85,7 +85,7 @@ export interface Counter {
   seen(d: Damage, t: Target, r: HitResult): void;
   tell(text: string): void;
   /** The shape and the paint of a loose part of a gun, to be seen in numbers. */
-  loose(gun: WeaponPlatformId, part: string, light: EntityLight): { shape: THREE.BufferGeometry; paint: THREE.Material } | null;
+  loose(gun: WeaponPlatformId, part: string, light: EntityLight): { shape: THREE.BufferGeometry; paint: THREE.MeshStandardMaterial } | null;
 }
 
 /**

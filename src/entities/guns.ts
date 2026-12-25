@@ -36,6 +36,8 @@ interface SocketData {
   tip?: number;
   /** Where the second thing that moves is at home. */
   pop?: V3;
+  /** How much further forward the open sight sits, in metres, where the rail is a short one. */
+  iron?: number;
 }
 
 export interface GunSockets {
@@ -464,7 +466,7 @@ export class GunRack {
     const muzzle = fits(id, 'muzzle') && !odd.has(b.muzzle as OddId) ? `muzzle_${b.muzzle}` : '';
     const outfit = (): THREE.BufferGeometry[] => {
       const list: THREE.BufferGeometry[] = [];
-      if (optic) list.push(plainGeometry(this.common.parts.get(optic)!, vec(s.optic)));
+      if (optic) list.push(plainGeometry(this.common.parts.get(optic)!, vec(s.optic).add(new THREE.Vector3(0, 0, b.optic === 'iron' ? -(s.iron ?? 0) : 0))));
       if (muzzle) list.push(plainGeometry(this.common.parts.get(muzzle)!, end));
       return list;
     };
