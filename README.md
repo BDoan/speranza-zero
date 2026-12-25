@@ -65,7 +65,7 @@ npm run build:page   # dist-page/: runs from any folder, without the cloud save
 | `src/combat` | Guns, bullets, what gets hit, aim help |
 | `src/world` | The valley, plants, weather, lifts, loot |
 | `src/entities` | People, robots and guns as models that move |
-| `src/ui`, `src/controls` | Raid screen, menus, thumbs, gamepad, keyboard |
+| `src/ui`, `src/controls` | Title, menus (`src/ui/pages`), raid screen, thumbs, gamepad, keyboard |
 | `src/audio` | Every sound and the music, computed when the game starts |
 | `src/systems`, `src/cloud` | Gear, stash, jobs, saving on the device and in the cloud |
 | `src/config` | All names the player reads, all numbers behind the feel |
@@ -79,5 +79,5 @@ npm run build:page   # dist-page/: runs from any folder, without the cloud save
 - [Art](docs/ART.md): how the models are made, sources and licences.
 - [Decisions](docs/DECISIONS.md) · [Roadmap](docs/ROADMAP.md) · [Research](docs/RESEARCH.md)
 
-Everything in the game that was not made for it is CC0, except the letters (Barlow, Open Font License) and the libraries
-(three.js and others). The list is in [`public/licences.txt`](public/licences.txt).
+Everything in the game that was not made for it is CC0, except the letters (Barlow and Archivo, Open Font License), most
+icons (Phosphor Icons, MIT) and the libraries (three.js and others). The list is in [`public/licences.txt`](public/licences.txt).

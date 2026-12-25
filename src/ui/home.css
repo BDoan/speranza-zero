@@ -351,6 +351,10 @@
   flex: 1 1 auto;
 }
 
+.home .page > footer .stats + .btn {
+  margin-top: 6px;
+}
+
 .home .page > .choice.tabs {
   margin: 0;
 }
@@ -496,7 +500,7 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  height: 138px;
+  height: 122px;
   overflow: hidden;
   border-radius: 8px;
   background: #1a2429;
@@ -1684,8 +1688,12 @@
   }
 
   .home .piece.big img {
-    flex: 0 0 142px;
-    width: 142px;
+    flex: 0 0 112px;
+    width: 112px;
+  }
+
+  .home .piece.big small {
+    font-size: 13px;
   }
 
   .home {
@@ -1918,6 +1926,26 @@
   .home .stats {
     grid-template-columns: repeat(3, 1fr);
     gap: 7px 14px;
+  }
+
+  /* What a piece does and what it costs share one line. */
+  .home .page > footer:has(.stats) {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .home .page > footer .stats + .btn {
+    flex: none;
+    min-height: 50px;
+    margin: 0;
+    padding: 0 14px 3px;
+    font-size: 13.5px;
+  }
+
+  .home .page > footer .stats:not(:last-child) {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px 12px;
   }
 
   .home .piece.big {

@@ -14,7 +14,8 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 1. What the owner finds: feel (TUNE), speed (speed report), anything that breaks.
 2. Gear: six unusual guns are in the game. Next come helmets, vests and backpacks to pick one by one, each with an effect of
    its own and all of them visible on the character, then more guns.
-3. Less to draw where the phone needs it: lighter clothes for people far away, fewer triangles in big fights.
+3. Menus and title screen are new. Next comes the raid screen: health, ammunition, compass and pick-ups in the same look.
+4. Less to draw where the phone needs it: lighter clothes for people far away, fewer triangles in big fights.
 
 ## Then: more art
 - More outfits and faces for rivals, a second look for each Warden, more to find inside the buildings.

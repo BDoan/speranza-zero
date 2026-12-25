@@ -25,6 +25,20 @@ const TABS: [Tab, string, string][] = [
 ];
 const ORDER: Tab[] = ['raid', 'gear', 'stash', 'town', 'settings'];
 
+/** Moves a long list so that the chosen piece is clear of its faded edges. */
+function follow(sheet: HTMLElement, behavior: ScrollBehavior): void {
+  const list = sheet.querySelector<HTMLElement>('.scroll');
+  const on = list?.querySelector<HTMLElement>('.piece.on');
+  if (!list || !on) return;
+  const a = list.getBoundingClientRect();
+  const b = on.getBoundingClientRect();
+  const edge = Math.min(34, Math.max(0, (a.height - b.height) / 2));
+  const low = b.bottom - (a.bottom - edge);
+  const high = b.top - (a.top + edge);
+  if (low > 0) list.scrollBy({ top: low, behavior });
+  else if (high < 0) list.scrollBy({ top: high, behavior });
+}
+
 /** How a page is drawn: with movement from a side, straight in, or in place because only something on it changed. */
 type How = 1 | -1 | 0 | 'same';
 
@@ -224,6 +238,7 @@ export class Home implements Desk {
       const s = sheet.querySelector<HTMLElement>('.scroll');
       if (s) s.scrollTop = keep;
     } else swap(this.main, sheet, how);
+    follow(sheet, how === 'same' ? 'smooth' : 'instant');
     fades(sheet.querySelector<HTMLElement>('.scroll') ?? sheet.querySelector<HTMLElement>('.rows'));
     this.bars();
   }
