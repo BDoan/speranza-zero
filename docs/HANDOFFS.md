@@ -38,6 +38,8 @@ the first version, "Speranza Zero", oldest first.
 - By touch at 728 × 656: title, settings, going down, pause, the lift, home alive. The finished build and the copy for the test
   page too. The song starts a quarter of a second after the first touch.
 - Everything together downloads 24.8 MB with two unusual guns, 3.1 MB of it music and sound.
+- Flashes, for people who are sensitive to them: the end of a giant is one large flash in a second, guns make none, and in a
+  whole raid large parts of the picture never jump more than three times a second, turning the view included.
 - **Not checked:** how it sounds. Nobody who worked on it could hear anything, only measure it. Speed on the phone.
 
 ## Handoff #009: Everybody looks different
