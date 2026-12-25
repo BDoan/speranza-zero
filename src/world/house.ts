@@ -6,6 +6,8 @@ import { Baked, buildingMaterial, decalMaterial, ironMaterial, pieceMaterial, Su
 
 /** The hotel's lists, written by tools/art/light.py (`dressed`). Numbers are metres in the game's axes. */
 interface HouseData {
+  /** What each kind of furniture is called. */
+  pieces: string[];
   /** The box round each kind of furniture: least and greatest x, y, z. */
   boxes: number[][];
   /** Copies: kind, x, y, z, turn (4), scale, zone, colour, shade. */
