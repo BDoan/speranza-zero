@@ -124,6 +124,7 @@ export class Game {
       drag: (dx) => this.lobby?.drag(dx),
       portraits: () => (this.faces ??= this.lobby.portraits()),
       gun: (b) => this.pictures.gun(b),
+      piece: (key, gun) => this.pictures.gear(key, gun),
       trip: () => ({ minutes: RAID_SECONDS / 60, lifts: this.valley.data.stations.filter((x) => x.exit).length }),
       cloud: () => this.cloudState,
       signIn: () => void this.signIn(),

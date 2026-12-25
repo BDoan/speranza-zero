@@ -1,5 +1,5 @@
 import { LobbyView } from '../../engine/lobby';
-import { LifterLoadout, LifterProfile, RaidMode, TraderId, WeaponBuild, WeatherCondition } from '../../types/game';
+import { LifterLoadout, LifterProfile, RaidMode, TraderId, WeaponBuild, WeaponPlatformId, WeatherCondition } from '../../types/game';
 import { el, esc, money } from '../dom';
 import { icon } from '../icons';
 import { SettingsActions } from '../settings';
@@ -27,6 +27,8 @@ export interface HomeActions extends SettingsActions {
   portraits(): Record<TraderId, string>;
   /** A picture of a gun with its parts; it comes later when that gun is not loaded yet. */
   gun(b: WeaponBuild): string | Promise<string>;
+  /** A picture of an attachment as it looks on this gun, a helmet, a vest or a backpack, by its key in the armory. */
+  piece(key: string, gun: WeaponPlatformId): string | Promise<string>;
   /** How long a raid lasts, and how many lifts go home. */
   trip(): { minutes: number; lifts: number };
   cloud(): CloudState;
@@ -78,11 +80,11 @@ const eye = new IntersectionObserver((list) => {
   }
 });
 
-/** The picture of a gun. */
-export function gunPicture(a: HomeActions, b: WeaponBuild, here: boolean): HTMLImageElement {
-  const img = el('img.gun-pic', { alt: '' }) as HTMLImageElement;
+/** A picture that is taken now, or when it comes onto the screen. */
+function picture(cls: string, take: () => string | Promise<string>, here: boolean): HTMLImageElement {
+  const img = el(`img.${cls}`, { alt: '' }) as HTMLImageElement;
   const load = (): void => {
-    const url = a.gun(b);
+    const url = take();
     if (typeof url === 'string') img.src = url;
     else void url.then((u) => {
       img.src = u;
@@ -95,6 +97,19 @@ export function gunPicture(a: HomeActions, b: WeaponBuild, here: boolean): HTMLI
     eye.observe(img);
   }
   return img;
+}
+
+/** The picture of a gun. */
+export const gunPicture = (a: HomeActions, b: WeaponBuild, here: boolean): HTMLImageElement => picture('gun-pic', () => a.gun(b), here);
+
+/** Pieces whose picture was taken before: they are there at once when a page is drawn again. */
+const taken = new Set<string>();
+/** The picture of a piece of gear. */
+export function gearPicture(a: HomeActions, key: string, gun: WeaponPlatformId): HTMLImageElement {
+  const id = `${key} ${gun}`;
+  const here = taken.has(id);
+  taken.add(id);
+  return picture('gear-pic', () => a.piece(key, gun), here);
 }
 
 /** Not enough tokens. */

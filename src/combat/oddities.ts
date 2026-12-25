@@ -138,7 +138,7 @@ export class Oddities {
     const p = this.me;
     p.aimRay(e, way);
     curve(fx, from, way, to);
-    if (e.subVectors(to, from).angleTo(way) > 2.5 * RAD) this.arena.sound.play('orb', null, 0.3, rnd(0.92, 1.1));
+    if (e.subVectors(to, from).angleTo(way) > 2.5 * RAD) this.arena.sound.play('orb', null, 0.42, rnd(0.92, 1.1));
     return true;
   }
 
@@ -292,7 +292,7 @@ export class Oddities {
     const odd = this.me.person.gun?.odd;
     if (this.met) {
       const k = this.row / (TUNE.top - 1);
-      sound.play('brass', null, 0.42, pitch(SCALE[Math.min(this.row, TUNE.top - 1)]));
+      sound.play('brass', null, 0.52, pitch(SCALE[Math.min(this.row, TUNE.top - 1)]));
       this.bits.note(muzzle, Math.min(1, k));
       if (this.row < TUNE.top && ++this.row === TUNE.top) this.once('trombone', 'Top of the scale: every shot hits as hard as it gets');
       this.rowFor = TUNE.rest;
@@ -333,7 +333,7 @@ export class Oddities {
   public loading(): void {
     if (!this.on.has('jack')) return;
     const { sound } = this.arena;
-    sound.play('jack-wind', null, 0.5);
+    sound.play('jack-wind', null, 0.9);
     // The end of the song, if he has just been out.
     if (this.me.mag === 0) GOES.forEach((half, i) => this.notes.push({ in: 0.25 + 0.24 * i + (i > 1 ? 0.12 : 0), half }));
   }
@@ -363,7 +363,7 @@ export class Oddities {
       this.once('pig', 'The pig pays for every kill');
     }
     if (this.stage.has(t.id)) {
-      this.arena.sound.play('applause', null, 0.42);
+      this.arena.sound.play('applause', null, 0.55);
       roses(this.arena.fx, t.center(e));
     }
   }

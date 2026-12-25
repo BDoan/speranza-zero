@@ -30,6 +30,8 @@ const closeUp = (v: LobbyView): (typeof CLOSE)[keyof typeof CLOSE] | undefined =
 
 const STAND = new THREE.Vector3(-0.6, 0, 56.5);
 const CASE = new THREE.Vector3(0.82, 0, 56.0);
+/** How far a gun with nothing odd on it reaches down as it lies on the case. */
+const FLAT = 0.045;
 
 /** Who stands there, what they do all day, and what they do when somebody comes home alive. Their looks: `src/entities/look.ts`. */
 const FOLK: Record<TraderId, { name: string; habit: Habit; cheer: Habit }> = {
@@ -105,9 +107,10 @@ export class Lobby {
   private bench = new THREE.Group();
   private gun: Gun | null = null;
   private gunLight = newEntityLight();
-  /** The middle of the gun, seen from its grip, and its length. */
+  /** The middle of the gun, seen from its grip, its length, and how far it reaches down when it lies on its side. */
   private gunMid = new THREE.Vector3();
   private gunLong = 1;
+  private gunDeep = 0;
   private view: LobbyView = 'person';
   private since = 0;
   private rope: THREE.CurvePath<THREE.Vector3> = new THREE.CurvePath();
@@ -253,6 +256,7 @@ export class Lobby {
     const size = new THREE.Box3().setFromObject(this.gun.group);
     size.getCenter(this.gunMid).setX(0);
     this.gunLong = size.max.z - size.min.z;
+    this.gunDeep = -size.min.x;
     this.group.add(this.gun.group);
   }
 
@@ -451,12 +455,15 @@ export class Lobby {
     this.bench.visible = town;
     if (this.gun) {
       this.gun.group.visible = this.box.root.visible && v !== 'title';
+      // The fish swims and the candles burn while they lie there.
+      if (this.gun.group.visible) this.gun.update(dt);
       this.drop = Math.max(0, this.drop - dt * 3.4);
       const k = this.drop * this.drop;
       const g = this.gun.group;
       g.rotation.set(0, 4.5 + (v === 'gun' ? this.spin * 0.35 : 0), Math.PI / 2 - k * 0.5, 'YXZ');
       v0.copy(this.gunMid).applyEuler(g.rotation);
-      g.position.set(CASE.x - v0.x, this.box.root.position.y + 0.655 + k * 0.5, CASE.z - v0.z);
+      // It rests on whatever sticks out the most.
+      g.position.set(CASE.x - v0.x, this.box.root.position.y + 0.655 + Math.max(0, this.gunDeep - FLAT) + k * 0.5, CASE.z - v0.z);
     }
   }
 
