@@ -254,6 +254,10 @@ export class Player implements Target {
     return this.reloading > 0 || this.task !== null;
   }
 
+  public get rolling(): boolean {
+    return this.roll > 0;
+  }
+
   public get isReloading(): boolean {
     return this.reloading > 0;
   }
@@ -471,10 +475,11 @@ export class Player implements Target {
     const free = !this.task && this.roll <= 0;
     const want = (c.fire || auto) && free;
     if (g.spinUp) {
-      // Aiming keeps the barrels turning, so that they are ready.
+      // Aiming keeps the barrels turning, so that they are ready. A lamp only glows until the trigger is pulled.
       const turn = (want || (c.aim && free)) && this.mag > 0 && this.reloading <= 0;
-      if (turn && this.spun <= 0) this.arena.sound.play('millrace-up', null, 0.6);
-      this.spun = THREE.MathUtils.clamp(this.spun + (turn ? dt / g.spinUp : -dt / 0.8), 0, 1);
+      if (turn && this.spun <= 0 && g.up) this.arena.sound.play(g.up, null, 0.6);
+      const goal = !turn ? 0 : g.fires === 'beam' && !want ? 0.5 : 1;
+      this.spun = this.spun < goal ? Math.min(goal, this.spun + dt / g.spinUp) : Math.max(goal, this.spun - dt / 0.8);
     }
     if (this.mag <= 0 && this.reserve > 0 && this.reloading <= 0 && free) {
       // The hands know what to do with an empty gun.
@@ -510,6 +515,7 @@ export class Player implements Target {
       const both = Math.min(g.volley ?? 1, this.mag);
       if (!this.onSpend?.()) this.mag -= both;
       this.oneShot(both / (g.volley ?? 1));
+      if (g.fires === 'beam') this.spun = 0;
     }
     this.triggered = true;
     return true;
@@ -543,7 +549,7 @@ export class Player implements Target {
     this.pitch = Math.min(1.35, this.pitch + k * 0.0042);
     this.yaw += rnd(-1, 1) * k * 0.0016;
     this.bloom = Math.min(1.6, this.bloom + 0.2 * Math.sqrt(k));
-    this.flash = this.gun.fires === 'arc' ? 0.3 : 1;
+    this.flash = { bullet: 1, blade: 1, canister: 1, arc: 0.3, dart: 0, flame: 0.25, beam: 1 }[this.gun.fires];
     this.person.recoil(0.6 + 0.4 * k);
     // What is not a bullet looks different: see Arsenal.fired.
     if (this.gun.fires === 'bullet') {
@@ -551,8 +557,9 @@ export class Player implements Target {
       // Over the sights the flash is close to the eye: smaller, so that it does not hide the target.
       A.fx.muzzle(v2, fwd, power, st.suppressed, power * (1 - 0.45 * this.aimK));
     }
-    if (this.gun.fires === 'bullet' && !this.gun.volley) A.fx.shell(this.person.ejector(v0), v1.set(Math.cos(this.yaw) * rnd(1.8, 2.6) + this.vel.x, rnd(1.4, 2.2), -Math.sin(this.yaw) * rnd(1.8, 2.6) + this.vel.z), this.gun.pellets > 1);
-    A.sound.shot(this.loadout.weapon.platform, st.suppressed);
+    if (this.gun.fires === 'bullet' && !this.gun.volley && !this.gun.caseless) A.fx.shell(this.person.ejector(v0), v1.set(Math.cos(this.yaw) * rnd(1.8, 2.6) + this.vel.x, rnd(1.4, 2.2), -Math.sin(this.yaw) * rnd(1.8, 2.6) + this.vel.z), this.gun.pellets > 1);
+    // Flames are one long sound: see Stoker.
+    if (this.gun.fires !== 'flame') A.sound.shot(this.loadout.weapon.platform, st.suppressed);
     A.noise(this.pos, st.noiseRadius, this, st.suppressed ? 'quiet' : 'shot');
     buzz(st.fireInterval < 0.12 ? 7 : 16);
   }
@@ -610,6 +617,7 @@ export class Player implements Target {
     p.crouch = this.crouch;
     p.pitch = this.pitch + this.kick.y * 0.5;
     if (p.gun) p.gun.spin = this.gun.spinUp ? this.spun : this.gun.fires === 'arc' && this.quiet < 0.25 ? 1 : 0.6 * this.aimK;
+    if (p.gun?.quirk) p.gun.quirk.loaded = this.mag > 0;
     p.update(dt);
     if ((this.steam -= dt) > 0) this.blow();
     this.lightWait -= dt;

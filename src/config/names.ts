@@ -34,7 +34,11 @@ export const GUN_NAMES = {
   sawtooth: 'SAWTOOTH',
   cloudburst: 'CLOUDBURST',
   livewire: 'LIVE WIRE',
-  millrace: 'MILLRACE'
+  millrace: 'MILLRACE',
+  hush: 'HUSH',
+  riveter: 'RIVETER',
+  stoker: 'STOKER',
+  breakwater: 'BREAKWATER'
 } as const;
 
 /** Everybody who goes down into the valley. What they look like is written in `src/entities/look.ts`. */

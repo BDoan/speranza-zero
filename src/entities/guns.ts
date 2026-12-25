@@ -5,14 +5,16 @@ import { fits, fitted, isOdd, oddOn, PartKind, plainly } from '../combat/ballist
 import { OddId, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight, entityShading } from '../world/materials';
 import { OddMoves } from './oddParts';
+import { Quirk } from './quirks';
 
 type V3 = [number, number, number];
 
 /**
  * How a gun's moving part moves: a bolt that slides back, barrels that tip open to load, a lever under the
- * grip, a saw blade that spins flat, a cylinder that turns on by one, a governor that whirls, a bundle of barrels.
+ * grip, a saw blade that spins flat, a cylinder that turns on by one, a governor that whirls, a bundle of barrels,
+ * a string that lets go, a stapler that bites, a lamp that goes round. Some have nothing that moves.
  */
-export type Motion = 'slide' | 'break' | 'lever' | 'spinz' | 'turn' | 'spin' | 'barrels';
+export type Motion = 'slide' | 'break' | 'lever' | 'spinz' | 'turn' | 'spin' | 'barrels' | 'string' | 'snap' | 'lamp' | 'none';
 
 interface SocketData {
   barrel: V3;
@@ -23,7 +25,7 @@ interface SocketData {
   left: V3;
   right: V3;
   stock: V3;
-  /** How far the moving part goes: metres for a bolt, degrees or turns for the others. */
+  /** How far the moving part goes: metres for a bolt, degrees or turns for the others; for a string, what is left of it. */
   bolt: number;
   pump?: boolean;
   move?: Motion;
@@ -31,6 +33,8 @@ interface SocketData {
   pivot?: V3;
   /** From the end of the barrel to where shots leave. */
   tip?: number;
+  /** Where the second thing that moves is at home. */
+  pop?: V3;
 }
 
 export interface GunSockets {
@@ -43,7 +47,7 @@ export interface GunSockets {
 }
 
 /** The unusual guns: each comes in a file of its own, loaded when somebody carries one. */
-export const UNUSUAL: readonly WeaponPlatformId[] = ['twiceshy', 'bellringer', 'sawtooth', 'cloudburst', 'livewire', 'millrace'];
+export const UNUSUAL: readonly WeaponPlatformId[] = ['twiceshy', 'bellringer', 'sawtooth', 'cloudburst', 'livewire', 'millrace', 'hush', 'riveter', 'stoker', 'breakwater'];
 /** What is shown when that file could not be loaded. */
 const STAND_IN: Partial<Record<WeaponPlatformId, WeaponPlatformId>> = { twiceshy: 'kestrel12', bellringer: 'ferro308' };
 /** A file that is not always there: an unusual gun, or all the odd parts together. */
@@ -62,7 +66,7 @@ interface OddData {
 /** Metres above the rail to look through a sight. */
 const SIGHT: Partial<Record<string, number>> = { scope4x: 0.043, weathercock: 0.03, seats: 0.0365, orb: 0.0425 };
 /** Too small for a shadow of their own. */
-const SMALL = ['optic_orb_move', 'barrel_candles_move', 'mag_bowl_move', 'mag_bowl_glass', 'mag_jack_move', 'mag_jack_pop'];
+const SMALL = ['optic_orb_move', 'barrel_candles_move', 'mag_bowl_move', 'mag_bowl_glass', 'mag_jack_move', 'mag_jack_pop', 'hush_pop', 'riveter_pop', 'stoker_pop'];
 
 const ease = (x: number): number => x * x * (3 - 2 * x);
 const share = (x: number, a: number, b: number): number => Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -91,6 +95,8 @@ export class Gun {
     extras: THREE.Mesh[],
     /** What moves on the odd parts, if it has any. */
     public readonly odd: OddMoves | null,
+    /** What else moves on a household gun. */
+    public readonly quirk: Quirk | null,
     private motion: Motion,
     private travel: number,
     pivot: THREE.Vector3,
@@ -102,6 +108,7 @@ export class Gun {
     this.hinge.add(bolt);
     this.well.add(mag);
     this.group.add(body, this.hinge, this.well, ...extras);
+    if (quirk) this.group.add(quirk.part);
     const paints = new Set<THREE.Material>();
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -119,6 +126,7 @@ export class Gun {
     this.since = 0;
     this.notch++;
     this.odd?.fired();
+    this.quirk?.fired();
   }
 
   /** The middle of the magazine, in the world. */
@@ -132,6 +140,7 @@ export class Gun {
     this.since += dt;
     this.spin = Math.max(0, this.spin - dt * 1.5);
     this.odd?.update(dt);
+    this.quirk?.update(dt);
     const h = this.hinge.rotation;
     switch (this.motion) {
       case 'slide':
@@ -173,6 +182,21 @@ export class Gun {
       case 'barrels':
         this.speed += (this.spin - this.speed) * (1 - Math.exp(-9 * dt));
         h.z += this.speed * this.travel * dt;
+        break;
+      case 'lamp':
+        // Never stands still: it is on duty.
+        this.speed += (Math.max(0.07, this.spin) - this.speed) * (1 - Math.exp(-5 * dt));
+        h.z += this.speed * this.travel * dt;
+        break;
+      case 'string': {
+        // Lets go, hums, and is drawn again.
+        const d = this.quirk?.drawn ?? 1;
+        const hum = Math.exp(-13 * this.since) * Math.cos(75 * this.since);
+        this.bolt.scale.z = Math.max(0.02, this.travel + (1 - this.travel) * ease(d) - (d < 1 ? 0.12 * hum : 0));
+        break;
+      }
+      case 'snap':
+        h.x = -Math.sin(Math.min(1, this.kick) * Math.PI) * THREE.MathUtils.degToRad(this.travel);
         break;
     }
   }
@@ -344,6 +368,21 @@ export class GunRack {
     return g;
   }
 
+  /** The shape and the paint of a loose part, for things that lie about in numbers: bolts, rivets. They fly along -Z. */
+  public loose(g: WeaponPlatformId, part: string, light: EntityLight): { shape: THREE.BufferGeometry; paint: THREE.MeshStandardMaterial } | null {
+    const from = this.shelves.get(g);
+    if (!from?.parts.has(`${g}_${part}`)) return null;
+    const paint = this.material(light, from.base);
+    const lit = paint.onBeforeCompile;
+    // Each of them stands somewhere else, and is lit there.
+    paint.onBeforeCompile = (s, r) => {
+      lit(s, r);
+      s.vertexShader = s.vertexShader.replace('vWPos = ( modelMatrix * vec4', 'vWPos = ( modelMatrix * instanceMatrix * vec4');
+    };
+    paint.customProgramCacheKey = () => 'entity-gun-many';
+    return { shape: this.single(from, `${g}_${part}`), paint };
+  }
+
   /** What this gun throws, as a thing of its own: a saw blade, a canister. Its flight is along -Z. */
   public thrown(g: WeaponPlatformId, light: EntityLight): THREE.Mesh | null {
     const from = this.shelves.get(g);
@@ -444,6 +483,15 @@ export class GunRack {
     const moving = motion === 'break' ? `${id}_barrel_${b.barrel}` : `${id}_bolt`;
     const bolt = new THREE.Mesh(this.single(from, moving, pivot), mat);
     bolt.visible = bolt.geometry !== NONE;
+    let quirk: Quirk | null = null;
+    if (s.pop && from.parts.has(`${id}_pop`)) {
+      const at = vec(s.pop);
+      // The marshmallow changes its colour, and only the marshmallow.
+      const pop = new THREE.Mesh(this.single(from, `${id}_pop`, at), id === 'stoker' ? this.material(light, from.base) : mat);
+      pop.name = `${id}_pop`;
+      pop.position.copy(at);
+      quirk = new Quirk(id, pop);
+    }
 
     // The odd parts, and each thing on them that moves.
     const pieces = new Map<string, THREE.Mesh>();
@@ -475,6 +523,7 @@ export class GunRack {
       mag,
       extras,
       pieces.size ? new OddMoves(pieces) : null,
+      quirk,
       motion,
       s.bolt,
       pivot,

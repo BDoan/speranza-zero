@@ -33,6 +33,8 @@ export interface ShotSpec {
   seeks?: boolean;
   /** Seconds that machines stand still where it bursts. */
   stun?: number;
+  /** Stays where it hits. */
+  sticks?: boolean;
 }
 
 interface Flying extends ShotSpec {
@@ -66,6 +68,8 @@ export class Shots {
   public onHit: ((d: Damage, t: Target, r: HitResult) => void) | null = null;
   public onWhizz: ((p: THREE.Vector3) => void) | null = null;
   public onBurst: ((s: ShotSpec, at: THREE.Vector3) => void) | null = null;
+  /** Something that sticks has met somebody, or a wall. */
+  public onStick: ((s: ShotSpec, at: THREE.Vector3, dir: THREE.Vector3, on: Target | null) => void) | null = null;
   private spare = new Map<WeaponPlatformId, THREE.Mesh[]>();
   private stuck: { mesh: THREE.Mesh; gun: WeaponPlatformId; left: number }[] = [];
   private light: EntityLight = newEntityLight();
@@ -194,6 +198,7 @@ export class Shots {
           hitAt.copy(s.p).addScaledVector(step, hit.dist);
           if (s.burst) this.burst(s, hitAt);
           else this.strike(s, hit.target, hit.zone);
+          if (s.sticks) this.onStick?.(s, hitAt, step, hit.target);
           gone = true;
         } else if (wall) {
           hitAt.copy(s.p).addScaledVector(step, max);
@@ -202,6 +207,7 @@ export class Shots {
             A.fx.impact(hitAt, n, kind, 0.7);
             if (hitAt.distanceTo(A.player.pos) < 14) A.sound.impact(hitAt, kind);
           }
+          if (s.sticks) this.onStick?.(s, hitAt, step, null);
           gone = true;
         } else {
           s.p.addScaledVector(step, d);

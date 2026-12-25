@@ -5,6 +5,7 @@ import { WeaponBuild } from '../types/game';
 import { Surface } from '../world/solids';
 import { ARSENAL_CLIPS, ARSENAL_REACH } from './arsenalClips';
 import { CLIPS, RATE } from './clips';
+import { HOUSEHOLD_CLIPS, HOUSEHOLD_REACH } from './householdClips';
 import { ODD_CLIPS, ODD_REACH } from './oddClips';
 import { Line, Quips } from './quips';
 import { Score } from './score';
@@ -14,6 +15,7 @@ import { Speech, Voices } from './voices';
 const REACH: Record<string, number> = {
   ...ARSENAL_REACH,
   ...ODD_REACH,
+  ...HOUSEHOLD_REACH,
   boom: 170, bigboom: 300, crash: 130, bigdie: 130, roar: 160, firework: 240, slam: 90, siren: 210, thunder: 400, rocket: 90, pop: 80, gatling: 120, alert: 62, growl: 60, powerdown: 46,
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
   dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20
@@ -23,10 +25,11 @@ const VOICE_REACH = 95;
 const VOICE_HALF = 28;
 
 const GUN_REACH: Record<WeaponBuild['platform'], number> = {
-  carbine74: 130, vesper9: 105, ferro308: 190, kestrel12: 150, twiceshy: 180, bellringer: 180, sawtooth: 90, cloudburst: 100, livewire: 70, millrace: 150
+  carbine74: 130, vesper9: 105, ferro308: 190, kestrel12: 150, twiceshy: 180, bellringer: 180, sawtooth: 90, cloudburst: 100, livewire: 70, millrace: 150,
+  hush: 30, riveter: 100, stoker: 70, breakwater: 260
 };
 /** The sounds that are made by the game itself, those of the unusual guns and of the odd parts in files of their own. All others are recorded. */
-const MADE = { ...CLIPS, ...ARSENAL_CLIPS, ...ODD_CLIPS };
+const MADE = { ...CLIPS, ...ARSENAL_CLIPS, ...ODD_CLIPS, ...HOUSEHOLD_CLIPS };
 /** Written by tools/audio/mix.py: where each recorded sound begins in its file, and how long it is. Several places: several takes. */
 interface Places {
   clips: Record<string, [number, number][]>;
@@ -270,9 +273,15 @@ export class Sound {
     this.start(id, p, vol, rate, REACH[id] ?? 34);
   }
 
-  private start(clip: string, p: THREE.Vector3 | null | undefined, vol: number, rate: number, reach: number): void {
+  /** Something of your own that can be cut short. `from`: the seconds of it that are over already. */
+  public begin(id: string, vol = 1, from = 0): () => void {
+    return this.start(id, null, vol, 1, 1, from) ?? (() => {});
+  }
+
+  /** Gives back what ends it early, if it is heard at all. */
+  private start(clip: string, p: THREE.Vector3 | null | undefined, vol: number, rate: number, reach: number, from = 0): (() => void) | null {
     const c = this.ctx;
-    if (!c || c.state !== 'running' || !this.bank.has(clip)) return;
+    if (!c || c.state !== 'running' || !this.bank.has(clip)) return null;
     const now = c.currentTime;
     let g = vol;
     let pan = 0;
@@ -290,12 +299,12 @@ export class Sound {
         send += 0.25;
       }
     }
-    if (g < 0.006) return;
+    if (g < 0.006) return null;
     this.voices = this.voices.filter((x) => x.end > now);
     if (this.voices.length >= 26) {
       let low = this.voices[0];
       for (const x of this.voices) if (x.gain < low.gain) low = x;
-      if (low.gain > g) return;
+      if (low.gain > g) return null;
       low.src.stop();
       this.voices.splice(this.voices.indexOf(low), 1);
     }
@@ -328,8 +337,13 @@ export class Sound {
       e.gain.value = send;
       gain.connect(e).connect(this.hall);
     }
-    src.start(0, take.at, take.long);
-    this.voices.push({ gain: g, end: now + take.long / rate, src });
+    const long = Math.max(0, take.long - from);
+    src.start(0, take.at + from, long);
+    this.voices.push({ gain: g, end: now + long / rate, src });
+    return () => {
+      gain.gain.setTargetAtTime(0, c.currentTime, 0.05);
+      src.stop(c.currentTime + 0.3);
+    };
   }
 
   /** Somebody says something. The voice goes along with `p`, which may move; without a place they are right beside you. */
@@ -396,7 +410,7 @@ export class Sound {
   public shot(gun: WeaponBuild['platform'], quiet: boolean, p?: THREE.Vector3): void {
     const c = this.ctx;
     if (!c || c.state !== 'running') return;
-    const clip = `${quiet ? 'quiet' : 'gun'}-${gun}`;
+    const clip = quiet && this.bank.has(`quiet-${gun}`) ? `quiet-${gun}` : `gun-${gun}`;
     const rate = 0.97 + Math.random() * 0.06;
     if (p) {
       this.start(clip, p, 1, rate, quiet ? 32 : GUN_REACH[gun]);

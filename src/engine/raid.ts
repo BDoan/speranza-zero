@@ -168,7 +168,11 @@ export class Raid implements Arena {
     this.player.threat = Math.min(1.6, 0.92 + 0.09 * (setup.rank - 1));
     this.weaponName = this.player.stats.name;
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
-    this.arsenal = new Arsenal(this, (d, t, r) => this.seenHit(d, t, r));
+    this.arsenal = new Arsenal(this, {
+      seen: (d, t, r) => this.seenHit(d, t, r),
+      tell: (text) => this.events.onFeed(text, 'info'),
+      loose: (gun, part, light) => this.rack.loose(gun, part, light)
+    });
     this.kit = new Kit(this, (text, kind) => this.events.onFeed(text, kind));
     this.oddities = new Oddities(this, {
       seen: (d, t, r) => this.seenHit(d, t, r),
@@ -183,6 +187,7 @@ export class Raid implements Arena {
     this.banter = new Banter(this);
     sound.quips.onSay = (text, long) => this.hud.caption(this.player, text, long);
     this.shots.onBurst = (s, at) => this.arsenal.burst(s, at);
+    this.shots.onStick = (s, at, dir, on) => this.arsenal.stuck(s, at, dir, on);
     this.shots.onWhizz = (p) => {
       sound.play('whizz', p, 0.8, rnd(0.85, 1.2));
       sound.quips.say('missed', 0.3);
@@ -536,7 +541,7 @@ export class Raid implements Arena {
     const at = v0.clone();
     if (hit) this.land(at, dir, hit.target, hit.zone, hit.dist, 1);
     else {
-      this.arsenal.missed();
+      this.arsenal.missed(wall && at, dir);
       this.oddities.missed(at);
       if (wall) {
         this.fx.impact(v0, n0, kind, st.pellets > 1 ? 0.55 : 1);

@@ -25,8 +25,8 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import bl
-from arsenal import more, pipe, smooth
 from gltf_out import Out, geometry
+from gunparts import more, pipe, smooth
 from guns import R, T
 from kit import Kit, Nodes, bake, cloth, drop_hidden, finish, glow, join, lens, pack_maps, paint, rays_from, srgb, surface_tree, unwrap
 

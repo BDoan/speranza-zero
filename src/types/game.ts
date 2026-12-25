@@ -13,7 +13,11 @@ export type WeaponPlatformId =
   | 'sawtooth'
   | 'cloudburst'
   | 'livewire'
-  | 'millrace';
+  | 'millrace'
+  | 'hush'
+  | 'riveter'
+  | 'stoker'
+  | 'breakwater';
 /** The last ones in each line are the odd parts: they do something no other part does (`combat/oddities.ts`). */
 export type OpticId = 'iron' | 'holo' | 'scope4x' | OddOptic;
 export type MuzzleId = 'flash' | 'comp' | 'suppressor' | OddMuzzle;
