@@ -134,8 +134,9 @@ the first version, "Speranza Zero", oldest first.
 - The finished build by touch: down with the lift, and fire.
 - **Not checked:** speed and feel on the phone. Balance is the bot's opinion only. It holds the trigger of a gun that charges now
   (`dev/bot.ts`), and since then the Breakwater does as well as the carbine; before, it let go too early.
-- **Left to do:** the pads on the chest strap of the Rucksack show through the doctor's coat. It has to sit 4 mm further out
-  (`lift` in `bodice()`, `tools/art/gear.py`) when gear is baked the next time.
+- **Done since,** together with the hard hat (Thick Skull): the doctor's coat sits 4 mm further out, so that the pads on the chest
+  strap of the Rucksack no longer show through it. `raid.kit.dress('helmet:hard')` puts something on in the middle of a raid, with
+  what it does. Print on a helmet is `words()` and `sticker()` in `tools/art/gear.py`; the light version leaves the letters out.
 
 ## Handoff #021: A circus lives round the station
 - **Date:** 25 December 2026
@@ -380,7 +381,7 @@ SIZE=1024 python -I tools/art/oddities.py <out>
 node tools/art/pack.mjs <folder> <out>/oddities.raw.glb public/assets/guns/oddities.glb   # and copy <out>/oddities.json next to it
 
 # the gear, light version (the full one as in #011)
-node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.005 --least 0.035 <out>/worn.raw.glb public/assets/gear/worn_lo.glb
+node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.005,hard=0.0008 --least 0.035,hard=0.05 <out>/worn.raw.glb public/assets/gear/worn_lo.glb
 ```
 
 ### Good to know

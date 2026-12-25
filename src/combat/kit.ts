@@ -3,9 +3,11 @@ import { Arena } from '../ai/arena';
 import { Foe, rnd } from '../ai/foe';
 import { T } from '../config/tuning';
 import type { Player } from '../engine/player';
+import { wornOf } from '../entities/worn';
 import { feathers, strike } from '../fx/arsenal';
+import { put } from '../systems/armory';
 import type { LootBox } from '../world/loot';
-import { Perks } from './perks';
+import { Perks, perksOf } from './perks';
 import { Damage, enemies, Target } from './targets';
 
 /** Machines remember for this long that somebody with their face has shot. */
@@ -193,7 +195,21 @@ export class Kit {
     const p = this.me;
     p.onBroke = () => this.broke();
     p.onDoom = () => this.spared();
-    if (this.perks.ears || this.perks.finds) this.marks = new Marks(arena.scene);
+    this.look();
+  }
+
+  /** Only some gear needs rings and frames. */
+  private look(): void {
+    if (!this.marks && (this.perks.ears || this.perks.finds)) this.marks = new Marks(this.arena.scene);
+  }
+
+  /** Something found on the way goes on at once, by its key in the armory, with all it does. Who owns it at home is not decided here. */
+  public dress(key: string): void {
+    const p = this.me;
+    put(p.loadout, key);
+    p.perks = perksOf(p.loadout);
+    p.person.wear({ ...p.person.outfit, worn: wornOf(p.loadout) });
+    this.look();
   }
 
   private get me(): Player {

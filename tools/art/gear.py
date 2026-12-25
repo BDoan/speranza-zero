@@ -24,6 +24,7 @@ from PIL import Image
 import bl
 from body import top_weights
 from gltf_out import Out, geometry
+from gunparts import letters
 from guns import R, T, wood
 from kit import SURFACES, bake, cloth, drop_hidden, glow, join, lens, pack_maps, paint, rays_from, surface_tree, unwrap
 from people import Figure, read
@@ -293,6 +294,10 @@ def surfaces():
         'duck': paint('duck', '#f3bd12', .32, 0, chips=.12, under='#fff0b0', under_metal=0, edge=.003, bevel=.004, scale=9, vary=.06, grime=.4, grime_dist=.03),
         'warden': paint('warden', '#c6cbc8', .42, 0, chips=.75, under='#3a3a38', under_metal=.6, under_rough=.55, edge=.0055, grime=.7, grime_dist=.05, bevel=.004,
                         scale=8, streak=.35, dust=.3, vary=.18),
+        'site': paint('site', '#f2a81c', .36, 0, chips=.5, under='#f7dfa8', under_metal=0, under_rough=.7, edge=.0045, vary=.10, bevel=.003, scale=7, dust=.18, **fine),
+        'paper': paint('paper', '#f4f0e2', .62, 0, chips=.10, under='#b9ab8c', under_metal=0, edge=.002, vary=.10, bevel=.0005, scale=14, grime=.25, grime_dist=.01),
+        'print': paint('print', '#1a1816', .60, 0, chips=0, vary=.1, bevel=0, scale=30, grime=0),
+        'tape': cloth('tape', '#9aa0a2', .5, weave=.5, vary=.2, grime=.5),
         'bakelite': paint('bakelite', '#4a2415', .24, 0, chips=.2, under='#8a5a34', under_metal=0, edge=.003, bevel=.002, scale=12, vary=.45, **fine),
         # Cloth, leather, rope, wood.
         'strap': cloth('strap', '#2d2a25', .85, weave=.8, vary=.3),
@@ -338,6 +343,43 @@ def stud(k, m, r, h, mat, seg=6):
 def bit(k, size, m, mat):
     """A small block. Its edges are rounded in the picture, not in the shape."""
     k.box(size, 0, m=m, mat=mat)
+
+
+def words(k, text, size, m, ball, out, mat, spacing=1.0):
+    """A line of print on a dome (the matrix that turns the unit ball into it). m: a frame on it, x the way the line runs."""
+    ob = letters(k, text, size, m.translation, m.col[0].to_3d(), m.col[1].to_3d(), mat, spacing=spacing)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    back = m.inverted()
+    wide = max(abs((back @ v.co).x) for v in bm.verts)
+    step = size * .3
+    for i in range(-int(wide / step) - 1, int(wide / step) + 2):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=m @ Vector((i * step, 0, 0)), plane_no=m.col[0].to_3d())
+    flat = ball.inverted()
+    for v in bm.verts:
+        d = (flat @ v.co).normalized()
+        v.co = ball @ d + (ball.to_3x3().inverted().transposed() @ d).normalized() * out
+    bm.normal_update()
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def sticker(f, k, ball, az, el, w, h, mat, out=.0006, n=6):
+    """A sheet of paper stuck onto a dome, with round corners cut off. Returns the frame it is printed in."""
+    m = on(ball, az, el)
+    flat = ball.inverted()
+
+    def at(u, v):
+        x, y = (u - .5) * w, (v - .5) * h
+        # Its corners are cut off.
+        r = min(w, h) * .22
+        over = abs(x) - (w / 2 - r)
+        if over > 0:
+            y = max(-h / 2 + r - math.sqrt(max(0, r * r - over * over)), min(h / 2 - r + math.sqrt(max(0, r * r - over * over)), y))
+        d = (flat @ (m @ Vector((x, y, 0)))).normalized()
+        return ball @ d, (ball.to_3x3().inverted().transposed() @ d).normalized()
+    f.panel(at, n, max(2, round(n * h / w)), out, mat, 0)
+    return m
 
 
 def chin(f, k, s, x=.105, z=.0, mat='strap'):
@@ -620,6 +662,46 @@ def canary_bird(f, k, s):
         k.ball(1, 10, 5, m=b @ T(.0185 * sx, .006, .002) @ R(-24, 'X') @ S(.0055, .0270, .0145), mat=s['feather'])
         k.ball(.0027, 6, 4, m=b @ T(.0128 * sx, -.028, .029), mat=s['black'])
         k.tube([b @ Vector((.007 * sx, 0, -.018)), b @ Vector((.007 * sx, -.002, -.026))], .0016, 4, mat=s['orange'])
+
+
+@piece('Head')
+def hard(f, k, s):
+    """A site helmet, scuffed, with stickers. Whoever runs behind it can read how it is running."""
+    H = f.H
+    dome = H @ T(0, .016, .044) @ R(-3, 'X') @ S(.120, .143, .116)
+    k.ball(1, 30, 9, m=dome, cut=(-6, 90), mat=s['site'])
+
+    def brim(u, v):
+        a = 360 * u
+        front = max(0, math.cos(math.radians(a))) ** 2.2
+        d = Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0))
+        p = dome @ (d * .985 + Vector((0, 0, -.07)))
+        return p + d * ((.014 + .034 * front) * v) + UP * ((-.006 - .012 * front) * v), UP
+    f.panel(brim, 36, 2, .0045, s['site'], 0, back=True)
+    k.tube([brim(i / 36, 1)[0] + UP * .0022 for i in range(36)], .0036, 5, closed=True, mat=s['site'])
+    # Three ribs over the crown, the middle one wide; they end above the stickers.
+    for x, r, lo, hi in ((0, .0125, 50, 126), (-.34, .0062, 44, 132), (.34, .0062, 44, 132)):
+        rib = []
+        for i in range(11):
+            a = math.radians(lo + (hi - lo) * i / 10)
+            rib.append(dome @ Vector((x * (.8 + .2 * math.sin(a)), -math.cos(a) * math.sqrt(1 - x * x), math.sin(a) * math.sqrt(1 - x * x))))
+        k.tube(rib, [r * (.35 + .65 * min(1, math.sin(math.pi * i / 10) * 2.2)) for i in range(11)], 7, flat=.62, mat=s['site'])
+    # A sweatband that has seen things.
+    k.ribbon(band := circle(dome, 32, .955, -.10), [p - dome.translation for p in band], .030, .003, closed=True, mat=s['leather'])
+    # In front: an arrow and what everybody should know about a helmet.
+    m = sticker(f, k, dome, 0, 25, .100, .050, s['paper'])
+    words(k, 'THIS SIDE UP', .0132, m @ T(0, -.0120, 0), dome, .0011, s['print'])
+    for sx in (-1, 0, 1):
+        words(k, '\u25b2', .032, m @ T(sx * .029, .0085, 0), dome, .0011, s['sign'])
+    # Behind: a question for everybody who has to keep up.
+    m = sticker(f, k, dome, 180, 24, .136, .068, s['paper'], n=8)
+    words(k, "HOW'S MY", .0215, m @ T(0, .0150, 0), dome, .0011, s['print'])
+    words(k, 'RUNNING?', .0255, m @ T(0, -.0125, 0), dome, .0011, s['sign'])
+    # A strip of tape over a crack, and a mark that somebody burnt into it.
+    p = on(dome, 74, 30)
+    f.panel(lambda u, v: (lambda d: (dome @ d, (dome.to_3x3().inverted().transposed() @ d).normalized()))((dome.inverted() @ (p @ R(24, 'Z') @ Vector(((u - .5) * .074, (v - .5) * .021, 0)))).normalized()), 5, 1, .0008, s['tape'], 0)
+    p = on(dome, 78, 34)
+    f.panel(lambda u, v: (lambda d: (dome @ d, (dome.to_3x3().inverted().transposed() @ d).normalized()))((dome.inverted() @ (p @ R(-52, 'Z') @ Vector(((u - .5) * .066, (v - .5) * .021, 0)))).normalized()), 5, 1, .0014, s['tape'], 0)
 
 
 # ---------------------------------------------------------------- backpacks
@@ -1315,15 +1397,16 @@ def plated(f, k, s):
 @piece('cloth')
 def doctor(f, k, s):
     """The vest of Dr. Seva's helpers: canvas, glowing vials, a stethoscope, a leather bag."""
-    bodice(f, k, s['canvas'], .009, high=1.42, lift=.004)
+    # Far enough out to hide the straps of a rucksack: they go under a coat.
+    bodice(f, k, s['canvas'], .009, high=1.42, lift=.008)
     # Lapels in green, brass buttons.
     for sx in (-1, 1):
-        f.over(.098 * sx, .092 * sx, 8, 165, .066, .012, s['canvas'], lift=.004, n=14)
-        f.plate(12 * sx, 23 * sx, 1.05, 1.40, .004, s['green'], 2, 9, .013)
+        f.over(.098 * sx, .092 * sx, 8, 165, .066, .012, s['canvas'], lift=.008, n=14)
+        f.plate(12 * sx, 23 * sx, 1.05, 1.40, .004, s['green'], 2, 9, .017)
     for z in (1.08, 1.15, 1.22, 1.29):
-        stud(k, f.stick(-17, z, .017), .0080, .004, s['brass'], 8)
+        stud(k, f.stick(-17, z, .021), .0080, .004, s['brass'], 8)
     # A green cross on the heart, one on the left arm.
-    m = f.stick(41, 1.355, .015, level=.7)
+    m = f.stick(41, 1.355, .019, level=.7)
     k.box((.062, .062, .004), .010, 1, m=m, mat=s['cream'])
     for w, h in ((.046, .016), (.016, .046)):
         bit(k, (w, h, .0045), m @ T(0, 0, .0022), s['green'])
@@ -1336,7 +1419,7 @@ def doctor(f, k, s):
     way = [(-46, 1.385), (-30, 1.335), (-12, 1.275), (8, 1.210), (28, 1.150), (48, 1.105), (70, 1.075)]
     line = path([Vector((a, z, 0)) for a, z in way], 4)
     ps, qs = zip(*(f.chest(q.x, q.y) for q in line))
-    k.ribbon(ps, qs, .058, .006, lift=.018, mat=s['leather'])
+    k.ribbon(ps, qs, .058, .006, lift=.020, mat=s['leather'])
     colours = ('ember', 'visor', 'spark', 'lamp', 'screen', 'ember', 'visor', 'spark')
     for i in range(8):
         j = 2 + round(i * 2.75)
