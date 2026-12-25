@@ -59,7 +59,7 @@ export class Valley {
   /** Who looks at it. */
   private camera: THREE.Camera | null = null;
   private sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-  private probe: { size: number; rgb: Float32Array; open: number };
+  private probe: Probe;
   private weather: WeatherCondition = 'clear';
   private flash = 0;
 
@@ -124,8 +124,9 @@ export class Valley {
     v.addGround(groundMaterial(stack, (['soil', 'grass', 'gravel', 'asphalt', 'cliff'] as const).map(layerOf), splat, { light: groundLight, sun: groundSun }));
     v.addBackdrop(far, backdropMaterial(stack, layerOf('grass'), layerOf('cliff')));
     v.addWater(stack);
+    const reach = v.solids.limit;
     for (const [kind, x, y, z, s] of data.trees) {
-      if (Math.abs(x) < 78 && z > -62 && z < 78) v.solids.addCylinder(x, y, z, (kind === 'pine' ? 0.24 : 0.34) * s, 6 * s, Surface.Wood);
+      if (x > reach.minX - 6.5 && x < reach.maxX + 6.5 && z > -62 && z < reach.maxZ + 7) v.solids.addCylinder(x, y, z, (kind === 'pine' ? 0.24 : 0.34) * s, 6 * s, Surface.Wood);
     }
     // Nothing grows inside containers and under roofs.
     data.bushes = data.bushes.filter((b) => !v.solids.ray(b[0], b[1] + 0.3, b[2], 0, 1, 0, 3.2) && v.solids.free(b[0], b[2], 0.12, b[1]));
@@ -191,36 +192,37 @@ export class Valley {
   }
 
   private addGround(mat: THREE.Material): void {
-    const n = 161;
-    const parts = 4;
-    const size = 160 / parts;
+    const { x0: west, z0: north, wide, deep } = this.solids.area;
+    const n = wide + 1;
+    const m = deep + 1;
+    const size = 40;
     const H = this.solids.heights;
     const N = new THREE.Vector3();
     // Round the outside runs one more row that hangs straight down, or the sky would shine through between this ground and the far one.
     const HEM = 1.2;
-    const inside = (i: number): number => Math.max(0, Math.min(n - 1, i));
-    for (let pz = 0; pz < parts; pz++) {
-      for (let px = 0; px < parts; px++) {
+    const inside = (i: number, all: number): number => Math.max(0, Math.min(all - 1, i));
+    for (let pz = 0; pz < deep / size; pz++) {
+      for (let px = 0; px < wide / size; px++) {
         const x0 = px ? px * size : -1;
         const z0 = pz ? pz * size : -1;
-        const k = (px < parts - 1 ? (px + 1) * size : n) - x0 + 1;
-        const rows = (pz < parts - 1 ? (pz + 1) * size : n) - z0 + 1;
+        const k = ((px + 1) * size < wide ? (px + 1) * size : n) - x0 + 1;
+        const rows = ((pz + 1) * size < deep ? (pz + 1) * size : m) - z0 + 1;
         const pos = new Float32Array(k * rows * 3);
         const nor = new Float32Array(k * rows * 3);
         const uv = new Float32Array(k * rows * 2);
         const idx: number[] = [];
         for (let j = 0; j < rows; j++) {
           for (let i = 0; i < k; i++) {
-            const gi = inside(x0 + i);
-            const gj = inside(z0 + j);
+            const gi = inside(x0 + i, n);
+            const gj = inside(z0 + j, m);
             const o = j * k + i;
-            pos.set([gi - 80, H[gj * n + gi] - (gi === x0 + i && gj === z0 + j ? 0 : HEM), gj - 80], o * 3);
+            pos.set([gi + west, H[gj * n + gi] - (gi === x0 + i && gj === z0 + j ? 0 : HEM), gj + north], o * 3);
             const l = H[gj * n + Math.max(0, gi - 1)];
             const r = H[gj * n + Math.min(n - 1, gi + 1)];
             const u = H[Math.max(0, gj - 1) * n + gi];
-            const d = H[Math.min(n - 1, gj + 1) * n + gi];
+            const d = H[Math.min(m - 1, gj + 1) * n + gi];
             N.set(l - r, 2, u - d).normalize().toArray(nor, o * 3);
-            uv.set([gi / 160, gj / 160], o * 2);
+            uv.set([gi / wide, gj / deep], o * 2);
             if (i < k - 1 && j < rows - 1) idx.push(o, o + k, o + 1, o + 1, o + k, o + k + 1);
           }
         }
@@ -229,11 +231,11 @@ export class Valley {
         g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
         g.setAttribute('uv1', new THREE.BufferAttribute(uv, 2));
         g.setIndex(idx);
-        const m = new THREE.Mesh(g, mat);
-        m.name = `ground_${px}_${pz}`;
-        m.receiveShadow = true;
-        m.matrixAutoUpdate = false;
-        this.outdoors.add(m);
+        const part = new THREE.Mesh(g, mat);
+        part.name = `ground_${px}_${pz}`;
+        part.receiveShadow = true;
+        part.matrixAutoUpdate = false;
+        this.outdoors.add(part);
       }
     }
   }
@@ -304,9 +306,10 @@ export class Valley {
 
   /** Light around a person or machine here, compared to open ground (1, 1, 1). `lamp`: what lamps add inside the houses. */
   public lightAt(at: { x: number; y: number; z: number }, out: THREE.Color, lamp?: THREE.Color): THREE.Color {
-    const n = this.probe.size;
-    const u = Math.max(0, Math.min(n - 1.001, ((at.x + 80) / 160) * n - 0.5));
-    const v = Math.max(0, Math.min(n - 1.001, ((at.z + 80) / 160) * n - 0.5));
+    const { x0, z0, wide, deep } = this.solids.area;
+    const { across: n, down } = this.probe;
+    const u = Math.max(0, Math.min(n - 1.001, ((at.x - x0) / wide) * n - 0.5));
+    const v = Math.max(0, Math.min(down - 1.001, ((at.z - z0) / deep) * down - 0.5));
     const i = Math.floor(u);
     const j = Math.floor(v);
     const a = u - i;
@@ -425,15 +428,23 @@ export class Valley {
   private static u = new THREE.Vector3();
 }
 
-function readProbe(im: ImageData): { size: number; rgb: Float32Array; open: number } {
-  const n = im.width;
-  const rgb = new Float32Array(n * n * 3);
+/** The light near the ground, one value for every square metre or so: how many there are each way, and how bright open ground is. */
+interface Probe {
+  across: number;
+  down: number;
+  rgb: Float32Array;
+  open: number;
+}
+
+function readProbe(im: ImageData): Probe {
+  const n = im.width * im.height;
+  const rgb = new Float32Array(n * 3);
   const lin = (v: number) => {
     const c = v / 255;
     return (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * LIGHT_TOP;
   };
   const all: number[] = [];
-  for (let i = 0; i < n * n; i++) {
+  for (let i = 0; i < n; i++) {
     for (let c = 0; c < 3; c++) rgb[i * 3 + c] = lin(im.data[i * 4 + c]);
     all.push((rgb[i * 3] + rgb[i * 3 + 1] + rgb[i * 3 + 2]) / 3);
   }
@@ -441,7 +452,7 @@ function readProbe(im: ImageData): { size: number; rgb: Float32Array; open: numb
   all.sort((a, b) => a - b);
   const open = all[Math.floor(all.length * 0.8)] || 1;
   for (let i = 0; i < rgb.length; i++) rgb[i] = Math.min(1.6, rgb[i] / open);
-  return { size: n, rgb, open };
+  return { across: im.width, down: im.height, rgb, open };
 }
 
 function makeEnvironment(renderer: THREE.WebGLRenderer, buf: ArrayBuffer): THREE.Texture {

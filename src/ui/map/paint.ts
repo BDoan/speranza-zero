@@ -30,7 +30,7 @@ const CLOSE = 5.4;
  * for the `signs`, and stay in the part that is `free` of buttons. `near`: the house that the buttons for the floors belong to.
  */
 export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: number, floorOf: (h: House) => Storey, signs: Sign[], free: Room, near: House | null): void {
-  const { half, reach, open } = land;
+  const { area, reach, open } = land;
   const [here, around] = land.shades;
   const { k } = v;
   const px = 1 / k;
@@ -42,15 +42,15 @@ export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: numb
   g.lineJoin = 'round';
   g.imageSmoothingQuality = 'high';
   climb(g, land.slopes);
-  if (around) g.drawImage(around.canvas, -around.half, -around.half, around.half * 2, around.half * 2);
+  if (around) g.drawImage(around.canvas, around.x0, around.z0, around.wide, around.deep);
   for (const l of land.slopes) stroke(g, l.path, cream(l.y % 25 ? 0.13 : 0.3), px * 0.8);
   g.fillStyle = GROUND;
-  g.fillRect(-half, -half, half * 2, half * 2);
+  g.fillRect(area.x0, area.z0, area.wide, area.deep);
   fill(g, land.meadows, 'rgba(74,128,98,.24)');
   climb(g, land.heights);
   fill(g, land.tracks, 'rgba(214,190,150,.2)');
   fill(g, land.roads, '#40505a');
-  g.drawImage(here.canvas, -here.half, -here.half, here.half * 2, here.half * 2);
+  g.drawImage(here.canvas, here.x0, here.z0, here.wide, here.deep);
   for (const l of land.heights) stroke(g, l.path, cream(l.y % 5 ? 0.12 : 0.28), px * 0.8);
   fill(g, land.water, '#1f6470');
   stroke(g, land.water, 'rgba(140,220,225,.5)', px);
@@ -73,7 +73,7 @@ export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: numb
   }
   // Nobody gets out there.
   const out = new Path2D();
-  out.rect(-half * 9, -half * 9, half * 18, half * 18);
+  out.rect(area.x0 - 600, area.z0 - 600, area.wide + 1200, area.deep + 1200);
   out.rect(reach.x0, reach.z0, reach.x1 - reach.x0, reach.z1 - reach.z0);
   fill(g, out, 'rgba(8,13,16,.56)');
 

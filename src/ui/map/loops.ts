@@ -1,24 +1,26 @@
-/** A field of numbers on a square grid: `n` by `n`, `step` metres apart, the first one at (-half, -half). */
+/** A field of numbers on a grid, row by row, `step` metres apart: how many there are each way, and where the first one lies. */
 export interface Field {
   v: Float32Array;
-  n: number;
+  across: number;
+  down: number;
   step: number;
-  half: number;
+  x0: number;
+  z0: number;
 }
 
 /** Evens out a field: each number becomes the mean of its neighbours up to `r` away, twice over. */
 export function soften(f: Field, r: number): Field {
-  const { n } = f;
   let from = f.v;
   for (let pass = 0; pass < 4; pass++) {
-    const to = new Float32Array(n * n);
-    const [along, across] = pass % 2 ? [n, 1] : [1, n];
-    for (let line = 0; line < n; line++) {
-      const at = (i: number): number => from[line * across + Math.max(0, Math.min(n - 1, i)) * along];
+    const to = new Float32Array(from.length);
+    // By turns along the rows and down the columns: how many lines there are, how long they are, from one number to the next, from one line to the next.
+    const [lines, n, along, beside] = pass % 2 ? [f.across, f.down, f.across, 1] : [f.down, f.across, 1, f.across];
+    for (let line = 0; line < lines; line++) {
+      const at = (i: number): number => from[line * beside + Math.max(0, Math.min(n - 1, i)) * along];
       let sum = 0;
       for (let i = -r; i <= r; i++) sum += at(i);
       for (let i = 0; i < n; i++) {
-        to[line * across + i * along] = sum / (2 * r + 1);
+        to[line * beside + i * along] = sum / (2 * r + 1);
         sum += at(i + r + 1) - at(i - r);
       }
     }
@@ -32,10 +34,10 @@ export function soften(f: Field, r: number): Field {
  * line. Between two numbers the line runs where it would be if they grew evenly.
  */
 export function loops(f: Field, level: number): Path2D {
-  const { v, n, step, half } = f;
+  const { v, across, down, step, x0, z0 } = f;
   // One more row all round that is less than anything, so that every loop closes.
-  const w = n + 2;
-  const get = (i: number, j: number): number => (i < 1 || j < 1 || i > n || j > n ? -Infinity : v[(j - 1) * n + i - 1]);
+  const w = across + 2;
+  const get = (i: number, j: number): number => (i < 1 || j < 1 || i > across || j > down ? -Infinity : v[(j - 1) * across + i - 1]);
   // Where the line crosses the side to the right of a point (even) and the side below it (odd).
   const spot = (id: number): [number, number] => {
     const at = id >> 1;
@@ -44,12 +46,12 @@ export function loops(f: Field, level: number): Path2D {
     const a = get(i, j);
     const b = id & 1 ? get(i, j + 1) : get(i + 1, j);
     const t = a === -Infinity ? 1 : b === -Infinity ? 0 : (level - a) / (b - a);
-    return [(i - 1 + (id & 1 ? 0 : t)) * step - half, (j - 1 + (id & 1 ? t : 0)) * step - half];
+    return [(i - 1 + (id & 1 ? 0 : t)) * step + x0, (j - 1 + (id & 1 ? t : 0)) * step + z0];
   };
   // From each crossing to the next one, with what is more than the level on the left.
   const next = new Map<number, number>();
-  for (let j = 0; j < w - 1; j++) {
-    for (let i = 0; i < w - 1; i++) {
+  for (let j = 0; j <= down; j++) {
+    for (let i = 0; i <= across; i++) {
       const o = j * w + i;
       const a = get(i, j) > level;
       const b = get(i + 1, j) > level;
