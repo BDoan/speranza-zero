@@ -12,7 +12,7 @@ import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { buzz, options, T } from '../config/tuning';
 import { Gun, GunRack } from '../entities/guns';
 import { yourLook } from '../entities/look';
-import { Outfit, Person } from '../entities/people';
+import { Person } from '../entities/people';
 import { Shape } from '../entities/robots';
 import { wornOf } from '../entities/worn';
 import { jet, vent } from '../fx/arsenal';
@@ -245,10 +245,11 @@ export class Player implements Target {
     public readonly arena: Arena,
     rack: GunRack,
     public readonly loadout: LifterLoadout,
-    dyes: Partial<Outfit> = {}
+    /** Whose clothes these are. */
+    outfit?: string
   ) {
     this.perks = perksOf(loadout);
-    this.person = new Person({ ...yourLook(loadout.armorClass), ...dyes, worn: wornOf(loadout) }, true);
+    this.person = new Person({ ...yourLook(loadout.armorClass, outfit), worn: wornOf(loadout) }, true);
     this.stats = this.weigh();
     this.gun = GUNS[loadout.weapon.platform];
     this.person.hold(rack.assemble(loadout.weapon, this.person.light));

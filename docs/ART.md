@@ -86,5 +86,5 @@ not turned.
 | Triangles, 41 enemies in the valley | 430,000 to 770,000, of which 150,000 to 200,000 for the shadows | 1,000,000 |
 | The same in the machine hall, 59 enemies, 32 of them in the hall | up to 160 draw calls and 470,000 triangles | |
 | Download before the title | 23.4 MB | 25 MB |
-| Download after it | 6 MB of music, jokes and guns while one looks around at home. 0.5 MB for each unusual gun and 75 KB for each voice that is met | as little as possible |
+| Download after it | 6 MB of music, jokes and guns while one looks around at home. 0.5 MB for each unusual gun and 113 KB for each voice that is met | as little as possible |
 | Biggest picture | 2048² | 2048² |

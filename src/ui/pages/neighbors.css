@@ -67,6 +67,10 @@
 
 .home .page > .exhibit {
   position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   padding: 8px 13px 9px;
   border-radius: 4px;
   background: #fffdf7;
@@ -76,6 +80,26 @@
   text-align: center;
   text-wrap: balance;
   transform: rotate(-0.8deg);
+}
+
+.home .exhibit p {
+  margin: 0;
+}
+
+/* What to do with their clothes. */
+.home .exhibit:has(.btn) {
+  justify-content: space-between;
+  padding: 7px 7px 7px 13px;
+  text-align: left;
+}
+
+.home .exhibit .btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--ink);
+  color: #fffdf7;
+  font-size: 16px;
 }
 
 .home .exhibit b {
@@ -121,6 +145,11 @@
 .home .scrapbook.beside .hand {
   align-content: center;
   min-height: 1.9em;
+}
+
+/* The page is narrower here, and the prize is still one line. */
+.home .scrapbook.beside .claim {
+  font-size: 15px;
 }
 
 /* The stamp goes next to the prize, because her remarks need the room up there. */

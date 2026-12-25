@@ -538,3 +538,14 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Whoever adds a thing that can be broken gives it a price in `src/fx/bill.ts` and can give it a remark in `src/config/mail.ts`; without one it gets a general
   one. The sum is a score for those who like to break things, and stands in the open for a joke that somebody may want to make with it later (a certificate for the first million).
   Two numbers for each sender is all that is saved, because a save in the cloud has room for 8,000 characters.
+
+## ADR-054: Borrowed clothes fool everybody, once
+- **Status:** Accepted (25 December 2026; the owner wants people who each look unique, loves the wild ones, and loves the humour of Borderlands and Duke Nukem. Wearing their clothes was our own idea).
+- **Context:** There are 48 outfits in the game, from a bathrobe to a villain's coat, and the player, who is seen in every menu and on every ride, always wore the same jacket.
+  Whoever was caught at their hobby filled a place in an album, and that was all. A shop for clothes would have been one more list with prices.
+- **Decision:** Whoever is caught leaves the player their clothes, for nothing and for good; they are not lost with the gear. Body, face, hair and voice stay, so that it is always the
+  same person who has something silly on. Clothes protect nobody. They do one thing in the valley: rivals who mean harm take the player for the one they know. That is a joke with
+  a use. It gets one past them, or near enough to begin the fight, and it is over as soon as somebody has said hello and looks twice. It works once with every squad.
+- **Consequences:** Sneaking up on people pays twice, with a picture and with something to wear. Hearing 48 people fall for it needed 192 more lines. Armor and backpacks have to fit
+  over robes, capes and blankets, on a body they were not made for. A helmet takes the place of the hat, and heavy armor hides much of the shirt; in the closet one sees that before
+  one goes down. Whoever writes a new rival writes these four moments and one line about their clothes as well.

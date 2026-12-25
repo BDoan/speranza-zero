@@ -121,6 +121,10 @@ export abstract class Foe implements Target {
   protected abstract entityLight(): EntityLight;
   public abstract dispose(): void;
 
+  /** Is sure that somebody is there, but wrong about who it is, and lets it be. */
+  protected mistakes(_t: Track): boolean {
+    return false;
+  }
   /** Called when the mood changes. */
   protected onMode(_to: Mode, _from: Mode): void {}
   protected onDeath(_by: Target | null): void {}
@@ -193,6 +197,7 @@ export abstract class Foe implements Target {
     if (t.level >= 1 && t.unseen < 3.2) {
       if (this.spec.wide > 1 && this.lockedOut(dt, t)) return;
       if (this.mode !== 'fight') {
+        if (this.mistakes(t)) return;
         this.setMode('fight');
         this.arena.alarm(this, t.target, t.last, 24);
       }
