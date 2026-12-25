@@ -259,6 +259,7 @@ export class Game {
     this.lobby.prepare();
     this.faces = this.lobby.portraits();
     this.pictures = new Pictures(this.stage, this.scene, rack, () => filesOf(this.profile.loadout.weapon));
+    this.hud.pictureOf = (key) => this.pictures.gear(key, this.profile.loadout.weapon.platform);
     // The band and the wisecracks may come later.
     void this.sound.fetch();
     tell(1);
@@ -384,7 +385,10 @@ export class Game {
     this.hud.wait(away);
     if (!this.paused && !away) {
       const c = this.input.poll(dt);
-      if (this.sheets.isOpen) c.fire = c.aim = c.heal = c.use = false;
+      if (this.sheets.isOpen) {
+        c.fire = c.aim = c.heal = c.use = false;
+        c.toss = null;
+      }
       r.update(dt, c, this.camera);
       this.input.done();
       this.hud.update(r.hud, dt);

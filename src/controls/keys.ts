@@ -2,7 +2,7 @@ import { options, saveOptions } from '../config/tuning';
 import type { MedId } from '../engine/player';
 
 /** What a key or a button of the mouse can do in a raid. */
-export type Act = 'ahead' | 'back' | 'left' | 'right' | 'sprint' | 'crouch' | 'roll' | 'fire' | 'aim' | 'reload' | 'use' | 'talk' | 'bag' | 'menu' | 'heal' | MedId;
+export type Act = 'ahead' | 'back' | 'left' | 'right' | 'sprint' | 'crouch' | 'roll' | 'fire' | 'aim' | 'reload' | 'toss' | 'use' | 'talk' | 'bag' | 'menu' | 'heal' | MedId;
 
 /** The first key for something, and a second one. Keys go by their place on the keyboard, not by their letter. */
 type Pair = (string | null)[];
@@ -18,8 +18,9 @@ const KEYS: Record<Act, Pair> = {
   fire: ['Mouse0', null],
   aim: ['Mouse2', null],
   reload: ['KeyR', null],
+  toss: ['KeyG', null],
   use: ['KeyE', 'KeyF'],
-  talk: ['KeyG', null],
+  talk: ['KeyT', null],
   bag: ['Tab', 'KeyI'],
   menu: ['KeyP', null],
   heal: ['KeyQ', 'KeyH'],
@@ -34,15 +35,20 @@ const ACTS = Object.keys(KEYS) as Act[];
 /** Everything that has a key, in the order of the list in the settings. */
 export const KEY_LIST: [string, [Act, string][]][] = [
   ['MOVING', [['ahead', 'Forward'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right'], ['sprint', 'Sprint'], ['crouch', 'Crouch'], ['roll', 'Roll']]],
-  ['FIGHTING', [['fire', 'Fire'], ['aim', 'Aim'], ['reload', 'Reload']]],
+  ['FIGHTING', [['fire', 'Fire'], ['aim', 'Aim'], ['reload', 'Reload'], ['toss', 'Throw']]],
   ['HANDS', [['use', 'Open, call a lift'], ['bag', 'Bag'], ['talk', 'Wave'], ['menu', 'Pause']]],
   ['MEDICINE', [['heal', 'What helps most'], ['bandage', 'Bandage'], ['tourniquet', 'Tourniquet'], ['splint', 'Splint'], ['medkit', 'Medkit'], ['shieldCell', 'Shield cell']]]
 ];
 
 let table: Map<string, Act> | null = null;
 
-/** The two keys for something. */
-export const keysOf = (act: Act): Pair => options.keys[act] ?? KEYS[act];
+/** The two keys for something. A key that the player has given to something else stays there. */
+export function keysOf(act: Act): Pair {
+  const own = options.keys[act];
+  if (own) return own;
+  const given = Object.values(options.keys).flat();
+  return given.length ? KEYS[act].map((k) => (given.includes(k) ? null : k)) : KEYS[act];
+}
 
 /** What a key does. Esc always opens the menu, because browsers keep it for themselves. */
 export function actOf(code: string): Act | null {

@@ -247,7 +247,8 @@ The middle stays free, and what matters most is where the eyes are already.
 - **In the valley:** a dot on every case that nobody has opened, and a sign on the thing within reach.
 
 Five buttons are always there: FIRE, AIM, ROLL, CROUCH, RELOAD with your gun above its ammunition. HEAL, OPEN / CALL / GET IN
-and TALK come when they make sense. ROLL turns cream and shows an arrow over a block while something stands in front that it would
+and TALK come when they make sense. THROW is there for somebody who carries something to throw: it shows the thing itself and how many are
+left, holding it and sliding aims, letting go throws, and the bag or the pause menu puts the thing away again. ROLL turns cream and shows an arrow over a block while something stands in front that it would
 take you over; with a keyboard SPACE CLIMB appears. Bag and pause sit in the top corner. Every button can be moved, resized and made paler, separately for the inner screen,
 the cover screen held sideways and held upright.
 

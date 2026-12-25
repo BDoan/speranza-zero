@@ -5,6 +5,26 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #025: A button to throw with
+- **Date:** 25 December 2026
+- **What it is:** THROW on the phone, G on the keyboard, the right shoulder button on a gamepad. It shows the thing and how many are left. The things
+  themselves are not part of this: nothing shows until the raid fills `hud.gadget`. Waving has moved from G to T.
+
+### Where things are
+- `Controls.toss` in `src/engine/player.ts`: true while the thing is held ready, false when it is let go and flies, null when it has to be put
+  away without a throw (the bag is open, the game was paused, the window is gone). The shortest tap is true for one step.
+- `HudState.gadget` in `src/engine/hud.ts`: the key in the armory and how many are left; null hides the button, none left makes it pale.
+- `RaidHud.pictureOf` gets the picture from `Pictures.gear()` as soon as the key changes. Where that has none there is a sign (`toss`).
+- `src/ui/layout.ts`: the three standard places. `squeeze()` finds one in a layout that a player has saved without this button: as near as
+  the others leave room, and as large as they have become. Any button that is added later gets that too.
+- `src/controls/keys.ts`, `keysOf()`: a key that a player has given to something else stays there when a new thing wants it from the start.
+
+### Checked
+- By touch, with keys and with a gamepad that was made up: the shortest tap, holding and sliding, letting go, and the four ways to put it away.
+- The places of all buttons in five sizes of screen, in all three layouts, for both hands and for saved layouts. CLAW had two buttons on top of
+  each other, and RELOAD on the wrong side for left-handed players; both are repaired.
+- **Not checked:** how it feels with a real thing in the hand.
+
 ## Handoff #024: The menus on a computer, and the first raid
 - **Date:** 25 December 2026
 - **What it is:** the menus have keys and use a wide window: pages at the top in the middle, names on the things in the stash, a title

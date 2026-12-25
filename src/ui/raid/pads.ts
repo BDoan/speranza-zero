@@ -2,7 +2,7 @@ import { buzz, options } from '../../config/tuning';
 import { HudState } from '../../engine/hud';
 import { el, Live, money } from '../dom';
 import { icon } from '../icons';
-import { forgetPads, loadPads, PADS, PadId, Pads, PAD_NAME, Preset, savePads, Shape, SIZE, standard } from '../layout';
+import { forgetPads, halfOf, loadPads, PADS, PadId, Pads, PAD_NAME, Preset, savePads, Shape, SIZE, standard } from '../layout';
 import { replay } from '../motion';
 import { ui } from '../scale';
 
@@ -20,6 +20,9 @@ export class PadLayer {
   private gun = el('img.gun', { alt: '', hidden: true }) as HTMLImageElement;
   private use = { icon: new Live(el('em')), text: new Live(el('span')) };
   private heal = { icon: new Live(el('em')), n: new Live(el('small')) };
+  private toss = { icon: el('em'), thing: el('img', { alt: '', hidden: true }) as HTMLImageElement, n: new Live(el('small')) };
+  /** There is something to throw in this raid. */
+  private armed = false;
   private worth = new Live(el('small'));
   private crouch = new Live(el('em'));
   private roll = new Live(el('em'));
@@ -46,6 +49,8 @@ export class PadLayer {
     pad('crouch', this.crouch.e);
     pad('roll', this.roll.e);
     pad('heal', this.heal.icon.e, this.heal.n.e);
+    this.toss.icon.innerHTML = icon('toss');
+    pad('toss', this.toss.icon, this.toss.thing, this.toss.n.e);
     pad('use', this.use.icon.e, this.use.text.e);
     pad('talk', ico('talk'));
     pad('bag', ico('pack'), this.worth.e);
@@ -60,6 +65,13 @@ export class PadLayer {
   public arm(url: string): void {
     this.gun.src = url;
     this.gun.hidden = !url;
+  }
+
+  /** Shows on THROW what it throws. Without a picture there is a sign. */
+  public carry(url: string): void {
+    this.toss.thing.src = url;
+    this.toss.thing.hidden = !url;
+    this.toss.icon.hidden = !!url;
   }
 
   /** Something went into the bag. */
@@ -95,12 +107,12 @@ export class PadLayer {
     let from = 0;
     let to = this.w;
     for (const id of PADS) {
+      if (id === 'toss' && !this.armed) continue;
       const s = this.place.spots[id];
       const r = (SIZE[id] * s.s) / 2;
       const y = s.y * this.h;
       if (y + r < top || y - r > bottom) continue;
-      // The button with a word on it is more than twice as wide as high.
-      const half = id === 'use' ? r * 2.2 : r;
+      const half = halfOf(id, s.s);
       if (s.x > 0.5) to = Math.min(to, s.x * this.w - half);
       else from = Math.max(from, s.x * this.w + half);
     }
@@ -218,6 +230,10 @@ export class PadLayer {
       this.heal.icon.html(icon(MED_ICON[h.med.id]));
       this.heal.n.text(String(h.med.n));
     }
+    this.armed = !!h.gadget;
+    P.toss.cls('off', !h.gadget || !on);
+    P.toss.cls('none', !h.gadget?.n);
+    if (h.gadget) this.toss.n.text(String(h.gadget.n));
     P.use.cls('off', !h.prompt || !on);
     if (h.prompt) {
       this.use.icon.html(icon(h.prompt.kind === 'lift' ? 'lift' : h.prompt.kind === 'bag' ? 'pack' : 'case'));

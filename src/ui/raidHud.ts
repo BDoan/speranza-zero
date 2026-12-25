@@ -29,6 +29,11 @@ export class RaidHud {
   private cards = new Cards();
   private meet = new MeetCard(this.root);
   private read = new Readout();
+  /** Where the picture of a thing to throw comes from, by its key in the armory. */
+  public pictureOf: ((key: string) => string | Promise<string>) | null = null;
+  private carried = '';
+  /** How to throw has been explained. */
+  private told = false;
   /** Stands over the valley until the browser hands over the mouse. */
   private plate = new Live(el('button.plate'));
   private scope = new Live(el('div.scope'));
@@ -126,6 +131,22 @@ export class RaidHud {
     this.read.arm(url);
   }
 
+  /** Shows what can be thrown, and says once how that is done. */
+  private carry(key: string): void {
+    this.carried = key;
+    const show = (url: string): void => {
+      this.pads.carry(url);
+      this.read.carry(url);
+    };
+    show('');
+    if (!key) return;
+    void Promise.resolve(this.pictureOf?.(key) ?? '').then((url) => key === this.carried && show(url));
+    if (this.told || ui.device !== 'touch') return;
+    this.told = true;
+    if (!this.hints.length) this.hintAge = 0;
+    this.hints.push('THROW: hold it and slide to aim, let go to throw.');
+  }
+
   /** The valley waits for the mouse. */
   public wait(on: boolean): void {
     this.plate.cls('show', on);
@@ -167,9 +188,10 @@ export class RaidHud {
       this.root.dataset.phase = h.phase;
     }
     this.vitals.update(h, dt);
+    if ((h.gadget?.key ?? '') !== this.carried) this.carry(h.gadget?.key ?? '');
     const touch = ui.device === 'touch';
     if (touch) this.pads.update(h, this.input.controls.aim);
-    else this.read.update(h);
+    else this.read.update(h, !!this.input.controls.toss);
     if (h.news.length && this.cards.news(h.news.splice(0))) (touch ? this.pads : this.read).packed();
     this.cards.update(h, dt);
     this.root.classList.toggle('due', h.goal !== null);
