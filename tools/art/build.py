@@ -20,9 +20,14 @@ from kit import Kit, xf
 # Metres covered by one repeat of each surface.
 TILE = {'concrete': 3.0, 'plate': 2.0, 'corrugated': 2.4, 'steel': 2.0, 'stone': 3.0, 'tiles': 2.0, 'planks': 1.6,
         'plaster': 3.0, 'cliff': 6.0, 'asphalt': 5.0, 'plain': 1.0, 'glass': 1.0, 'lamp': 1.0, 'decal': 1.0}
+# Surfaces found only inside houses.
+INDOOR = {'marble': 2.0, 'carpet': 1.0, 'paper': 2.0, 'panel': 2.0, 'glaze': 1.5, 'parquet': 1.6}
+TILE.update(INDOOR)
 CONCRETE, METAL, WOOD, STONE = 0, 1, 2, 3
 KIND = {'concrete': 0, 'asphalt': 0, 'plaster': 3, 'plate': 1, 'corrugated': 1, 'steel': 1, 'stone': 3, 'tiles': 3,
-        'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1}
+        'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1, 'marble': 3, 'carpet': 2, 'paper': 3, 'panel': 2, 'glaze': 3, 'parquet': 2}
+# Surfaces whose paint colour goes over everything; on the others it follows the red channel of the data picture.
+PAINTED = ('stone', 'tiles', 'planks', 'cliff', 'marble', 'panel', 'parquet')
 
 
 def rgb(h):
@@ -43,6 +48,8 @@ class World(Kit):
         self.trim = lambda c: c.z < 1.0 and c.z < float(ground.heights(c.x, c.y)) + .06
         self.room = 1.0      # how much of the light map a part gets, per metre
         self.tile = 1.0      # makes the surface pictures larger on huge things
+        self.zone = 0        # which part of a building this belongs to, for hiding what cannot be seen
+        self.flats = {}
 
     # ------------------------------------------------------------ frames and solids
     @contextmanager
@@ -65,11 +72,12 @@ class World(Kit):
         p = self.space @ Vector(loc)
         self.cyls.append([p.x, p.y, p.z, r, h, kind, block])
 
-    def floor(self, size, loc, z0, z1=None, yaw=0):
-        """A raised floor you can walk on; it climbs along local x from z0 to z1."""
+    def floor(self, size, loc, z0, z1=None, yaw=0, thick=None, kind=CONCRETE):
+        """A raised floor you can walk on; it climbs along local x from z0 to z1. With a thickness
+        it is a storey: people also walk under it."""
         p = self.space @ Vector((loc[0], loc[1], 0))
         a = self.space.to_euler('XYZ').z + math.radians(yaw)
-        self.floors.append([p.x, p.y, size[0] / 2, size[1] / 2, a, p.z + z0, p.z + (z0 if z1 is None else z1)])
+        self.floors.append([p.x, p.y, size[0] / 2, size[1] / 2, a, p.z + z0, p.z + (z0 if z1 is None else z1)] + ([] if thick is None else [thick, kind]))
 
     # ------------------------------------------------------------ meshes
     def add(self, bm, mat=None, node=None, m=None, sharp=38, smooth=True, bone=None, tint=None, uv=None, turn=False, lit=None):
@@ -109,9 +117,31 @@ class World(Kit):
         bpy.context.scene.collection.objects.link(ob)
         ob['mat'], ob['tint'] = mat, tint or (1, 1, 1)
         ob['lit'] = self.lit if lit is None else lit
-        ob['room'] = self.room
+        ob['room'], ob['zone'] = self.room, self.zone
         self.parts.append(ob)
         return ob
+
+    def flat(self, pts, faces, uvs, mat, tint=None, lit=None):
+        """Flat faces with their own picture coordinates. They wait in one heap per look until `flush`,
+        because a building has far too many of them for an object each."""
+        key = (mat, tuple(tint or (1, 1, 1)), self.lit if lit is None else lit, self.room, self.zone)
+        v, f, u = self.flats.setdefault(key, ([], [], []))
+        n = len(v)
+        v += [tuple(self.space @ Vector(p)) for p in pts]
+        f += [[i + n for i in q] for q in faces]
+        u += [uvs[i] for q in faces for i in q]
+
+    def flush(self):
+        for (mat, tint, lit, room, zone), (v, f, u) in self.flats.items():
+            me = bpy.data.meshes.new('flat')
+            me.from_pydata(v, [], f)
+            me.uv_layers.new(name='tile').data.foreach_set('uv', np.array(u, np.float32).ravel())
+            me.polygons.foreach_set('use_smooth', [False] * len(me.polygons))
+            ob = bpy.data.objects.new('flat', me)
+            bpy.context.scene.collection.objects.link(ob)
+            ob['mat'], ob['tint'], ob['lit'], ob['room'], ob['zone'] = mat, tint, lit, room, zone
+            self.parts.append(ob)
+        self.flats = {}
 
     def b(self, mat, size, loc, yaw=0, rot=None, tint=None, bevel=.03, solid=None, **k):
         """A box. solid=False leaves out the collider."""
@@ -590,11 +620,11 @@ class World(Kit):
         return {
             'boxes': [R([x, z, -y, hx, hz, hy, a]) + [kind, block] for x, y, z, hx, hy, hz, a, kind, block in self.boxes],
             'cyls': [R([x, z, -y, r, h]) + [kind, block] for x, y, z, r, h, kind, block in self.cyls],
-            'floors': [R([x, -y, hx, hy, a, z0, z1]) for x, y, hx, hy, a, z0, z1 in self.floors],
+            'floors': [R([x, -y, *q]) for x, y, *q in self.floors],
         }
 
 
-def materials(tex):
+def materials(tex, signs='decals'):
     """Blender materials for baking and previews, with the same pictures the game uses."""
     out = {}
     for name in TILE:
@@ -618,7 +648,7 @@ def materials(tex):
 
         def img(kind, data):
             t = n.new('ShaderNodeTexImage')
-            t.image = bpy.data.images.load(f'{tex}/{"decals" if name == "decal" else name}_{kind}.webp', check_existing=True)
+            t.image = bpy.data.images.load(f'{tex}/{signs if name == "decal" else name}_{kind}.webp', check_existing=True)
             if data:
                 t.image.colorspace_settings.name = 'Non-Color'
             l.new(uv.outputs[0], t.inputs[0])
@@ -638,7 +668,7 @@ def materials(tex):
             s = n.new('ShaderNodeSeparateColor')
             l.new(d.outputs['Color'], s.inputs[0])
             l.new(s.outputs[0], mix.inputs[0])
-            if name in ('stone', 'tiles', 'planks', 'cliff'):
+            if name in PAINTED:
                 for k in list(mix.inputs[0].links):
                     l.remove(k)
                 mix.inputs[0].default_value = 1
@@ -665,6 +695,8 @@ def merge(parts, mats):
         q.data.foreach_set('value', np.full(len(me.polygons), int(ob['lit']), np.int32))
         q = me.attributes.new('room', 'FLOAT', 'FACE')
         q.data.foreach_set('value', np.full(len(me.polygons), ob['room'], np.float32))
+        q = me.attributes.new('zone', 'INT', 'FACE')
+        q.data.foreach_set('value', np.full(len(me.polygons), int(ob['zone']), np.int32))
         me.materials.append(mats[ob['mat']])
     with bpy.context.temp_override(active_object=parts[0], selected_editable_objects=parts, selected_objects=parts, object=parts[0]):
         bpy.ops.object.join()
