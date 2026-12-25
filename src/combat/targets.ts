@@ -44,6 +44,8 @@ export interface Target {
   readonly vel: THREE.Vector3;
   /** Everything of it lies within this distance of center(). */
   readonly reach: number;
+  /** Machines take it for one of theirs. */
+  readonly masked?: boolean;
   center(out: THREE.Vector3): THREE.Vector3;
   /** Where to aim: chest, or a weak spot that is in view. */
   aimAt(out: THREE.Vector3): THREE.Vector3;
