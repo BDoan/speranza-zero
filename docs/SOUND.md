@@ -12,7 +12,7 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `prowl-a`, `prowl-b`, `brass-sneak`, `circus-sneak` | Nobody has seen you | 620 KB |
 | `brass-hunted`, `circus-hunted`, `brass-fight`, `circus-fight` | Somebody looks for you; somebody has found you | 583 KB |
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
-| `sounds.ogg`, `sounds.json` | 137 recorded sounds in 270 takes, one after another, and where each begins. Seven of them go round and round: wind, rain, fire, the motor of the lift, a generator, a turbine and music for a lift | 1746 KB |
+| `sounds.ogg`, `sounds.json` | 149 recorded sounds in 297 takes, one after another, and where each begins. Nine of them go round and round: wind, rain, fire, the motor of the lift, a generator, a turbine, music for a lift, a music box and a disco | 1927 KB |
 | `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own. 103 more are written and wait for their recordings | 1115 KB |
 | `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,071 lines, and the "Hip, hip, hooray!" of all five | 4.3 MB, 55 to 101 KB each |
 
@@ -47,6 +47,10 @@ household, are computed until their recordings are in (`householdClips.ts`).
   `wake` (a machine starts), `generator` and `turbine` (round and round), `drip` and `groan` (now and then, the dam under the lake),
   `shift-horn` (the whole valley hears it) and `muzak` (round and round, for its lift: `lounge()` in `mix.py` plays the notes of our song's
   horns as a bossa nova, on a tired tape and through a broken loudspeaker).
+- **Things to throw** have twelve sounds (`gadgets()` and `disco()` in `mix.py`): `bonk` on a head; `splat` and `slip` for the peel; `squeak`, `quack` and
+  `peep` for the duck and her children; `freeze`, `snowman` (with sleigh bells), `thaw` and the waltz of a `musicbox` for the winter under glass;
+  `scratch`, when the needle goes from the game's own music to another record, and `disco`, which is on that one. The disco has 120 beats a
+  minute and has to start on its first beat (`sound.loop('disco', 0)`), as the ball flashes and everybody dances to it.
 - **Feet** (`Sound.foot()`) sound like what they stand on, rivals' too: ground, stone, metal, wood, and snow outdoors in a cold snap.
 - Music and voice are fetched after the game has started. Without them it plays on in silence.
 - Of the voice only the bytes are kept. A line is unpacked in the quarter of a second before it is said: all 334 seconds
@@ -65,6 +69,9 @@ household, are computed until their recordings are in (`householdClips.ts`).
 - **A recording that is not here yet** stops nobody: `mix.py` leaves out what is made of it and says so. The game keeps the
   computed sound of that name, if there is one.
 - **A sound that goes round and round:** `endless()` in `mix.py`, `sound.loop('name')` in the game.
+- **Music that we play ourselves** (the lounge, the music box, the disco) is written as notes in `mix.py`. `played('strings', 76, 0.5)` is a note of an
+  orchestra: `BAND` in `tools/audio/bank.py` says which instruments and notes are here. For another one add it there and run
+  `python tools/audio/bank.py FluidR3_GM.sf2`; where to get that file (148 MB, free) is written at its top.
 - **Does it sound like what it should be?** Whoever cannot listen can ask a sound recogniser: YAMNet (`yamnet.tflite` of MediaPipe,
   4 MB, with the Python package `ai-edge-litert`) or `ast-finetuned-audioset`. Both are free and run without a graphics card.
   Repeat the sound with uneven pauses, take away everything below 250 Hz as a phone does, and compare with the old one. It
@@ -112,6 +119,10 @@ him from getting on one's nerves (`Quips.say()`):
 | Storm and lounge: `ball-bounce`, `ball-kick`, `rim`, `shaker`, `ship-horn`, `whoosh-cloth` | the same package, from CC0 recordings by BigSoundBank, coalcon, Karoryfer Samples, SoundsExciting and Versilian Studios | MIT, as above |
 | `brush`, `electric-piano`, `swipe-cloth`, `upright-bass`, `vibraphone`, `whoosh-gust` | the same package, computed by earshot | MIT, as above |
 | `bicycle-bell` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
+| Things to throw: `chirp-robin`, `clap-group`, `duck-quack`, `ice-crack`, `ice-cubes`, `knock-hollow`, `pop-mouth`, `step-powder` | earshot, from CC0 recordings by BigSoundBank, BlueSiren, florianreichelt, Mrguff, OZØNA and Versilian Studios | MIT, as above |
+| `cork-pop`, `wood-block` | the same package, computed by earshot | MIT, as above |
+| `ice-1` to `ice-4`, `squish-3` to `squish-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
+| Strings, brass, bass, guitar, drums, music box (`band-*`), single notes taken out by `bank.py` | Fluid R3 GM by Frank Wen and friends, from Ubuntu's package `fluid-soundfont-gm` | MIT, its text is in `public/licences.txt` |
 | `bottle-1`, `bottle-2`, `dishes-3`, `flush`, `leaves-2`, `leaves-3`, `paper-*`; `coins`, `pot` | npm `game-sound-effects` 0.2.5; Kenney: RPG Audio | CC0 1.0 |
 | Wind (`wind`) | Felix Blume, freesound.org 217506, from Blanket 0.8.0 | CC0 1.0 |
 | Fireplace (`fireplace`, eight seconds of it) | ezwa, soundbible.com 1543, from Blanket 0.8.0 | public domain |
@@ -122,7 +133,7 @@ him from getting on one's nerves (`Quips.say()`):
 | Everything computed in `src/audio` | made for this game | as this repository |
 
 Rules for more: CC0 (or MIT with its text in `public/licences.txt`), or made for this game. Good places to look: Ubuntu's archive
-(`minetest-data`, the sources of `blanket`) and npm (`@storytype/sounds-earshot` has 922 sounds with the names of all who recorded them).
+(`minetest-data`, the sources of `blanket`, and `fluid-soundfont-gm` with 189 instruments and drum kits) and npm (`@storytype/sounds-earshot` has 922 sounds with the names of all who recorded them).
 Read the licence of every single file: next to those above lie others that ask for more. Sound libraries that are licensed for videos only (such as the Epidemic Sound tool
 inside Higgsfield) may not be used. Prompts go into the list below. Using credits the owner already has is fine for what free
 sources do not offer; buying more is not.

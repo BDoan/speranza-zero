@@ -36,11 +36,14 @@ Sounds
   A record that is spun back: the samples of Sonic Pi.
   Trombone: VSCO 2 Community Edition by Sam Gossner and Versilian Studios.
   (all CC0 1.0)
-  Many of the hotel's things, of the dam's machines and of what a storm carries:
-  earshot by Leon Lin (MIT License, see below), made from CC0 recordings by
-  BigSoundBank (Joseph Sardin), Breviceps, coalcon, freesoundjon01, Joao_Janz,
-  Karoryfer Samples, Kenney, Lightnessko, qubodup, richwise, SoundsExciting,
-  Streety and Versilian Studios.
+  Many of the hotel's things, of the dam's machines, of what a storm carries and
+  of what one can throw: earshot by Leon Lin (MIT License, see below), made from
+  CC0 recordings by BigSoundBank (Joseph Sardin), BlueSiren, Breviceps, coalcon,
+  florianreichelt, freesoundjon01, Joao_Janz, Karoryfer Samples, Kenney,
+  Lightnessko, Mrguff, OZØNA, qubodup, richwise, SoundsExciting, Streety and
+  Versilian Studios.
+  The disco band, the music box and the sleigh bells: Fluid R3 GM by Frank Wen
+  and friends (MIT License, see below).
 
 The machines, guns, buildings, the valley and some of the icons were made for
 this game.
@@ -80,10 +83,17 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-EARSHOT (many sounds of the hotel, the dam and the storm)
+EARSHOT (many sounds of the hotel, the dam, the storm and of things to throw)
 ==============================================================================
 
 Copyright (c) 2026 Leon Lin, https://github.com/Leonxlnx/earshot
+MIT License, the same text as above.
+
+==============================================================================
+FLUID R3 GM (the disco band, the music box and the sleigh bells)
+==============================================================================
+
+Copyright (c) 2000-2002, 2008 Frank Wen
 MIT License, the same text as above.
 
 ==============================================================================
