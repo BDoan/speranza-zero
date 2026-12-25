@@ -98,6 +98,11 @@ export class Effects {
     else this.sprites.show(x, y, z, vx, vy, vz, { ...s, life: 1 });
   }
 
+  /** One picture that is not in this file's repertoire. `v` = metres a second. */
+  public put(at: THREE.Vector3, v: THREE.Vector3 | null, s: Sprite): void {
+    this.add(at.x, at.y, at.z, v?.x ?? 0, v?.y ?? 0, v?.z ?? 0, s);
+  }
+
   /** How much of an effect to draw at this distance. */
   private share(at: THREE.Vector3): number {
     return this.much * THREE.MathUtils.clamp(1.25 - this.eye.distanceTo(at) / 70, 0.3, 1);
@@ -172,7 +177,7 @@ export class Effects {
   // ---------------------------------------------------------------- building blocks
 
   /** Sparks that shoot out round a direction, long while they are fast, and bounce. */
-  private sparks(at: THREE.Vector3, dir: THREE.Vector3, n: number, slow: number, fast: number, spread: number, color: THREE.ColorRepresentation, bright: number, size = 0.022, life = 0.5): void {
+  public sparks(at: THREE.Vector3, dir: THREE.Vector3, n: number, slow: number, fast: number, spread: number, color: THREE.ColorRepresentation, bright: number, size = 0.022, life = 0.5): void {
     const floor = this.ground(at.x, at.z, at.y) + 0.015;
     for (let i = 0; i < n; i++) {
       const s = rnd(slow, fast);
@@ -215,8 +220,8 @@ export class Effects {
     }
   }
 
-  /** A straight stretch of lightning. */
-  private reach(a: THREE.Vector3, b: THREE.Vector3, color: THREE.ColorRepresentation, width: number, life: number, wait: number, bright: number): void {
+  /** A straight stretch of lightning. `life` 0: for one picture. */
+  public reach(a: THREE.Vector3, b: THREE.Vector3, color: THREE.ColorRepresentation, width: number, life: number, wait: number, bright: number): void {
     const long = a.distanceTo(b) + 1e-4;
     const k = 1e-3 / long;
     this.add((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, (b.x - a.x) * k, (b.y - a.y) * k, (b.z - a.z) * k, { life, wait, size: width, color, bright, light: 1, tile: Tile.Arc, stretch: (long * 1.04) / width });

@@ -20,7 +20,8 @@ export const enum Tile {
   Crack = 12,
   Flare = 13,
   /** Like Beam, but equally bright from end to end, with a white core: lightning, pillars of light. */
-  Arc = 14
+  Arc = 14,
+  Bell = 15
 }
 
 export interface Sprite {
@@ -254,6 +255,39 @@ export function atlas(): THREE.CanvasTexture {
     g.scale(1, 0.14);
     blob(0, 0, 40, 0.5);
     g.restore();
+  });
+  // A bell of light: one sees its rim and its bands best, as with anything made of glass.
+  at(Tile.Bell, () => {
+    const body = (): void => {
+      g.beginPath();
+      g.moveTo(-9, -42);
+      g.bezierCurveTo(-30, -38, -25, -8, -31, 12);
+      g.bezierCurveTo(-34, 23, -45, 28, -48, 36);
+      g.quadraticCurveTo(0, 43, 48, 36);
+      g.bezierCurveTo(45, 28, 34, 23, 31, 12);
+      g.bezierCurveTo(25, -8, 30, -38, 9, -42);
+      g.closePath();
+    };
+    const q = g.createLinearGradient(-46, 0, 46, 0);
+    for (const [k, a] of [[0, 0.95], [0.24, 0.5], [0.36, 0.95], [0.5, 0.4], [0.76, 0.3], [1, 0.9]]) q.addColorStop(k, `rgba(255,255,255,${a})`);
+    body();
+    g.fillStyle = q;
+    g.fill();
+    g.strokeStyle = 'rgba(255,255,255,1)';
+    g.lineWidth = 3;
+    g.stroke();
+    g.lineWidth = 2;
+    for (const [y, w, d] of [[-24, 25, 3], [-19, 25, 3], [17, 33, 4], [23, 38, 4]]) {
+      g.beginPath();
+      g.moveTo(-w, y);
+      g.quadraticCurveTo(0, y + d * 2, w, y);
+      g.stroke();
+    }
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(0, -49, 6, 0, 7);
+    g.stroke();
+    blob(0, 48, 11, 1, 0.6);
   });
   sheet = new THREE.CanvasTexture(c);
   sheet.colorSpace = THREE.NoColorSpace;
