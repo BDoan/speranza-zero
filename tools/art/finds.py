@@ -1402,6 +1402,733 @@ def microwave(k, s):
     plug(k, s, q0)
 
 
+
+# ---------------------------------------------------------------- out of the town below the station
+
+def disc(k, r, mat, m, seg=56, a0=0, a1=360, node=None):
+    """A round picture. It lies in X and Y before m places it, with its upper side towards +Y."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new('UVMap')
+    at = [(math.cos(math.radians(a0 + (a1 - a0) * i / seg)), math.sin(math.radians(a0 + (a1 - a0) * i / seg))) for i in range(seg + 1)]
+    c = bm.verts.new((0, 0, 0))
+    vs = [bm.verts.new((x * r, y * r, 0)) for x, y in at]
+    if a1 - a0 >= 360:
+        vs[-1] = vs[0]
+    for i in range(seg):
+        f = bm.faces.new((c, vs[i], vs[i + 1]))
+        for l, (x, y) in zip(f.loops, ((0, 0), at[i], at[i + 1])):
+            l[uv].uv = (.5 + x * .5, .5 + y * .5)
+    return k.add(bm, m=m, mat=mat, node=node)
+
+
+FRONT = R(90, 'X')
+
+
+def round_ring(z, w, d, n=24, x=0.0, y=0.0, p=2.0):
+    """An oval at a height."""
+    out = []
+    for i in range(n):
+        c, e = math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)
+        out.append(V((x + w * math.copysign(abs(c) ** (2 / p), c), y + d * math.copysign(abs(e) ** (2 / p), e), z)))
+    return out
+
+
+def cheese(k, r, prof, gap, tip, m, rind, inside, piece=False, n=84):
+    """A round cheese without the piece between two angles, or that piece. The cuts meet at `tip` from the middle.
+    prof: its outside from below to above, as (radius, height). Gives back a frame for each cut side: along it, out of it, up."""
+    g0, g1 = map(math.radians, gap)
+    P = V((math.cos((g0 + g1) / 2), math.sin((g0 + g1) / 2), 0)) * tip
+
+    def edge(g, q):
+        """Where a cut reaches a distance from the middle."""
+        d = V((math.cos(g), math.sin(g), 0)) * r - P
+        a, b, c = d.dot(d), 2 * P.dot(d), P.dot(P) - q * q
+        return P + d * ((-b + math.sqrt(b * b - 4 * a * c)) / (2 * a))
+
+    def arc(q):
+        a, b = (math.atan2(p.y, p.x) for p in (edge(g0, q), edge(g1, q)))
+        lo, hi = (a, b) if piece else (b, a)
+        while hi < lo:
+            hi += 2 * math.pi
+        return [(math.cos(lo + (hi - lo) * i / n) * q, math.sin(lo + (hi - lo) * i / n) * q) for i in range(n + 1)]
+    bm = bmesh.new()
+    rings = [[bm.verts.new((x, y, z)) for x, y in arc(q)] for q, z in prof]
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    for ring, z, up in ((rings[0], prof[0][1], False), (rings[-1], prof[-1][1], True)):
+        tip_ = bm.verts.new((P.x, P.y, z))
+        c = tip_ if piece else bm.verts.new((0, 0, z))
+        loop = ring if piece else ring + [tip_, ring[0]]
+        for a, b in zip(loop, loop[1:]):
+            bm.faces.new((c, a, b) if up else (c, b, a))
+    k.add(bm, m=m, mat=rind, sharp=50)
+    frames = []
+    for g, q in ((g0, 1), (g1, -1)):
+        d = (edge(g, r) - P).normalized()
+        out = V((-d.y, d.x, 0)) * q * (-1 if piece else 1)
+        bm = bmesh.new()
+        f = bm.faces.new([bm.verts.new((P.x, P.y, prof[0][1]))] + [bm.verts.new((*edge(g, w).xy, z)) for w, z in prof] + [bm.verts.new((P.x, P.y, prof[-1][1]))])
+        f.normal_update()
+        if f.normal.dot(out) < 0:
+            f.normal_flip()
+        k.add(bm, m=m, mat=inside)
+        M = Matrix((d, out, V((0, 0, 1)))).transposed().to_4x4()
+        M.translation = P
+        frames.append(M)
+    return frames
+
+
+def popcorn(k, s):
+    """Still fresh. That is what worries everybody."""
+    h, base, top, a, b = .150, .047, .066, .034, .049
+    wide = lambda v: base + (top - base) * v
+    deep = lambda v: a + (b - a) * v
+    wave = lambda u, v: v * h + v ** 9 * .009 * abs(math.sin(u * math.pi * 3.5))
+    grid(k, lambda u, v: ((2 * u - 1) * wide(v), -deep(v), wave(u, v)), 42, 8, s['p_carton'], .0016, s['white3'])
+    grid(k, lambda u, v: ((1 - 2 * u) * wide(v), deep(v), wave(u, v)), 42, 8, s['p_carton'], .0016, s['white3'])
+    for q in (-1, 1):
+        grid(k, lambda u, v: (q * wide(v), q * (2 * u - 1) * deep(v), wave(u, v)), 28, 8, s['stripes'], .0016, s['white3'])
+    k.box((.09, .066, .002), 0, 1, m=T(0, 0, .002), mat=s['white3'])
+    k.box((.124, .090, .004), 0, 1, m=T(0, 0, h * .84), mat=s['puff2'])
+    rng = np.random.default_rng(8)
+
+    def puff(c, r):
+        """It burst in all directions."""
+        for i in range(6):
+            d = V(rng.normal(0, 1, 3)).normalized()
+            q = r * rng.uniform(.48, .74)
+            k.ball(q, 11, 7, m=T(*(V(c) + d * r * .62)), mat=s['puff' if rng.random() < .72 else 'puff2'], sharp=0)
+        d = V((rng.normal(0, .5), -1, rng.normal(.4, .4))).normalized()
+        k.ball(r * .30, 8, 5, m=T(*(V(c) + d * r * .72)), mat=s['hull'], sharp=0)
+    spots = []
+    for i in range(4000):
+        if len(spots) > 74:
+            break
+        x, y = rng.uniform(-1, 1), rng.uniform(-1, 1)
+        e = x * x + y * y
+        if e > 1:
+            continue
+        z = h - .002 + (1 - e) * .052 * rng.uniform(.35, 1)
+        c = V((x * .064, y * .047, z))
+        if all((c - q).length > .0145 for q in spots):
+            spots.append(c)
+            puff(c, .0125 * rng.uniform(.86, 1.2))
+    for x, y in ((.062, -.074), (.088, -.052), (-.072, -.062)):
+        puff((x, y, .0115), .0125)
+
+
+def odd_shoe(k, s):
+    """The left one. The shop never had any others."""
+    N = 40
+
+    def slice_(z, x0, x1, w, p=2.5):
+        """The toe is wider than the heel, and there is a waist between them."""
+        out = []
+        for i in range(N):
+            c, e = math.cos(2 * math.pi * i / N), math.sin(2 * math.pi * i / N)
+            x = (x0 + x1) / 2 + (x1 - x0) / 2 * math.copysign(abs(c) ** (2 / p), c)
+            t = (.112 - x) / .235
+            full = .82 + .26 * math.exp(-((t - .74) / .24) ** 2) - .07 * math.exp(-((t - .42) / .13) ** 2)
+            y = w * full * math.copysign(abs(e) ** (2 / p), e)
+            out.append(V((x, y + .008 * math.sin(max(0, t - .35) * 2.2), z)))
+        return out
+    k.loft([slice_(0, -.116, .106, .038), slice_(.003, -.121, .111, .0415), slice_(.024, -.1225, .1125, .0425), slice_(.027, -.119, .109, .040)], mat=s['sole'], sharp=50)
+    k.tube(slice_(.0165, -.1232, .1132, .0430), .0019, 7, closed=True, mat=s['canvas'])
+    up = [(.022, -.1160, .1070, .0385), (.040, -.1160, .1090, .0400), (.054, -.1090, .1090, .0392), (.066, -.0920, .1070, .0370), (.079, -.0660, .1040, .0345), (.094, -.0380, .1000, .0322), (.112, -.0080, .0980, .0308), (.136, .0110, .0980, .0308), (.158, .0190, .1000, .0318), (.166, .0205, .1008, .0320)]
+    k.loft([slice_(*q) for q in up] + [slice_(.1675, .0230, .0983, .0298), slice_(.150, .0250, .0950, .0270), slice_(.108, .0150, .0930, .0262)], cap=False, mat=s['canvas'], sharp=0)
+    k.tube(slice_(.1665, .0207, .1005, .0320), .0024, 8, closed=True, mat=s['lace'])
+    k.box((.066, .036, .002), 0, 1, m=T(.052, .006, .110), mat=s['dark'])
+    k.ball(1, 34, 10, m=T(-.0765, .009, .022) @ S(.0465, .0455, .0475), cut=(0, 90), mat=s['sole'], sharp=0)
+    # The strip up the heel.
+    back = lambda z: float(np.interp(z, [q[0] for q in up], [q[2] for q in up])) + .0022
+    grid(k, lambda u, v: (back(.026 + v * .140) - (2 * u - 1) ** 2 * .0035, .004 + (2 * u - 1) * .0085, .026 + v * .140), 6, 14, s['lace'], .0014)
+    # The tongue, and laces across it.
+    path = smooth([V((-.074, 0, .076)), V((-.046, 0, .0955)), V((-.017, 0, .116)), V((.0025, 0, .140)), V((.008, 0, .168)), V((-.003, 0, .190))], 5)
+    n = len(path) - 1
+    grid(k, lambda u, v: path[round(v * n)] + V(((2 * u - 1) ** 2 * .007 - .0020, (2 * u - 1) * .0215 + .004, 0)), 12, n, s['canvas'], .0030)
+    rows = [(-.0655, .0805), (-.0470, .0925), (-.0275, .1050), (-.0110, .1195), (.0015, .1365), (.0085, .1540)]
+    pt = lambda i, q: V((rows[i][0] + .0075, .004 + q * .0205, rows[i][1] - .0010))
+    for i in range(len(rows)):
+        for q in (-1, 1):
+            k.torus(.0036, .0014, 14, 6, m=Matrix.Translation(pt(i, q)) @ V((-.62, q * .55, .55)).normalized().to_track_quat('Z', 'Y').to_matrix().to_4x4(), mat=s['pin'])
+        if i:
+            for q in (-1, 1):
+                a, b = pt(i - 1, q), pt(i, -q)
+                mid = (a + b) / 2 + V((-.0090, 0, .0070 + (q + 1) * .0012))
+                k.tube(smooth([a, a.lerp(mid, .5) + V((-.0030, 0, .0022)), mid, mid.lerp(b, .5) + V((-.0030, 0, .0022)), b], 4), .0030, 8, flat=.6, mat=s['lace'])
+    a, b = pt(0, -1), pt(0, 1)
+    k.tube(smooth([a, (a + b) / 2 + V((-.0095, 0, .0070)), b], 6), .0030, 8, flat=.6, mat=s['lace'])
+    knot = V((-.0065, .004, .1590))
+    for q in (-1, 1):
+        k.tube(smooth([pt(5, q), knot], 3), .0028, 8, mat=s['lace'])
+        loop = [knot, knot + V((-.014, q * .018, .008)), knot + V((-.024, q * .036, -.004)), knot + V((-.022, q * .034, -.017)), knot + V((-.010, q * .014, -.008)), knot]
+        k.tube(smooth(loop, 6), .0028, 8, mat=s['lace'])
+        k.tube(smooth([knot, knot + V((-.015, q * .010, -.012)), knot + V((-.020, q * .016, -.040)), knot + V((-.026, q * .024, -.066))], 5), .0027, 8, mat=s['lace'])
+    k.ball(.0052, 14, 9, m=Matrix.Translation(knot), mat=s['lace'])
+    # A round patch on the ankle, for those who are not sure.
+    q = T(.059, -.0318, .130) @ R(3, 'X')
+    k.cyl(.0205, .0024, bevel=.0008, seg=36, m=q @ FRONT, mat=s['lace'])
+    letters(k, 'LEFT', .0148, q @ V((0, -.0018, .0002)), V((1, 0, 0)), V((0, 0, 1)), s['p_red'])
+    # Its price, on a string.
+    t = T(.066, -.066, .036) @ R(12, 'Z') @ R(-20, 'X') @ R(-9, 'Y')
+    grid(k, lambda u, v: t @ V(((u - .5) * .058, .004 * math.sin(u * 3), (v - .5) * .080)), 8, 1, s['p_half'], .0012, s['leaf'])
+    hole = t @ V((0, -.001, .030))
+    k.tube(smooth([hole, hole + V((-.004, -.010, .012)), hole + V((-.022, .000, .036)), V((.022, -.036, .118)), pt(4, -1)], 6), .0011, 6, mat=s['string'])
+
+
+def mannequin_hand(k, s):
+    """She has been standing in line since that Friday. She is still number two."""
+    k.lathe([(0, 0), (.046, 0), (.050, .003), (.050, .009), (.045, .013), (0, .013)], 44, mat=s['lacquer'])
+    k.lathe([(0, .012), (.026, .012), (.027, .015), (.027, .021), (.025, .024), (0, .024)], 36, mat=s['pin'])
+    skin = s['manikin']
+    k.loft([round_ring(z, w, d, 26, x, 0, 2.3) for z, w, d, x in ((.023, .0225, .0180, 0), (.045, .0215, .0170, 0), (.062, .0215, .0165, 0), (.080, .0265, .0168, .001), (.100, .0345, .0168, .002), (.120, .0385, .0156, .001), (.138, .0385, .0140, 0), (.150, .0350, .0110, 0), (.155, .0280, .0070, 0))], mat=skin, sharp=0)
+    # Fingers: joints, and how thick they are there. Seen from behind, the thumb is on the right.
+    hand = [([(.0265, 0, .148), (.0290, -.002, .174), (.0285, -.008, .197), (.0262, -.0145, .215)], .0094),
+            ([(.0085, 0, .152), (.0090, .006, .182), (.0100, .0120, .208), (.0115, .0150, .228)], .0098),
+            ([(-.0100, 0, .150), (-.0125, .000, .178), (-.0140, .010, .200), (-.0150, .026, .212)], .0095),
+            ([(-.0275, 0, .142), (-.0325, .001, .163), (-.0355, .009, .180), (-.0370, .022, .189)], .0082),
+            ([(.0290, .002, .088), (.0480, .008, .104), (.0580, .010, .126), (.0585, .006, .148)], .0104)]
+    for j, (pts, r) in enumerate(hand):
+        p = smooth([V(q) for q in pts], 6)
+        n = len(p)
+        rs = [r * (1 - .20 * i / (n - 1) + .05 * math.cos(i / (n - 1) * 12.5)) for i in range(n)]
+        k.tube(p, rs, 16, mat=skin, sharp=0)
+        d = (p[-1] - p[-2]).normalized()
+        k.ball(1, 16, 9, m=Matrix.Translation(p[-1]) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4() @ S(rs[-1], rs[-1], rs[-1] * 1.05), mat=skin, sharp=0)
+        # The gap where it can be turned.
+        c = p[1] if j < 4 else p[3]
+        e = (p[2] - p[0]).normalized() if j < 4 else (p[4] - p[2]).normalized()
+        k.torus(r * 1.00, .0011, 22, 5, m=Matrix.Translation(c) @ e.to_track_quat('Z', 'Y').to_matrix().to_4x4(), mat=s['dark'])
+        # Red nails. She had plans.
+        side = V((0, -1, 0)) if j < 4 else V((.35, -1, 0)).normalized()
+        side = (side - d * side.dot(d)).normalized()
+        M = Matrix((side.cross(d) * -1, d, side)).transposed().to_4x4()
+        M.translation = p[-1] + side * rs[-1] * .66 - d * .0005
+        k.ball(1, 18, 10, m=M @ S(rs[-1] * .74, rs[-1] * 1.30, rs[-1] * .44), mat=s['nail'], sharp=0)
+    k.torus(.0225, .0012, 30, 6, m=T(0, 0, .058) @ S(1, .80, 1), mat=s['dark'])
+    # Her number, between two fingers.
+    q = T(.012, .0010, .2135) @ R(7, 'Y')
+    grid(k, lambda u, v: q @ V(((u - .5) * .066, -.012 * v * v, v * .092)), 6, 10, s['p_queue'], .0008, s['yellow2'])
+
+
+def fondue_fork(k, s):
+    """From the giant pot on the square. Whoever loses the bread does the dishes."""
+    a, b = V((-.092, -.004, .052)), V((.168, .030, .0125))
+    d = (b - a).normalized()
+    M = Matrix.Translation(a) @ d.to_track_quat('X', 'Z').to_matrix().to_4x4()
+    L = (b - a).length
+    # The shaft is twisted, the handle is turned from wood.
+    k.tube([(x, 0, 0) for x in np.linspace(.004, L * .60, 110)], .0040, 4, twist=26, m=M, mat=s['sterling'])
+    k.lathe([(0, 0), (.0062, 0), (.0072, .004), (.0058, .010), (.0074, .014), (0, .016)], 20, m=M @ T(L * .585, 0, 0) @ R(90, 'Y'), mat=s['sterling'])
+    k.lathe([(0, .012), (.0075, .012), (.0098, .026), (.0092, .058), (.0118, .084), (.0128, .098), (.0098, .110), (0, .113)], 24, m=M @ T(L * .575, 0, 0) @ R(90, 'Y'), mat=s['turned'])
+    k.lathe([(.0121, .088), (.0133, .090), (.0136, .098), (.0126, .101)], 24, cap=False, m=M @ T(L * .575, 0, 0) @ R(90, 'Y'), mat=s['p_red'])
+    k.ball(.0080, 18, 11, m=M @ T(L * .575 + .1160, 0, 0), mat=s['sterling'])
+    # Three prongs with hooks.
+    k.tube(smooth([V((.010, 0, 0)), V((.000, 0, 0)), V((-.004, 0, 0))], 3), .0050, 12, m=M, mat=s['sterling'])
+    for q in (-1, 0, 1):
+        k.tube(smooth([V((.004, 0, 0)), V((-.008, q * .0085, 0)), V((-.022, q * .0105, 0)), V((-.092, q * .0100, 0))], 6), .0026, 9, m=M, mat=s['sterling'])
+        tip = M @ V((-.092, q * .0100, 0))
+        end = M @ V((-.107, q * .0100, 0))
+        w = (end - tip).normalized()
+        k.lathe([(0, 0), (.0026, 0), (.0044, .0010), (.0006, .0150), (0, .0152)], 10, m=Matrix.Translation(tip) @ w.to_track_quat('Z', 'Y').to_matrix().to_4x4(), mat=s['sterling'])
+    # The bread, crust on two sides, and as much cheese as it can carry.
+    B = M @ T(-.058, 0, .001) @ R(8, 'X') @ R(9, 'Z')
+    k.box((.047, .047, .043), .0060, 3, m=B, mat=s['crumb'])
+    k.box((.0044, .0482, .0444), .0018, 2, m=B @ T(.0232, 0, 0), mat=s['crust2'])
+    k.box((.0484, .0482, .0044), .0018, 2, m=B @ T(0, 0, -.0212), mat=s['crust2'])
+    rng = np.random.default_rng(3)
+    H = B @ V((0, 0, 0))
+
+    def coat(v, lift=0.0):
+        """It has run down over all four sides, further here and less there."""
+        out = []
+        for i in range(72):
+            t = 2 * math.pi * i / 72
+            low = .5 + .5 * math.sin(t * 3 + 1.2) * math.sin(t * 2 + .4)
+            c, e = math.cos(t), math.sin(t)
+            q = 1 / max(abs(c), abs(e)) ** .72
+            r = .0262 * min(1, v * 2) ** .8 + lift
+            z = .0262 - .0022 * min(1, v * 2) ** 2 - max(0, v - .5) * 2 * (.0050 + .0170 * low) + .0006 * math.sin(t * 5) * v
+            out.append(B @ V((c * r * q, e * r * q, z)))
+        return out
+    k.loft([coat(v) for v in (.02, .14, .28, .40, .50, .58, .70, .84, .96)] + [coat(1, .0004), coat(1.01, -.0012), coat(.97, -.0034)], mat=s['molten'], sharp=0)
+    # It pulls threads down to a puddle.
+    k.loft([[V((-.142 + .054 * math.cos(t) * w * (1 + .18 * math.sin(3 * t + 1)), -.024 + .034 * math.sin(t) * w * (1 + .14 * math.sin(2 * t)), z)) for t in np.linspace(0, 2 * math.pi, 41)[:-1]] for w, z in ((.90, 0), (1.0, .0018), (.97, .0046), (.80, .0066), (.40, .0074), (.05, .0076))], mat=s['molten'], sharp=0)
+    for x, y, z, tx, ty, r in ((-.0150, -.0262, .006, -.146, -.036, .0032), (-.0262, .008, .004, -.166, -.014, .0024)):
+        p0 = B @ V((x, y, z))
+        p1 = V((tx, ty, .005))
+        pts = [p0.lerp(p1, t) + V((0, 0, -.010 * math.sin(t * math.pi))) for t in np.linspace(0, 1, 12)]
+        k.tube(pts, [r * (1 + 1.6 * (2 * t - 1) ** 6) * (1 - .35 * math.sin(t * math.pi)) for t in np.linspace(0, 1, 12)], 10, mat=s['molten'], sharp=0)
+    # Another drop has not made up its mind yet.
+    p0 = B @ V((.0110, -.0262, .008))
+    k.tube([p0 + V((0, -.0008 * t, -.0230 * t)) for t in np.linspace(0, 1, 10)], [.0040, .0033, .0026, .0021, .0019, .0019, .0022, .0028, .0033, .0030], 12, mat=s['molten'], sharp=0)
+    k.ball(.0032, 14, 8, m=Matrix.Translation(p0 + V((0, -.0008, -.0232))), mat=s['molten'], sharp=0)
+
+
+def perfume(k, s):
+    """Notes of lake, diesel and regret."""
+    oct_ = lambda w, h0, h1, c: [(-w + c, h0), (w - c, h0), (w, h0 + c), (w, h1 - c), (w - c * 1.5, h1), (-w + c * 1.5, h1), (-w, h1 - c), (-w, h0 + c)]
+    k.prism(oct_(.066, 0, .112, .020), .052, .0100, 3, axis='Y', mat=s['crystal'], node=k.node + '_glass')
+    k.prism(oct_(.055, .013, .080, .012), .034, .0060, 2, axis='Y', mat=s['eau'])
+    panel(k, .078, .0585, s['p_perfume'], T(0, -.0268, .054))
+    for x in (-1, 1):
+        k.box((.0014, .0016, .0600), .0004, 1, m=T(.0398 * x, -.0268, .054), mat=s['pure'])
+    for z in (.0245, .0835):
+        k.box((.0810, .0016, .0014), .0004, 1, m=T(0, -.0268, z), mat=s['pure'])
+    # Neck, head and nozzle.
+    k.lathe([(.0165, .108), (.0205, .1095), (.0205, .1190), (.0175, .1215), (.0175, .1300), (.0195, .1320), (.0195, .1370), (.0120, .1410), (.0085, .1470), (0, .1480)], 36, mat=s['pure'])
+    for i in range(24):
+        k.box((.0014, .0016, .0080), .0003, 1, m=R(i * 15, 'Z') @ T(.0205, 0, .1143), mat=s['pure'])
+    k.ball(.0125, 26, 14, m=T(0, 0, .1540), mat=s['pure'])
+    k.lathe([(0, 0), (.0055, 0), (.0048, .0120), (.0068, .0150), (.0068, .0180), (.0022, .0195), (0, .0190)], 18, m=T(-.009, -.004, .1545) @ R(-90, 'Y') @ R(-14, 'X'), mat=s['pure'])
+    # The ball one squeezes, in a net, with a tassel.
+    p = smooth([V((.010, .000, .1540)), V((.034, -.004, .1580)), V((.058, -.010, .1480)), V((.070, -.018, .1260))], 6)
+    k.tube(p, .0042, 10, mat=s['velvet'])
+    for i in range(1, len(p) - 1):
+        d = (p[i + 1] - p[i - 1]).normalized()
+        k.torus(.0044, .0008, 14, 5, m=Matrix.Translation(p[i]) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4(), mat=s['pure'])
+    c = V((.0745, -.0230, .0930))
+    k.lathe([(0, .031), (.0070, .031), (.0085, .028), (.0085, .024)], 20, m=Matrix.Translation(c), mat=s['pure'])
+    k.ball(1, 30, 18, m=Matrix.Translation(c) @ S(.0225, .0225, .0270), mat=s['velvet'], sharp=0)
+    for q in (-1, 1):
+        for i in range(9):
+            pts = []
+            for t in np.linspace(-1.35, 1.35, 16):
+                a = i * 2 * math.pi / 9 + q * t * .62
+                pts.append(c + V((math.cos(a) * math.cos(t) * .0232, math.sin(a) * math.cos(t) * .0232, math.sin(t) * .0277)))
+            k.tube(pts, .00072, 5, mat=s['goldthread'])
+    k.ball(.0050, 14, 8, m=Matrix.Translation(c + V((0, 0, -.0300))), mat=s['pure'])
+    k.lathe([(.0058, 0), (.0052, .006), (.0078, .034), (0, .035)], 18, m=Matrix.Translation(c + V((0, 0, -.0330))) @ R(180, 'X'), mat=s['velvet'])
+    for i in range(16):
+        a = i * math.pi / 8
+        k.tube([c + V((math.cos(a) * .0056, math.sin(a) * .0056, -.036)), c + V((math.cos(a) * .0082, math.sin(a) * .0082, -.069))], .0011, 5, mat=s['goldthread'])
+
+
+def police_badge(k, s):
+    """The police lost it. They never solved the case."""
+    lean = T(0, .034, .004) @ R(-17, 'X')
+    # The leather case it came in.
+    k.loft([[lean @ V((p, y, .098 + q)) for p, q in rounded(a, b, .018, 7)] for y, a, b in ((.013, .072, .094), (.010, .076, .098), (-.001, .076, .098), (-.004, .072, .094))], mat=s['wallet'], sharp=0)
+    seam = [lean @ V((p, -.0046, .098 + q)) for p, q in rounded(.0675, .0895, .014, 7)]
+    n = len(seam)
+    for i in range(n):
+        a, b = seam[i], seam[(i + 1) % n]
+        steps = max(1, int((b - a).length / .0085))
+        for j in range(steps):
+            p, q = a.lerp(b, (j + .15) / steps), a.lerp(b, (j + .75) / steps)
+            k.tube([p, q], .0009, 5, mat=s['goldthread'])
+    # Seven points, because five were taken.
+    m = lean @ T(0, -.0075, .098) @ FRONT
+    pts = [(math.sin(math.radians(i * 180 / 7)) * (.049 if i % 2 else .083), math.cos(math.radians(i * 180 / 7)) * (.049 if i % 2 else .083)) for i in range(14)]
+    k.prism(pts, .0070, .0026, 2, m=m, axis='Z', mat=s['pure'])
+    # A ridge from the middle to every point.
+    for i in range(7):
+        a = math.radians(i * 360 / 7)
+        tip = V((math.sin(a) * .079, math.cos(a) * .079, .0038))
+        l, r = (V((math.sin(a + q * math.pi / 7) * .046, math.cos(a + q * math.pi / 7) * .046, .0036)) for q in (-1, 1))
+        top = V((math.sin(a) * .040, math.cos(a) * .040, .0098))
+        bm = bmesh.new()
+        vs = [bm.verts.new(q) for q in (tip, l, top, r)]
+        bm.faces.new((vs[0], vs[2], vs[1]))
+        bm.faces.new((vs[0], vs[3], vs[2]))
+        bm.normal_update()
+        for f in bm.faces:
+            if f.normal.z < 0:
+                f.normal_flip()
+        k.add(bm, m=m, mat=s['pure'], sharp=20)
+        k.ball(.0078, 18, 11, m=m @ T(math.sin(a) * .0865, math.cos(a) * .0865, .0010), mat=s['pure'])
+    k.lathe([(.0455, .002), (.0475, .008), (.0465, .0115), (.0440, .0122), (.0425, .0100)], 56, cap=False, m=m, mat=s['pure'])
+    disc(k, .0432, s['p_enamel'], m @ T(0, 0, .0104))
+    letters(k, 'No. 0', .0150, lean @ V((0, -.0050, .0290)), lean.to_3x3() @ V((1, 0, 0)), lean.to_3x3() @ V((0, 0, 1)), s['pure'])
+
+
+def film_reel(k, s):
+    """HEARTS OF TIN, the last reel. Nobody knows how it ends."""
+    r = .100
+    m = T(-.012, .030, r + .004) @ R(-9, 'X') @ R(-10, 'Z')
+    q = m @ FRONT
+    k.lathe([(.030, -.0125), (.084, -.0125), (.0845, 0), (.084, .0125), (.030, .0125)], 72, cap=False, m=q, mat=s['wound'])
+    for sz in (-1, 1):
+        z = sz * .0150
+        k.lathe([(r * .885, z - .0012), (r * .985, z - .0012), (r, z), (r * .985, z + .0012), (r * .885, z + .0012), (r * .875, z)], 72, cap=False, m=q, mat=s['tin'])
+        k.torus(r * .992, .0021, 72, 7, m=q @ T(0, 0, z), mat=s['tin'])
+        k.cyl(.0385, .0024, bevel=.0006, seg=48, m=q @ T(0, 0, z), mat=s['tin'])
+        for i in range(5):
+            a = R(i * 72 + 18, 'Z')
+            k.prism([(-.0150, .034), (.0150, .034), (.0105, .062), (.0190, .0915), (-.0190, .0915), (-.0105, .062)], .0016, .0003, 1, m=q @ T(0, 0, z) @ a, axis='Z', mat=s['tin'])
+            if sz > 0:
+                k.cyl(.0024, .0016, bevel=.0006, seg=10, m=q @ T(0, 0, z + .0018) @ a @ T(0, .046, 0), mat=s['pin'])
+    disc(k, .0345, s['p_reel'], q @ T(0, 0, .0166))
+    k.lathe([(0, .0160), (.0050, .0160), (.0050, .0192), (.0038, .0202), (0, .0198)], 20, m=q, mat=s['oldbrass'])
+    # The end of it has come loose and lies in curls on the floor.
+    a = lambda t: m @ V((math.cos(t) * .0850, 0, math.sin(t) * .0850))
+    path = smooth([a(.95), a(.50), a(.10), V((.082, -.004, .052)), V((.104, -.020, .022)), V((.124, -.036, .0170)), V((.128, -.052, .0170)), V((.104, -.070, .0170)), V((.070, -.076, .0170)), V((.034, -.072, .0170)), V((.004, -.074, .0170)), V((-.026, -.084, .0170)), V((-.060, -.084, .0170)), V((-.084, -.072, .0170)), V((-.090, -.058, .0170))], 9)
+    n = len(path) - 1
+    side = []
+    for i in range(n + 1):
+        t = i / n
+        # On the reel its width runs along the axle, on the floor it stands on its edge.
+        e = min(1, max(0, (t - .10) / .26))
+        e = e * e * (3 - 2 * e)
+        w = (m.to_3x3() @ V((0, 1, 0))).lerp(V((0, 0, -1)), e)
+        d = (path[min(n, i + 1)] - path[max(0, i - 1)]).normalized()
+        side.append((w - d * w.dot(d)).normalized())
+    for q in (-1, 1):
+        # One sees the pictures from both sides.
+        def strip(u, v):
+            i = round((u if q < 0 else 1 - u) * n)
+            d = (path[min(n, i + 1)] - path[max(0, i - 1)]).normalized()
+            return path[i] - side[i] * (v - .5) * .0290 + d.cross(side[i]) * q * .0003
+        grid(k, strip, n, 1, s['p_film'], sharp=0)
+
+
+def cuckoo_clock(k, s):
+    """The cuckoo has moved out. It is a nice little place."""
+    wood, dark_, z0 = s['carved'], s['carved2'], .150
+    W, D, H = .066, .040, .118
+    k.prism([(-W, 0), (W, 0), (W, H), (0, H + .060), (-W, H)], D * 2, .0020, 1, m=T(0, 0, z0), axis='Y', mat=dark_)
+    f = -D
+    for q in (-1, 1):
+        # Two layers of roof, with scalloped boards in front.
+        d = V((q * .092, 0, -.078)).normalized()
+        for i, (lift, out) in enumerate(((.0050, .004), (.0110, -.008))):
+            p0, p1 = V((0, 0, z0 + H + .066 + lift)), V((0, 0, z0 + H + .066 + lift)) + d * (.120 + out)
+            c, L = (p0 + p1) / 2, (p1 - p0).length
+            M = Matrix.Translation(c) @ d.to_track_quat('X', 'Z').to_matrix().to_4x4()
+            k.box((L, D * 2 + .034 - i * .010, .0056), .0016, 1, m=M, mat=s['shingle'])
+        for i in range(7):
+            p = V((0, f - .0165, z0 + H + .0610)) + d * (.012 + i * .0172)
+            k.cyl(.0095, .0050, bevel=.0012, seg=22, m=Matrix.Translation(p) @ FRONT, mat=wood)
+        # Beams at the corners, and a balcony.
+        k.box((.0090, .0090, H), .0018, 1, m=T(q * (W - .003), f - .0020, z0 + H / 2), mat=wood)
+    k.box((W * 2 + .026, D * 2 + .030, .0110), .0024, 2, m=T(0, -.004, z0 - .004), mat=wood)
+    for i in range(9):
+        k.lathe([(0, 0), (.0030, 0), (.0042, .006), (.0022, .011), (.0030, .016), (0, .016)], 10, m=T(-.066 + i * .0165, f - .0135, z0 + .0010), mat=wood)
+    k.box((W * 2 + .022, .0056, .0044), .0014, 1, m=T(0, f - .0135, z0 + .0185), mat=wood)
+    # The dial.
+    c = V((0, f - .0050, z0 + .0590))
+    k.lathe([(.0385, 0), (.0425, .001), (.0430, .005), (.0395, .0070), (.0375, .0050)], 48, cap=False, m=Matrix.Translation(c + V((0, .004, 0))) @ FRONT, mat=wood)
+    disc(k, .0390, s['p_cuckoo'], Matrix.Translation(c + V((0, .0006, 0))) @ FRONT)
+    for a, L, w in ((-62, .0215, .0040), (64, .0310, .0032)):
+        M = Matrix.Translation(c + V((0, -.0022, 0))) @ FRONT @ R(-a, 'Z')
+        k.prism([(-w * .4, -.004), (w * .4, -.004), (w * .45, L * .5), (w, L * .66), (0, L), (-w, L * .66), (-w * .45, L * .5)], .0012, .0003, 1, m=M, axis='Z', mat=s['ivory'])
+    k.cyl(.0032, .0040, bevel=.0008, seg=14, m=Matrix.Translation(c + V((0, -.0024, 0))) @ FRONT, mat=s['oldbrass'])
+    # The door under the gable stands open. Nobody is in.
+    dz = z0 + H + .0190
+    arch = lambda w, h, n=9: [(-w, 0), (w, 0)] + [(w * math.cos(math.radians(t)), h + w * math.sin(math.radians(t))) for t in np.linspace(0, 180, n)]
+    k.prism(arch(.0185, .0160), .0044, .0012, 1, m=T(0, f - .0010, dz - .0150), axis='Y', mat=wood)
+    k.prism(arch(.0145, .0150), .0010, 0, 1, m=T(0, f - .0036, dz - .0128), axis='Y', mat=s['dark'])
+    k.prism(arch(.0140, .0148), .0026, .0008, 1, m=T(-.0145, f - .0040, dz - .0126) @ R(-118, 'Z') @ T(.0140, 0, 0), axis='Y', mat=s['p_green'])
+    # Its spring still jumps out. The sign hangs on it.
+    sp = helix(.0052, 0, .044, 6.5, 14)
+    M = T(.002, f - .0030, dz + .0010) @ R(90, 'X') @ R(-10, 'Y')
+    k.tube([M @ p for p in sp], .0009, 6, mat=s['pin'])
+    end = M @ V((0, 0, .0455))
+    k.cyl(.0072, .0030, bevel=.0008, seg=18, m=M @ T(0, 0, .0455), mat=s['oldbrass'])
+    t = Matrix.Translation(end + V((0, -.002, -.0250))) @ R(6, 'Y') @ R(4, 'X')
+    grid(k, lambda u, v: t @ V(((u - .5) * .050, 0, (v - .5) * .030)), 1, 1, s['p_rent'], .0016, s['leaf'])
+    for q in (-1, 1):
+        k.tube([end, t @ V((q * .019, .0006, .0145))], .0006, 5, mat=s['string'])
+    # Leaves above it all.
+    top = V((0, f - .0190, z0 + H + .0720))
+    for a, L in ((0, .046), (-52, .044), (52, .044), (-100, .036), (100, .036)):
+        M = Matrix.Translation(top) @ FRONT @ R(-a, 'Z')
+        edge = [(0, 0), (.006, L * .12), (.0052, L * .24), (.0125, L * .32), (.0085, L * .46), (.0135, L * .58), (.0070, L * .70), (.0070, L * .84), (0, L)]
+        k.prism(edge + [(-x, y) for x, y in edge[-2:0:-1]], .0050, .0016, 1, m=M @ R(8, 'X'), axis='Z', mat=s['p_green' if a in (-52, 52) else 'carved'])
+    for x, z in ((-.006, 0), (.006, .001), (0, -.009)):
+        k.ball(.0066, 16, 10, m=Matrix.Translation(top + V((x, -.0060, z))), mat=s['p_red'])
+    # Pendulum and two cones on chains.
+    k.tube([(0, f + .010, z0 - .004), (0, f + .010, z0 - .076)], .0012, 6, mat=s['oldbrass'])
+    k.cyl(.0165, .0036, bevel=.0012, seg=32, m=T(0, f + .009, z0 - .088) @ FRONT, mat=s['oldbrass'])
+    for x, L in ((-.030, .064), (.030, .044)):
+        for i in range(int(L / .0052)):
+            k.torus(.0026, .0008, 10, 5, m=T(x, f + .014, z0 - .010 - i * .0052) @ R(90 * (i % 2), 'Z') @ R(90, 'X') @ S(.8, 1.25, 1), mat=s['oldbrass'])
+        c = V((x, f + .014, z0 - .012 - L))
+        k.lathe([(0, 0), (.0070, -.003), (.0120, -.016), (.0115, -.034), (.0060, -.052), (0, -.056)][::-1], 18, m=Matrix.Translation(c), mat=s['cone'])
+        for j in range(8):
+            z = -.005 - j * .0062
+            w = .0125 * math.sin(math.pi * min(1, (.14 + j / 8 * .80))) ** .7
+            for i in range(9):
+                a = 2 * math.pi * (i + .5 * (j % 2)) / 9
+                k.ball(1, 8, 5, m=Matrix.Translation(c + V((math.cos(a) * w, math.sin(a) * w, z))) @ R(math.degrees(a), 'Z') @ R(28, 'Y') @ S(.0036, .0046, .0052), mat=s['cone'], sharp=0)
+
+
+def tin_robot(k, s):
+    """Wind it up and it walks. It also walks when nobody has wound it up."""
+    bodyz, by = .098, .0
+    # Feet and legs.
+    for q in (-1, 1):
+        y = -.012 if q < 0 else .006
+        k.box((.036, .062, .020), .006, 3, m=T(q * .0245, y - .004, .010), mat=s['toyred'])
+        for i in range(4):
+            k.cyl(.0135 - (i % 2) * .0022, .0095, bevel=.0024, seg=26, m=T(q * .0245, y + .003, .0245 + i * .0085), mat=s['toyyellow' if i % 2 == 0 else 'tin'])
+    k.box((.090, .058, .012), .003, 2, m=T(0, 0, .0600), mat=s['tin'])
+    # Body.
+    k.box((.098, .064, .086), .007, 3, m=T(0, 0, .1080), taper=(1.0, 1.0), mat=s['toyteal'])
+    f = -.0320
+    k.box((.070, .0040, .058), .004, 2, m=T(0, f - .0006, .1060), mat=s['white3'])
+    right, up = V((1, 0, 0)), V((0, 0, 1))
+    for x, c, a in ((-.0185, 'p_red', -40), (.0185, 'p_green', 60)):
+        q = T(x, f - .0030, .1195) @ FRONT
+        k.lathe([(.0108, 0), (.0128, .0004), (.0128, .0022), (.0112, .0030), (.0104, .0018)], 32, cap=False, m=q, mat=s['pin'])
+        k.cyl(.0108, .0012, bevel=0, seg=30, m=q, mat=s['dial'])
+        k.box((.0016, .0090, .0010), 0, 1, m=q @ T(0, 0, .0012) @ R(a, 'Z') @ T(0, .0034, 0), mat=s[c])
+    # A heart. It is a little out of true.
+    h = [(16 * math.sin(t) ** 3, 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) for t in np.linspace(0, 2 * math.pi, 33)[:-1]]
+    k.prism([(x * .00066, z * .00066) for x, z in h], .0044, .0012, 2, m=T(0, f - .0036, .0935) @ R(-9, 'Y'), axis='Y', mat=s['heartglow'])
+    for x in (-.0245, .0245):
+        for i in range(3):
+            k.box((.0125, .0018, .0018), .0004, 1, m=T(x, f - .0030, .0870 + i * .0052), mat=s['dark'])
+    for x in (-1, 1):
+        for z in (.0720, .1440):
+            k.ball(.0026, 12, 7, m=T(x * .0425, f - .0004, z), mat=s['pin'])
+    # Neck and head.
+    for i in range(3):
+        k.cyl(.0165 - (i % 2) * .0024, .0052, bevel=.0014, seg=28, m=T(0, 0, .1535 + i * .0046), mat=s['tin'])
+    hz = .1880
+    H = T(0, -.002, hz) @ R(7, 'Z') @ R(-4, 'X')
+    k.box((.076, .058, .050), .008, 3, m=H, mat=s['toyred'])
+    k.box((.064, .0040, .037), .005, 2, m=H @ T(0, -.0285, .0005), mat=s['tin'])
+    for x in (-1, 1):
+        q = H @ T(x * .0155, -.0305, .0055) @ FRONT
+        k.lathe([(.0090, 0), (.0116, .0004), (.0120, .0036), (.0100, .0052), (.0088, .0034)], 32, cap=False, m=q, mat=s['pin'])
+        k.cyl(.0094, .0020, bevel=0, seg=30, m=q @ T(0, 0, .0006), mat=s['eyeglow'])
+        k.cyl(.0036, .0010, bevel=0, seg=20, m=q @ T(-.0014, -.0006, .0024), mat=s['dark'])
+        # Ears.
+        k.cyl(.0100, .0070, bevel=.002, seg=26, m=H @ T(x * .0405, .002, .000), axis='X', mat=s['toyyellow'])
+        k.cyl(.0052, .0080, bevel=.002, seg=20, m=H @ T(x * .0455, .002, .000), axis='X', mat=s['tin'])
+    for i in range(7):
+        k.box((.0030, .0020, .0085), .0006, 1, m=H @ T(-.0165 + i * .0055, -.0305, -.0135), mat=s['dark'])
+    k.box((.0420, .0026, .0014), .0004, 1, m=H @ T(0, -.0308, -.0135), mat=s['pin'])
+    k.lathe([(0, .024), (.0150, .024), (.0140, .029), (.0060, .032), (0, .032)], 26, m=H, mat=s['toyyellow'])
+    k.tube([H @ V((0, 0, .031)), H @ V((0, 0, .050))], .0016, 8, mat=s['pin'])
+    k.ball(.0068, 18, 11, m=H @ T(0, 0, .054), mat=s['toyred'])
+    # One arm hangs, the other one says hello.
+    for q, pts in ((-1, [V((-.050, 0, .1370)), V((-.066, -.004, .1290)), V((-.071, -.008, .1080)), V((-.069, -.016, .0890))]), (1, [V((.050, 0, .1370)), V((.070, -.004, .1360)), V((.082, -.006, .1540)), V((.086, -.010, .1760))])):
+        k.cyl(.0130, .0080, bevel=.002, seg=26, m=T(q * .0520, 0, .1370), axis='X', mat=s['toyyellow'])
+        p = smooth(pts, 5)
+        k.tube(p, .0070, 14, mat=s['toyteal'])
+        for i in range(1, len(p) - 1, 1):
+            d = (p[i + 1] - p[i - 1]).normalized()
+            k.torus(.0072, .0013, 18, 5, m=Matrix.Translation(p[i]) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4(), mat=s['tin'])
+        d = (p[-1] - p[-2]).normalized()
+        M = Matrix.Translation(p[-1] + d * .003) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+        k.cyl(.0088, .0080, bevel=.002, seg=22, m=M, mat=s['toyyellow'])
+        k.torus(.0110, .0036, 22, 8, arc=262, m=M @ T(0, 0, .0135) @ R(90, 'X') @ R(139, 'Z'), mat=s['toyred'])
+    # The key goes round very slowly.
+    K = T(.0500, .012, .1020)
+    k.cyl(.0036, .030, bevel=.0008, seg=14, m=K @ T(.010, 0, 0), axis='X', mat=s['oldbrass'])
+    for q in (-1, 1):
+        k.torus(.0110, .0030, 24, 8, m=K @ T(.0300, 0, q * .0125) @ R(90, 'X') @ S(.85, 1, 1), mat=s['oldbrass'])
+
+
+def station_watch(k, s):
+    """Always on time. That is easy when one never moves."""
+    m = T(.014, .026, .090) @ R(-20, 'X') @ R(-6, 'Z')
+    q = m @ FRONT
+    r = .074
+    silver_, lead = s['sterling'], s['lead']
+    k.lathe([(0, -.019), (r * .70, -.018), (r * .95, -.011), (r, -.002), (r, .006), (r * .97, .012), (r * .90, .015), (r * .88, .011), (0, .010)], 56, m=q, mat=silver_)
+    for i in range(72):
+        k.box((.0014, .0020, .0050), .0003, 1, m=q @ R(i * 5, 'Z') @ T(0, r * 1.000, .002), mat=silver_)
+    disc(k, r * .885, s['p_station'], q @ T(0, 0, .0112), 72)
+    # Two minutes to three, for forty years.
+    for a, L, w in ((89, .50, .0070), (-12, .74, .0054)):
+        k.prism([(-w / 2, -.014), (w / 2, -.014), (w * .36, r * L), (-w * .36, r * L)], .0014, .0003, 1, m=q @ T(0, 0, .0132) @ R(-a, 'Z'), axis='Z', mat=lead)
+    S2 = q @ T(0, 0, .0148) @ R(-300, 'Z')
+    k.box((.0018, r * .88, .0010), 0, 1, m=S2 @ T(0, r * .24, 0), mat=s['p_red'])
+    k.prism([(-.0060, r * .52), (.0060, r * .52), (0, r * .70)], .0011, .0002, 1, m=S2, axis='Z', mat=s['p_red'])
+    k.cyl(.0052, .0044, bevel=.001, seg=16, m=q @ T(0, 0, .0148), mat=s['p_red'])
+    k.ball(1, 40, 6, m=q @ T(0, 0, .0070) @ S(r * .89, r * .89, .0120), cut=(10, 90), mat=s['crystal'], node=k.node + '_glass')
+    # Crown and bow at the top, and the lid on its hinge at the left.
+    up = m @ T(0, 0, r)
+    k.lathe([(0, -.002), (.0095, -.002), (.0095, .005), (.0140, .007), (.0145, .013), (.0140, .019), (.0100, .022), (0, .022)], 24, m=up, mat=silver_)
+    for i in range(20):
+        k.box((.0012, .0016, .0100), .0002, 1, m=up @ R(i * 18, 'Z') @ T(.0145, 0, .013), mat=silver_)
+    k.torus(.0185, .0036, 30, 8, m=up @ T(0, 0, .024) @ R(90, 'X'), mat=silver_)
+    L_ = m @ T(-r * 1.02, -.012, 0) @ R(-37, 'Z') @ T(-r * 1.00, 0, 0) @ FRONT
+    k.lathe([(0, -.0075), (r * .60, -.0070), (r * .92, -.0040), (r * .99, .0010), (r * .99, .0040), (r * .955, .0040), (r * .90, .0000), (r * .60, -.0036), (0, -.0042)], 56, m=L_, mat=silver_)
+    k.lathe([(0, -.0030), (r * .60, -.0025), (r * .84, -.0002), (r * .885, .0010)], 56, cap=False, m=L_, mat=s['watchblue'])
+    right, u3 = L_.to_3x3() @ V((1, 0, 0)), L_.to_3x3() @ V((0, 1, 0))
+    for i, (t, z) in enumerate((('ALWAYS', .024), ('ON', -.002), ('TIME', -.028))):
+        letters(k, t, .0225, L_ @ V((0, z, -.0008 if abs(z) < .02 else -.0002)), right, u3, s['gilt'], font='LiberationSerif-Bold')
+    for z in (-1, 1):
+        k.cyl(.0040, .013, bevel=.001, seg=14, m=m @ T(-r * 1.02, -.010, z * .0085), mat=silver_)
+    # A chain of steel, as heavy as the one on a locomotive.
+    path = smooth([up @ V((.012, 0, .040)), V((.062, .056, .176)), V((.098, .044, .112)), V((.104, .000, .036)), V((.086, -.040, .0066)), V((.040, -.060, .0060)), V((-.016, -.052, .0060)), V((-.062, -.062, .0060)), V((-.104, -.050, .0060))], 10)
+    run = [0.0]
+    for a, b in zip(path, path[1:]):
+        run.append(run[-1] + (b - a).length)
+    n = int(run[-1] / .0138)
+    for i in range(n):
+        t = (i + .5) / n * run[-1]
+        j = min(len(path) - 2, int(np.searchsorted(run, t)) - 1)
+        p = path[j].lerp(path[j + 1], (t - run[j]) / max(1e-6, run[j + 1] - run[j]))
+        d = (path[j + 1] - path[j]).normalized()
+        k.torus(.0068, .0024, 14, 7, m=Matrix.Translation(p) @ d.to_track_quat('X', 'Z').to_matrix().to_4x4() @ R(90 * (i % 2) + 20, 'X') @ S(1.55, 1, 1), mat=silver_)
+
+
+def cow_bell(k, s):
+    """Solo of the year. The cow wears dark glasses now."""
+    # The bell.
+    prof = [(.082, 0), (.0865, .002), (.0860, .008), (.0790, .022), (.0700, .046), (.0635, .074), (.0585, .098), (.0500, .114), (.0330, .124), (0, .127)]
+    k.lathe(prof, 64, cap=False, mat=s['bellmetal'])
+    k.lathe([(.0815, .0004), (.0750, .020), (.0600, .072), (0, .110)], 48, cap=False, mat=s['dark'])
+    for z, r in ((.0120, .0846), (.0170, .0820), (.0900, .0610), (.0945, .0600)):
+        k.torus(r, .0014, 64, 6, m=T(0, 0, z), mat=s['bellmetal'])
+    k.ball(.0140, 22, 13, m=T(.012, -.020, .006), mat=s['galv'])
+    for i, a in enumerate((-58, 58)):
+        # A flower on each side of the word.
+        c = R(a, 'Z') @ T(0, -.0672, .0560) @ R(-14, 'X') @ FRONT
+        for j in range(6):
+            k.ball(1, 10, 6, m=c @ R(j * 60, 'Z') @ T(0, .0080, 0) @ S(.0036, .0074, .0026), mat=s['bellmetal'], sharp=0)
+        k.ball(.0040, 12, 8, m=c, mat=s['bellmetal'])
+    letters(k, 'SOLO', .0300, V((0, -.0690, .0560)), V((1, 0, 0)), V((0, .26, 1)), s['stamp'], font='LiberationSerif-Bold', bend=.0690)
+    # The loop on top, and the belt through it.
+    k.tube(smooth([V((-.026, 0, .118)), V((-.027, 0, .140)), V((-.018, 0, .151)), V((.018, 0, .151)), V((.027, 0, .140)), V((.026, 0, .118))], 6), .0066, 12, mat=s['bellmetal'])
+    cy, cz, R1, R2 = .018, .212, .070, .078
+
+    def band(t):
+        """An oval that is flat where the bell hangs."""
+        return V((0, cy - math.sin(t) * R1, cz - math.cos(t) * R2))
+    w = .056
+    grid(k, lambda u, v: band(-.35 + (1 - u) * (2 * math.pi + .10)) + V(((v - .5) * w, 0, 0)), 96, 1, s['p_belt'], .0052, s['wallet'], sharp=0)
+    # A buckle of brass in front, high up.
+    t = 2.05
+    p = band(t)
+    d = V((0, -math.cos(t) * R1, math.sin(t) * R2)).normalized()
+    nrm = V((0, -math.sin(t) / R1, -math.cos(t) / R2)).normalized()
+    M = Matrix((V((1, 0, 0)), d, nrm)).transposed().to_4x4()
+    M.translation = p + nrm * .0045
+    k.tube([M @ V((x, y, 0)) for x, y in rounded(.0360, .0190, .008, 6)], .0034, 10, closed=True, mat=s['brass3'])
+    k.tube([M @ V((0, -.019, .001)), M @ V((0, .000, .0050)), M @ V((0, .021, .0030))], .0028, 9, mat=s['brass3'])
+
+
+def festival_cheese(k, s):
+    """Forty years old. It counts as a weapon in three valleys."""
+    r, h, gap, tip = .098, .056, (-36, 6), .030
+    prof = [(r - .008, 0), (r - .002, .003), (r, .010), (r + .0014, h * .5), (r, h - .010), (r - .002, h - .003), (r - .008, h)]
+    sides = cheese(k, r, prof, gap, tip, None, s['rind'], s['oldcheese'])
+    # Its label was cut with it.
+    P = sides[0].translation
+    a = [math.degrees(math.atan2(*(P + sides[i].col[0].xyz * .0525).yx)) for i in (0, 1)]
+    R_ = r * .80
+    rim = [(math.cos(math.radians(t)) * R_, math.sin(math.radians(t)) * R_) for t in np.linspace(a[1], a[0] + 360, 70)] + [(P.x, P.y)]
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new('UVMap')
+    c, vs = bm.verts.new((0, 0, 0)), [bm.verts.new((*q, 0)) for q in rim]
+    for u, v in zip(vs, vs[1:] + vs[:1]):
+        for l in bm.faces.new((c, u, v)).loops:
+            l[uv].uv = (.5 + l.vert.co.x / R_ * .5, .5 + l.vert.co.y / R_ * .5)
+    k.add(bm, m=T(0, 0, h + .0005), mat=s['p_cheese'])
+    # Holes, and something blue.
+    rng = np.random.default_rng(12)
+
+    def holes(M, L, count, veins):
+        put = []
+        for _ in range(500):
+            x, z, e = rng.uniform(.006, L), rng.uniform(.008, h - .008), rng.uniform(.0028, .0084)
+            if len(put) < count and all(math.hypot(x - i, z - j) > e + g + .0022 for i, j, g in put) and e < z - .003 and e < h - z - .003 and e < x and e < L - x:
+                put.append((x, z, e))
+        for x, z, e in put:
+            k.ball(1, 20, 8, m=M @ T(x, 0, z) @ S(e, .0009, e), mat=s['cheesehole'], sharp=0)
+            k.ball(1, 20, 8, m=M @ T(x + e * .10, .0004, z - e * .14) @ S(e * .80, .0009, e * .78), mat=s['deephole'], sharp=0)
+        for _ in range(veins):
+            x, z = rng.uniform(.010, L - .010), rng.uniform(.012, h - .012)
+            for _ in range(9):
+                x, z, b = x + rng.normal(0, .0035), z + rng.normal(0, .0035), rng.uniform(.0008, .0021)
+                if .002 < x < L and .004 < z < h - .004:
+                    k.ball(1, 8, 5, m=M @ T(x, .0002, z) @ S(b, .0010, b), mat=s['mold'], sharp=0)
+    holes(sides[1], .062, 9, 5)
+    # The piece that was cut out lies in front of it.
+    m = T(.018, -.126, 0) @ R(24, 'Z')
+    for M, count in zip(cheese(k, r, prof, gap, tip, m, s['rind'], s['oldcheese'], True, 16), (7, 0)):
+        if count:
+            holes(m @ M, .060, count, 3)
+    # Nobody opens the box without this: a clothespin, for the nose.
+    c = T(-.070, -.108, .0085) @ R(20, 'Z')
+    for q in (-1, 1):
+        k.prism([(-.040, q * .0022), (.034, q * .0010), (.034, q * .0052), (.016, q * .0066), (-.006, q * .0058), (-.040, q * .0100)], .0125, .0010, 1, m=c @ R(q * 2, 'Z'), axis='Z', mat=s['plank'])
+    k.tube([c @ p for p in helix(.0052, -.0072, .0072, 3.5, 14)], .0011, 6, mat=s['pin'])
+
+
+def train_ticket(k, s):
+    """One way. The conductor has punched it exactly where it said where to."""
+    m = T(.004, .012, .004) @ R(7, 'Z') @ R(-68, 'X')
+    W, H = .240, .120
+    # It has been in somebody's pocket.
+    f = lambda u, v: m @ V(((u - .5) * W, .016 * math.cos((u - .5) * 2.7) - .007 * math.sin(v * 2.6) - .010, v * H))
+    grid(k, f, 40, 8, s['p_ticket'], .0022, s['leaf'], sharp=0)
+    # What fell out of the punch: four letters of the place.
+    for x, y, a, c in ((-.092, -.060, 14, 'O'), (-.050, -.076, -22, 'M'), (.004, -.066, 30, 'E'), (.046, -.080, -8, 'W')):
+        q = T(x, y, .0014) @ R(a, 'Z')
+        k.cyl(.0135, .0024, bevel=.0003, seg=30, m=q, mat=s['p_card'])
+        letters(k, c, .0205, q @ V((0, 0, .0014)), q.to_3x3() @ V((1, 0, 0)), q.to_3x3() @ V((0, 1, 0)), s['lead'])
+    # The punch itself.
+    P = T(.112, -.066, .0090) @ R(157, 'Z') @ S(.86, .86, .86)
+    for q in (-1, 1):
+        arm = smooth([V((-.030, q * .0060, 0)), V((-.004, q * -.0010, 0)), V((.020, q * .0100, 0)), V((.050, q * .0190, 0)), V((.092, q * .0150, 0)), V((.104, q * .0190, 0))], 6)
+        k.tube(arm, [.0052] * 8 + [.0046] * (len(arm) - 8), 12, m=P, mat=s['oldbrass'])
+        k.box((.030, .0075, .0120), .0022, 2, m=P @ T(-.040, q * .0070, 0) @ R(q * -6, 'Z'), mat=s['oldbrass'])
+    k.cyl(.0085, .0130, bevel=.0016, seg=22, m=P @ T(.0010, 0, 0), mat=s['pin'])
+    k.cyl(.0040, .0100, bevel=.0006, seg=14, m=P @ T(-.046, 0, 0), axis='Y', mat=s['pin'])
+
+
+def rolling_trophy(k, s):
+    """For whoever comes down the hill faster than the cheese."""
+    gold = s['pure']
+    # The base, with a plate.
+    k.lathe([(0, 0), (.104, 0), (.108, .004), (.108, .016), (.100, .022), (.094, .026), (.090, .052), (.094, .056), (.094, .062), (.086, .068), (0, .068)], 64, mat=s['lacquer'])
+    for z, r in ((.0190, .1052), (.0590, .0948)):
+        k.torus(r, .0022, 64, 7, m=T(0, 0, z), mat=gold)
+    wrap(k, .0953, .0275, .0505, -41, 41, gold, None, 26, r1=.0918)
+    letters(k, 'CHEESE ROLLING', .0120, V((0, -.0934, .0434)), V((1, 0, 0)), V((0, .15, 1)), s['stamp'], bend=.0934)
+    letters(k, 'CHAMPION', .0120, V((0, -.0951, .0322)), V((1, 0, 0)), V((0, .15, 1)), s['stamp'], bend=.0951)
+    k.lathe([(0, .066), (.040, .066), (.034, .074), (.016, .084), (.012, .096), (.018, .104), (.026, .108), (.020, .114), (0, .114)], 40, mat=gold)
+    # The cheese, on its way. One piece of it stands out at the top.
+    c, r, t = V((0, 0, .204)), .092, .050
+    M = Matrix.Translation(c) @ R(-8, 'X') @ FRONT
+    gap, tip = (70, 110), .012
+    prof = [(r - .008, -t / 2), (r - .002, -t / 2 + .003), (r, -t / 2 + .010), (r + .0010, 0), (r, t / 2 - .010), (r - .002, t / 2 - .003), (r - .008, t / 2)]
+    cheese(k, r, prof, gap, tip, M, gold, gold)
+    cheese(k, r, prof, gap, tip, M @ T(0, .017, 0), gold, gold, True, 16)
+    k.lathe([(r * .80, t / 2 - .0004), (r * .815, t / 2 + .0018), (r * .83, t / 2 - .0004)], 90, angle=317, cap=False, m=M @ R(111.5, 'Z'), mat=gold)
+    for x, y, e in ((-.034, .022, .0170), (.036, .030, .0100), (-.052, -.014, .0110), (-.016, -.044, .0145), (.026, -.040, .0080), (.010, -.006, .0125), (.046, -.004, .0078), (-.036, .052, .0062), (-.044, -.042, .0062), (.004, .056, .0070)):
+        up_ = .017 if (x, y) == (.004, .056) else 0
+        k.lathe([(e, t / 2 + .0002), (e * 1.02, t / 2 + .0012), (e * .92, t / 2 + .0010), (e * .80, t / 2 - .0050)], 30, cap=False, m=M @ T(x, y + up_, 0), mat=gold)
+        k.ball(1, 24, 6, m=M @ T(x, y + up_, t / 2 + .0006) @ S(e * .90, e * .90, .0010), mat=s['pure2'], sharp=0)
+    # Wings. It was seen to fly at the second bend.
+    for q in (-1, 1):
+        for i in range(5):
+            L, a = .112 - i * .015, 34 - i * 19
+            root = c + V((q * (.082 - i * .001), .006 + i * .002, .020 - i * .0135))
+            d = V((q * math.cos(math.radians(a)), .10, math.sin(math.radians(a)))).normalized()
+            up = V((-d.z * q, 0, d.x * q))
+            pts, w = [], []
+            for j in range(12):
+                u = j / 11
+                pts.append(root + d * L * u + V((0, 0, 1)) * (.018 * u * u) + V((0, .004 * math.sin(u * 3), 0)))
+                w.append((.0115 - i * .0008) * (math.sin(math.pi * min(1, .18 + u * .80)) ** .6 if u < 1 else .15))
+            k.tube(pts, w, 14, flat=.30, up=(0, 1, 0), mat=gold, sharp=0)
+    # And the one who won: a goat. Nobody had seen her at the start.
+    b = Matrix.Translation(M @ V((0, r + .0165, 0))) @ R(24, 'Z')
+    k.ball(1, 28, 16, m=b @ T(.001, 0, .0275) @ R(5, 'Y') @ S(.0195, .0098, .0112), mat=gold, sharp=0)
+    for x, y, foot in ((-.0110, -.0052, -.0060), (-.0110, .0052, -.0035), (.0125, -.0052, .0070), (.0125, .0052, .0095)):
+        k.tube(smooth([b @ V((x, y, .024)), b @ V((x + .0010, y, .013)), b @ V((foot, y * .8, .002))], 4), [.0042, .0036, .0030, .0026, .0024, .0023, .0022, .0023, .0028][:9], 10, mat=gold)
+    k.tube(smooth([b @ V((-.0130, 0, .0300)), b @ V((-.0205, 0, .0390)), b @ V((-.0245, 0, .0480))], 4), [.0078, .0072, .0066, .0061, .0057, .0054, .0052, .0050, .0049][:9], 14, mat=gold, sharp=0)
+    H = b @ T(-.0290, 0, .0500) @ R(-28, 'Y')
+    k.ball(1, 22, 12, m=H @ S(.0098, .0050, .0056), mat=gold, sharp=0)
+    k.ball(1, 16, 10, m=H @ T(-.0080, 0, -.0006) @ S(.0044, .0036, .0036), mat=gold, sharp=0)
+    k.lathe([(0, 0), (.0022, .001), (.0016, .007), (0, .0120)], 10, m=H @ T(-.0070, 0, -.0025) @ R(160, 'Y'), mat=gold)
+    for q in (-1, 1):
+        horn = smooth([H @ V(p) for p in ((.0030, q * .0022, .0040), (.0050, q * .0036, .0120), (.0120, q * .0056, .0185), (.0210, q * .0078, .0170), (.0250, q * .0092, .0100))], 5)
+        k.tube(horn, [.0026 - .0020 * i / (len(horn) - 1) for i in range(len(horn))], 10, mat=gold)
+        k.ball(1, 12, 7, m=H @ T(.0050, q * .0068, .0014) @ R(q * -24, 'X') @ S(.0022, .0056, .0014), mat=gold, sharp=0)
+        k.ball(.0011, 9, 6, m=H @ T(-.0030, q * .0044, .0024), mat=s['lead'])
+    k.tube(smooth([b @ V((.0190, 0, .0310)), b @ V((.0240, 0, .0350)), b @ V((.0250, 0, .0410))], 4), .0024, 9, mat=gold)
+
+
 # ---------------------------------------------------------------- medicine
 
 def bandage(k, s):
@@ -1572,7 +2299,13 @@ THINGS = {
     'guest_book': (guest_book, 2, 1, -10, 46), 'champagne': (champagne, 1, 2, -10, 10), 'gold_bar': (gold_bar, 2, 1, -26, 24), 'ledger': (ledger, 1, 2, -22, 14),
     'lunch_box': (lunch_box, 1, 1, -14, 24), 'safety_memo': (safety_memo, 1, 1, -12, 14), 'foreman_whistle': (foreman_whistle, 1, 1, -20, 22),
     'crew_photo': (crew_photo, 1, 2, -14, 8), 'copper_bar': (copper_bar, 2, 1, -14, 30), 'last_bulb': (last_bulb, 1, 1, -8, 18),
-    # Nobody has found it yet. Its outline stands on Grandma's shopping list.
+    # Out of the town below the station.
+    'popcorn': (popcorn, 1, 1, -22, 20), 'odd_shoe': (odd_shoe, 1, 1, -14, 20), 'mannequin_hand': (mannequin_hand, 1, 2, -12, 10),
+    'fondue_fork': (fondue_fork, 2, 1, -8, 30), 'perfume': (perfume, 1, 1, -14, 14), 'police_badge': (police_badge, 1, 1, -12, 14),
+    'film_reel': (film_reel, 1, 1, -14, 18), 'cuckoo_clock': (cuckoo_clock, 1, 2, -11, 3), 'tin_robot': (tin_robot, 1, 2, -16, 12),
+    'station_watch': (station_watch, 1, 1, -8, 16), 'cow_bell': (cow_bell, 1, 2, -24, 12), 'festival_cheese': (festival_cheese, 1, 1, -8, 34),
+    'train_ticket': (train_ticket, 2, 1, -6, 34), 'rolling_trophy': (rolling_trophy, 2, 2, -14, 10),
+    # The only one there is. Its outline stood on Grandma's shopping list for a long time.
     'microwave': (microwave, 2, 2, -20, 16),
     # What the bag has rings of: medicine.
     'bandage': (bandage, 1, 1, -10, 34), 'tourniquet': (tourniquet, 1, 1, -10, 20), 'splint': (splint, 1, 1, -14, 12),
@@ -1693,13 +2426,13 @@ def develop(a, shade, exposure=.86):
     s = np.where(peak < start, 1, new / np.maximum(peak, 1e-6))
     g = np.where(peak < start, 0, 1 - 1 / (desat * (peak - new) + 1))
     rgb = rgb * s * (1 - g) + np.where(peak < start, 0, new) * g
-    # Light round a lamp has to be seen in front of nothing as well.
-    al2 = np.clip(np.maximum(al, np.clip(halo.max(2) * .9, 0, .75)), 0, 1)
+    # Light round a lamp has to be seen in front of nothing as well. It ends before the picture does, and so does the shadow.
+    y, x = np.mgrid[0:h, 0:w]
+    edge = np.clip(np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)) / (min(w, h) * .10), 0, 1)
+    al2 = np.clip(np.maximum(al, np.clip(halo.max(2) * .9, 0, .75) * edge), 0, 1)
     col = np.clip(rgb / np.maximum(al2, 1e-3)[..., None], 0, 1)
     if shade is not None:
-        y, x = np.mgrid[0:h, 0:w]
-        edge = np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)) / (min(w, h) * .10)
-        sh = np.clip(shade, 0, 1) * .62 * np.clip(edge, 0, 1)
+        sh = np.clip(shade, 0, 1) * .62 * edge
         total = al2 + sh * (1 - al2)
         col = col * (al2 / np.maximum(total, 1e-3))[..., None]
         al2 = total
@@ -1715,6 +2448,8 @@ PAGES = {
     'dam': ['lunch_box', 'safety_memo', 'foreman_whistle', 'crew_photo', 'copper_bar', 'gate_plans', 'gold_bar', 'last_bulb'],
     'machines': ['arc_alloy_cell', 'servo_pair', 'ion_battery', 'warden_eye', 'firefly_fuel_cell', 'orbital_blackbox', 'leaper_gyro_core', 'bastion_reactor'],
     'valley': ['seed_tin', 'lamp_oil', 'copper_coil', 'radio_valve', 'cable_clamp', 'survey_map', 'gold_chronograph', 'line_drawings'],
+    'street': ['popcorn', 'odd_shoe', 'mannequin_hand', 'police_badge', 'perfume', 'film_reel', 'tin_robot'],
+    'festival': ['fondue_fork', 'cow_bell', 'cuckoo_clock', 'station_watch', 'festival_cheese', 'train_ticket', 'rolling_trophy'],
     'list': ['field_dressing', 'antibiotics', 'isotope_vial', 'polymer_plates', 'suppressor_baffle', 'optic_prism', 'microwave']
 }
 
@@ -1783,6 +2518,45 @@ def main():
     s['led'] = glow('led', '#5dff9a', 1.7)
     s['ovenlamp'] = glow('ovenlamp', '#ffd9a0')
     SURFACES['ovenlamp']['shader'].inputs['Emission Strength'].default_value = 14.0
+    # The town below the station.
+    s['stripes'] = paint('stripes', '#fcf4e0', .6, 0, chips=0, bevel=0, vary=.06, grime=.2, scale=20, stripes=('#cc201e', .0268, (0, 1, 0)))
+    s['puff'] = paint('puff', '#fff3d6', .8, 0, chips=0, bevel=0, vary=.12, grime=.5, grime_color='#e8a83a', grime_dist=.012, scale=90, bump=.4, bump_scale=300)
+    s['puff2'] = paint('puff2', '#ffd87a', .7, 0, chips=0, bevel=0, vary=.18, grime=.5, grime_color='#d98a20', grime_dist=.012, scale=90, bump=.4, bump_scale=300)
+    s['hull'] = paint('hull', '#8a4a16', .4, 0, chips=0, bevel=0, vary=.3, grime=0, scale=90)
+    s['canvas'] = cloth('canvas', '#d1201e', .8, weave=.45, vary=.14, grime=.35)
+    s['sole'] = paint('sole', '#f7f1e2', .42, 0, vary=.08, grime=.45, grime_color='#7a6a50', scale=24, **clean)
+    s['lace'] = cloth('lace', '#fbf5e8', .8, weave=.7, vary=.08, grime=.30)
+    s['manikin'] = paint('manikin', '#f3e6da', .20, 0, chips=0, vary=.05, grime=.35, grime_color='#b08a78', grime_dist=.012, scale=14, bevel=0)
+    s['nail'] = paint('nail', '#c81420', .08, 0, chips=0, vary=.04, grime=0, scale=20, bevel=0)
+    s['yellow2'] = paint('yellow2', '#fcce42', .7, 0, chips=0, bevel=0, vary=.08, grime=.2, scale=30)
+    s['turned'] = paint('turned', '#8f4a1c', .30, 0, chips=0, vary=.5, grime=.45, grime_color='#2a1206', grime_dist=.012, scale=40, bevel=.0008)
+    s['molten'] = paint('molten', '#ffc83c', .16, 0, chips=0, bevel=0, vary=.10, grime=.25, grime_color='#e07a10', grime_dist=.014, scale=20)
+    s['eau'] = clear('eau', '#ff9a4a', .0, 1.20)
+    s['velvet'] = cloth('velvet', '#7a1230', .75, weave=.6, fold=.1, vary=.3, grime=.4)
+    s['wallet'] = cloth('wallet', '#2a1c16', .42, weave=.5, fold=.12, vary=.4, grime=.3)
+    s['wound'] = paint('wound', '#2c1c18', .22, .15, chips=0, bevel=0, vary=.4, grime=.2, scale=160)
+    s['carved'] = paint('carved', '#a65f2a', .46, 0, chips=0, vary=.45, grime=.65, grime_color='#2c1408', grime_dist=.012, scale=40, bevel=.0010)
+    s['carved2'] = paint('carved2', '#6a3516', .50, 0, chips=0, vary=.45, grime=.6, grime_color='#1c0c04', grime_dist=.012, scale=40, bevel=.0010)
+    s['shingle'] = paint('shingle', '#2c170c', .95, 0, chips=0, vary=.4, grime=.4, scale=50, bevel=.0010)
+    s['cone'] = paint('cone', '#7c4a22', .55, 0, chips=0, vary=.5, grime=.8, grime_color='#1e0e04', grime_dist=.006, scale=60, bevel=0)
+    toy = dict(chips=.35, under='#c9c4b8', under_metal=.9, edge=.0016, bevel=.0012, vary=.10, grime=.35, grime_dist=.012, scale=18)
+    s['toyteal'] = paint('toyteal', '#1aa39a', .20, .25, **toy)
+    s['toyred'] = paint('toyred', '#dc2a1e', .20, .25, **toy)
+    s['toyyellow'] = paint('toyyellow', '#ffbf22', .20, .25, **toy)
+    s['eyeglow'] = glow('eyeglow', '#ffd23a', 1.8)
+    s['heartglow'] = glow('heartglow', '#ff3a4a', 1.2)
+    s['nightblue'] = paint('nightblue', '#14305e', .5, 0, chips=0, vary=.12, grime=0, scale=20, bevel=0)
+    s['watchblue'] = paint('watchblue', '#0f2360', .85, 0, chips=0, bevel=0, vary=.1, grime=0, scale=30)
+    s['bellmetal'] = paint('bellmetal', '#d39a3e', .28, 1.0, chips=0, vary=.35, grime=.75, grime_color='#4a2a08', grime_dist=.012, scale=24, bevel=.0012)
+    s['rind'] = paint('rind', '#c9661c', .55, 0, chips=0, vary=.5, grime=.4, grime_color='#5a2408', scale=26, bump=.7, bump_scale=120, bevel=.0014)
+    s['oldcheese'] = paint('oldcheese', '#ffcb4a', .42, 0, chips=0, vary=.16, grime=.3, grime_color='#c0761a', grime_dist=.010, scale=30, bump=.25, bump_scale=160, bevel=.0008)
+    s['deephole'] = paint('deephole', '#8f560e', .6, 0, chips=0, vary=.12, grime=0, scale=30, bevel=0)
+    s['cheesehole'] = paint('cheesehole', '#c67f18', .5, 0, chips=0, vary=.12, grime=.3, grime_color='#8a4c0a', scale=30, bevel=0)
+    s['mold'] = paint('mold', '#2f5f6c', .85, 0, chips=0, vary=.5, grime=.2, scale=120, bevel=0)
+    s['p_card'] = paint('p_card', '#f0ce8c', .8, 0, chips=0, vary=.12, grime=.25, scale=40, bevel=0)
+    s['p_red'] = paint('p_red', '#c8201c', .35, 0, chips=0, vary=.06, grime=.2, scale=24, bevel=.0006)
+    s['p_green'] = paint('p_green', '#2f7a3c', .40, 0, chips=0, vary=.2, grime=.4, grime_dist=.012, scale=30, bevel=.0008)
+    SURFACES['p_enamel']['shader'].inputs['Roughness'].default_value = .16
     rig = light(sc)
     bl.camera(sc, (0, -2, 1), (0, 0, 0))
     floor = bpy.data.objects.new('floor', bpy.data.meshes.new('floor'))

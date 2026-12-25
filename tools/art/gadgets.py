@@ -401,7 +401,7 @@ def layout(sc, k, path, cols=4, W=420):
     sheet.save(path, quality=90)
 
 
-def build(k, out, size):
+def build(k, out, size, name='gadgets', weights=None):
     trim(k, far=.25)
     names = []
     for ob in k.parts:
@@ -411,19 +411,19 @@ def build(k, out, size):
     shift = {n: V((i * 1.5, 0, 0)) for i, n in enumerate(names)}
     for ob in k.parts:
         ob.data.transform(Matrix.Translation(shift[ob['node']]))
-    ob, nodes = join(k.parts, 'gadgets')
-    unwrap(ob, .0014, 60, {'clear': .04, 'grout': .4, 'mirror': .45, 'ink': 1.6, 'snow': .8})
+    ob, nodes = join(k.parts, name)
+    unwrap(ob, .0014, 60, weights or {'clear': .04, 'grout': .4, 'mirror': .45, 'ink': 1.6, 'snow': .8})
     maps = pack_maps(bake(ob, size, 6, ao_dist=.10, ao_samples=24, margin=4), .5)
     geo = geometry(ob)
     f = Out()
-    mat = f.material('gadgets', maps, quality=(86, 86, 78))
+    mat = f.material(name, maps, quality=(86, 86, 78))
     for p, a in geo.items():
         d = shift[nodes[p]]
         a['position'] = a['position'] - np.array([d.x, d.z, -d.y], np.float32)
         f.node(nodes[p], None, mesh=f.mesh(nodes[p], [f.prim(a, mat)]))
     os.makedirs(out, exist_ok=True)
-    f.save(f'{out}/gadgets.raw.glb')
-    print('triangles', sum(len(a['index']) // 3 for a in geo.values()), 'bytes', os.path.getsize(f'{out}/gadgets.raw.glb'), flush=True)
+    f.save(f'{out}/{name}.raw.glb')
+    print('triangles', sum(len(a['index']) // 3 for a in geo.values()), 'bytes', os.path.getsize(f'{out}/{name}.raw.glb'), flush=True)
 
 
 def main():

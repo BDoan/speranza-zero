@@ -156,6 +156,8 @@ export class Rival extends Foe {
   public readonly call: string;
   /** The gun there is only one of, unless it was taken off them. */
   public readonly own: OwnGun | null;
+  /** How high their voice is: 1 as it was recorded. */
+  public pitch = 1;
   /** Some have something silly on their belt. Once it is thrown, it is gone. */
   public gadget: GadgetId | null = null;
   /** Sits or stands where it was put, until something disturbs it. */
@@ -232,7 +234,7 @@ export class Rival extends Foe {
 
   public center(out: THREE.Vector3): THREE.Vector3 {
     const h = this.hobby;
-    return h?.on ? h.above(this.pos, h.heights.middle, out) : out.copy(this.pos).setY(this.pos.y + 1.15 - 0.4 * this.crouch);
+    return h?.on ? h.above(this.pos, h.heights.middle, out) : out.copy(this.pos).setY(this.pos.y + (1.15 - 0.4 * this.crouch) * this.body.scale.y);
   }
 
   public aimAt(out: THREE.Vector3): THREE.Vector3 {
@@ -241,7 +243,7 @@ export class Rival extends Foe {
 
   public eye(out: THREE.Vector3): THREE.Vector3 {
     const h = this.hobby;
-    return h?.on ? h.above(this.pos, h.heights.eye, out) : out.copy(this.pos).setY(this.pos.y + 1.62 - 0.55 * this.crouch);
+    return h?.on ? h.above(this.pos, h.heights.eye, out) : out.copy(this.pos).setY(this.pos.y + (1.62 - 0.55 * this.crouch) * this.body.scale.y);
   }
 
   public shapes(): Shape[] {

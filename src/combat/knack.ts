@@ -45,6 +45,8 @@ export interface Knack {
   update?(dt: number, held: boolean): void;
   /** The gun goes on the back. */
   rest?(): void;
+  /** The raid is over. */
+  dispose?(): void;
 }
 
 export type Make = (K: Knacks) => Knack;

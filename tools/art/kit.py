@@ -701,7 +701,9 @@ def drop_hidden(ob, tree, rng, d, rays=14, far=.25):
     for p in me.polygons:
         n = p.normal
         c = p.center
-        spots = [c] + [c.lerp(me.vertices[i].co, .7) for i in p.vertices[::max(1, len(p.vertices) // 2)]][:2]
+        # A big board with things stuck on it peeps out between them somewhere: look in more places there.
+        many = 2 if len(p.vertices) < 40 else 14
+        spots = [c] + [c.lerp(me.vertices[i].co, .7) for i in p.vertices[::max(1, len(p.vertices) // many)]][:many]
         free = 0
         for q in spots:
             q = q + n * .0008
