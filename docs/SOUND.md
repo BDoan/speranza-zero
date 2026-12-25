@@ -12,7 +12,7 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `prowl-a`, `prowl-b`, `brass-sneak`, `circus-sneak` | Nobody has seen you | 620 KB |
 | `brass-hunted`, `circus-hunted`, `brass-fight`, `circus-fight` | Somebody looks for you; somebody has found you | 583 KB |
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
-| `sounds.ogg`, `sounds.json` | 189 recorded sounds in 379 takes, one after another, and where each begins. Twelve of them go round and round: wind, rain, the river, fire, the motor of the lift, a generator, a turbine, music for a lift, a music box, a disco, the hum of the Live Wire and the motor of the Millrace | 2316 KB |
+| `sounds.ogg`, `sounds.json` | 224 recorded sounds in 445 takes, one after another, and where each begins. Twelve of them go round and round: wind, rain, the river, fire, the motor of the lift, a generator, a turbine, music for a lift, a music box, a disco, the hum of the Live Wire and the motor of the Millrace | 2764 KB |
 | `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own. 103 more are written and wait for their recordings | 1115 KB |
 | `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,270 lines, and the "Hip, hip, hooray!" of all five | 5.1 MB, 58 to 118 KB each |
 
@@ -57,8 +57,8 @@ What nobody can record (what a hit tells you, shields, the beeps of machines and
   Two of them are instruments and have to keep their pitch, because the game plays them faster or slower to make other notes:
   `brass` is the B flat below middle C (233 Hz), `jack-note` the C above it (523 Hz). `millrace-up` takes 0.66 seconds to its full
   speed, as the gun does, and `millrace-spin` goes on at that pitch.
-- **The generator on the crane** (`rotor()`): `sling-snaps`, when its four steel ropes tear one after another, and `rotor-falls`, when 40 tons go
-  through the floor of the machine hall. The music steps back for that one.
+- **The generator on the crane** (`rotor()`): `sling-snaps` is one of its two slings that tears, the other one 1.05 seconds later (`LURCH` in
+  `src/world/rotor.ts`), and the air while it falls. `rotor-falls` is what comes then: 40 tons on an open turbine. The music steps back for that.
 - **Guns there is only one of** (`ownguns()`) have 18 sounds for what they do besides shooting: `till`, `drum`, `again`, `shush`, `boing`, `bowl`, `stamp`,
   `shutter`, `chord-1` to `chord-3`, `drop`, `bus`, `gavel`, `snore`, `shrink`, `card` and `like`. Some begin before their blow, so start them
   early: `again` hits at its very end, `stamp` after 0.09 seconds, `drop` after 0.35 and again after 0.95, and `bus` blows its horn after 0.3 and is

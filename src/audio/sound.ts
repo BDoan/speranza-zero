@@ -18,7 +18,7 @@ const REACH: Record<string, number> = {
   'on-piano': 60, 'on-toilet': 40, 'on-radio': 40, 'on-safe': 50, 'on-crystal': 46, 'on-ammo': 60, 'on-paper': 18, 'on-clothes': 18, 'on-leaves': 18, 'on-keys': 22,
   'gale-tent': 130, 'gale-pop': 60, 'gale-bell': 50, 'gale-leak': 46, 'gale-ball': 40,
   'land-wood': 26, 'land-metal': 30, 'land-soft': 18, 'land-glass': 24, 'break-wood': 46, 'break-metal': 50, nail: 20, 'picture-falls': 36, 'door-creaks': 30, 'door-falls': 60, 'chain-snaps': 50, 'chandelier-falls': 100, 'takes-off': 60, foam: 50, 'on-sand': 22,
-  'sling-snaps': 100, 'rotor-falls': 300,
+  'sling-snaps': 200, 'rotor-falls': 300,
   till: 40, drum: 80, again: 30, shush: 24, boing: 46, bowl: 60, stamp: 40, shutter: 40, 'chord-1': 90, 'chord-2': 100, 'chord-3': 130, drop: 130, bus: 130, gavel: 130, snore: 30, shrink: 40, like: 20,
   'gps-1': 90, 'gps-2': 90, 'gps-3': 90, 'gps-4': 90, 'gps-5': 90, 'gps-6': 90,
   toot: 70, cock: 40, 'jack-pop': 60, 'gun-hush': 30, umbrella: 36, carried: 80, clock: 24, alarm: 44, sizzle: 30, mallow: 12, lamp: 64, gull: 60,
@@ -43,7 +43,7 @@ interface Places {
 /** The band steps back for these: how far, and for how many seconds. */
 const DUCK: Record<string, [number, number]> = {
   bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1], 'shift-horn': [0.45, 1.8], scratch: [0.05, 5.4], 'chandelier-falls': [0.4, 0.9],
-  'rotor-falls': [0.25, 2.2], 'chord-3': [0.45, 1.2], drop: [0.25, 1.2], gavel: [0.55, 0.5],
+  'sling-snaps': [0.3, 1.9], 'rotor-falls': [0.25, 2.2], 'chord-3': [0.45, 1.2], drop: [0.25, 1.2], gavel: [0.55, 0.5],
   'gps-1': [0.6, 1.2], 'gps-2': [0.6, 1.7], 'gps-3': [0.6, 2], 'gps-4': [0.6, 2], 'gps-5': [0.6, 1.8], 'gps-6': [0.6, 1.8]
 };
 

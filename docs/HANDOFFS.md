@@ -5,6 +5,43 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #039: Everything that exists is a recording now
+- **Date:** 25 December 2026
+- **What it is:** 35 new sounds. Eighteen for the tricks of the guns there is only one of (#038), six lines of a navigation system for the one that turns
+  people round, two for the generator on the crane, and nine odd parts and household guns that were computed until now. The game computes only
+  what nobody can record: 13 signals and beeps.
+- **What comes next:** the tricks themselves (weapons). Nobody plays the 24 new names yet. The nine recordings made for `household()` are still
+  outside the repository (#020). When they come, compare them with `found()` and keep the better ones.
+
+### Where things are
+- `tools/audio/mix.py`: `rotor()`, `ownguns()`, `found()`. `tools/audio/gps.py` speaks the navigation system's lines.
+- `src/audio/sound.ts`: how far each of them carries (`REACH`), and for which ones the music steps back (`DUCK`).
+- `src/audio/householdClips.ts` and `oddClips.ts` are gone.
+- `src/world/rotor.ts` plays `sling-snaps` and `rotor-falls` instead of three borrowed sounds.
+
+### The new names, and when something happens in them
+| Name | Seconds | |
+| :--- | ---: | :--- |
+| `till`, `card`, `like` | 1.2, 0.3, 0.2 | a cash register opens; a playing card slaps down; a little plop of approval |
+| `drum`, `gavel` | 0.9, 1.5 | one beat of a big drum; a judge's hammer |
+| `again` | 0.4 | the last blow played backwards: it swells, and hits at the very end |
+| `shush`, `snore` | 0.6 to 0.9, 1.8 | |
+| `boing`, `shrink`, `bowl` | 0.9, 0.5, 4.2 | a spring; somebody gets smaller; a singing bowl |
+| `stamp`, `shutter` | 0.4, 0.6 | a rubber stamp, down after 0.09; an old camera with its bulb |
+| `chord-1`, `chord-2`, `chord-3` | 0.6, 0.8, 1.8 | a guitar that gets angrier; the last one bends its neck |
+| `drop` | 1.6 | a breath in, the bass drops after 0.35, a clap after 0.95 |
+| `bus` | 2.3 | a night bus that does not stop: horn after 0.3, closest after 1.0 |
+| `gps-1` to `gps-6` | 1.1 to 2.0 | "Recalculating.", "Make a U-turn when possible.", "You have arrived. Just not here.", "Please turn around. And keep going.", "Your destination is behind you.", "Wrong way. Again." |
+
+### Checked
+- After the mix all 189 sounds from before are the same, bit for bit, and so are the 154 lines. `sounds.ogg` has grown by 447 KB, to 2.8 MB, and what the game keeps
+  unpacked by about 20 MB, to 97 MB.
+- YAMNet, at the same loudness for each: rooster 0.93 to 0.97, singing bowl 0.86, bell of the alarm 0.92, snore 0.64, foghorn 0.45 to 0.49, gull (bird) 0.59 to 0.74, boing up to
+  0.50, cash register 0.41, camera 0.41. It hears a bus as a vehicle (0.43) and the guitar as heavy metal (0.13).
+- Not checked: how any of it sounds to a person.
+
+---
+
 ## Handoff #038: Take it off them
 - **Date:** 25 December 2026
 - **What it is:** the guns there is only one of (#034) can be taken off their owners and kept, and any gun one finds can be used at once, with

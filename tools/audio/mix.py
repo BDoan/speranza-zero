@@ -1007,12 +1007,16 @@ def rotor():
     """The inside of a generator, on a hook that is not up to code."""
     even = lambda x: x / 10 ** (loud(x) / 20)
     of = lambda name, long=0.8, rate=1.0, start=None: even(free(name, long, start, rate))
-    # The first sling lets go: a steel rope as thick as an arm. The high notes run along it faster than the low ones, so it goes pew, and again from its other end.
-    pew = stack(*[(tone(0.45, 8200, 160, 0.045, 0.12, attack=0.0008), gain, at) for gain, at in ((1, 0), (0.45, 0.1), (0.2, 0.2))])
-    rope = band(pluck(58, 1.5, 0.3, dull=0.1, sag=0.6, taut=0.2), 160, 5200)
-    lets_go = stack((of('trap-snap', 0.6, 0.6, 0.18), 1.2, 0), (of('smash-1', 0.6, 0.8), 0.8, 0), (of('hammer-crack', 0.3, 0.55), 0.8, 0), (of('slapstick', 0.2, 0.6), 0.6, 0), (CRACK()[0], 0.9, 0), (even(pew), 0.8, 0.004), (even(rope), 0.2, 0.01))
+    # A sling lets go: a steel rope as thick as an arm. The high notes run along it faster than the low ones, so it goes pew, and again from its other end.
+    def lets_go(k):
+        pew = stack(*[(tone(0.45, 8200 * k, 160 * k, 0.045, 0.12, attack=0.0008), gain, at) for gain, at in ((1, 0), (0.45, 0.1), (0.2, 0.2))])
+        rope = band(pluck(58 * k, 1.5, 0.3, dull=0.1, sag=0.6, taut=0.2), 160, 5200)
+        return stack((of('trap-snap', 0.6, 0.6 * k, 0.18), 1.2, 0), (of('smash-1', 0.6, 0.8 * k), 0.8, 0), (of('hammer-crack', 0.3, 0.55 * k), 0.8, 0), (of('slapstick', 0.2, 0.6 * k), 0.6, 0), (CRACK()[0], 0.9, 0), (even(pew), 0.8, 0.004), (even(rope), 0.2, 0.01))
     whips = ((of('whoosh-fast', 0.4, 0.8), 0.22, 0.14), (of('whoosh-spin', 0.5, 1.2), 0.18, 0.44), (of('chain', 0.9, 0.75), 0.27, 0.3), (of('crash', 1.2, 0.8), 0.14, 0.34))
-    sound('sling-snaps', -8.5, echo(dense(stack((lets_go, 1, 0), *whips), 0.75), (0.17, 0.25), (0.38, 0.14)), out=0.4)
+    # It hangs askew for 1.05 seconds, as in the game (`LURCH` in rotor.ts). Then the other sling goes, and 0.93 seconds later it is down: until then one hears the air.
+    snaps = stack((lets_go(1), 1, 0), *whips, (lets_go(0.84), 1.05, 1.05), (of('chain', 0.7, 0.6), 0.25, 1.15))[:int(1.96 * SR)]
+    air = band(noise(0.86, 260, 2600, 0.9, 9), 180, None) * np.linspace(0, 1, int(0.86 * SR)) ** 1.6
+    sound('sling-snaps', -8.5, stack((echo(dense(snaps, 0.75), (0.17, 0.25), (0.38, 0.14)), 1, 0), (even(air), 0.45, 1.1))[:int(2.1 * SR)], out=0.12)
     # Forty tons go through the pit onto the turbine, and rock there until they have settled.
     blow = lambda k: stack((of('impact-slam', 1.2, 0.45 * k), 1, 0), (of('smash-1', 1, 0.5 * k), 0.9, 0), (of('crash', 2, 0.55 * k), 0.8, 0.01), (of('slam-door', 1, 0.45 * k), 0.8, 0), (of('anvil', 1.4, 0.33 * k), 0.2, 0), (of('roller-door', 1.1, 0.75 * k), 0.55, 0.05))
     crumbs = [(of(name, 0.9, rate), gain, at) for name, rate, gain, at in (('break-rock', 0.6, 0.6, 0.3), ('gravel-0', 0.8, 0.4, 0.7), ('break-rock', 0.8, 0.4, 0.95), ('gravel-1', 0.9, 0.35, 1.25), ('hammer-drop', 0.7, 0.3, 1.45), ('break-rock', 1, 0.25, 1.7), ('grit-0', 1, 0.22, 2.0), ('gravel-0', 1.1, 0.18, 2.3), ('tin-1', 0.8, 0.14, 2.55), ('grit-2', 1, 0.1, 2.8))]
