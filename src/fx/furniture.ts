@@ -126,6 +126,8 @@ export class Furniture {
   private now = 0;
   private said = new Map<string, number>();
   private box = new THREE.Box3();
+  /** How much larger than life everything is drawn, so that one still sees across a hall that it was a sock. */
+  private big = 1;
 
   constructor(
     private fx: Effects,
@@ -178,8 +180,8 @@ export class Furniture {
 
   // ---------------------------------------------------------------- who is hit
 
-  /** A bullet has flown from one place to another. The first two pieces on its way answer. */
-  public shot(from: THREE.Vector3, to: THREE.Vector3): void {
+  /** A bullet has flown from one place to another. The first pieces on its way answer, no more than `most`. */
+  public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2): void {
     if (!this.box.containsPoint(to) && !this.box.containsPoint(from)) return;
     const way = a0.subVectors(to, from);
     const long = way.length();
@@ -204,7 +206,7 @@ export class Furniture {
     const dir = way.clone();
     const start = from.clone();
     found.sort((a, b) => a.near - b.near);
-    for (const { piece, part, near, far } of found.slice(0, 2)) {
+    for (const { piece, part, near, far } of found.slice(0, most)) {
       if (this.now < piece.ready) continue;
       // Where the bullet ends, the wall and the wood answer for themselves.
       if ((part.is === 'wood' || part.is === 'iron') && far > long - 0.05) continue;
@@ -246,6 +248,7 @@ export class Furniture {
     const s = HEARD[part.is];
     if (s) this.say(s[0], at, s[1] * Math.min(1.2, 0.8 + 0.2 * hard), rnd(0.93, 1.08), s[2]);
     if (part.is === 'radio') this.tune(h);
+    this.big = THREE.MathUtils.clamp(0.75 + eye.distanceTo(at) / 12, 1, 1.8);
     if (seen) this[part.is](h);
     part.hits++;
   }
@@ -276,7 +279,7 @@ export class Furniture {
       a1.y += rnd(0.3, 1) * lift;
       a1.z += rnd(-1, 1) * wild;
       a2.set(at.x + rnd(-0.08, 0.08), at.y + rnd(-0.05, 0.08), at.z + rnd(-0.08, 0.08));
-      this.stuff.toss(kind, a2, a1, { color: pick(colors), size: typeof size === 'number' ? size * rnd(0.85, 1.2) : size });
+      this.stuff.toss(kind, a2, a1, { color: pick(colors), size: typeof size === 'number' ? size * this.big * rnd(0.85, 1.2) : a3.copy(size).multiplyScalar(this.big) });
     }
   }
 
@@ -291,7 +294,7 @@ export class Furniture {
       // Most of it goes straight up and falls back in, the rest rains into the room.
       const w = i % 3 ? 0.35 * wide : 1.5 * wide;
       a1.set(rnd(-1, 1) * w, up * s * rnd(0.7, 1.05), rnd(-1, 1) * w).addScaledVector(h.out, 0.5 * s);
-      this.fx.put(from, a1, { life: rnd(0.6, 1.1), wait: t, size: rnd(0.04, 0.09), color: water, bright: 1, alpha: 0.8, light: 0.25, tile: Tile.Lump, streak: 0.05, gravity: 9.8, drag: 0.2, floor });
+      this.fx.put(from, a1, { life: rnd(0.6, 1.1), wait: t, size: this.big * rnd(0.04, 0.09), color: water, bright: 1, alpha: 0.8, light: 0.25, tile: Tile.Lump, streak: 0.05, gravity: 9.8, drag: 0.2, floor });
       if (i % 11 === 0) this.fx.put(from, a2.copy(a1).multiplyScalar(0.55), { life: rnd(0.5, 0.8), wait: t, size: 0.16, grow: 0.4, color: tint.copy(water), alpha: 0.2, film: Film.Puff, from: 0.12, drag: 1.4, gravity: 3 });
     }
   }
@@ -299,17 +302,17 @@ export class Furniture {
   private splash(h: Hit, colors: readonly string[], n: number): void {
     for (let i = 0; i < Math.ceil(n * h.n); i++) {
       a1.copy(h.out).multiplyScalar(rnd(0.6, 3.6)).add(a2.set(rnd(-1.6, 1.6), rnd(-0.4, 2.4), rnd(-1.6, 1.6)));
-      this.fx.put(h.at, a1, { life: rnd(0.35, 0.8), size: rnd(0.035, 0.085), color: pick(colors), bright: 1, alpha: 0.85, light: 0.1, tile: Tile.Lump, streak: 0.04, gravity: 9.8, drag: 0.5 });
+      this.fx.put(h.at, a1, { life: rnd(0.35, 0.8), size: this.big * rnd(0.035, 0.085), color: pick(colors), bright: 1, alpha: 0.85, light: 0.1, tile: Tile.Lump, streak: 0.04, gravity: 9.8, drag: 0.5 });
     }
   }
 
   private glitter(at: THREE.Vector3, n: number, wide: number, color: string, wait = 0.2, size = 1): void {
-    for (let i = 0; i < n; i++) this.fx.put(a2.set(at.x + rnd(-1, 1) * wide, at.y + rnd(-1, 1) * wide, at.z + rnd(-1, 1) * wide), a1.set(rnd(-1.6, 1.6), rnd(-1, 1.6), rnd(-1.6, 1.6)), { life: rnd(0.3, 0.8), wait: rnd(0, wait), size: rnd(0.05, 0.13) * size, color, bright: 5, light: 1, tile: Tile.Star, spin: rnd(-8, 8), gravity: 7, drag: 0.6 });
+    for (let i = 0; i < n; i++) this.fx.put(a2.set(at.x + rnd(-1, 1) * wide, at.y + rnd(-1, 1) * wide, at.z + rnd(-1, 1) * wide), a1.set(rnd(-1.6, 1.6), rnd(-1, 1.6), rnd(-1.6, 1.6)), { life: rnd(0.3, 0.8), wait: rnd(0, wait), size: this.big * rnd(0.05, 0.13) * size, color, bright: 5, light: 1, tile: Tile.Star, spin: rnd(-8, 8), gravity: 7, drag: 0.6 });
   }
 
   private puff(h: Hit, at: THREE.Vector3, out: THREE.Vector3, n: number, size: number, color: string, alpha = 0.5): void {
     tint.set(color).multiplyScalar(h.light);
-    for (let i = 0; i < n; i++) this.fx.put(at, a1.copy(out).multiplyScalar(rnd(0.6, 2)).add(a2.set(rnd(-0.5, 0.5), rnd(0, 0.5), rnd(-0.5, 0.5))), { life: rnd(0.6, 1.2), size: size * rnd(0.8, 1.2), grow: size, color: tint, alpha, film: Film.Puff, from: 0.1, drag: 3 });
+    for (let i = 0; i < n; i++) this.fx.put(at, a1.copy(out).multiplyScalar(rnd(0.6, 2)).add(a2.set(rnd(-0.5, 0.5), rnd(0, 0.5), rnd(-0.5, 0.5))), { life: rnd(0.6, 1.2), size: this.big * size * rnd(0.8, 1.2), grow: this.big * size, color: tint, alpha, film: Film.Puff, from: 0.1, drag: 3 });
   }
 
   /** A place on the piece, in its own axes: x along the wall, y up, z into the room. */
@@ -323,7 +326,7 @@ export class Furniture {
   private soft(h: Hit): void {
     const first = h.part.hits === 0;
     this.puff(h, h.at, h.out, 2, 0.5 * h.hard, '#e6ddcc');
-    this.burst(h, 'feather', (first ? 15 : 7) * h.hard, 4.4, 2.2, 3, ['#ffffff', '#fbf7ee', '#f1ece2']);
+    this.burst(h, 'feather', (first ? 20 : 8) * h.hard, 4.4, 2.2, 3, ['#ffffff', '#fbf7ee', '#f1ece2']);
     if (h.through) {
       const back = h.out;
       h.out = a3.subVectors(h.through, h.at).normalize().setY(0.4).clone();
@@ -334,10 +337,12 @@ export class Furniture {
     if (Math.random() < 0.28 * h.hard) this.fx.spill(h.at, a1.copy(h.out).multiplyScalar(2.4).setY(rnd(3, 5.4)), rnd(0.13, 0.19), Junk.Spring, '#b9bcc0', 5);
   }
 
+  /** Red, white, and now and then champagne. */
   private bottles(h: Hit): void {
-    this.splash(h, [pick(DRINKS), pick(DRINKS)], 18 * h.hard);
-    this.burst(h, 'shard', 8 * h.hard, 2.6, 1.8, 2, ['#5f8f5a', '#8a5a2c', '#cfe6dd', '#3f6a4a'], 1.1);
-    this.glitter(h.at, Math.ceil(4 * h.n), 0.12, '#eafff4', 0.08);
+    this.splash(h, [pick(DRINKS), pick(DRINKS)], 26 * h.hard);
+    this.burst(h, 'shard', 12 * h.hard, 2.8, 2, 2.2, ['#5f8f5a', '#8a5a2c', '#cfe6dd', '#3f6a4a'], 1.3);
+    this.glitter(h.at, Math.ceil(7 * h.n), 0.16, '#eafff4', 0.08);
+    if (h.part.hits % 4 === 0) this.jet(h, a3.copy(h.at).setY(h.at.y + 0.1).clone(), 4.2, 0.7, 0.9, '#ffe6a4');
   }
 
   /** It rains glass, wave after wave, and one hears it come down. */
@@ -354,7 +359,7 @@ export class Furniture {
         const n = Math.ceil((10 + 5 * h.hard) * h.n);
         for (let i = 0; i < n; i++) {
           const from = this.spot(p, rnd(part.min.x, part.max.x) * 0.85, rnd(part.min.y, THREE.MathUtils.lerp(part.min.y, part.max.y, 0.6)), rnd(part.min.z, part.max.z) * 0.85);
-          this.stuff.toss('shard', from, a1.set(rnd(-1.1, 1.1), rnd(-0.5, 1.6), rnd(-1.1, 1.1)), { color: pick(['#f4fbff', '#dff1ff', '#fff4dc']), size: rnd(1, 2) });
+          this.stuff.toss('shard', from, a1.set(rnd(-1.1, 1.1), rnd(-0.5, 1.6), rnd(-1.1, 1.1)), { color: pick(['#f4fbff', '#dff1ff', '#fff4dc']), size: this.big * rnd(1, 2) });
           if (i % 2) this.glitter(from, 1, 0.1, pick(['#ffffff', '#bfe9ff', '#ffe6b0']), 0.3, 1.7);
         }
         this.fx.soon(falls, () => this.say('on-glass', floor, 0.55 - 0.1 * k, rnd(1.15, 1.4), 0.12));
@@ -455,7 +460,7 @@ export class Furniture {
     const { piece: p } = h;
     this.fx.star(this.spot(p, 0, 1.16, 0.1), 0.5, '#ffe9a8', 0.3);
     if (h.part.hits % 3 === 0) this.burst(h, 'sheet', 4 * h.hard, 1.6, 1.3, 3.4, ['#ffffff', '#f6efdc'], 1, this.spot(p, 0, 1.15, 0));
-    if (h.part.hits === 0) this.burst(h, 'key', 2, 1.8, 1, 3.2, TAGS, 1.2, this.spot(p, 0, 1.15, 0));
+    if (h.part.hits === 0) this.burst(h, 'key', 2, 1.8, 1, 3.2, TAGS, 1.6, this.spot(p, 0, 1.15, 0));
   }
 
   private piano(h: Hit): void {
@@ -470,7 +475,7 @@ export class Furniture {
   private notes(at: THREE.Vector3, n: number, gap: number): void {
     for (let i = 0; i < n; i++) {
       const p = at.clone().add(a1.set(rnd(-0.3, 0.3), rnd(0, 0.3), rnd(-0.3, 0.3)));
-      this.fx.soon(i * gap, () => this.stuff.toss('note', p, a1.set(rnd(-0.8, 0.8), rnd(1.3, 2.3), rnd(-0.8, 0.8)), { color: tint.setHSL(Math.random(), 0.85, 0.58), size: rnd(0.24, 0.34), life: rnd(1.1, 1.7) }));
+      this.fx.soon(i * gap, () => this.stuff.toss('note', p, a1.set(rnd(-0.8, 0.8), rnd(1.3, 2.3), rnd(-0.8, 0.8)), { color: tint.setHSL(Math.random(), 0.85, 0.58), size: this.big * rnd(0.24, 0.34), life: rnd(1.1, 1.7) }));
     }
   }
 
@@ -517,7 +522,8 @@ export class Furniture {
   }
 
   private keys(h: Hit): void {
-    this.burst(h, 'key', (h.part.hits === 0 ? 7 : 3) * h.hard, 2.4, 1.6, 2.4, TAGS, 1.25);
+    this.burst(h, 'key', (h.part.hits === 0 ? 11 : 4) * h.hard, 2.6, 1.8, 3, TAGS, 1.7);
+    this.glitter(h.at, Math.ceil(4 * h.n), 0.2, '#ffe9a0', 0.15);
   }
 
   private leaves(h: Hit): void {
