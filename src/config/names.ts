@@ -58,3 +58,10 @@ let turn = 0;
 export const callName = (): string => order[turn++ % order.length];
 /** Those who come next. */
 export const nextNames = (n: number): string[] => Array.from({ length: n }, (_, i) => order[(turn + i) % order.length]);
+/** Some cannot come yet. The next `n` for whom `can` says yes go first, and the others are right behind them. */
+export function letPass(n: number, can: (name: string) => boolean): void {
+  const line = nextNames(order.length);
+  const first = line.filter(can).slice(0, n);
+  order.splice(0, order.length, ...first, ...line.filter((x) => !first.includes(x)));
+  turn = 0;
+}

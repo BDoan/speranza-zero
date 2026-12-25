@@ -238,7 +238,7 @@ happen. Bram sells them, cases and machines hold them now and then, and three ri
 | Jack-in-the-box | Magazine | 5,400 | Plays "Pop! Goes the Weasel" one note a shot. The last round bursts: 4.5 m, 115 damage |
 
 **Unusual guns** change what a fight is about instead of being a better carbine. Each one takes only some parts; the others
-stay at home and are not lost with it. Rivals carry them too, two kinds in each raid, and drop them. Bram sells them, the
+stay at home and are not lost with it. Rivals carry them too, three kinds in each raid, and drop them. Bram sells them, the
 workbench makes them cheaper out of what is found in the valley. The last four in the table are put together from things out of the
 household, like the odd attachments.
 
@@ -257,6 +257,12 @@ household, like the odd attachments.
 
 - **Against rivals with one of these:** a bright line means that a Breakwater is about to fire, step out of it. A roll shakes off
   rivets. A barbecue reaches 11 m and not one more. An umbrella flies slowly enough to step aside.
+
+**One of a kind.** Each of the 48 lifters, The Concierge and Bellhop have a gun that is theirs alone, painted in the colours they wear
+and with what they are known for. Tamsin's Twice Shy says HOLD MY SOUP, and what drips from it is not soup. Wanda, who never forgets
+the rent, has painted hers RENT IS DUE. Osk's Vesper is a sign for a wet floor, Casimir's Longhand is written full with his speech and
+goes on on the other side, and Suri's says NOBODY HERE. The parts on it change from raid to raid, the paint never does. Who has which one:
+`src/config/ownguns.ts`.
 
 **Things to throw** hang on the belt, one kind at a time, as chosen in the armory. They are there again in every raid, and lost with the kit.
 Hold THROW and slide to aim, let go to throw; a tap throws at once. They hurt little. They make somebody harmless for a while.

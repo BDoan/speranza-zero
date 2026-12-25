@@ -64,6 +64,8 @@ export interface Plan {
   /** Where a name can be read. On the right the bolt is in the way. */
   name: Rect;
   nameLeft?: Rect;
+  /** The same with a short barrel, where the barrel carries the name. */
+  nameShort?: Rect;
   /** Degrees the name goes down towards the muzzle, and the same for `nameLeft`. */
   slope?: number;
   slopeLeft?: number;
@@ -126,6 +128,7 @@ export const PLANS: Partial<Record<WeaponPlatformId, Plan>> = {
     bare: [],
     spots: { stock: [-21.8, 0.8, 3.3] },
     name: [9.4, -4.85, 29.4, -2.75],
+    nameShort: [9, -4.7, 19.7, -2.95],
     mag: false,
     bolt: true,
     keys: [['#5c331a', 0.14], ['#373b3e', 0.07, true]],

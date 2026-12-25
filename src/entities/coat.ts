@@ -1,16 +1,27 @@
 import * as THREE from 'three';
-import { WeaponPlatformId } from '../types/game';
+import { WeaponBuild, WeaponPlatformId } from '../types/game';
 import { HIGH, LANE, LONG, PLANS } from './brush';
 import { paintWrap } from './wraps';
 
-/** The strip a gun of this owner is painted with. `scale`: pixels for a centimetre. */
-export function stripOf(id: string, gun: WeaponPlatformId, scale = 8): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(paintWrap(id, gun, scale));
+export { lettering } from './brush';
+
+/** What the paint of a gun depends on. */
+export type Owned = Pick<WeaponBuild, 'platform' | 'barrel' | 'own'>;
+
+/** Guns with the same key get the same strip. */
+export const stripKey = (b: Owned): string => `${b.own}/${b.platform}${b.barrel === 'compact' && PLANS[b.platform]!.nameShort ? '/short' : ''}`;
+
+/** The strip somebody's own gun is painted with. `scale`: pixels for a centimetre. */
+export function stripOf(b: Owned, scale = 8): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(paintWrap(b.own!, b.platform, scale, b.barrel === 'compact'));
   t.colorSpace = THREE.SRGBColorSpace;
   t.premultiplyAlpha = true;
   t.anisotropy = 8;
   return t;
 }
+
+/** What takes paint on this gun, besides its body. */
+export const takes = (gun: WeaponPlatformId): { mag: boolean; bolt: boolean } => ({ mag: PLANS[gun]!.mag !== false, bolt: !!PLANS[gun]!.bolt });
 
 const MANY = 4;
 const NOWHERE = new THREE.Vector3();

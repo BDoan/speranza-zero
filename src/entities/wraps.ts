@@ -8,8 +8,8 @@ const K = '#17181b';
 const W = '#f3ecdc';
 
 /**
- * How the gun of each rival is painted: in the colours they wear, and with what they are known for. The paint knows only
- * stock, body, guard and magazine, so it also fits another gun, should the right one not have loaded.
+ * How the gun of each rival is painted: in the colours they wear, and with what they are known for. Whose gun is which, and
+ * what it is called: `src/config/ownguns.ts`.
  */
 const ART: Record<string, (b: Brush) => void> = {
   // Tally marks: what others still owe.
@@ -914,13 +914,14 @@ function chart(b: Brush): void {
 export const isWrap = (id: string): boolean => id in ART;
 export const WRAPS = Object.keys(ART);
 
-/** The strip for this gun: the right side above, the left side below. `scale`: pixels for a centimetre. */
-export function paintWrap(id: string, gun: WeaponPlatformId, scale = 8): HTMLCanvasElement {
+/** The strip for this gun: the right side above, the left side below. `scale`: pixels for a centimetre. `short`: its barrel is a short one. */
+export function paintWrap(id: string, gun: WeaponPlatformId, scale = 8, short = false): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = LONG * scale;
   canvas.height = HIGH * 2 * scale;
   const c = canvas.getContext('2d')!;
-  const plan = PLANS[gun] ?? PLANS.carbine74!;
+  const whole = PLANS[gun]!;
+  const plan = short && whole.nameShort ? { ...whole, name: whole.nameShort } : whole;
   for (const left of [false, true]) {
     c.save();
     c.beginPath();
