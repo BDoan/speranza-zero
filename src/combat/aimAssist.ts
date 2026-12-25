@@ -62,10 +62,21 @@ export class AimAssist {
   public picky = false;
   /** Degrees by which something on the gun bends shots, if that is more than the usual help. */
   public bends = 0;
+  /** With a mouse: nothing moves the view, and shots are bent by this share. Null for thumbs and gamepads. */
+  public mouse: number | null = null;
   private onFor = 0;
   private offFor = 9;
 
   constructor(private arena: Arena) {}
+
+  /** How much the view and the shots are helped. */
+  private get view(): number {
+    return this.mouse === null ? T.assist.v : 0;
+  }
+
+  private get shots(): number {
+    return this.mouse ?? T.assist.v;
+  }
 
   /** How much the player's own look movement counts, 0..1. */
   public slow(range: number): number {
@@ -73,7 +84,7 @@ export class AimAssist {
     if (!s || s.dist > range) return 1;
     const zone = 1.6 * RAD + this.size(s) * 0.5;
     if (s.edge > zone) return 1;
-    return 1 - Math.min(0.85, T.slow.v * T.assist.v) * (1 - s.edge / zone) ** 0.7;
+    return 1 - Math.min(0.85, T.slow.v * this.view) * (1 - s.edge / zone) ** 0.7;
   }
 
   private size(s: Seen): number {
@@ -133,7 +144,7 @@ export class AimAssist {
     if (best && best.mid > 16 * RAD) best = null;
     if (best?.target !== this.focus && best) best.fresh = true;
     this.focus = best?.target ?? null;
-    this.on = !!best && best.edge < Math.max(T.bend.v * Math.max(0.2, T.assist.v), this.bends) * RAD * 0.6;
+    this.on = !!best && best.edge < Math.max(T.bend.v * Math.max(0.2, this.shots), this.bends) * RAD * 0.6;
     if (this.on) {
       this.onFor += dt;
       this.offFor = 0;
@@ -164,15 +175,15 @@ export class AimAssist {
     return best ? best.last : null;
   }
 
-  /** True while the gun should fire by itself. */
+  /** True while the gun should fire by itself. Never with a mouse. */
   public auto(): boolean {
-    return this.onFor > 0.09 || (this.offFor < 0.1 && this.offFor > 0);
+    return this.mouse === null && (this.onFor > 0.09 || (this.offFor < 0.1 && this.offFor > 0));
   }
 
   /** The player has just started to aim: turn to whoever is nearest to the middle. */
   public startAim(yaw: number, pitch: number): void {
     const s = this.pick();
-    const k = Math.min(1, T.snap.v * T.assist.v);
+    const k = Math.min(1, T.snap.v * this.view);
     if (!s || k <= 0 || s.mid > 15 * RAD) return;
     this.snap = { yaw: turn(yaw, s.yaw) * k, pitch: (s.pitch - pitch) * k, left: 1, long: 0.13 };
   }
@@ -200,7 +211,7 @@ export class AimAssist {
       s.fresh = true;
       return;
     }
-    const k = T.pull.v * T.assist.v * (1 - (s.mid / zone) ** 2);
+    const k = T.pull.v * this.view * (1 - (s.mid / zone) ** 2);
     if (!s.fresh) {
       // Most of what the target moves across the screen is given back.
       const dy = turn(s.lastYaw, s.yaw);
@@ -224,7 +235,7 @@ export class AimAssist {
   public bend(from: THREE.Vector3, dir: THREE.Vector3, aiming: boolean): void {
     const s = this.pick();
     if (!s || !s.visible) return;
-    const max = Math.max(T.bend.v * T.assist.v * (aiming ? 1 : 1.35), this.bends) * RAD;
+    const max = Math.max(T.bend.v * this.shots * (aiming ? 1 : 1.35), this.bends) * RAD;
     const spot = s.weak && weakSpot(s.target, p);
     if (!spot) s.target.aimAt(p);
     const off = missAngle(from, dir, p, spot ? 0.1 : Math.min(0.5, s.target.reach * 0.35));

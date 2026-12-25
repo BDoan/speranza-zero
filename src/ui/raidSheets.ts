@@ -1,20 +1,26 @@
 import { options } from '../config/tuning';
+import type { Answer } from '../controls/input';
+import type { Act } from '../controls/keys';
 import { Raid, VALLEY } from '../engine/raid';
 import { MED_INFO, MedId } from '../engine/player';
 import { cells } from '../systems/stashGrid';
 import { LootItem } from '../types/game';
 import { LootBox } from '../world/loot';
+import { capFor, keyed, press } from './caps';
 import { clock, el, esc, money } from './dom';
 import { icon } from './icons';
 import { button, fades, grid, row } from './parts';
-import { controlRows, SettingsActions, tunePanel } from './settings';
+import { ui } from './scale';
+import { controlRows, keyPanel, SettingsActions, tunePanel } from './settings';
 
-type Open = { kind: 'loot'; box: LootBox } | { kind: 'bag' } | { kind: 'pause' } | { kind: 'tune' } | null;
+type Open = { kind: 'loot'; box: LootBox } | { kind: 'bag' } | { kind: 'pause' } | { kind: 'tune' } | { kind: 'keys' } | null;
 
 const MEDS: Record<MedId, string> = { bandage: 'bandage', tourniquet: 'strap', splint: 'bone', medkit: 'heal', shieldCell: 'cell' };
 
 export interface SheetActions extends SettingsActions {
   pause(on: boolean): void;
+  /** A mouse needs its arrow while a sheet is open, and none in the valley. */
+  arrow(on: boolean): void;
   giveUp(): void;
   /** The picture of the gun that is carried. */
   gun(): string;
@@ -46,7 +52,7 @@ export class RaidSheets {
   }
 
   public get isPaused(): boolean {
-    return this.open?.kind === 'pause' || this.open?.kind === 'tune';
+    return this.open !== null && this.open.kind !== 'loot' && this.open.kind !== 'bag';
   }
 
   public close(): void {
@@ -56,7 +62,25 @@ export class RaidSheets {
     this.chosen = null;
     this.refused = false;
     this.host.replaceChildren();
+    this.act.arrow(false);
     if (paused) this.act.pause(false);
+  }
+
+  /** What an open sheet does with a key. */
+  public key(act: Act): Answer {
+    const { open } = this;
+    if (!open) return 'pass';
+    if (act === 'menu') {
+      if (open.kind === 'tune' || open.kind === 'keys') this.back();
+      else this.close();
+      return 'used';
+    }
+    // The menu is worked with the arrow, or with Tab and Enter as any page.
+    if (this.isPaused) return 'browser';
+    if (act === 'bag') this.close();
+    else if (act === 'use') this.host.querySelector<HTMLElement>('.theirs .go')?.click();
+    else return 'pass';
+    return 'used';
   }
 
   public loot(box: LootBox): void {
@@ -68,6 +92,7 @@ export class RaidSheets {
 
   public bag(): void {
     if (this.open?.kind === 'bag') return this.close();
+    if (this.isPaused) return;
     this.chosen = null;
     this.refused = false;
     this.open = { kind: 'bag' };
@@ -126,9 +151,10 @@ export class RaidSheets {
     const o = this.open;
     if (!r || !o) return;
     const at = this.host.querySelector('.rows')?.scrollTop ?? 0;
-    const sheet = o.kind === 'loot' ? this.lootSheet(r, o.box) : o.kind === 'bag' ? this.bagSheet(r) : o.kind === 'pause' ? this.pauseSheet(r) : this.tuneSheet();
+    const sheet = o.kind === 'loot' ? this.lootSheet(r, o.box) : o.kind === 'bag' ? this.bagSheet(r) : o.kind === 'pause' ? this.pauseSheet(r) : o.kind === 'keys' ? keyPanel(this.act, () => this.back()) : tunePanel(this.act, () => this.back());
     sheet.classList.toggle('fresh', fresh);
     this.host.replaceChildren(sheet);
+    if (fresh) this.act.arrow(true);
     const list = this.host.querySelector<HTMLElement>('.rows');
     if (list && !fresh) list.scrollTop = at;
     fades(list);
@@ -168,7 +194,7 @@ export class RaidSheets {
         { style: `--n:${r.bagSize[0]}` },
         grid(r.bag, ...r.bagSize, { ...opts, cls: this.refused ? '.full' : '' }),
         el('div.pocket', {}, el('h3', {}, 'INNER POCKET'), grid(r.pouch, ...r.pocketSize, { ...opts, cls: '.safe' })),
-        item ? this.about(r, item) : el(`p.tip${this.refused ? '.warn' : ''}`, {}, this.refused ? 'No room for that. Drop something, or put it in your pocket.' : 'What is in the pocket comes home even if you do not. Tap a thing to move or drop it.')
+        item ? this.about(r, item) : el(`p.tip${this.refused ? '.warn' : ''}`, {}, this.refused ? 'No room for that. Drop something, or put it in your pocket.' : `What is in the pocket comes home even if you do not. ${press(true)} a thing to move or drop it.`)
       )
     );
   }
@@ -230,7 +256,7 @@ export class RaidSheets {
         {},
         el('header', {}, el('h2', {}, b.label)),
         el(`div.rows${first ? '.found' : ''}`, {}, ...(rows.length ? rows : [el('p.tip', {}, 'Empty.')])),
-        rows.length ? button('TAKE ALL', all, '.go.big', 'pack') : null
+        rows.length ? keyed(button('TAKE ALL', all, '.go.big', 'pack'), 'use') : null
       )
     );
   }
@@ -248,7 +274,7 @@ export class RaidSheets {
     const meds = (Object.keys(MEDS) as MedId[]).map((id) => {
       const n = p.meds[id];
       const m = el(`button.dose${n && p.helps(id) ? '.now' : ''}`, { 'data-med': id, 'aria-label': `${MED_INFO[id].label}, ${n}` });
-      m.innerHTML = `${icon(MEDS[id])}<b>${n}</b><small>${MED_INFO[id].label}</small>`;
+      m.innerHTML = `${icon(MEDS[id])}<b>${n}</b><small>${MED_INFO[id].label}</small>${capFor(id)}`;
       if (!n) m.setAttribute('disabled', '');
       m.addEventListener('click', () => {
         if (!p.helps(id)) return this.act.click('deny');
@@ -296,32 +322,42 @@ export class RaidSheets {
         {},
         el('header', {}, el('i.mk'), el('h2', {}, 'PAUSED')),
         el('div.told', {}, fact('LAST LIFT', clock(r.left)), fact('IN THE BAG', money(r.worth())), fact('HEIGHT', `${money(VALLEY + Math.max(0, r.player.pos.y))} m`)),
-        button('GO ON', () => this.close(), '.go.big', 'play'),
-        button('MOVE BUTTONS', () => {
-          this.host.replaceChildren();
-          this.act.movePads();
-        }, '', 'hand'),
-        button('TUNE', () => {
-          this.open = { kind: 'tune' };
-          this.act.click();
-          this.draw(true);
-        }, '', 'sliders'),
+        keyed(button('GO ON', () => this.close(), '.go.big', 'play'), 'menu'),
+        ui.device === 'touch'
+          ? button('MOVE BUTTONS', () => {
+              this.host.replaceChildren();
+              this.act.movePads();
+            }, '', 'hand')
+          : ui.device === 'mouse'
+            ? button('CHANGE KEYS', () => this.turn('keys'), '', 'keyboard')
+            : null,
+        button('TUNE', () => this.turn('tune'), '', 'sliders'),
         give
       ),
       el('div.rows', {}, ...controlRows(this.act))
     );
   }
 
-  private tuneSheet(): HTMLElement {
-    return tunePanel(this.act, () => {
-      this.open = { kind: 'pause' };
-      this.act.click('back');
-      this.draw(true);
-    });
+  /** From the menu to a page behind it. */
+  private turn(kind: 'keys' | 'tune'): void {
+    this.open = { kind };
+    this.act.click();
+    this.draw(true);
+  }
+
+  private back(): void {
+    this.open = { kind: 'pause' };
+    this.act.click('back');
+    this.draw(true);
   }
 
   /** Back from moving the buttons. */
   public again(): void {
     if (this.open) this.draw(true);
+  }
+
+  /** Something it shows has changed. */
+  public refresh(): void {
+    this.draw();
   }
 }

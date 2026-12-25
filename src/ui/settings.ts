@@ -2,7 +2,9 @@ import { faultsTold } from '../systems/faults';
 import { Input } from '../controls/input';
 import { Dial, options, saveOptions, saveTuning, T } from '../config/tuning';
 import { el } from './dom';
+import { keyList } from './keyList';
 import { button, choice, fades, slider, toggle } from './parts';
+import { ui } from './scale';
 
 export interface SettingsActions {
   input: Input;
@@ -17,13 +19,17 @@ export interface SettingsActions {
 
 const pct = (v: number): string => `${Math.round(v * 100)} %`;
 
+type Set = <K extends keyof typeof options>(k: K) => (v: (typeof options)[K]) => void;
+const setter = (a: SettingsActions): Set => (k) => (v) => {
+  options[k] = v;
+  saveOptions();
+  a.apply();
+};
+
 /** The switches that matter in a fight, for the pause screen and the settings page. */
 export function controlRows(a: SettingsActions): HTMLElement[] {
-  const set = <K extends keyof typeof options>(k: K) => (v: (typeof options)[K]): void => {
-    options[k] = v;
-    saveOptions();
-    a.apply();
-  };
+  const set = setter(a);
+  if (ui.device === 'mouse') return mouseRows(set);
   return [
     toggle('Auto-fire', () => options.autoFire, set('autoFire'), 'Shoots by itself while you aim at an enemy'),
     toggle('Auto-sprint', () => options.autoSprint, set('autoSprint'), 'Sprints when the stick is pushed all the way up'),
@@ -42,27 +48,40 @@ export function controlRows(a: SettingsActions): HTMLElement[] {
   ];
 }
 
+/** The same for a mouse and a keyboard. */
+function mouseRows(set: Set): HTMLElement[] {
+  const HOLD = { id: 'hold', label: 'HOLD' } as const;
+  const TAP = { id: 'tap', label: 'PRESS' } as const;
+  const field = (label: string, ...kids: HTMLElement[]): HTMLElement => el('div.field', {}, el('span', {}, label), ...kids);
+  return [
+    slider('Mouse speed', () => options.mouse, set('mouse'), 0.1, 3, 0.05, pct),
+    slider('Mouse speed while aiming', () => options.mouseAim, set('mouseAim'), 0.2, 2, 0.05, pct),
+    slider('Aim help', () => options.mouseHelp, set('mouseHelp'), 0, 1, 0.05, pct),
+    field('Aim', choice([HOLD, TAP], () => options.aimKey, set('aimKey'))),
+    field('Sprint', choice([HOLD, TAP, { id: 'always', label: 'ALWAYS' }], () => options.sprintKey, set('sprintKey'))),
+    field('Crouch', choice([HOLD, TAP], () => options.crouchKey, set('crouchKey'))),
+    toggle('Up is down', () => options.mouseFlip, set('mouseFlip'), 'Push the mouse away to look down'),
+    toggle('Full screen in raids', () => options.full, set('full'))
+  ];
+}
+
 export function moreRows(a: SettingsActions): HTMLElement[] {
-  const set = <K extends keyof typeof options>(k: K) => (v: (typeof options)[K]): void => {
-    options[k] = v;
-    saveOptions();
-    a.apply();
-  };
+  const set = setter(a);
   // A copy on somebody else's page gets nothing from the tilt sensor.
-  const tilt = import.meta.env.MODE === 'page' ? [] : [toggle('Aim by tilting', () => options.gyro, (v) => {
+  const thumbs = ui.device === 'touch';
+  const tilt = import.meta.env.MODE === 'page' || !thumbs ? [] : [toggle('Aim by tilting', () => options.gyro, (v) => {
     set('gyro')(v);
     if (v) void a.input.allowTilt();
   }, 'Turn the phone to aim finely')];
   return [
     ...tilt,
-    toggle('Left-handed', () => options.leftHanded, set('leftHanded'), 'Stick on the right, buttons on the left'),
-    toggle('Vibration', () => options.haptics, set('haptics')),
+    ...(thumbs ? [toggle('Left-handed', () => options.leftHanded, set('leftHanded'), 'Stick on the right, buttons on the left'), toggle('Vibration', () => options.haptics, set('haptics'))] : []),
     toggle('Calm camera', () => options.shakeOff, set('shakeOff'), 'No shaking, less kick'),
     slider('Sound', () => options.volume, set('volume'), 0, 1, 0.05, pct),
     slider('Music', () => options.music, set('music'), 0, 1, 0.05, pct),
     toggle('Wisecracks', () => options.quips, set('quips'), 'Your lifter has something to say about everything'),
     el('div.field', {}, el('span', {}, 'Picture'), choice([{ id: 'auto', label: 'AUTO' }, { id: 'low', label: 'LOW' }, { id: 'medium', label: 'MIDDLE' }, { id: 'high', label: 'HIGH' }], () => options.detail, set('detail'))),
-    toggle('120 pictures a second', () => options.fast, set('fast'), 'Smoother, but the phone gets warmer'),
+    ...(thumbs ? [toggle('120 pictures a second', () => options.fast, set('fast'), 'Smoother, but the phone gets warmer')] : []),
     toggle('Show speed numbers', () => options.speed, set('speed'), 'A small line at the top of the screen'),
     copyButton('COPY A SPEED REPORT', a)
   ];
@@ -104,6 +123,18 @@ export function copyButton(label: string, a: Pick<SettingsActions, 'click' | 're
     else done(old());
   }, cls, 'copy');
   return b;
+}
+
+/** The list of keys in the pause menu. */
+export function keyPanel(a: SettingsActions, close: () => void): HTMLElement {
+  return el(
+    'section.panel.tune.keys',
+    {},
+    el('header', {}, el('i.mk'), el('h2', {}, 'KEYS'), button('', close, '.x', 'x')),
+    el('p.note', {}, 'Click a key, then press the one you want instead.'),
+    el('div.rows', {}, ...keyList((kind) => a.click(kind))),
+    el('footer', {}, button('DONE', close, '.go'))
+  );
 }
 
 /** Every number behind the feel of the game, on sliders. */

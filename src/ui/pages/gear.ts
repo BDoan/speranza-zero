@@ -5,6 +5,7 @@ import { LifterLoadout, MedPouch, WeaponPlatformId } from '../../types/game';
 import { el, esc, money } from '../dom';
 import { icon } from '../icons';
 import { button } from '../parts';
+import { placeOf } from '../scale';
 import { coins, Desk, gearPicture, gunPicture, head, Page, poor } from './desk';
 
 /** What the places of a kit are called. A new kind of gear shows up by itself; it only wants a name here. */
@@ -117,7 +118,7 @@ export class GearPage implements Page {
     list.addEventListener('scroll', () => {
       if (this.slot) return;
       this.at = list.scrollTop;
-      this.low = clothes.getBoundingClientRect().top - list.getBoundingClientRect().top < list.clientHeight * 0.55;
+      this.low = placeOf(clothes).y - placeOf(list).y < list.clientHeight * 0.55;
       a.view(this.view());
     });
     requestAnimationFrame(() => (list.scrollTop = this.at));

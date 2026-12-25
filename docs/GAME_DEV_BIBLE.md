@@ -215,6 +215,15 @@ tap on the same spot is TAKE ALL. What is in it comes to light one after the oth
 it takes. The bag alone shows what you have on you instead: gun, health, shield, and medicine to use with one tap. The valley
 goes on meanwhile, and you can walk; a tap beside the sheet closes it. Only the pause menu stops the time.
 
+**On a computer** there are no buttons on the glass. The gun, what is left in it, medicine and bag stand at the bottom right with
+their keys, health at the bottom left, and the key for a thing is written on the thing: E OPEN. Somebody who has never been down
+sees all keys on the ride. The screen follows what was used last: touch it and the buttons are back, press a key or push the
+mouse and the keys are, and a gamepad brings its own signs. On big windows everything grows, so that it can be read from a chair.
+
+A mouse aims better than a thumb, so it gets less help: nothing slows it down, pulls it or shoots by itself, and only 30
+percent of the bend that carries a near miss onto an enemy. The slider AIM HELP changes that share. The raid waits when the
+mouse is gone, after Esc or in another window.
+
 ## 7. Sound
 
 A rowdy party band plays along with the raid. Changes come on the beat.

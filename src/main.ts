@@ -3,6 +3,7 @@ import './ui/raid.css';
 import './ui/sheets.css';
 import './ui/home.css';
 import './ui/doors.css';
+import './ui/pc.css';
 import { Game } from './engine/game';
 import { words } from './systems/faults';
 import { Title } from './ui/title';
