@@ -91,6 +91,7 @@ SHOUT = (1.04, 1.06, 1.35)
 HOW = {
     **{k: SHOUT for k in ('fight', 'robot', 'hurt', 'load', 'boom', 'cross', 'mate', 'push', 'flank')},
     'caught': (1.05, 1.08, 1.3), 'mine': (1.04, 1.07, 1.3), 'slip': SHOUT, 'thaw': (1.0, 1.02, 1.1), 'dance': (1.03, 1.06, 1.25),
+    'twin': (1.03, 1.05, 1.2), 'fooled': (1.0, 1.02, 1.1), 'wise': (1.02, 1.04, 1.25),
     'lost': (1.0, 1.03, 1.15), 'meet': (0.98, 1.0, 1.1), 'last': (0.84, 0.94, 0.7), 'won': (0.94, 0.98, 1.0), 'chat': (0.97, 0.98, 0.85), 'back': (0.97, 0.98, 0.85), 'look': (1.0, 1.0, 0.8),
     **{f'{n}.alive': SHOUT for n in CIRCUS}, **{f'{n}.lost': (1.0, 1.0, 1.0) for n in CIRCUS}, 'Lupe.idle': (0.98, 1.04, 1.25), 'Kit.idle': (1.0, 1.04, 1.2), 'Henk.turn': (1.06, 1.06, 1.05),
     'The Foreman.idle': (0.97, 0.97, 0.9), 'hat': (0.96, 1.0, 1.05), 'bare': (1.02, 1.04, 1.35), 'count': (0.9, 0.96, 1.2), 'angry': (1.04, 1.08, 1.5), 'power': (1.02, 1.05, 1.25), 'vault': SHOUT, 'stray': SHOUT, 'The Foreman.last': (0.92, 0.96, 1.0),
@@ -103,6 +104,7 @@ BEHIND = {
     'chat1': 'Under the third pillar, one meter down.', 'back': 'Nonsense.', 'hurt': 'Mother of pearl!', 'load': 'One moment, please!', 'boom': 'Run!', 'yes': 'Come here, brother!', 'no': 'Not today.',
     'cross': 'You rotten, lousy, two faced turnip!', 'mate': 'Good night, sweet friend. You owed me nothing.', 'last': 'It is under... the third...', 'won': 'Better luck next time.', 'look': 'Who is there?', 'push': 'Here I come!', 'flank': 'Round we go!',
     'caught': 'Excuse me! This is a private concert!', 'mine': 'Give me back my gun, you thief!', 'slip': 'Who put that there?', 'thaw': 'So cold. So very, very cold.', 'dance': 'Da dee da da, dum dum!',
+    'wear': 'Keep your ears warm, my friend!', 'twin': 'Hello! What a handsome mirror!', 'fooled': 'How is your dear mother? Does she still weld?', 'wise': 'What was that? Say that again!',
 }
 # These lines are spoken with a full mouth, whoever says them.
 MOUTHFUL = {'Haru.caught'}

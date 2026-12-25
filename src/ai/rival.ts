@@ -825,7 +825,7 @@ export class Rival extends Foe {
     // Whoever wears the reception's bell gets rung.
     if (d.zone === 'head' && this.person.outfit.dress.pieces.includes('bell')) A.sound.play('bell', this.pos, 0.9, 2.2);
     if (d.from === A.player && this.team === 'neutral') {
-      this.squad.betrayed = this.squad.truce;
+      this.squad.betrayed = this.squad.truce || this.squad.mixup.on;
       this.squad.turn('hostile');
       this.say(this.squad.betrayed ? 'cross' : 'fight');
       for (const m of this.squad.members) m.senses.know(A.player, A.player.pos, 40);

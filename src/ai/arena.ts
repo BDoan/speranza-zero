@@ -79,7 +79,7 @@ export interface Arena {
   owes(name: string): boolean;
   /** Whose clothes the player wears, if not their own. */
   readonly guise: string | null;
-  /** A squad takes the player for that one now, or no longer. */
+  /** A squad falls for it, or does not any more. */
   mistaken(on: boolean): void;
   /** The player has seen what somebody does when they think that nobody is looking. */
   busted(who: Talker): void;

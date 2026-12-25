@@ -33,7 +33,7 @@ export class Closet {
     return [
       this.row(),
       ...owners.map((x) => this.row(x)),
-      el('p.hint', {}, `${owners.length ? `${owners.length} of ${LIFTERS.length}. ` : ''}Catch somebody at their hobby, and you can wear their clothes. Down there people will take you for them. Until they look twice.`),
+      el('p.hint', {}, `${owners.length ? `${owners.length} of ${LIFTERS.length}. ` : ''}Catch somebody at their hobby, and you can wear their clothes. Down there you will be taken for somebody else, until they look twice.`),
       button('WHO IS MISSING?', () => this.d.album('neighbors'), '', 'people')
     ];
   }

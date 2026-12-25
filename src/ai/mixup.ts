@@ -3,24 +3,25 @@ import type { Person } from '../entities/people';
 import type { Arena } from './arena';
 import type { Rival, Squad } from './rival';
 
-/** Whoever comes this near is greeted: metres. */
+/** Whoever comes this near is greeted, and from farther away than this there is nothing to be seen but clothes: metres. */
 const GREET = 17;
-/** Seconds until they look twice: from far away, where there is little to see but clothes, and after the greeting. */
-const FAR = 12;
-const NEAR = 1.8;
+const PLAIN = 27;
+/** Seconds until they look twice: in between, and after the greeting. */
+const LONG = 12;
+const SHORT = 1.8;
 /** So many seconds they wait for a chance to say hello. */
 const PATIENCE = 4;
 
 /**
- * The player wears the clothes of somebody else, and a squad that means harm takes them for that one. It lets them come
- * near and says hello, and then it looks twice. That works once with every squad, but not after the first shot, and not
- * when the one whose clothes they are is standing right there.
+ * The player wears the clothes of somebody else, and a squad that means harm takes them for an old friend. It lets them
+ * come near and says hello, and then it looks twice. That works once with every squad, but not after the first shot, and
+ * not when the one whose clothes they are is standing right there.
  */
 export class Mixup {
   /** They believe it. */
   public on = false;
   private spent = false;
-  private left = FAR;
+  private left = LONG;
   /** Whoever says hello, seconds until that has to have begun, and whether it has. */
   private host: Rival | null = null;
   private wait = PATIENCE;
@@ -68,16 +69,17 @@ export class Mixup {
       this.seer = near.find((m) => m.inView()) ?? null;
     }
     const { seer } = this;
+    const d = seer ? seer.pos.distanceTo(pos) : Infinity;
     // Whoever is out of sight is still believed.
-    if (!seer) return;
+    if (!seer || d > PLAIN) return;
     if (host?.alive) {
       // Everybody may finish their sentence.
       if (squad.alive().some((m) => m.speaks > 0)) this.wait = 0;
       else if (this.wait > 0) this.wait -= dt;
       else this.left -= dt;
-    } else if (!seer.absorbed && seer.pos.distanceTo(pos) < GREET) {
+    } else if (!seer.absorbed && d < GREET) {
       this.host = seer;
-      this.left = NEAR;
+      this.left = SHORT;
       A.say(seer, 'fooled');
     } else this.left -= dt;
     if (this.left <= 0) this.end(A);

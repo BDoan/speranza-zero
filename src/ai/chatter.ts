@@ -155,10 +155,11 @@ export class Chatter {
   private hello(who: Talker): Line {
     const { owes, clothes } = this.ties;
     const { call } = who;
-    if (owes(call) && this.ago(who, 'mine') === ONCE) return 'mine';
-    if (clothes === call && this.ago(who, 'twin') === ONCE) return 'twin';
+    const never = (line: Line): boolean => this.ago(who, line) === Infinity;
+    if (owes(call) && never('mine')) return 'mine';
+    if (clothes === call && never('twin')) return 'twin';
     // "Who are you?" makes sense once. After that they get to the point.
-    if (this.ago(who, 'meet') < ONCE) return 'fight';
+    if (!never('meet')) return 'fight';
     return clothes && who.team === 'neutral' && VOICES[call] ? 'fooled' : 'meet';
   }
 
@@ -256,7 +257,8 @@ export class Chatter {
     this.chatWait = 1;
     for (const q of squads) {
       const [one, two] = q.alive();
-      if (!two || !one.idle || !two.idle || one.pos.distanceTo(two.pos) > 9 || one.pos.distanceTo(this.ear) > EAVESDROP) continue;
+      // Whoever has somebody to say hello to has no time for that.
+      if (q.mixup.on || !two || !one.idle || !two.idle || one.pos.distanceTo(two.pos) > 9 || one.pos.distanceTo(this.ear) > EAVESDROP) continue;
       const [who, other] = this.ago(one, 'chat0') < this.ago(two, 'chat0') ? [two, one] : [one, two];
       const line = (['chat0', 'chat1'] as const).find((l) => this.ago(who, l) === Infinity);
       if (!line) continue;
@@ -318,7 +320,7 @@ export class Chatter {
     this.cardWait = long + 0.5;
     const gun = (who instanceof Rival && who.own?.name) || '';
     const { owes, clothes } = this.ties;
-    const again = owes(who.call) ? 'WANTS THAT GUN BACK' : clothes === who.call ? 'WORE IT FIRST' : clothes && who.team === 'neutral' ? `THINKS YOU ARE ${clothes.toUpperCase()}` : 'YOU AGAIN';
+    const again = owes(who.call) ? 'WANTS THAT GUN BACK' : clothes === who.call ? 'WORE IT FIRST' : clothes && who.team === 'neutral' ? 'TAKES YOU FOR A FRIEND' : 'YOU AGAIN';
     this.hud.meeting = { who, name: who.call, tag, gun, note: job ?? (first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : again), age: 0, long, room: null };
   }
 

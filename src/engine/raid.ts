@@ -489,8 +489,8 @@ export class Raid implements Arena {
   }
 
   public mistaken(on: boolean): void {
-    if (on) this.earn(30, `Taken for ${this.guise}`);
-    this.events.onFeed(on ? `They think you are ${this.guise}. Act natural.` : 'They have looked twice.', on ? 'good' : 'bad');
+    if (on) this.earn(30, 'Good disguise');
+    this.events.onFeed(on ? 'They take you for somebody else. Act natural.' : 'They have looked twice.', on ? 'good' : 'bad');
   }
 
   public busted(who: Talker): void {
