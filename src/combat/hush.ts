@@ -172,6 +172,10 @@ export class Hush implements Trick {
     const st = A.me.stats;
     const force = (hushed ? SURPRISE : 1) * (mine ? A.arena.oddities.boost(t) : 1);
     const d: Damage = { amount: b.damage * force, dir: step.clone(), point: b.at.clone(), zone, from: b.from, kind: 'bullet', pen: mine ? st.penPower : 40, shield: mine ? st.shieldMult : 1, armor: mine ? st.arcArmorMult : 1 };
+    if (mine) {
+      d.gun = true;
+      A.arena.knacks.aim(d, t);
+    }
     const r = t.hurt(d);
     A.seen(d, t, r);
     b.grip = new Grip(t, b.at, step);

@@ -325,6 +325,7 @@ export class Game {
     raid.fx.explosion(at.set(p.x, p.y, p.z - 7), 1);
     raid.fx.wreck(at, 1);
     raid.gadgets.sample(at.clone());
+    raid.knacks.sample(at.clone());
     const bit = crumb(at);
     this.scene.add(bit);
     for (let i = 0; i < 2; i++) {

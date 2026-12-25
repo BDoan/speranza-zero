@@ -21,6 +21,8 @@ export interface Damage {
   zone: string;
   from: Target | null;
   kind: 'bullet' | 'blast' | 'fire' | 'melee' | 'shock';
+  /** Out of the player's gun itself, and not something that comes of it. */
+  gun?: true;
   /** Against plates, energy shields and machine armor. */
   pen: number;
   shield: number;

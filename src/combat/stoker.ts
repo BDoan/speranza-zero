@@ -150,6 +150,11 @@ export class Stoker implements Trick {
   /** True when somebody has had enough. Fire does not care about shields. */
   private scorch(who: Target, t: Target, amount: number, quiet = false): boolean {
     const d: Damage = { amount, dir: way.clone(), point: t.center(new THREE.Vector3()), zone: 'body', from: who, kind: 'fire', pen: 30, shield: 1, armor: 1 };
+    // What burns on afterwards is not the gun any more.
+    if (who === this.A.me && !quiet) {
+      d.gun = true;
+      this.A.arena.knacks.aim(d, t);
+    }
     const r = t.hurt(d);
     if (!quiet || r.killed) this.A.seen(d, t, r);
     return r.killed;

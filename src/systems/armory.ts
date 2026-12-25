@@ -102,7 +102,7 @@ export const GEAR: Gear[] = [
 
 const worthOf = (gun: WeaponPlatformId): number => 4000 + Math.round(GEAR.find((x) => x.key === `gun:${gun}`)!.price * 0.006) * 100;
 /** The guns of the others. Each of them carries theirs until somebody takes it off them. */
-export const OWN_GEAR: Gear[] = Object.values(OWN_GUNS).map((o) => ({ ...g('gun', o.id, o.name.toUpperCase(), worthOf(o.gun), 'Hits harder than any you can buy.', o.quip), own: o }));
+export const OWN_GEAR: Gear[] = Object.values(OWN_GUNS).map((o) => ({ ...g('gun', o.id, o.name.toUpperCase(), worthOf(o.gun), o.line, o.quip), own: o }));
 
 const byKey = new Map([...GEAR, ...OWN_GEAR].map((x) => [x.key, x]));
 export const gear = (key: string): Gear | undefined => byKey.get(key);

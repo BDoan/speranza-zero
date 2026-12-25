@@ -224,6 +224,10 @@ export class Shots {
   /** Hurts somebody at `hitAt`, coming along `step`. */
   private strike(s: Flying, t: Target, zone: string): void {
     const dmg: Damage = { amount: s.damage, dir: step.clone(), point: hitAt.clone(), zone, from: s.from, kind: 'bullet', pen: s.pen, shield: s.shield, armor: s.armor };
+    if (s.from === this.arena.player) {
+      dmg.gun = true;
+      this.arena.knacks.aim(dmg, t);
+    }
     this.onHit?.(dmg, t, t.hurt(dmg));
   }
 

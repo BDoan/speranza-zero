@@ -30,7 +30,8 @@ const LETTERS = { comic, crayon, creepy, gothic, marker, neon, pixel, saloon, sc
 /** Those, and the two the menus are written in. */
 export type Letters = keyof typeof LETTERS | 'wide' | 'narrow';
 const FACES: Partial<Record<Letters, string>> = { wide: '800 100px "Archivo Wide", "Arial Black", sans-serif', narrow: '700 100px "Barlow Condensed", "Arial Narrow", sans-serif' };
-const faceOf = (f: Letters): string => FACES[f] ?? `100px "Lift ${f}", "Archivo Wide", sans-serif`;
+/** What to tell a canvas to write in these, 100 pixels high. */
+export const faceOf = (f: Letters): string => FACES[f] ?? `100px "Lift ${f}", "Archivo Wide", sans-serif`;
 
 let letters: Promise<unknown> | null = null;
 /** Fetches the lettering. Never fails: what does not come is written in the letters of the menus. */
