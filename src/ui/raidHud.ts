@@ -2,6 +2,7 @@ import { buzz, options } from '../config/tuning';
 import { Input } from '../controls/input';
 import { HudState } from '../engine/hud';
 import { LifterProfile } from '../types/game';
+import { capFor } from './caps';
 import { clock, el, Live, money } from './dom';
 import { icon } from './icons';
 import { Shape, shapeOf } from './layout';
@@ -33,7 +34,8 @@ export class RaidHud {
   public pictureOf: ((key: string) => string | Promise<string>) | null = null;
   private carried = '';
   /** How to throw has been explained. */
-  private told = false;
+  /** What has been explained already. */
+  private told = new Set<string>();
   /** Stands over the valley until the browser hands over the mouse. */
   private plate = new Live(el('button.plate'));
   private scope = new Live(el('div.scope'));
@@ -129,6 +131,15 @@ export class RaidHud {
   public arm(url: string, other = ''): void {
     this.pads.arm(url, other);
     this.read.arm(url, other);
+    if (other) this.once('swap', ui.device === 'touch' ? 'Your own gun is on your back now. Tap its picture to change guns.' : `${capFor('swap')} takes the gun on your back.${ui.device === 'mouse' ? ' So does the wheel of the mouse.' : ''}`);
+  }
+
+  /** Explains something the first time it matters. */
+  private once(what: string, text: string): void {
+    if (this.told.has(what)) return;
+    this.told.add(what);
+    if (!this.hints.length) this.hintAge = 0;
+    this.hints.push(text);
   }
 
   /** Shows what can be thrown, and says once how that is done. */
@@ -141,10 +152,7 @@ export class RaidHud {
     show('');
     if (!key) return;
     void Promise.resolve(this.pictureOf?.(key) ?? '').then((url) => key === this.carried && show(url));
-    if (this.told || ui.device !== 'touch') return;
-    this.told = true;
-    if (!this.hints.length) this.hintAge = 0;
-    this.hints.push('THROW: hold it and slide to aim, let go to throw.');
+    if (ui.device === 'touch') this.once('toss', 'THROW: hold it and slide to aim, let go to throw.');
   }
 
   /** The valley waits for the mouse. */
@@ -242,11 +250,12 @@ export class RaidHud {
   }
 
   private tell(dt: number): void {
-    if (!this.hints.length) return this.hint.cls('show', false);
+    // Under an open sheet nobody would read them.
+    if (!this.hints.length || this.root.classList.contains('busy')) return this.hint.cls('show', false);
     this.hintAge += dt;
     const k = Math.floor((this.hintAge - 1.2) / 3.6);
     // The last words stay in place while they fade.
-    if (k >= 0 && k < this.hints.length) this.hint.text(this.hints[k]);
+    if (k >= 0 && k < this.hints.length) this.hint.html(this.hints[k]);
     this.hint.cls('show', k >= 0 && k < this.hints.length && (this.hintAge - 1.2) % 3.6 < 3.3);
     if (k >= this.hints.length) this.hints = [];
   }
