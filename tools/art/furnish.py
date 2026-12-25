@@ -1,4 +1,4 @@
-"""Furniture and fittings for the big buildings, made with World's shapes.
+"""Furniture and fittings for the hotel, and machines for the hall inside the dam, made with World's shapes.
 
     with w.at(x, y, z, yaw):
         furnish.bed_double(w, state='bare')
@@ -7,6 +7,7 @@ Every function builds its piece round (0, 0, 0) of the World's current frame, wi
 adds simple solids. The floor is z = 0. Pieces that stand free have their middle at the origin. Pieces that
 belong to a wall ("wall" in their description) have the wall at y = 0 and stand out towards -y. Hanging things
 have the ceiling at z = 0. Their look comes from one picture set, fittings_c/_n/_d (see fittings.py).
+HOTEL and HALL at the end list ready calls, one for each piece.
 """
 import functools
 import math
@@ -892,6 +893,614 @@ def fridge(w, state='shut', tint=rgb('#cfdad2')):
             w.cyl(.022, .07, seg=6, bevel=0, m=T(sx * .30, .04 + sy * .22, .035), mat='iron', tint=LACQUER)
     w.solid((W, .72, H), (0, 0, H / 2 + .05), 0, METAL)
 
+
+# ------------------------------------------------------------------ the hall inside the dam
+SEA, SIGNAL, SUN, MACHINE, SOOT = map(rgb, ('#4f7f7c', '#c65a2a', '#d9a32b', '#8b948c', '#2c2e2f'))
+
+
+def around(a, r, z=0.0):
+    """A frame on a round body whose -y looks outward. a: degrees from the front, counted to the left."""
+    return R(a, 'Z') @ T(0, -r, z)
+
+
+def disc(w, r, m, tint=(1, 1, 1), thick=.02, mat='enamel', seg=20):
+    w.lathe([(0, 0), (r, 0), (r, thick), (0, thick)], seg, m=m @ R(90, 'X'), mat=mat, tint=tint)
+
+
+def handwheel(w, m, r=.2, tint=WINE, spokes=4, tube=.014):
+    """A valve wheel; its axis is the z of m."""
+    w.torus(r, tube, 16, 5, m=m, mat='paint', tint=tint)
+    for i in range(spokes):
+        a = 2 * math.pi * i / spokes
+        w.tube([m @ Vector((0, 0, -.03)), m @ Vector((math.cos(a) * r, math.sin(a) * r, 0))], tube * .8, 4, mat='paint', tint=tint, cap=False)
+    w.cyl(tube * 2.4, .08, seg=8, bevel=0, m=m @ T(0, 0, -.03), mat='metal', tint=STEEL)
+
+
+def sign_number(w, value, h, m, tint=OLDBRASS):
+    """A number on a steel plate that stands 3 cm off what is behind it."""
+    n = len(str(value))
+    bx(w, 'metal', (h * (.80 + .72 * (n - 1)) + .06, .03, h + .06), (0, -.015, 0), STEEL, .008, m=m)
+    number(w, value, h, m @ T(0, -.0315, 0))
+
+
+def shell(w, prof, seg=16, m=None, loop=False, **k):
+    """A turned shape that stays open at its ends. loop: the outline closes on itself, which makes a ring."""
+    bm = bmesh.new()
+    rows = [[bm.verts.new((r * math.cos(2 * math.pi * i / seg), r * math.sin(2 * math.pi * i / seg), z)) for i in range(seg)] for r, z in prof]
+    for a, b in zip(rows, rows[1:] + rows[:1] if loop else rows[1:]):
+        for i in range(seg):
+            j = (i + 1) % seg
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    return w.add(bm, m=m, **k)
+
+
+def plug(w, r, m):
+    """The dark inside of an open pipe; it looks along the z of m."""
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new((r * math.cos(math.pi * i / 6), r * math.sin(math.pi * i / 6), 0)) for i in range(12)])
+    w.add(bm, 'iron', m=m, tint=rgb('#15171a'))
+
+
+def flange(w, r, m, tint, n=8):
+    """A bolted ring round a pipe; the pipe runs along the z of m."""
+    shell(w, [(r * .9, -.03), (r * 1.42, -.03), (r * 1.42, .03), (r * .9, .03)], 16, m, True, mat='plate', tint=tint)
+    for i in range(n):
+        a = 2 * math.pi * (i + .5) / n
+        w.cyl(.018 + r * .03, .092, seg=6, bevel=0, m=m @ T(math.cos(a) * r * 1.2, math.sin(a) * r * 1.2, 0), mat='iron', tint=STEEL)
+
+
+@piece
+def generator(w, tint=SEA, number_=1, stairs=True, accent=SIGNAL):
+    """The top of a generator: a drum 6 m wide and 2.2 m high with a deck, a rail and a cap on it (3.3 m in all).
+    stairs: steps up to the deck on the front, 2.9 m long."""
+    H = 2.2
+    w.lathe([(3.0, 0), (3.0, .14), (2.90, .16), (2.90, 1.70), (3.0, 1.74), (3.0, 1.96), (2.88, H), (1.05, H)], 36, mat='plate', tint=tint)
+    for i in range(12):
+        a = 15 + i * 30
+        bx(w, 'plate', (.09, .12, 1.56), (0, 0, 0), tint, 0, m=around(a, 2.93, .93))
+    for a in (30, 60, 90, 120, 180, 240, 270, 300, 330):
+        m = around(a, 2.93, .62)
+        bx(w, 'paint', (.92, .14, .56), (0, 0, 0), tint, .02, m=m)
+        picture(w, 'louvre', (.80, .44), m @ T(0, -.0715, 0))
+    for a in (-30, 30, 180):
+        sign_number(w, number_, .46, around(a, 2.905, 1.30))
+    # A small board with gauges and valves.
+    m = around(150, 2.95, .95)
+    bx(w, 'paint', (1.0, .24, 1.25), (0, 0, 0), accent, .02, m=m)
+    for i in range(4):
+        picture(w, f'gauge{i}', (.30, .30), m @ T(-.21 + .42 * (i % 2), -.1215, .36 - .36 * (i // 2)))
+    for x in (-.22, .22):
+        handwheel(w, m @ T(x, -.20, -.40) @ R(90, 'X'), .13, WINE)
+        w.tube([m @ Vector((x, -.10, -.40)), m @ Vector((x, -.20, -.40))], .02, 5, mat='metal', tint=STEEL, cap=False)
+    # The cap in the middle.
+    w.lathe([(1.12, H), (1.12, H + .10), (.92, H + .14), (.92, H + .82), (.80, H + .98), (.30, H + 1.06), (0, H + 1.06)], 24, mat='plate', tint=accent)
+    for i in range(8):
+        m = around(22.5 + i * 45, .925, H + .47)
+        picture(w, 'louvre', (.44, .34), m, (.1, 0, .55, 1))
+    for i in range(3):
+        a = math.radians(95 + i * 9)
+        c = Vector((math.cos(a), math.sin(a), 0))
+        w.tube([c * .90 + Vector((0, 0, H + .3)), c * 1.35 + Vector((0, 0, H + .05)), c * 2.8 + Vector((0, 0, H + .05)), c * 3.04 + Vector((0, 0, H - .25)), c * 3.04], .035, 6, mat='iron', tint=LACQUER, cap=False)
+    # Rail, open where the stairs arrive.
+    gap = 10 if stairs else 0
+    n = 18
+    pts = [Vector((2.80 * math.sin(math.radians(t)), -2.80 * math.cos(math.radians(t)), H)) for t in (gap + (360 - 2 * gap) * i / n for i in range(n + 1))]
+    for p in pts if stairs else pts[:-1]:
+        w.tube([p, p + Vector((0, 0, 1.0))], .024, 4, mat='plate', tint=SUN, cap=False)
+    for z in (1.0, .52):
+        w.tube([p + Vector((0, 0, z)) for p in (pts if stairs else pts[:-1])], .024, 5, closed=not stairs, mat='plate', tint=SUN)
+    for a, b in zip(pts, pts[1:]):
+        d = b - a
+        w.solid((d.length, .08, 1.0), (a + b) / 2 + Vector((0, 0, .5)), math.degrees(math.atan2(d.y, d.x)), METAL, 2)
+    w.round(2.95, H - .02, (0, 0, 0), METAL)
+    w.round(1.0, H + 1.06, (0, 0, 0), METAL)
+    for size in ((5.5, 1.9), (1.9, 5.5), (4.1, 4.1), (4.9, 3.0), (3.0, 4.9)):
+        w.floor(size, (0, 0), H)
+    if stairs:
+        y0, y1, n = -5.72, -2.86, 11
+        for i in range(n):
+            t = (i + 1) / n
+            bx(w, 'steel', (.92, .27, .035), (0, y0 + (y1 - y0) * (i + .5) / n, H * t - .02), None, 0)
+        for s in (-1, 1):
+            w.beam('plate', (s * .48, y0 - .02, .02), (s * .48, y1, H - .06), .035, .24, tint=SUN)
+            w.rail([(s * .48, y0 + .1, .08), (s * .48, y1, H)], .95, 1.5, SUN, 'plate', solid=False)
+            for i in range(3):
+                w.solid((.08, (y1 - y0) / 3, H / 3 + .9), (s * .50, y0 + (y1 - y0) * (i + .5) / 3, H * i / 3 + (H / 3 + .9) / 2), 0, METAL, 2)
+        w.floor((y1 - y0, .92), (0, (y0 + y1) / 2), 0, H, 90)
+
+
+@piece
+def crane(w, span=24.0, trolley=3.0, hook=5.0, tint=SUN, lit=False):
+    """Overhead crane along x. The tops of its two rails are z = 0 at x = -span / 2 and span / 2. trolley: where
+    the hoist stands, hook: how far the hook hangs down. The driver's cab hangs under the left end."""
+    L, h = span - .5, 1.15
+    for s in (-1, 1):
+        bx(w, 'plate', (L, .40, h), (0, s * 1.0, .30 + h / 2), tint, 0)
+        for z in (.30, .30 + h):
+            bx(w, 'plate', (L, .56, .05), (0, s * 1.0, z), tint, 0)
+        for i in range(9):
+            for q in (-1, 1):
+                bx(w, 'plate', (.03, .06, h), ((i - 4) * L / 8.6, s * 1.0 + q * .22, .30 + h / 2), tint, 0)
+        w.beam('steel', (-L / 2, s * 1.0, 1.50), (L / 2, s * 1.0, 1.50), .07, .07)
+        x = s * (span / 2 - .05)
+        bx(w, 'plate', (.46, 3.6, .55), (x, 0, .42), tint, .03)
+        for y in (-1.35, 1.35):
+            w.lathe([(0, -.09), (.29, -.09), (.29, -.05), (.25, -.05), (.25, .05), (.29, .05), (.29, .09), (0, .09)], 14, m=T(x, y, .25), axis='X', mat='steel')
+        for y in (-1.85, 1.85):
+            bx(w, 'iron', (.30, .14, .26), (x, y, .36), LACQUER, .03)
+        q = T(L / 17.2, s * 1.255, .92) @ (R(180, 'Z') if s > 0 else Matrix())
+        bx(w, 'plate', (2.52, .05, .46), (0, .025, 0), tint, 0, m=q)
+        picture(w, 'plate24', (2.46, .41), q @ T(0, -.0015, 0))
+        picture(w, 'hazard', (1.6, .2), T(s * (span / 2 - 1.3), -1.215, .45))
+        picture(w, 'hazard', (1.6, .2), T(s * (span / 2 - 1.3), 1.215, .45) @ R(180, 'Z'))
+    # Walkway along the front girder.
+    bx(w, 'steel', (L - .6, .70, .04), (0, -1.58, 1.18), None, 0)
+    w.rail([(-L / 2 + .4, -1.90, 1.2), (L / 2 - .4, -1.90, 1.2)], 1.0, 2.6, tint, 'plate', solid=False)
+    for i in range(7):
+        x = (i - 3) * L / 6.6
+        w.beam('plate', (x, -1.2, .70), (x, -1.88, 1.15), .05, .05, tint=tint)
+    # The hoist.
+    t = trolley
+    bx(w, 'plate', (2.1, 2.5, .22), (t, 0, 1.72), SIGNAL, .02)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            w.lathe([(0, -.05), (.15, -.05), (.15, .05), (0, .05)], 10, m=T(t + sx * .75, sy * 1.0, 1.66), axis='Y', mat='steel')
+    w.lathe([(0, -.75), (.36, -.75), (.36, -.70), (.29, -.70), (.29, .70), (.36, .70), (.36, .75), (0, .75)], 14, m=T(t - .30, 0, 2.12), axis='Y', mat='steel')
+    for i in range(9):
+        w.torus(.30, .022, 12, 4, m=T(t - .30, -.48 + i * .12, 2.12) @ R(90, 'X'), mat='iron', tint=SOOT)
+    bx(w, 'paint', (.62, .70, .62), (t + .62, -.55, 2.12), MACHINE, .05)
+    w.cyl(.24, .85, seg=12, bevel=.03, m=T(t + .62, .42, 2.06) @ R(90, 'X'), mat='paint', tint=MACHINE)
+    picture(w, 'volt', (.3, .3), T(t + .62, -.9015, 2.14))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            w.tube([(t - .30 + sx * .26, sy * .22, 2.05), (t - .30 + sx * .13, sy * .16, -hook + .55)], .014, 3, mat='iron', tint=SOOT, cap=False)
+    m = T(t - .30, 0, -hook)
+    bx(w, 'plate', (.62, .44, .55), (0, 0, .38), SUN, .05, m=m)
+    for s in (-1, 1):
+        picture(w, 'hazard', (.60, .12), m @ (R(180, 'Z') if s > 0 else Matrix()) @ T(0, -.2215, .24))
+    w.cyl(.06, .24, seg=8, bevel=0, m=m @ T(0, 0, .02), mat='steel')
+    pts = [Vector((0, 0, -.06))] + [Vector((.19 * math.cos(math.radians(a)) , 0, -.32 + .19 * math.sin(math.radians(a)))) for a in (75, 40, 0, -45, -90, -135, -175)]
+    w.tube([m @ p for p in pts], [.055, .05, .055, .06, .068, .068, .055, .03], 7, mat='steel')
+    # The cab.
+    q = T(-span / 2 + 2.6, -.2, 0)
+    for z, k in ((.16, .10), (-1.95, .10)):
+        bx(w, 'plate', (1.7, 1.8, k), (0, 0, z), tint, .02, m=q)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            bx(w, 'plate', (.09, .09, 2.1), (sx * .80, sy * .85, -.90), tint, 0, m=q)
+        bx(w, 'plate', (.05, 1.62, .75), (sx * .82, 0, -1.55), tint, 0, m=q)
+        w.b('glass', (.02, 1.62, 1.08), tuple(q @ Vector((sx * .82, 0, -.60))), bevel=0, solid=False)
+    for sy in (-1, 1):
+        bx(w, 'plate', (1.52, .05, .75), (0, sy * .87, -1.55), tint, 0, m=q)
+        w.b('glass', (1.52, .02, 1.08), tuple(q @ Vector((0, sy * .87, -.60))), bevel=0, solid=False)
+    bx(w, 'leather', (.46, .44, .10), (.15, .25, -1.42), WINE, .03, m=q)
+    bx(w, 'leather', (.46, .10, .50), (.15, .50, -1.10), WINE, .03, m=q)
+    bx(w, 'iron', (.12, .12, .5), (.15, .25, -1.70), SOOT, 0, m=q)
+    sign_number(w, 1, .36, q @ T(-.42, -.896, -1.52))
+    picture(w, 'hazard', (1.5, .16), q @ T(0, -.9015, -1.96))
+    for x in (-L * .30, L * .02, L * .32):
+        bx(w, 'iron', (.55, .34, .16), (x, 0, .20), SOOT, .02)
+        w.b('lamp' if lit else 'enamel', (.48, .28, .02), (x, 0, .115), bevel=0, solid=False, tint=rgb('#fff1cf') if lit else IVORY)
+        w.beam('steel', (x, -.82, .34), (x, .82, .34), .06, .06)
+    w.solid((span, 2.5, 1.25), (0, 0, .85), 0, METAL)
+    w.solid((1.75, 1.85, 2.1), tuple(q @ Vector((0, 0, -.9))), 0, METAL)
+
+
+@piece
+def crane_rail(w, L=12.0, side=-1, tint=SUN, every=4.0):
+    """One of the two beams the crane rolls on, L metres along y; the rail's top is z = 0. side: where the wall is
+    (-1: at -x, 0.45 m from the rail). It rests on brackets that need a wall or pillars."""
+    w.beam('steel', (0, -L / 2, -.04), (0, L / 2, -.04), .07, .08)
+    for z in (-.10, -.66):
+        bx(w, 'plate', (.34, L, .04), (0, 0, z), tint, 0)
+    bx(w, 'plate', (.03, L, .54), (0, 0, -.38), tint, 0)
+    n = max(1, round(L / every))
+    for i in range(n):
+        y = (i - (n - 1) / 2) * L / n
+        for s in (-1, 1):
+            bx(w, 'plate', (.14, .03, .53), (s * .085, y, -.38), tint, 0)
+        w.prism([(-.17, -.70), (.45, -.70), (.45, -1.30)], .16, 0, m=T(0, y, 0) @ R(180 if side < 0 else 0, 'Z'), axis='Y', mat='plate', tint=tint)
+    for t in (-1, 1):
+        bx(w, 'plate', (.30, .10, .34), (0, t * (L / 2 - .05), .13), SIGNAL, .02)
+
+
+@piece
+def control_desk(w, tint=GREENISH, lit=True):
+    """Control desk, 2.0 x 0.86 m, 1.42 m high; the operator stands at -y."""
+    W = 2.0
+    prof = [(-.34, 0), (-.34, .66), (-.46, .74), (-.46, .80), (.10, 1.02), (.17, 1.42), (.40, 1.42), (.40, 0)]
+    w.prism(prof, W, .012, m=T(0, 0, 0), axis='X', mat='paint', tint=tint)
+    bx(w, 'iron', (W - .06, .66, .08), (0, .04, .04), SOOT, 0)
+    a = math.degrees(math.atan2(.22, .56))
+    picture(w, 'desk', (1.90, .56), T(0, -.18, .9135) @ R(-(90 - a), 'X'))
+    m = T(0, .1345, 1.22) @ R(-10, 'X')
+    for i, x in enumerate((-.66, .0)):
+        bx(w, 'enamel', (.50, .05, .36), (x, -.012, 0), CREAM, .04, m=m)
+        picture(w, f'screen{i}', (.40, .27), m @ T(x, -.0385, 0))
+    for i in range(4):
+        picture(w, f'gauge{i}', (.17, .17), m @ T(.44 + .20 * (i % 2) + .10, -.0045, .09 - .19 * (i // 2)))
+    for x in (-.66, 0, .66):
+        bx(w, 'paint', (.58, .014, .52), (x, -.345, .36), rgb('#7d9186'), .004)
+        picture(w, 'louvre', (.36, .13), T(x, -.3525, .20))
+        knob(w, (x + .22, -.355, .44), .013, STEEL)
+    # Things left behind.
+    p = T(-.72, .285, 1.42)
+    bx(w, 'enamel', (.17, .20, .06), (0, 0, .03), LACQUER, .02, m=p)
+    w.tube([p @ Vector(v) for v in ((-.10, 0, .075), (-.08, 0, .10), (.08, 0, .10), (.10, 0, .075))], [.026, .016, .016, .026], 6, mat='enamel', tint=LACQUER)
+    w.lathe([(.036, 0), (.036, .085), (.031, .085), (.030, .01), (0, .01)], 9, m=T(.36, .28, 1.42), mat='enamel', tint=WINE)
+    picture(w, 'page', (.30, .22), T(.62, .29, 1.424) @ R(12, 'Z') @ R(-90, 'X'))
+    w.solid((W, .86, 1.0), (0, -.02, .5), 0, METAL)
+    w.solid((W, .28, .42), (0, .27, 1.21), 0, METAL)
+
+
+@piece
+def control_wall(w, tint=GREENISH):
+    """The big plan of the power station in a steel cabinet, 2.6 m wide, 2.4 m high. Wall piece."""
+    bx(w, 'paint', (2.6, .34, 2.4), (0, -.17, 1.2), tint, .015)
+    bx(w, 'iron', (2.62, .30, .10), (0, -.17, .05), SOOT, 0)
+    for s in (-1, 1):
+        bx(w, 'metal', (.05, .03, 1.86), (s * 1.215, -.35, 1.42), STEEL, .008)
+        bx(w, 'metal', (2.48, .03, .05), (0, -.35, 1.42 + s * .93), STEEL, .008)
+    picture(w, 'mimic', (2.38, 1.82), T(0, -.3415, 1.42))
+    for i in range(4):
+        x = -.93 + i * .62
+        bx(w, 'paint', (.57, .014, .33), (x, -.345, .28), rgb('#7d9186'), .004)
+        picture(w, 'louvre', (.44, .16), T(x, -.3525, .28))
+    for x in (-.8, 0, .8):
+        w.tube([(x, -.20, 2.4), (x, -.42, 2.52), (x, -.50, 2.50)], .012, 5, mat='metal', tint=STEEL, cap=False)
+        w.lathe([(.02, .06), (.09, 0), (.085, 0), (.015, .05)], 9, m=T(x, -.50, 2.44), mat='enamel', tint=tint)
+    w.solid((2.6, .34, 2.4), (0, -.17, 1.2), 0, METAL)
+
+
+@piece
+def switch_cabinet(w, tint=IVORY, state='shut'):
+    """Electric cabinet, 0.90 x 0.48 m, 2.0 m high. state: shut or open."""
+    W, D, H = .90, .46, 1.92
+    bx(w, 'iron', (W - .04, D - .04, .08), (0, 0, .04), SOOT, 0)
+    if state == 'shut':
+        bx(w, 'paint', (W, D, H), (0, 0, .08 + H / 2), tint, .012)
+        picture(w, 'switches', (W - .02, H - .03), T(0, -D / 2 - .0015, .08 + H / 2), tint=tint)
+    else:
+        for s in (-1, 1):
+            bx(w, 'paint', (.02, D, H), (s * (W / 2 - .01), 0, .08 + H / 2), tint, 0)
+        bx(w, 'paint', (W, .02, H), (0, D / 2 - .01, .08 + H / 2), tint, 0)
+        for z in (.09, .07 + H):
+            bx(w, 'paint', (W, D, .02), (0, 0, z), tint, 0)
+        picture(w, 'rack', (W - .06, H - .30), T(0, D / 2 - .10, .10 + H / 2), (0, .1, 1, .8))
+        for i, col in enumerate((WINE, SUN, SOOT, PETROL, WINE)):
+            x = -.30 + i * .14
+            w.tube([(x, .10, .10), (x + .03, .04, .55), (x - .05, .02, .95), (x + .04, .06, 1.22 + .1 * (i % 3)), (x + .04, .13, 1.27 + .1 * (i % 3))], .012, 4, mat='paint', tint=col, cap=False)
+        for s, a in ((-1, 112), (1, 74)):
+            q = T(s * W / 2, -D / 2, .08 + H / 2) @ R(-a if s < 0 else a, 'Z')
+            bx(w, 'paint', (W / 2, .02, H - .02), (-s * W / 4, 0, 0), tint, 0, m=q)
+            picture(w, 'switches', (W / 2 - .01, H - .04), q @ T(-s * W / 4, -.0115, 0), (0 if s < 0 else .5, 0, .5, 1), tint=tint)
+    w.solid((W, D, H + .08), (0, 0, H / 2 + .04), 0, METAL)
+
+
+@piece
+def server_rack(w, tint=SOOT):
+    """Rack full of computers, 0.60 x 0.90 m, 2.0 m high."""
+    bx(w, 'iron', (.60, .90, 1.96), (0, 0, 1.0), tint, .010)
+    for k in (0, 1):
+        picture(w, 'rack', (.56, .93), T(0, -.4515, .52 + k * .94))
+    for s in (-1, 1):
+        for k in (0, 1):
+            picture(w, 'louvre', (.62, .22), T(s * .3015, 0, .45 + k * 1.1) @ R(s * 90, 'Z'), tint=tint)
+        for sy in (-1, 1):
+            w.cyl(.03, .02, seg=6, bevel=0, m=T(s * .25, sy * .39, .01), mat='metal', tint=STEEL)
+    w.solid((.60, .90, 1.98), (0, 0, .99), 0, METAL)
+
+
+@piece
+def locker(w, n=3, tint=rgb('#7f9c94'), open_=1):
+    """A row of n lockers, each 0.42 m wide, 0.50 m deep, 1.85 m high. open_: which door stands open (-1: none)."""
+    W, D, H = .42, .50, 1.73
+    x0 = -(n - 1) * W / 2
+    for i in range(n):
+        x = x0 + i * W
+        if i != open_:
+            bx(w, 'paint', (W, D, H), (x, 0, .12 + H / 2), tint, .006)
+            picture(w, 'locker', (W - .025, H - .03), T(x, -D / 2 - .0015, .12 + H / 2), tint=tint)
+            continue
+        for s in (-1, 1):
+            bx(w, 'paint', (.012, D, H), (x + s * (W / 2 - .006), 0, .12 + H / 2), tint, 0)
+        bx(w, 'paint', (W, .012, H), (x, D / 2 - .006, .12 + H / 2), tint, 0)
+        for z in (.126, .114 + H, 1.50):
+            bx(w, 'paint', (W, D, .012), (x, 0, z), tint, 0)
+        q = T(x - W / 2 + .004, -D / 2, .12 + H / 2) @ R(-105, 'Z')
+        bx(w, 'paint', (W - .01, .018, H - .02), (W / 2, 0, 0), tint, 0, m=q)
+        picture(w, 'locker', (W - .025, H - .03), q @ T(W / 2, -.0105, 0), tint=tint)
+        c = SIGNAL  # A work jacket on the hook at the back.
+        w.loft([oval(.045, .03, 1.46, 8, x=x, y=.17), oval(.10, .045, 1.42, 8, x=x, y=.16), oval(.155, .055, 1.36, 8, x=x, y=.15), oval(.135, .065, 1.15, 8, x=x, y=.15), oval(.145, .07, .84, 8, x=x, y=.14)], mat='cloth', tint=c)
+        for t in (-1, 1):
+            w.tube([(x + t * .125, .15, 1.36), (x + t * .165, .13, 1.18), (x + t * .160, .10, .92)], [.052, .046, .040], 6, mat='cloth', tint=c)
+            bx(w, 'cloth', (.10, .012, .11), (x + t * .065, .068, .98), c, .004)
+        bx(w, 'cloth', (.31, .012, .045), (x, .076, 1.10), IVORY, .004)
+        w.lathe([(.13, 0), (.135, .02), (.12, .09), (.06, .13), (0, .14)], 10, m=T(x, 0, 1.507), mat='enamel', tint=SUN)
+        for s in (-1, 1):
+            bx(w, 'leather', (.10, .26, .09), (x + s * .08, -.05, .18), rgb('#4a3424'), .03)
+            bx(w, 'leather', (.10, .11, .18), (x + s * .08, .03, .30), rgb('#4a3424'), .03)
+    for i in range(n + 1):
+        for sy in (-1, 1):
+            bx(w, 'iron', (.03, .03, .12), (min(max(x0 - W / 2 + i * W, x0 - W / 2 + .03), -x0 + W / 2 - .03), sy * (D / 2 - .04), .06), SOOT, 0)
+    w.solid((n * W, D, H + .12), (0, 0, H / 2 + .06), 0, METAL)
+
+
+@piece
+def bunk(w, tint=rgb('#6f7a72'), blanket=MOSS, mess=True):
+    """Bunk bed of steel tube, 2.06 x 0.92 m, 1.75 m high, along x; the ladder is on the front."""
+    L, D = 2.0, .86
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            w.tube([(sx * L / 2, sy * D / 2, 0), (sx * L / 2, sy * D / 2, 1.70), (sx * L / 2, sy * (D / 2 - .06), 1.75), (sx * L / 2, 0, 1.75)], .022, 6, mat='paint', tint=tint, cap=False)
+        for z in (.55, .75, 1.45):
+            w.tube([(sx * L / 2, -D / 2, z), (sx * L / 2, D / 2, z)], .014, 5, mat='paint', tint=tint, cap=False)
+    for k, z in enumerate((.36, 1.28)):
+        for sy in (-1, 1):
+            bx(w, 'paint', (L, .03, .07), (0, sy * D / 2, z), tint, 0)
+        bx(w, 'metal', (L, D - .04, .012), (0, 0, z + .01), STEEL, 0)
+        bx(w, 'cloth', (L - .06, D - .04, .13), (0, 0, z + .085), rgb('#b9b49c'), .035)
+        pillow(w, (.36, .60, .13), T(L / 2 - .26, 0, z + .19) @ R(k * 7 - 4, 'Z'), tint=LINEN)
+        if mess and k == 0:
+            heap(w, (.95, .72), .20, T(-.35, .02, z + .13), 'blanket', blanket, seed=11)
+        else:
+            old = w.space
+            w.space = old @ T(-.18, 0, 0) @ R(90, 'Z')
+            drape(w, D - .02, z + .158, -.62, .80, .16, 'blanket', blanket, seed=5 + k, ny=8)
+            w.space = old
+    for s in (-1, 1):
+        w.tube([(-.62 + s * .17, -D / 2 - .05, 0), (-.62 + s * .17, -D / 2 - .035, 1.62)], .014, 5, mat='paint', tint=tint)
+    for i in range(5):
+        w.tube([(-.79, -D / 2 - .045, .25 + i * .28), (-.45, -D / 2 - .045, .25 + i * .28)], .011, 5, mat='paint', tint=tint, cap=False)
+    w.tube([(.0, -D / 2, 1.32), (.0, -D / 2, 1.62), (.9, -D / 2, 1.62), (.9, -D / 2, 1.32)], .012, 5, mat='paint', tint=tint, cap=False)
+    w.solid((L + .06, D + .06, .55), (0, 0, .275), 0, METAL)
+    w.solid((L + .06, D + .06, .28), (0, 0, 1.38), 0, METAL)
+
+
+@piece
+def pump(w, tint=rgb('#3f6f8f'), r=.17):
+    """Pump with its motor on a steel frame, 1.9 x 0.8 m, 1.35 m high, shaft along x. Water comes in along -x at 0.55 m."""
+    for s in (-1, 1):
+        bx(w, 'plate', (1.9, .10, .12), (0, s * .28, .06), SOOT, 0)
+    for x in (-.80, 0, .85):
+        bx(w, 'plate', (.10, .56, .08), (x, 0, .10), SOOT, 0)
+    z = .55
+    # Motor with cooling fins.
+    w.lathe([(0, -.46), (.20, -.46), (.25, -.40), (.25, .34), (.19, .40), (.06, .42), (.06, .62), (0, .62)], 16, m=T(.48, 0, z) @ R(180, 'Z'), axis='X', mat='paint', tint=tint)
+    for i in range(12):
+        a = i * 30 + 15
+        if 230 < a < 310:
+            continue
+        bx(w, 'paint', (.66, .012, .05), (.50, 0, 0), tint, 0, m=T(0, 0, z) @ R(a, 'X') @ T(0, 0, .265))
+    bx(w, 'paint', (.24, .16, .16), (.42, -.24, z + .16), tint, .02)
+    picture(w, 'volt', (.11, .11), T(.42, -.3215, z + .16))
+    for x in (.25, .72):
+        bx(w, 'paint', (.10, .36, .24), (x, 0, .24), tint, .01)
+    w.cyl(.09, .10, seg=10, bevel=0, m=T(-.10, 0, z) @ R(90, 'Y'), mat='steel')
+    # The snail and its pipes.
+    n = 16
+    ring = []
+    for i in range(n + 1):
+        a = math.pi * 2 * i / n
+        rr = .20 + .06 * i / n
+        ring.append((-.42, -math.cos(a) * rr * .95, z + math.sin(a) * rr * .95))
+    w.tube(ring, [.085 + .06 * i / n for i in range(n + 1)], 8, mat='plate', tint=tint)
+    w.lathe([(0, -.10), (.24, -.10), (.26, 0), (.24, .10), (.12, .16), (0, .16)], 14, m=T(-.42, 0, z), axis='X', mat='plate', tint=tint)
+    w.pipe([(-.42, -.26, z), (-.42, -.26, 1.30)], r * .85, tint, sides=10)
+    flange(w, r * .85, T(-.42, -.26, 1.28), tint)
+    w.pipe([(-.50, 0, z), (-.95, 0, z)], r, tint, sides=10)
+    flange(w, r, T(-.92, 0, z) @ R(90, 'Y'), tint)
+    bx(w, 'paint', (.22, .30, .26), (-.42, 0, .22), tint, .02)
+    w.tube([(-.42, .10, z + .22), (-.42, .10, z + .42)], .012, 5, mat='metal', tint=BRASS, cap=False)
+    disc(w, .085, T(-.42, .115, z + .48), SOOT, .03)
+    picture(w, 'gauge1', (.15, .15), T(-.42, .0835, z + .48))
+    w.solid((1.9, .78, 1.0), (0, 0, .5), 0, METAL)
+
+
+@piece
+def tank(w, r=1.0, h=3.0, tint=rgb('#b9b39c'), number_=3, ladder=True):
+    """Upright tank on four legs, 2.0 m wide and 3.0 m high, with a valve on the front."""
+    z0 = .55
+    w.lathe([(0, z0 - .22), (r * .45, z0 - .17), (r * .85, z0 - .04), (r, z0 + .14), (r, h - .32), (r * .85, h - .12), (r * .45, h), (0, h + .02)], 24, mat='plate', tint=tint)
+    for z in (z0 + .55, h - .75):
+        w.lathe([(r, z - .05), (r + .025, z - .04), (r + .025, z + .04), (r, z + .05)], 24, mat='plate', tint=tint)
+    for a in (45, 135, 225, 315):
+        m = around(a, r * .80)
+        bx(w, 'plate', (.16, .16, z0 + .25), (0, 0, (z0 + .25) / 2), tint, 0, m=m)
+        bx(w, 'plate', (.34, .34, .03), (0, 0, .015), tint, 0, m=m)
+    w.cyl(.26, .12, seg=14, bevel=0, m=T(0, 0, h + .04), mat='plate', tint=tint)
+    for i in range(8):
+        w.cyl(.02, .16, seg=6, bevel=0, m=R(i * 45, 'Z') @ T(.21, 0, h + .05), mat='iron', tint=STEEL)
+    digits, dh = str(number_), .55 * min(1, r)
+    for i, c in enumerate(digits):  # One plate for each digit, round the belly.
+        number(w, c, dh, around(math.degrees((i - (len(digits) - 1) / 2) * dh * .80 / r), r + .004, h * .60))
+    m = around(math.degrees((len(digits) * dh * .40 + .24) / r), r + .01, 1.45)
+    disc(w, .14, m, SOOT, .05)
+    picture(w, 'gauge0', (.25, .25), m @ T(0, -.0515, 0))
+    w.pipe([(0, -r * .4, z0 - .10), (0, -r * .4, .30), (0, -r - .45, .30)], .09, tint, sides=10)
+    flange(w, .09, T(0, -r - .43, .30) @ R(90, 'X'), tint, 6)
+    w.tube([(0, -r - .18, .30), (0, -r - .18, .56)], .022, 6, mat='metal', tint=BRASS, cap=False)
+    handwheel(w, T(0, -r - .18, .58), .13, WINE)
+    w.pipe([(.35, .20, h - .1), (.35, .20, h + .45), (.35, 2.0 * r, h + .45)], .07, tint, sides=8)
+    if ladder:
+        q = around(-70, r + .20)
+        for s in (-1, 1):
+            w.tube([q @ Vector((s * .20, 0, .05)), q @ Vector((s * .20, 0, h - .2)), q @ Vector((s * .20, .25, h + .05))], .018, 5, mat='plate', tint=SUN, cap=False)
+        for i in range(int(h / .30)):
+            w.tube([q @ Vector((-.20, 0, .3 + i * .30)), q @ Vector((.20, 0, .3 + i * .30))], .012, 4, mat='plate', tint=SUN, cap=False)
+    w.round(r + .02, h, (0, 0, 0), METAL)
+
+
+@piece
+def transformer(w, tint=rgb('#7b8a86')):
+    """Transformer, 2.6 x 1.9 m, 3.0 m high, cooling ribs on both sides, cables come out on top."""
+    bx(w, 'concrete', (2.8, 2.0, .16), (0, 0, .08), None, .02)
+    bx(w, 'plate', (1.9, 1.0, 1.75), (0, 0, 1.06), tint, .02)
+    bx(w, 'plate', (2.0, 1.1, .06), (0, 0, 1.95), tint, 0)
+    for s in (-1, 1):
+        for i in range(11):
+            bx(w, 'plate', (.035, .34, 1.30), ((i - 5) * .165, s * .68, 1.05), tint, 0)
+        for z in (.48, 1.62):
+            w.tube([(-.90, s * .68, z), (.90, s * .68, z)], .045, 6, mat='plate', tint=tint)
+    for i in range(3):
+        x = -.58 + i * .58
+        prof = [(.10, 0)]
+        for k in range(5):
+            z = .06 + k * .10
+            prof += [(.06, z), (.115 - k * .006, z + .035), (.06, z + .07)]
+        w.lathe(prof + [(.03, .56), (.03, .66), (0, .66)], 10, m=T(x, -.22, 1.97), mat='enamel', tint=rgb('#7a4632'))
+        w.tube([(x, -.22, 2.60), (x, -.24, 2.95), (x, .1, 3.1), (x, .95, 3.1)], .022, 5, mat='iron', tint=LACQUER, cap=False)
+        prof = [(.06, 0)]
+        for k in range(3):
+            prof += [(.035, .03 + k * .07), (.07, .055 + k * .07), (.035, .08 + k * .07)]
+        w.lathe(prof + [(.02, .26), (0, .26)], 8, m=T(x + .25, .30, 1.97), mat='enamel', tint=IVORY)
+    w.lathe([(0, -.70), (.18, -.70), (.23, -.62), (.23, .62), (.18, .70), (0, .70)], 14, m=T(0, .58, 2.42), axis='X', mat='plate', tint=tint)
+    for s in (-1, 1):
+        bx(w, 'plate', (.06, .30, .46), (s * .5, .52, 2.10), tint, 0)
+    disc(w, .11, T(.72, .58, 2.42) @ R(90, 'Z'), SOOT, .03)
+    picture(w, 'gauge2', (.19, .19), T(.7515, .58, 2.42) @ R(90, 'Z'))
+    picture(w, 'volt', (.38, .38), T(.973, 0, 1.45) @ R(90, 'Z'))
+    picture(w, 'volt', (.38, .38), T(-.973, 0, 1.45) @ R(-90, 'Z'))
+    for s in (-1, 1):
+        w.wheel((s * .7, -.35, .24), .10, .08)
+    w.solid((2.1, 1.75, 2.0), (0, 0, 1.0), 0, METAL)
+    w.solid((1.9, .9, .9), (0, .1, 2.4), 0, METAL, 1)
+
+
+@piece
+def pipe_straight(w, r=.20, L=1.0, tint=SEA, up=False):
+    """Pipe with a flange at both ends, along x (up: along z), its middle at the origin. L: length."""
+    m = Matrix() if up else R(90, 'Y')
+    w.tube([m @ Vector((0, 0, -L / 2)), m @ Vector((0, 0, L / 2))], r, 14, mat='plate', tint=tint, cap=False)
+    for t in (-1, 1):
+        flange(w, r, m @ T(0, 0, t * (L / 2 - .03)), tint)
+        plug(w, r, m @ T(0, 0, t * (L / 2 - .06)) @ R(0 if t > 0 else 180, 'X'))
+    w.solid((r * 2, r * 2, L) if up else (L, r * 2, r * 2), (0, 0, 0), 0, METAL)
+
+
+@piece
+def pipe_bend(w, r=.20, S=1.0, tint=SEA, turn='left'):
+    """A quarter bend in a square of S metres (at least 3.4 times r): it comes in at (-S / 2, 0, 0) along x and leaves
+    S / 2 away from the origin. turn: left (+y), right (-y), up or down."""
+    d = {'left': (0, 1, 0), 'right': (0, -1, 0), 'up': (0, 0, 1), 'down': (0, 0, -1)}[turn]
+    x, d, h = Vector((1, 0, 0)), Vector(d), S / 2
+    w.tube([x * h * (math.sin(a) - 1) + d * h * (1 - math.cos(a)) for a in (math.pi / 2 * i / 6 for i in range(7))], r, 14, mat='plate', tint=tint, cap=False)
+    out = Matrix() if turn in ('up', 'down') else R(90, 'X')
+    flange(w, r, T(-h + .03, 0, 0) @ R(90, 'Y'), tint)
+    flange(w, r, Matrix.Translation(d * (h - .03)) @ out, tint)
+    plug(w, r, T(-h + .06, 0, 0) @ R(-90, 'Y'))
+    plug(w, r, Matrix.Translation(d * (h - .06)) @ {'left': R(-90, 'X'), 'right': R(90, 'X'), 'up': Matrix(), 'down': R(180, 'X')}[turn])
+    if turn in ('up', 'down'):
+        w.solid((h + r, r * 2, h + r), (-(h - r) / 2, 0, d.z * (h - r) / 2), 0, METAL)
+    else:
+        w.solid((S * .76, r * 2, r * 2), (-S * .19, d.y * S * .19, 0), 45 * d.y, METAL)
+
+
+@piece
+def pipe_valve(w, r=.20, L=1.0, tint=SEA, wheel=WINE):
+    """A valve in a pipe, L metres along x, with its wheel on top."""
+    shell(w, [(r, -L / 2), (r, -L * .26), (r * 1.5, -L * .12), (r * 1.5, L * .12), (r, L * .26), (r, L / 2)], 14, R(90, 'Y'), mat='plate', tint=tint)
+    for t in (-1, 1):
+        flange(w, r, T(t * (L / 2 - .03), 0, 0) @ R(90, 'Y'), tint)
+        plug(w, r, T(t * (L / 2 - .06), 0, 0) @ R(90 * t, 'Y'))
+    w.cyl(r * .95, .10, seg=12, bevel=0, m=T(0, 0, r * 1.5 + .02), mat='plate', tint=tint)
+    w.lathe([(r * .62, 0), (r * .42, r), (r * .42, r + .08), (0, r + .08)], 10, m=T(0, 0, r * 1.5 + .06), mat='plate', tint=tint)
+    w.cyl(.028, .26, seg=8, bevel=0, m=T(0, 0, r * 2.5 + .24), mat='metal', tint=BRASS)
+    handwheel(w, T(0, 0, r * 2.5 + .34), max(.17, r * 1.25), wheel, 5, .018)
+    w.solid((L, r * 3, r * 3), (0, 0, 0), 0, METAL)
+
+
+@piece
+def big_door(w, state='shut', W=4.0, H=4.0, tint=rgb('#7f8a83'), number_=7):
+    """Steel sliding door for an opening of 4 x 4 m, on the -y side of the wall (y = 0). state: shut, ajar (a gap of
+    0.9 m) or open. The leaves slide sideways on a rail, so the wall needs 2.2 m free on both sides."""
+    slide = {'shut': 0, 'ajar': .9, 'open': W / 2 + .02}[state]
+    lw = W / 2 + .12
+    bx(w, 'steel', (W * 2 + .7, .10, .16), (0, -.10, H + .32), None, 0)
+    bx(w, 'plate', (W * 2 + .8, .34, .05), (0, -.17, H + .44), tint, 0)
+    for i in range(6):
+        bx(w, 'plate', (.10, .26, .22), ((i - 2.5) * W / 2.7, -.12, H + .33), tint, 0)
+    for s in (-1, 1):
+        off = slide if state != 'ajar' or s > 0 else 0
+        q = T(s * (lw / 2 + off), -.24, 0)
+        bx(w, 'plate', (lw - .01, .12, H + .12), (0, 0, H / 2 + .08), tint, .01, m=q)
+        for z in (.16, H * .5 + .05, H + .06):  # Frame of the leaf.
+            bx(w, 'plate', (lw - .41, .07, .20), (0, -.09, z), tint, .01, m=q)
+        for x in (-lw / 2 + .11, lw / 2 - .11):
+            bx(w, 'plate', (.20, .07, H + .08), (x, -.09, H / 2 + .08), tint, .01, m=q)
+        for z in (H * .27, H * .77):
+            for t in (-1, 1):
+                w.beam('plate', q @ Vector((-lw / 2 + .2, -.085, z - t * H * .20)), q @ Vector((lw / 2 - .2, -.085, z + t * H * .20)), .05, .10, tint=tint, up=(0, 1, 0))
+        for x in (-lw * .32, lw * .32):
+            w.lathe([(0, -.03), (.13, -.03), (.13, .03), (0, .03)], 12, m=q @ T(x, .06, H + .32) @ R(90, 'Z'), axis='X', mat='steel')
+            bx(w, 'plate', (.09, .03, .42), (x, -.02, H + .22), tint, 0, m=q)
+        bx(w, 'plate', (lw - .44, .03, .24), (0, -.150, H * .27), tint, 0, m=q)
+        for t in (-1, 1):
+            picture(w, 'hazard', ((lw - .46) / 2, .22), q @ T(t * (lw - .46) / 4, -.1665, H * .27))
+        w.tube([q @ Vector(p) for p in ((-s * (lw / 2 - .33), -.12, 1.25), (-s * (lw / 2 - .33), -.21, 1.27), (-s * (lw / 2 - .33), -.21, 1.73), (-s * (lw / 2 - .33), -.12, 1.75))], .02, 6, mat='metal', tint=STEEL, cap=False)
+        w.solid((lw, .22, H + .15), tuple(q @ Vector((0, -.03, H / 2 + .08))), 0, METAL)
+        if s > 0:
+            sign_number(w, number_, .74, q @ T(0, -.135, H * .77))
+        else:
+            handwheel(w, q @ T(0, -.27, H * .5 + .05) @ R(90, 'X'), .30, SIGNAL, 5, .022)
+            w.cyl(.05, .18, seg=8, bevel=0, m=q @ T(0, -.19, H * .5 + .05) @ R(90, 'X'), mat='metal', tint=STEEL)
+
+
+@piece
+def workbench(w, L=2.0):
+    """Workbench with a vice, tools and a drawer block, 2.0 x 0.72 m, 0.90 m high; a board with tools up to 1.9 m."""
+    D = .72
+    bx(w, 'wood', (L, D, .07), (0, 0, .865), OAK, .008)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            bx(w, 'wood', (.09, .09, .83), (sx * (L / 2 - .08), sy * (D / 2 - .08), .415), OAK, 0)
+    bx(w, 'wood', (L - .2, D - .16, .03), (0, 0, .22), OAK, 0)
+    bx(w, 'paint', (.46, .58, .56), (.58, 0, .53), SIGNAL, .01)
+    for i in range(3):
+        bx(w, 'paint', (.42, .02, .155), (.58, -.295, .35 + i * .178), SIGNAL, .006)
+        w.tube([(.48, -.31, .37 + i * .178), (.48, -.335, .37 + i * .178), (.68, -.335, .37 + i * .178), (.68, -.31, .37 + i * .178)], .007, 4, mat='metal', tint=STEEL, cap=False)
+    bx(w, 'wood', (L, .03, .92), (0, D / 2 - .015, 1.42), PINE, .004)
+    for i in range(5):  # Spanners by size.
+        x, h = -.85 + i * .13, .30 - i * .035
+        bx(w, 'metal', (.022, .012, h), (x, D / 2 - .037, 1.52), STEEL, 0)
+        w.torus(.024, .009, 8, 4, m=T(x, D / 2 - .037, 1.52 + h / 2 + .02) @ R(90, 'X'), mat='metal', tint=STEEL)
+    w.tube([(.0, D / 2 - .04, 1.72), (.0, D / 2 - .04, 1.42)], .013, 5, mat='wood', tint=WALNUT)
+    bx(w, 'iron', (.13, .035, .035), (0, D / 2 - .045, 1.73), SOOT, .006)
+    w.prism([(.0, .0), (.44, .06), (.44, .10), (.0, .14)], .006, 0, m=T(.30, D / 2 - .036, 1.56), axis='Y', mat='metal', tint=STEEL)
+    bx(w, 'wood', (.11, .024, .14), (.26, D / 2 - .042, 1.63), WALNUT, .02)
+    m = T(-.62, -.24, .90)  # Vice.
+    blue = rgb('#3f6f8f')
+    w.cyl(.085, .03, seg=10, bevel=0, m=m @ T(0, .05, .015), mat='paint', tint=blue)
+    w.prism([(-.05, .03), (.15, .03), (.15, .11), (.06, .19), (.01, .19), (.01, .09), (-.05, .07)], .11, .006, m=m, axis='X', mat='paint', tint=blue)
+    w.prism([(-.17, .06), (-.05, .06), (-.05, .19), (-.09, .19), (-.17, .11)], .11, .006, m=m, axis='X', mat='paint', tint=blue)
+    for y in (-.044, .004):
+        bx(w, 'metal', (.15, .012, .05), (0, y, .175), STEEL, 0, m=m)
+    w.tube([m @ Vector((0, -.25, .09)), m @ Vector((0, .0, .09))], .014, 6, mat='metal', tint=STEEL)
+    w.tube([m @ Vector((-.09, -.23, .10)), m @ Vector((.09, -.23, .08))], .007, 5, mat='metal', tint=STEEL)
+    w.lathe([(.05, 0), (.05, .12), (.035, .14), (.035, .15), (0, .15)], 9, m=T(.15, .12, .90), mat='paint', tint=SUN)
+    picture(w, 'news', (.26, .26), T(-.18, -.08, .9035) @ R(24, 'Z') @ R(-90, 'X'))
+    w.solid((L, D, .9), (0, 0, .45), 0, WOOD)
+    w.solid((L, .06, 1.0), (0, D / 2 - .03, 1.4), 0, WOOD)
+
+
+@piece
+def extinguisher(w):
+    """Fire extinguisher on its hook, middle at 1.0 m. Wall piece."""
+    y = -.10
+    w.lathe([(0, .74), (.075, .74), (.080, .76), (.080, 1.14), (.055, 1.21), (.025, 1.23), (.025, 1.27), (0, 1.27)], 12, m=T(0, y, 0), mat='paint', tint=rgb('#b3261f'))
+    bx(w, 'iron', (.03, .11, .02), (0, y - .02, 1.29), SOOT, 0)
+    bx(w, 'iron', (.025, .10, .015), (0, y - .02, 1.325), SOOT, 0, (12, 0, 0))
+    w.tube([(.02, y, 1.27), (.10, y - .01, 1.24), (.115, y - .01, 1.05), (.10, y - .02, .88)], [.010, .010, .010, .018], 5, mat='iron', tint=SOOT)
+    bx(w, 'iron', (.04, .10, .03), (0, -.05, 1.10), SOOT, 0)
+    picture(w, 'labels', (.075, .11), T(0, y - .0815, .98), (.335, 0, .158, 1))
+
+
+HALL = {
+    'generator': generator, 'crane': lambda w: crane(w, lit=True), 'crane rail': crane_rail, 'control desk': control_desk, 'control wall': control_wall,
+    'cabinet shut': switch_cabinet, 'cabinet open': lambda w: switch_cabinet(w, state='open'), 'server rack': server_rack, 'lockers': locker, 'bunk': bunk,
+    'pump': pump, 'tank': tank, 'transformer': transformer, 'pipe straight': pipe_straight, 'pipe bend': pipe_bend, 'pipe up': lambda w: pipe_bend(w, turn='up'), 'pipe valve': pipe_valve,
+    'big door shut': big_door, 'big door ajar': lambda w: big_door(w, 'ajar'), 'workbench': workbench, 'extinguisher': extinguisher,
+}
 
 HOTEL = {
     'bed made': lambda w: bed_double(w), 'bed bare': lambda w: bed_double(w, PETROL, 'bare'), 'bed broken': lambda w: bed_double(w, MUSTARD, 'broken'),

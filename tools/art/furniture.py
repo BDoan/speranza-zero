@@ -2,7 +2,7 @@
 
     python -I furniture.py <fitout-assets package folder> <out folder>
 
-Source: 36 models by Poly Haven artists (CC0), from the npm package `fitout-assets` 1.2.0. This script takes out
+Source: 35 models by Poly Haven artists (CC0), from the npm package `fitout-assets` 1.2.0. This script takes out
 what nobody can see, thins the meshes, packs all their pictures into one, takes the colour out of the seats so a
 paint colour can give it back, and adds a little dust. It writes
     furniture.glb        a node per piece: metres, standing at 0, front towards +z
@@ -256,6 +256,8 @@ PAINT = {
     'vase_white': lambda c, p: np.ones(len(c)),
     'vase_tall': lambda c, p: smooth(grey(c), .55, .8),
     'frame_wide': lambda c, p: smooth(grey(c), .6, .8),
+    'plant_broad': lambda c, p: smooth(c[:, 0] - c[:, 1], .10, .16),
+    'plant_tall': lambda c, p: smooth(c[:, 0] - c[:, 1], .10, .16) * (p[:, 1] < .76),
 }
 
 
@@ -314,7 +316,11 @@ PIECES = {
     'succulent': ('plant.table', 0, 700, 1.6, False, None),
     'planter_long': ('planter.box-long', 0, 420, .85, True, block()),
     'planter_low': ('planter.box-low', 0, 420, .85, True, block()),
+    'plant_broad': ('plant.floor-02', 0, 420, 1, True, lambda x, y, z: [[0, .28, 0, .32, .28, .32, STONE, ALL]]),
+    'plant_tall': ('plant.floor-tall', 0, 420, 1, True, lambda x, y, z: [[0, .37, 0, .28, .37, .28, STONE, ALL]]),
 }
+# How much larger than the model, triangles for a leaf and for a stalk, picture detail of the leaves.
+PLANTS = {'plant_broad': (1.7, 20, 10, 3), 'plant_tall': (1.4, 8, 6, 4)}
 
 
 def poster(w, h):
@@ -458,6 +464,44 @@ def row_of_books(parts):
     return out
 
 
+def plant(parts, size, leaf, stalk, fine):
+    """A potted plant without see-through pictures: leaves cut along their outline and seen from both sides, and a
+    photo of the soil on a flat disc."""
+    pot = next(p for p in parts if p['node'].endswith('_pot'))
+    lo, hi = pot['pos'].min(0), pot['pos'].max(0)
+    mid = np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])
+    out = []
+    for p in parts:
+        p['pos'] = (p['pos'] - mid) * size
+        if p['node'].endswith(('_dirt', '_pebbles')):
+            a, b = p['pos'].min(0), p['pos'].max(0)
+            f = photo([p], a, b, 'top', 400)
+            ring = np.array([[0, 0]] + [[math.cos(t), math.sin(t)] for t in np.arange(12) * math.pi / 6])
+            c, r = (a + b) / 2, (b - a) / 2 * 1.01
+            y = np.median(p['pos'][:, 1])
+            f['pos'] = np.stack([c[0] + ring[:, 0] * r[0], y + .02 * (np.arange(13) == 0), c[2] - ring[:, 1] * r[2]], 1)
+            f.update(nor=np.tile([0, 1.0, 0], (13, 1)), uv=ring * .47 + .5, idx=np.array([[0, k + 1, (k + 1) % 12 + 1] for k in range(12)]), mat='soil', want=99)
+            out.append(f)
+        elif p['alpha'] == 'MASK':
+            # Their picture is black round the leaves: let the green run on.
+            im = np.asarray(p['pics'][0])
+            i = ndimage.distance_transform_edt(im.max(2) < 22, return_distances=False, return_indices=True)
+            pics = [Image.fromarray(im[i[0], i[1]])] + p['pics'][1:]
+            lab = islands(p)
+            all_ = [compact(p, p['idx'][lab[p['idx'][:, 0]] == k]) for k in range(lab.max() + 1)]
+            wide = [np.linalg.norm(np.ptp(q['pos'], axis=0)) for q in all_]
+            small = np.quantile(wide, .32) if len(all_) > 60 else 0
+            for q in [q for q, d in zip(all_, wide) if d > small and q['pos'][:, 1].min() < 1.29 * size]:
+                w, h = np.ptp(q['uv'], axis=0)
+                slim = max(w, h) > 4 * min(w, h)
+                q.update(pics=pics, mat='stalk' if slim else 'leaf', want=stalk if slim else leaf, limit=.2, both=not slim, fine=1 if slim else fine)
+                out.append(q)
+        else:
+            p.update(want=460 if p is pot else 150, limit=.012 if p is pot else .2)
+            out.append(p)
+    return out
+
+
 def gather(pack, name):
     """The thinned parts of one piece, and the glass of a lamp."""
     parts, glass = [], {}
@@ -480,7 +524,9 @@ def gather(pack, name):
             c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
             R = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
             p['pos'], p['nor'] = p['pos'] @ R.T, p['nor'] @ R.T
-        a = np.concatenate([p['pos'] for p in ps + glass.get(name, [])])
+        if name in PLANTS:
+            ps = plant(ps, *PLANTS[name])
+        a = np.concatenate([p['pos'] for p in ps + glass.get(name, []) if name not in PLANTS or p.get('node', '').endswith('_pot')])
         lo, hi = a.min(0), a.max(0)
         mid = [(lo[0] + hi[0]) / 2, hi[1] if name.startswith('lamp') else lo[1], (lo[2] + hi[2]) / 2]
         if name.startswith('frame'):
@@ -501,9 +547,9 @@ def gather(pack, name):
             elif name == 'books' or p['mat'] in SIDES:
                 t = 99
             else:
-                t = max(8, round(tris * len(p['idx']) / n))
-            q = thin(p, t, {'succulent': .08, 'planter_long': .010, 'planter_low': .012, 'table_cafe': .014}.get(name, .02))
-            q.update(piece=name, px=px * (2 if p['mat'].endswith('_artwork') else 1))
+                t = p.get('want') or max(8, round(tris * len(p['idx']) / n))
+            q = thin(p, t, p.get('limit') or {'succulent': .08, 'planter_long': .010, 'planter_low': .012, 'table_cafe': .014}.get(name, .02))
+            q.update(piece=name, px=px * (2 if p['mat'].endswith('_artwork') else p.get('fine', 1)))
             parts.append(q)
         if name in glass:
             glass[name] = [thin(q, 160) for q in look(glass[name], False)]
@@ -700,7 +746,7 @@ def paint(parts):
         own = p['pics'][2] is not None and np.abs(d[:, 0] - d[:, 1]).mean() > .04 and d[:, 0].mean() > .25
         ao = np.clip(d[:, 0], .3, 1) ** .6 if own else np.ones(len(t))
         ao = ao * (np.clip(see * 1.2, .3, 1) ** .8 if not mat.endswith('_artwork') else 1)
-        mask = PAINT[piece](c, t[:, 6:9]) if piece in PAINT and not mat.endswith('_artwork') and not (piece == 'easy_chair' and 'legs' in mat) else np.zeros(len(t))
+        mask = PAINT[piece](c, t[:, 6:9]) if piece in PAINT and not mat.endswith('_artwork') and not (piece == 'easy_chair' and 'legs' in mat) and mat not in ('leaf', 'stalk', 'soil') else np.zeros(len(t))
         if mask.max() > .5:
             g = grey(c)
             mean = np.average(g, weights=mask + 1e-6)
@@ -714,6 +760,8 @@ def paint(parts):
             # With the original's paint colour it must look like the original, also where paint is half worn off.
             m, T = mask[:, None], tints[piece] ** 2.2
             c = ((c ** 2.2 * (1 - m) + new[:, None] ** 2.2 * T * m) / (1 - m + T * m)).clip(0, 1) ** (1 / 2.2)
+        if mat in ('leaf', 'stalk'):  # Many leaves share one spot in the picture.
+            ao = np.ones(len(t))
         c = c * ao[:, None]
         if not piece.startswith(('frame', 'cushion', 'lamp', 'succulent')):
             dust = smooth(up[:, 1], .55, .95) * (.06 + .15 * smooth(noise[Y, X], .42, .62)) * smooth(see, .3, .7)
@@ -748,6 +796,7 @@ def glb(path, nodes):
         return len(accs) - 1
     count = {}
     for name, (mat, ps) in nodes.items():
+        ps = ps + [dict(p, nor=-p['nor'], idx=p['idx'][:, ::-1]) for p in ps if p.get('both')]
         n = np.cumsum([0] + [len(p['pos']) for p in ps])
         v = np.concatenate([np.concatenate([p['pos'], p['nor'], p['xy'] / [W, H] if 'xy' in p else p['uv'] * 0], 1) for p in ps])
         idx = np.concatenate([p['idx'] + a for p, a in zip(ps, n)])

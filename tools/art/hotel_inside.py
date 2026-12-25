@@ -120,7 +120,6 @@ def core(w):
         for p, q in (((11.05, 26.2, z), (11.05, 28, z + h)), ((11, 28.05, z + h), (9, 28.05, z + 2 * h)), ((8.95, 28, z + 2 * h), (8.95, 26.2, z + S))):
             w.beam('plain', Vector(p) + Z * .95, Vector(q) + Z * .95, .06, .05, tint=rgb('#5b3d2a'))
         w.room = old
-        w.decal(f'floor{k}', .9, (10, 25.93, z + 2.75), (0, -1, 0)) if False else None
     lift(w)
 
 
@@ -195,7 +194,6 @@ def lobby(w):
         w.b('panel', (.46, .46, 1.35), (11.35, y, .675), tint=WOODY, bevel=.02)
         w.lathe([(.05, 1.35), (.05, 1.40), (.03, 1.5), (.03, 2.1), (.06, 2.14)], 8, m=xf((11.35, y, 0)), mat='plain', tint=rgb('#a98a4a'))
         w.lathe([(.02, 2.14), (.13, 2.20), (.17, 2.33), (.13, 2.46), (.02, 2.52)], 10, m=xf((11.35, y, 0)), mat='lamp', tint=rgb('#ffe2ae'))
-        w.solid((6.2, .2, .9), (8.1, y, S / 2 + .45), 0, METAL, 2) if False else None
     w.room = old
     # Gallery railings: round the hall, with a gap where the stairs arrive.
     z = S
@@ -264,7 +262,7 @@ def roof(w, cut, rng):
         if axis == 'x' and s < 0:
             run = run.difference(box(13.95, -1, 99, 1))
         if axis == 'x' and s > 0:
-            run = run.difference(box(12.7, -1, 14.3, 1))      # the way out to the fire stairs
+            run = run.difference(box(13.2, -1, 14.8, 1))      # the way out to the fire stairs
         for g in lines(run):
             q0, q1 = sorted((g.coords[0][0], g.coords[-1][0]))
             size, loc = ((.62, q1 - q0 + .06, .12), (mid, (q0 + q1) / 2, TOP + H + .04)) if axis == 'y' else ((q1 - q0 + .06, .62, .12), ((q0 + q1) / 2, mid, TOP + H + .04))
@@ -325,6 +323,40 @@ def roof(w, cut, rng):
         w.b('plaster', (1.2, 1.7, .16), (x, y, TOP + 2.36), tint=TRIM, bevel=.03, solid=False)
         for s in (-1, 1):
             w.lathe([(.15, 0), (.13, .5), (.17, .5), (.17, .56)], 9, m=xf((x, y + s * .38, TOP + 2.44)), mat='tiles', tint=rgb('#c98a66'))
+    w.room = old
+
+
+def pool(w):
+    """The dry pool on the roof: a raised basin you can hide in."""
+    w.zone = OUT
+    old, w.room = w.room, .8
+    x0, y0, x1, y1, z, h = 2.0, 2.0, 11.5, 7.2, TOP, .85
+    blue, rim = rgb('#4f9fa8'), rgb('#e9dfc9')
+    outer, inner = box(x0, y0, x1, y1), box(x0 + .45, y0 + .45, x1 - .45, y1 - .45)
+    sheet(w, outer.difference(inner), (0, 0, z + h), (1, 0, 0), (0, 1, 0), Z, 'concrete', rim)
+    sheet(w, inner, (0, 0, z + .06), (1, 0, 0), (0, 1, 0), Z, 'glaze', blue)
+    for g, up, mat, tint, side in ((outer, h, 'glaze', rgb('#cfe0da'), 1), (inner, h, 'glaze', blue, -1)):
+        c = list(g.exterior.coords)
+        for a, b in zip(c, c[1:]):
+            m = Vector(((a[0] + b[0]) / 2 - (x0 + x1) / 2, (a[1] + b[1]) / 2 - (y0 + y1) / 2, 0)) * side
+            strip(w, [(*a, z), (*b, z)], Z * up, mat, tint, inside=Vector((*a, z)) + m)
+    # What the rain left at the deep end.
+    sheet(w, box(x0 + .45, y0 + .45, x0 + 4.2, y1 - .45), (0, 0, z + .13), (1, 0, 0), (0, 1, 0), Z, 'glass')
+    for (cx, cy, sx, sy) in ((x0 + .22, (y0 + y1) / 2, .45, y1 - y0), (x1 - .22, (y0 + y1) / 2, .45, y1 - y0), ((x0 + x1) / 2, y0 + .22, x1 - x0, .45), ((x0 + x1) / 2, y1 - .22, x1 - x0, .45)):
+        w.solid((sx, sy, h), (cx, cy, z + h / 2), 0, STONE)
+    # Steps in from the terrace, ladders, a springboard.
+    for i in range(2):
+        w.b('concrete', (1.6, .36, .28 * (2 - i)), (9.6, y1 + .18 + .36 * i, z + .14 * (2 - i)), tint=rim, bevel=.015, solid=False)
+        w.floor((1.6, .36), (9.6, y1 + .18 + .36 * i), z + .28 * (2 - i))
+        w.b('concrete', (1.6, .36, .28 * (2 - i)), (9.6, y1 - .45 - .18 - .36 * i, z + .14 * (2 - i)), tint=rim, bevel=.015, solid=False)
+        w.floor((1.6, .36), (9.6, y1 - .45 - .18 - .36 * i), z + .28 * (2 - i))
+    for s in (-1, 1):
+        w.tube([(6.4 + s * .28, y0 + .1, z + h), (6.4 + s * .28, y0 + .1, z + h + .55), (6.4 + s * .28, y0 + .34, z + h + .72), (6.4 + s * .28, y0 + .60, z + h + .55), (6.4 + s * .28, y0 + .60, z + .1)], .024, 7, mat='steel')
+    for k in range(3):
+        w.beam('steel', (6.12, y0 + .60, z + .3 + k * .28), (6.68, y0 + .60, z + .3 + k * .28), .05, .03)
+    w.b('planks', (2.6, .5, .06), (x0 + 1.0, 4.6, z + h + .42), tint=(.75, .85, .9), bevel=0, solid=False)
+    w.b('concrete', (.5, .6, .4), (x0 + .22, 4.6, z + h + .2), tint=rim, bevel=.02, solid=False)
+    w.solid((.6, .6, .46), (x0 + .22, 4.6, z + h + .23), 0, STONE)
     w.room = old
 
 

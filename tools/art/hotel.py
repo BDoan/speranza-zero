@@ -24,9 +24,11 @@ import bl
 import furnish
 import ground
 import hotel_inside as inside
+import hotel_rooms
 from build import CREAM, DARK, GREEN, METAL, STONE, WOOD, World, materials, merge, rgb, triangles, write_json
 from kit import xf
-from rooms import Building, Dressing, Finish, Opening, Z, lines, polys, quad, sheet, strip, torn
+from dressing import Dressing
+from rooms import Building, Finish, Opening, Z, lines, polys, quad, sheet, strip, torn
 
 X0, Y0, BASE = -71, 11, .45       # where the hotel stands on the map
 W, H, S = 20, 36, 3.4             # inside, and from floor to floor
@@ -42,21 +44,28 @@ CARPETS = {2: rgb('#a8332e'), 3: rgb('#b8802f'), 4: rgb('#437f59'), 5: rgb('#335
 
 
 # ------------------------------------------------------------------ floor plans
+def black(c, k):
+    """What the fire on the second floor left of a colour."""
+    return c if k != 3 else tuple(.30 * a + b for a, b in zip(c or (1, 1, 1), (.05, .035, .025)))
+
+
 def corridor(k):
-    return Finish(('carpet', CARPETS[k]), [(1.0, 'panel', WOODY), (None, 'paper', PAPERS[k])], ('plaster', CEIL), rail=('panel', WOODY),
-                  crown=('plaster', TRIM), zone=HALL)
+    paint = lambda c: tuple(.72 * a for a in c) if k == 3 else c
+    return Finish(('carpet', paint(CARPETS[k])), [(1.0, 'panel', paint(WOODY)), (None, 'paper', paint(PAPERS[k]))], ('plaster', paint(CEIL)), rail=('panel', paint(WOODY)),
+                  crown=('plaster', paint(TRIM)), zone=HALL)
 
 
 def guest(k, letter):
     """The look of a guest room: another wallpaper in every one."""
     tints = ['#c98f86', '#a9b58c', '#93abb8', '#d9b777', '#b79ab0', '#c7b08a', '#8fb0a4', '#d49a72']
     i = (k * 5 + ord(letter) * 3) % len(tints)
-    floor = ('parquet', rgb('#ffffff')) if (k + ord(letter)) % 3 else ('carpet', CARPETS[k])
-    return Finish(floor, [(None, 'paper', rgb(tints[i]))], ('plaster', CEIL), skirt=('panel', WOODY), crown=('plaster', TRIM), zone=R1 + k - 2)
+    floor = ('parquet', black(rgb('#ffffff'), k)) if (k + ord(letter)) % 3 else ('carpet', black(CARPETS[k], k))
+    return Finish(floor, [(None, 'paper', black(rgb(tints[i]), k))], ('plaster', black(CEIL, k)), skirt=('panel', black(WOODY, k)), crown=('plaster', black(TRIM, k)), zone=R1 + k - 2)
 
 
 def bath(k):
-    return Finish(('glaze', rgb('#6f8f8a')), [(1.6, 'glaze', rgb(['#cfe0da', '#e8dcc0', '#cfd8e2', '#dfe6dc'][k - 2])), (None, 'plaster', CEIL)], ('plaster', CEIL), zone=R1 + k - 2)
+    soot = lambda c: tuple(.55 * a for a in c) if k == 3 else c
+    return Finish(('glaze', soot(rgb('#6f8f8a'))), [(1.6, 'glaze', soot(rgb(['#cfe0da', '#e8dcc0', '#cfd8e2', '#dfe6dc'][k - 2]))), (None, 'plaster', soot(CEIL))], ('plaster', soot(CEIL)), zone=R1 + k - 2)
 
 
 HALLWAY = Finish(('marble', None), [(2.0, 'panel', WOODY), (None, 'paper', rgb('#d9c08a'))], ('plaster', CEIL), rail=('panel', WOODY), crown=('plaster', TRIM), zone=HALL)
@@ -92,12 +101,12 @@ ROOMS = {
     'A': (0, 30, 7, 36), 'B': (7, 30, 13, 36), 'C': (15, 30, 20, 36), 'D': (0, 24, 5, 30), 'E': (15, 27, 20, 30), 'F': (15, 21, 20, 27), 'G': (0, 18, 5, 24),
     'H': (15, 15, 20, 21), 'I': (0, 12, 5, 18), 'J': (15, 9, 20, 15), 'K': (0, 9, 5, 12), 'L': (0, 0, 7, 9), 'M': (7, 0, 14, 9), 'N': (14, 0, 20, 9),
 }
-BATHS = {'A': (0, 30, 3, 32), 'B': (10, 30, 13, 32), 'C': (15, 34, 17, 36), 'D': (3, 24, 5, 27), 'F': (15, 21, 17, 24), 'G': (3, 18, 5, 21), 'H': (15, 15, 17, 18),
+BATHS = {'A': (0, 30, 3, 33), 'B': (10, 30, 13, 32), 'C': (18, 33, 20, 36), 'D': (3, 24, 5, 27), 'F': (15, 21, 17, 24), 'G': (3, 18, 5, 21), 'H': (15, 15, 17, 18),
          'I': (3, 15, 5, 18), 'J': (15, 9, 17, 12), 'L': (0, 6, 3, 9), 'M': (11, 6, 14, 9)}
 # Doors to the corridor and to the bath: axis, line, middle.
 DOORS = {'A': ('x', 30, 5.5), 'B': ('y', 13, 34.5), 'C': ('y', 15, 31.5), 'D': ('y', 5, 28.5), 'E': ('y', 15, 28.5), 'F': ('y', 15, 25.5), 'G': ('y', 5, 22.5),
          'H': ('y', 15, 19.5), 'I': ('y', 5, 13.5), 'J': ('y', 15, 13.5), 'K': ('y', 5, 10.5), 'L': ('x', 9, 5.5), 'M': ('x', 9, 9.5), 'N': ('x', 9, 14.5)}
-WET = {'A': ('x', 32, 1.5), 'B': ('x', 32, 11.5), 'C': ('y', 17, 34.5), 'D': ('x', 27, 4.0), 'F': ('x', 24, 16.0), 'G': ('x', 21, 4.0), 'H': ('x', 18, 16.0),
+WET = {'A': ('x', 33, 1.5), 'B': ('x', 32, 11.5), 'C': ('y', 18, 34.0), 'D': ('x', 27, 4.0), 'F': ('x', 24, 16.0), 'G': ('x', 21, 4.0), 'H': ('x', 18, 16.0),
        'I': ('x', 15, 4.0), 'J': ('x', 12, 16.0), 'L': ('x', 6, 1.5), 'M': ('x', 6, 12.5)}
 OPENED = {2: 'BFHIJKMN', 3: 'DFGHMN', 4: 'ABCGILN', 5: 'AFJLMN'}
 
@@ -147,7 +156,7 @@ def plans():
     # Fires, water and shells made holes in some floors, and in walls between rooms.
     b.storeys[3].holes.append(Polygon(torn([(17.4, 17.2), (19.2, 16.9), (19.3, 19.0), (17.9, 19.4)], rng, .2, .5)))
     b.storeys[4].holes.append(Polygon(torn([(1.2, 20.2), (2.9, 20.0), (2.8, 22.2), (1.4, 22.4)], rng, .2, .5)))
-    b.storeys[5].holes.append(Polygon(torn([(8.9, 1.9), (10.8, 1.8), (10.9, 3.8), (9.2, 4.0)], rng, .2, .5)))
+    b.storeys[5].holes.append(Polygon(torn([(4.7, 5.1), (6.0, 5.0), (6.1, 6.9), (4.8, 7.0)], rng, .2, .5)))
     b.bites = [('x', 21, Polygon(torn([(17.6, 10.3, 0), (19.6, 10.3, 0), (19.7, 11.8), (18.9, 12.6), (17.8, 12.3)], rng, .12, .4))),       # floor 2, between H and F
                ('x', 18, Polygon(torn([(.5, 13.7, 0), (2.4, 13.7, 0), (2.6, 15.0), (1.7, 15.9), (.6, 15.5)], rng, .12, .4))),              # floor 3, between I and G
                ('y', 7, Polygon(torn([(32.6, 13.7, 0), (34.6, 13.7, 0), (34.7, 15.2), (33.8, 15.8), (32.7, 15.3)], rng, .12, .4)))]          # floor 3, between A and B
@@ -397,8 +406,8 @@ def facade(w, b, sides, rng):
     for k in range(2, 6):
         todo += [(N_, k, 8.5, 'sash', 1.2, .8, 1.75, False), (N_, k, 11.5, 'sash', 1.2, .8, 1.75, False)]
     for k in range(0, 6):
-        todo.append((N_, k, 17.5, 'arch' if k == 0 else 'gal' if k == 1 else 'sash', 1.2, .8, 1.75 if k > 1 else 1.95, k < 2))
-        todo.append((N_, k, 13.5, 'fire', 1.3, 0, 2.25, False))
+        todo.append((N_, k, 16.75, 'arch' if k == 0 else 'gal' if k == 1 else 'sash', 1.2, .8, 1.75 if k > 1 else 1.95, k < 2))
+        todo.append((N_, k, 14.0, 'fire', 1.3, 0, 2.25, False))
     made = []
     for side, k, s, kind, wd, sill, ht, arch in todo:
         st = b.storeys[k]
@@ -413,7 +422,7 @@ def facade(w, b, sides, rng):
         made.append((side, o, kind, blind, k))
         b.openings.append(o)
     # A gap in the parapet for the fire stairs.
-    gap = Opening('x', H, 13.5, TOP, 1.5, 1.4, d0=0, d1=.5, jamb=('plaster', TRIM))
+    gap = Opening('x', H, 14.0, TOP, 1.5, 1.4, d0=0, d1=.5, jamb=('plaster', TRIM))
     N_.holes.append(gap)
     b.openings.append(gap)
     gap.reveal(w, floor=TOP)
@@ -490,7 +499,7 @@ def window_fire(w, side, o, blind):
 
 
 # ------------------------------------------------------------------ putting it together
-def build(tex, dress=True):
+def build(tex, mats):
     atlas = json.load(open(f'{tex}/hotel.json'))
     w = World(atlas, 21)
     w.trim = None
@@ -498,7 +507,8 @@ def build(tex, dress=True):
     rng = random.Random(12)
     b = plans()
     sides = {'E': Side('E', CUT_EAST), 'W': Side('W'), 'N': Side('N'), 'S': Side('S', CUT_SOUTH)}
-    d = Dressing(w)
+    d = Dressing(w, mats, tex)
+    hotel_rooms.kit(d)
     with w.at(X0, Y0, BASE):
         b.bites += [('y', W, sides['E'].cut), ('x', 0, sides['S'].cut)]
         inner(b)
@@ -513,10 +523,12 @@ def build(tex, dress=True):
         inside.atrium(w)
         inside.ballroom(w)
         inside.roof(w, sides, rng)
+        inside.pool(w)
         inside.entrance(w)
         inside.fire_stairs(w)
         inside.ruin(w, rng)
         inside.fountain(w, None)
+        hotel_rooms.dress(d, ROOMS, DOORS, OPENED)
     w.flush()
     return w, b, d
 
@@ -548,10 +560,11 @@ def inner(b):
     for k, letters in OPENED.items():
         for n in letters:
             axis, c, at = DOORS[n]
-            b.door(axis, c, at, S * k, 1.6 if n == 'M' else 1.1, 2.25)
+            b.door(axis, c, at, S * k, {'M': 1.6, 'N': .84}.get(n, 1.1), 2.25)
             if n in WET:
                 axis, c, at = WET[n]
                 b.door(axis, c, at, S * k, 1.0, 2.15)
+    b.door('y', 7, 3.0, S * 5, 1.6, 2.4, arch=True, **wide)      # between the two rooms of the suite
     b.door('y', 7, 25.0, TOP, 1.3, 2.25)
     b.door('y', 13, 25.0, TOP, 1.3, 2.25)
 
@@ -565,13 +578,18 @@ CAMERAS = {
 def main():
     tex, out = (os.path.abspath(p) for p in sys.argv[1:3])
     s = bl.reset()
-    w, b, d = build(tex)
     mats = materials(tex, 'hotel')
+    w, b, d = build(tex, mats)
     n = len(w.parts)
     ob = merge(w.parts, mats)
     ob.name = 'hotel'
+    names, rows = d.table()
+    size = {k: sum(len(p.vertices) - 2 for p in d.kit[k].polygons) for k in names}
     print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
-    write_json(f'{out}/hotel.json', w.solids())
+    print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles; by zone',
+          [sum(size[names[r[0]]] for r in rows if r[9] == z) for z in range(8)], flush=True)
+    write_json(f'{out}/hotel.json', {**w.solids(), 'pieces': names, 'rows': rows, 'lamps': d.lamps, 'cases': d.cases})
+    d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/hotel.raw.blend', compress=False, relative_remap=False)
 
 

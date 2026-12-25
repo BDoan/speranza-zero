@@ -76,8 +76,9 @@ class Dressing:
         self.default[name] = None
         bpy.data.objects.remove(ob)
 
-    def put(self, name, x, y, z=0.0, yaw=0.0, tint=None, tilt=None, scale=1.0, solid=None):
-        """A copy of a piece. tilt: degrees about its own x and y, for what fell over."""
+    def put(self, name, x, y, z=0.0, yaw=0.0, tint=None, tilt=None, scale=1.0, solid=None, shade=1.0):
+        """A copy of a piece. tilt: degrees about its own x and y, for what fell over; solid: False for nothing in the
+        way, or a (size, place) of its own; shade: below 1 for what the fire blackened."""
         self._piece(name)
         w = self.w
         m = w.space @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(yaw), 4, 'Z')
@@ -85,7 +86,7 @@ class Dressing:
             m = m @ xf((0, 0, 0), (tilt[0], tilt[1], 0))
         if scale != 1:
             m = m @ Matrix.Scale(scale, 4)
-        self.rows.append((name, m, w.zone, hexa(tint) or self.default[name]))
+        self.rows.append((name, m, w.zone, hexa(tint) or self.default[name], shade))
         if solid is False:
             return
         with w.at(x, y, z, yaw):
@@ -114,38 +115,40 @@ class Dressing:
             self.w.solid((1.0, .62, .62), (x, y, z + .31), yaw, 1, 3)
 
     # ------------------------------------------------------------ for pictures and for the game
-    def painted(self, name, tint):
-        key = f'{name}|{tint}'
+    def painted(self, name, tint, shade):
+        key = f'{name}|{tint}|{shade}'
         me = bpy.data.meshes.get(key)
         if me:
             return me
         me = self.kit[name].copy()
         me.name = key
-        if tint:
+        if tint or shade != 1:
             a = me.attributes['tint'].data
             c = np.zeros(len(me.loops) * 4, np.float32)
             a.foreach_get('color', c)
             c = c.reshape(-1, 4)
-            hit = (c[:, 0] > .9) & (c[:, 1] < .1) & (c[:, 2] > .9)
-            c[hit, :3] = np.array([int(tint[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2
+            if tint:
+                hit = (c[:, 0] > .9) & (c[:, 1] < .1) & (c[:, 2] > .9)
+                c[hit, :3] = np.array([int(tint[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2
+            c[:, :3] *= shade
             a.foreach_set('color', c.ravel())
         return me
 
     def show(self):
         """All copies as objects, for pictures and for baking."""
         out = []
-        for i, (name, m, zone, tint) in enumerate(self.rows):
-            ob = bpy.data.objects.new(f'prop_{i}', self.painted(name, tint))
+        for i, (name, m, zone, tint, shade) in enumerate(self.rows):
+            ob = bpy.data.objects.new(f'prop_{i}', self.painted(name, tint, shade))
             ob.matrix_world = m
             bpy.context.scene.collection.objects.link(ob)
             out.append(ob)
         return out
 
     def table(self):
-        """Rows for the game: [piece, x, y, z, qx, qy, qz, qw, scale, zone, colour]."""
+        """Rows for the game: [piece, x, y, z, qx, qy, qz, qw, scale, zone, colour, shade]."""
         names = sorted({r[0] for r in self.rows})
         out = []
-        for name, m, zone, tint in self.rows:
+        for name, m, zone, tint, shade in self.rows:
             p, q, s = m.decompose()
-            out.append([names.index(name), round(p.x, 3), round(p.z, 3), round(-p.y, 3), round(q.x, 4), round(q.z, 4), round(-q.y, 4), round(q.w, 4), round(s.x, 3), zone, tint])
+            out.append([names.index(name), round(p.x, 3), round(p.z, 3), round(-p.y, 3), round(q.x, 4), round(q.z, 4), round(-q.y, 4), round(q.w, 4), round(s.x, 3), zone, tint, shade])
         return names, out
