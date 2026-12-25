@@ -1,10 +1,6 @@
 import * as THREE from 'three';
 import { BLOCKS_SHOTS, Solids } from '../world/solids';
 
-const X0 = -72;
-const Z0 = -104;
-const W = 144;
-const H = 176;
 const DIRS = 16;
 /** The eight neighbours of a square: four beside it, then four across the corners. */
 const DX = [1, -1, 0, 0, 1, 1, -1, -1];
@@ -69,6 +65,11 @@ export interface Area {
  * behind.
  */
 export class Nav {
+  /** The grid of squares: its north-west corner, and how many there are each way. */
+  private readonly x0: number;
+  private readonly z0: number;
+  private readonly across: number;
+  private readonly down: number;
   /** Places in the order of their squares; those of upper storeys follow after them. */
   private readonly count: number;
   private readonly square: Int32Array;
@@ -102,13 +103,18 @@ export class Nav {
   private readonly away: Uint8Array;
 
   constructor(private solids: Solids) {
+    const L = solids.limit;
+    this.x0 = Math.floor(L.minX);
+    this.z0 = Math.floor(L.minZ);
+    this.across = Math.ceil(L.maxX) - this.x0;
+    this.down = Math.ceil(L.maxZ) + 1 - this.z0;
     const square: number[] = [];
     const high: number[] = [];
     const room: number[] = [];
     const upper: number[][] = [];
-    for (let k = 0; k < W * H; k++) {
-      const x = X0 + (k % W) + 0.5;
-      const z = Z0 + Math.floor(k / W) + 0.5;
+    for (let k = 0; k < this.across * this.down; k++) {
+      const x = this.x0 + (k % this.across) + 0.5;
+      const z = this.z0 + Math.floor(k / this.across) + 0.5;
       const levels = solids.levels(x, z);
       levels.forEach((l, i) => {
         const above = levels[i + 1];
@@ -146,8 +152,8 @@ export class Nav {
   public shun(p: THREE.Vector3, r: number): void {
     for (let k = 0; k < this.count; k++) {
       const c = this.square[k];
-      const x = X0 + (c % W) + 0.5 - p.x;
-      const z = Z0 + Math.floor(c / W) + 0.5 - p.z;
+      const x = this.x0 + (c % this.across) + 0.5 - p.x;
+      const z = this.z0 + Math.floor(c / this.across) + 0.5 - p.z;
       if (x * x + z * z < r * r && Math.abs(this.high[k] - p.y) < 1) this.hot[k] = 1;
     }
   }
@@ -163,15 +169,15 @@ export class Nav {
   }
 
   private inner(k: number): boolean {
-    const i = this.square[k] % W;
-    const j = Math.floor(this.square[k] / W);
-    return i > 0 && j > 0 && i < W - 1 && j < H - 1;
+    const i = this.square[k] % this.across;
+    const j = Math.floor(this.square[k] / this.across);
+    return i > 0 && j > 0 && i < this.across - 1 && j < this.down - 1;
   }
 
   private beside(k: number, d: number): number {
-    const o = this.square[k] + DX[d] + DZ[d] * W;
+    const o = this.square[k] + DX[d] + DZ[d] * this.across;
     const stack = this.stacks.get(o);
-    if (!stack) return k < W * H || Math.abs(this.high[o] - this.high[k]) < STOREY ? o : -1;
+    if (!stack) return k < this.across * this.down || Math.abs(this.high[o] - this.high[k]) < STOREY ? o : -1;
     const best = this.level(stack, this.high[k]);
     return Math.abs(this.high[best] - this.high[k]) < STOREY ? best : -1;
   }
@@ -211,7 +217,7 @@ export class Nav {
     for (let k = 0; k < this.count; k++) {
       if (!r[k]) continue;
       const { x, z } = this.place(k, Nav.p);
-      const wideOpen = k < W * H && !this.stacks.has(this.square[k]) && s.free(x, z, 1.75, this.high[k]);
+      const wideOpen = k < this.across * this.down && !this.stacks.has(this.square[k]) && s.free(x, z, 1.75, this.high[k]);
       for (let d = 0; d < 8; d++) {
         const o = side[k * 8 + d];
         if (o < 0 || !r[o]) continue;
@@ -260,20 +266,37 @@ export class Nav {
     this.survey(start);
   }
 
-  /** Finds a place to stand beside the middle of squares where something is in the way, next to free ones. */
+  /** Finds a place to stand beside the middle of squares where something is in the way: next to free ones, and from there on up narrow stairs. */
   private squeeze(): void {
+    const flat = this.high.slice();
+    let left: number[] = [];
+    for (let k = 0; k < this.count; k++) if (!this.room[k] && this.inner(k)) left.push(k);
+    for (let more = true; more; ) {
+      const [found, rest] = this.beyond(left, flat);
+      left = rest;
+      more = found.length > 0;
+      // Whoever came up the stairs goes on along them, not on the floor under them.
+      for (const k of found) for (let d = 0; d < 8; d++) for (const o of this.stacks.get(this.square[k] + DX[d] + DZ[d] * this.across) ?? [this.side[k * 8 + d]]) if (o >= 0 && this.inner(o)) for (let e = 0; e < 8; e++) this.side[o * 8 + e] = this.beside(o, e);
+    }
+  }
+
+  /** One step further into the narrow places: those found, and those nobody has come to yet. */
+  private beyond(left: number[], flat: Float32Array): [number[], number[]] {
     const s = this.solids;
     const r = this.room;
     const found: [number, number, number, number][] = [];
-    for (let k = 0; k < this.count; k++) {
-      if (r[k] || !this.inner(k)) continue;
+    const rest: number[] = [];
+    for (const k of left) {
       const y = this.high[k];
       let near = false;
       for (let d = 0; d < 4 && !near; d++) {
         const o = this.side[k * 8 + d];
         near = o >= 0 && r[o] > 0 && Math.abs(this.high[o] - y) < 0.7;
       }
-      if (!near) continue;
+      if (!near) {
+        rest.push(k);
+        continue;
+      }
       const m = this.place(k, Nav.p);
       let best: [number, number, number, number] | null = null;
       for (const [dx, dz] of ASIDE) {
@@ -283,6 +306,8 @@ export class Nav {
         const levels = s.levels(x, z);
         const i = levels.findIndex((l) => Math.abs(l.y - y) < 0.3);
         if (i < 0 || (levels[i + 1] && levels[i + 1].under - levels[i].y < TALL)) continue;
+        // The first steps of a flight of stairs are not the floor beside it.
+        if (this.stacks.has(this.square[k]) && this.stacks.get(this.square[k])!.some((o) => o !== k && Math.abs(s.height(m.x, m.z, levels[i].y) - flat[o]) < 0.05)) continue;
         const wide = s.free(x, z, SLIM, y);
         if (!best || wide) best = [k, dx, dz, levels[i].y];
         if (wide) break;
@@ -295,6 +320,7 @@ export class Nav {
       this.high[k] = y;
       r[k] = PINCH;
     }
+    return [found.map((f) => f[0]), rest];
   }
 
   /** One stands beside its middle. */
@@ -391,9 +417,9 @@ export class Nav {
 
   /** The place someone at p stands on. */
   private at(p: Spot): number {
-    const i = Math.max(0, Math.min(W - 1, Math.floor(p.x - X0)));
-    const j = Math.max(0, Math.min(H - 1, Math.floor(p.z - Z0)));
-    const c = j * W + i;
+    const i = Math.max(0, Math.min(this.across - 1, Math.floor(p.x - this.x0)));
+    const j = Math.max(0, Math.min(this.down - 1, Math.floor(p.z - this.z0)));
+    const c = j * this.across + i;
     const stack = this.stacks.get(c);
     if (!stack) return c;
     // The floor below, not the nearer ceiling.
@@ -404,7 +430,7 @@ export class Nav {
 
   private place(k: number, out: THREE.Vector3): THREE.Vector3 {
     const c = this.square[k];
-    return out.set(X0 + (c % W) + 0.5 + this.aside[k * 2], this.high[k], Z0 + Math.floor(c / W) + 0.5 + this.aside[k * 2 + 1]);
+    return out.set(this.x0 + (c % this.across) + 0.5 + this.aside[k * 2], this.high[k], this.z0 + Math.floor(c / this.across) + 0.5 + this.aside[k * 2 + 1]);
   }
 
   /** Room around a place, in metres; 0 inside walls. */
@@ -414,15 +440,15 @@ export class Nav {
 
   /** Looks at every square round p, ring by ring; `use` gets the place that is on p's storey. */
   private around(p: Spot, rings: number, use: (k: number, dx: number, dz: number) => void, enough?: () => boolean): void {
-    const ci = Math.floor(p.x - X0);
-    const cj = Math.floor(p.z - Z0);
+    const ci = Math.floor(p.x - this.x0);
+    const cj = Math.floor(p.z - this.z0);
     for (let r = 0; r <= rings; r++) {
       for (let j = cj - r; j <= cj + r; j++) {
-        if (j < 0 || j >= H) continue;
+        if (j < 0 || j >= this.down) continue;
         const edge = j === cj - r || j === cj + r;
         for (let i = ci - r; i <= ci + r; i += edge || !r ? 1 : 2 * r) {
-          if (i < 0 || i >= W) continue;
-          const c = j * W + i;
+          if (i < 0 || i >= this.across) continue;
+          const c = j * this.across + i;
           const stack = this.stacks.get(c);
           const k = stack ? this.level(stack, p.y) : c;
           use(k, i - ci, j - cj);
@@ -492,6 +518,8 @@ export class Nav {
     const queue = [STEPS * N + STEPS];
     from[queue[0]] = queue[0];
     high[queue[0]] = p.y;
+    // Whoever has squeezed into a gap that is too narrow has to get out of there first.
+    const squeezed = new Set<number>(s.free(p.x, p.z, BODY, p.y) ? [] : queue);
     let found: Crawl | null = null;
     for (let q = 0; q < queue.length && !found; q++) {
       const k = queue[q];
@@ -521,7 +549,11 @@ export class Nav {
         const x = here.x + DX[d] * STEP;
         const z = here.z + DZ[d] * STEP;
         const y = s.height(x, z, here.y);
-        if (Math.abs(y - here.y) > 0.45 || !s.free(x, z, BODY, here.y)) continue;
+        if (Math.abs(y - here.y) > 0.45) continue;
+        if (!s.free(x, z, BODY, here.y)) {
+          if (!squeezed.has(k) || Math.hypot(x - p.x, z - p.z) > 0.9 || !s.free(x, z, 0.12, here.y)) continue;
+          squeezed.add(n);
+        }
         from[n] = k;
         high[n] = y;
         queue.push(n);
@@ -590,13 +622,13 @@ export class Nav {
     const last = goal < 0 ? this.crawl(b, wide) : null;
     if (goal < 0) goal = last ? last.to : this.nearest(b, wide);
     const run = ++this.run;
-    const gi = this.square[goal] % W;
-    const gj = Math.floor(this.square[goal] / W);
+    const gi = this.square[goal] % this.across;
+    const gj = Math.floor(this.square[goal] / this.across);
     const gy = this.high[goal];
     const guess = (k: number) => {
       const c = this.square[k];
-      const dx = Math.abs((c % W) - gi);
-      const dz = Math.abs(Math.floor(c / W) - gj);
+      const dx = Math.abs((c % this.across) - gi);
+      const dz = Math.abs(Math.floor(c / this.across) - gj);
       let left = Math.max(dx, dz) + 0.414 * Math.min(dx, dz);
       // Seen from a far corner, the way between two places is at least as long as they lie apart.
       for (const far of this.far) {
@@ -678,10 +710,10 @@ export class Nav {
   }
 
   private straight(a: number, b: number, wide: number): boolean {
-    const ax = this.square[a] % W;
-    const az = Math.floor(this.square[a] / W);
-    const bx = this.square[b] % W;
-    const bz = Math.floor(this.square[b] / W);
+    const ax = this.square[a] % this.across;
+    const az = Math.floor(this.square[a] / this.across);
+    const bx = this.square[b] % this.across;
+    const bz = Math.floor(this.square[b] / this.across);
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) * 1.6);
     let x = ax;
     let z = az;

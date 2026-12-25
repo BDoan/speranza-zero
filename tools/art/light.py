@@ -4,7 +4,8 @@
     python -I light.py bake   <tex> <work> <part> <pass> [samples]
                               part: level | ground | probe | <house> | <house>_boxes | <house>_people
                               pass: sky | bounce | sun | lamp | main
-    python -I light.py finish <tex> <work> <game asset folder>     (into <…>/level, <…>/hotel, <…>/power)
+    python -I light.py finish <tex> <work> <game asset folder> [house]     (into <…>/level, <…>/hotel, <…>/power …)
+                              house: only this one has changed since the last time
 
 Objects: `level` (level.py) and the houses `hotel` (hotel.py) and `power` (powerhouse.py), in the work folder as
 <object>.raw.blend. Passes: `sky` = light of the sky with every bounce, `bounce` = sunlight after its first hit,
@@ -26,11 +27,16 @@ import powerhouse_plan
 import terrain
 
 TOP = 2.2          # brightest light the pictures hold
-SIZES = {'level': 2048, 'ground': 1024, 'probe': 160, 'hotel': 2048, 'power': 2048}
+SIZES = {'level': 2048, 'ground': (1024, 2048), 'probe': (160, 320), 'hotel': 2048, 'power': 2048, 'town': 2048}
 UNLIT = ('lamp', 'glass', 'mains', 'water')
 # The big buildings, and where light is measured in them for people: least x and y, squares along x and y, floors,
-# height of the lowest, from floor to floor, how wide the squares are.
-HOUSES = {'hotel': [dict(x0=-72, y0=10, nx=23, ny=39, z0=.45, step=3.4, levels=7, wide=1)], 'power': powerhouse_plan.PEOPLE}
+# height of the lowest, from floor to floor, how wide the squares are. The town lies in the open air: there the light
+# near the ground (`probe`) counts, and its lamps shine into the picture of the sky's light.
+HOUSES = {'hotel': [dict(x0=-72, y0=10, nx=23, ny=39, z0=.45, step=3.4, levels=7, wide=1)], 'power': powerhouse_plan.PEOPLE, 'town': []}
+OPEN = ('town',)
+LISTS = ('trees', 'stations', 'shelters', 'lifts', 'landmarks')      # these go into the lists of the valley
+# What stands round a place while its light is worked out. One sees nothing of the others from there.
+ROUND = {'hotel': ('level', 'power'), 'power': ('level',), 'town': ('level',)}
 
 
 def log(*a):
@@ -112,6 +118,11 @@ def uv(tex, work, name, size=0):
 
 
 # ------------------------------------------------------------------ baking
+def trees(work):
+    """Those that stand in the streets of the town."""
+    return json.load(open(f'{work}/town.json')).get('trees', []) if os.path.exists(f'{work}/town.json') else []
+
+
 def tree_shades(work):
     """Rough crowns, so that trees shade the ground and the walls."""
     d = json.load(open(f'{work}/level.json'))
@@ -129,8 +140,8 @@ def tree_shades(work):
     l.new(t.outputs[0], r.inputs[0])
     l.new(r.outputs[0], b.inputs['Alpha'])
     import bmesh
-    for kind, x, z, y, s, a in d['trees']:
-        if max(abs(x), abs(y)) > 110:
+    for kind, x, z, y, s, a in d['trees'] + trees(work):
+        if ground.rect(x, -y, (ground.WEST + ground.EAST) / 2, (ground.SOUTH + ground.NORTH) / 2, (ground.EAST - ground.WEST) / 2, (ground.NORTH - ground.SOUTH) / 2) > 30:
             continue
         bm = bmesh.new()
         bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
@@ -172,12 +183,12 @@ def shine(what):
 
 
 def scene(work, part):
-    """A house with its furniture and what stands round it. The machine hall lies under the lake: from there one sees
-    nothing of the hotel, and from the valley only the hall's bare walls behind the gates."""
+    """A house with its furniture and what stands round it. From the valley one sees the furniture of the hotel, and
+    only the bare walls of the others."""
     house = part.split('_')[0]
     home = house if house in HOUSES else 'hotel'
     bpy.ops.wm.open_mainfile(filepath=f'{work}/{home}.uv.blend')
-    for name in ('level',) if home == 'power' else ('level', 'power'):
+    for name in ROUND.get(house, ('level', 'power', 'town')):
         with bpy.data.libraries.load(f'{work}/{name}.uv.blend') as (src, dst):
             dst.objects = [name]
         bpy.context.scene.collection.objects.link(dst.objects[0])
@@ -196,9 +207,10 @@ def bake(tex, work, part, what, samples=0):
     terrain.sky(s, f'{work}/sky.exr' if sky else None, sun=4.2 if sun else 0)
     if not sky:
         s.world.node_tree.nodes['Background'].inputs[1].default_value = 0
-    # The lamps of the valley shine into its sky picture, those of the houses have pictures of their own.
-    if sky and house not in HOUSES:
-        lamps(f'{work}/level.json')
+    # The lamps of the valley and the town shine into their sky pictures, those of the houses have pictures of their own.
+    if sky and (house not in HOUSES or house in OPEN):
+        for name in ('level', *OPEN):
+            lamps(f'{work}/{name}.json')
     if what == 'lamp':
         lamps(f'{work}/{house}.json')
     if what == 'main':
@@ -221,9 +233,9 @@ def bake(tex, work, part, what, samples=0):
     if part in ('level', *HOUSES):
         ob, layer, size = bpy.data.objects[part], 'light', (SIZES[part],) * 2
     elif part == 'ground':
-        ob, layer, size = close, 'map', (SIZES[part],) * 2
+        ob, layer, size = close, 'map', SIZES[part]
     elif part == 'probe':
-        ob, layer, size = probe_plane(), 'map', (SIZES[part],) * 2
+        ob, layer, size = probe_plane(), 'map', SIZES[part]
     else:
         ob, size = {'boxes': boxes, 'people': people}[of](work, house)
         layer = 'map'
@@ -344,11 +356,9 @@ def people(work, house):
 
 def probe_plane():
     """A sheet at chest height that feels the light people stand in, without casting any shadow."""
-    n = 81
-    a = np.linspace(-ground.HALF, ground.HALF, n)
-    x, y = np.meshgrid(a, -a)
+    x, y = np.meshgrid(np.arange(ground.WEST, ground.EAST + 1.0, 2), np.arange(ground.NORTH, ground.SOUTH - 1.0, -2))
     p = np.stack([x.ravel(), y.ravel(), ground.heights(x, y).ravel() + 1.15], 1)
-    i = np.arange(n * n).reshape(n, n)
+    i = np.arange(x.size).reshape(x.shape)
     q = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], 2).reshape(-1, 4)
     m = bpy.data.materials.new('probe')
     m.use_nodes = True
@@ -356,7 +366,7 @@ def probe_plane():
     lay = ob.data.uv_layers.new(name='map')
     vi = np.zeros(len(ob.data.loops), np.int32)
     ob.data.loops.foreach_get('vertex_index', vi)
-    lay.data.foreach_set('uv', ((p[vi][:, :2] + ground.HALF) / (2 * ground.HALF)).astype(np.float32).ravel())
+    lay.data.foreach_set('uv', ground.place(*p[vi][:, :2].T).astype(np.float32).ravel())
     ob.visible_diffuse = ob.visible_glossy = ob.visible_shadow = ob.visible_transmission = ob.visible_camera = False
     return ob
 
@@ -417,15 +427,42 @@ def grey(v, path, q):
     Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=q, method=5)
 
 
-def finish(work, game):
-    from scipy import ndimage
+SHADE = .4
+
+
+def lift(c, white, where=1.0):
+    """What the screen can show between sun and shade is less than what eyes can see. Streets between high walls would be too
+    dark to play in: their shade gets light back, the deeper the more, and stays as uneven as it was."""
+    k = np.clip(c.mean(-1, keepdims=True) / white.mean(), 1e-3, 1) ** (SHADE - 1)
+    return c * (1 + (np.minimum(k, 5.5) - 1) * where)
+
+
+def town_part(a):
+    """1 for the rows of a picture of the ground that show the town, 0 for the valley above it."""
+    v = (np.arange(a.shape[0]) + .5) / a.shape[0]
+    return (ground.NORTH - v * (ground.NORTH - ground.SOUTH) < ground.EDGE - 1.4).astype(float)[:, None, None]
+
+
+def finish(work, game, only=None):
     level = f'{game}/level'
     os.makedirs(level, exist_ok=True)
+    white = np.load(f'{work}/white.npy') if only else valley(work, level)
+    for house in [only] if only else HOUSES:
+        indoors(work, house, f'{game}/{house}', white)
+    solids(work, level)
+
+
+def valley(work, level):
+    """All that belongs to the valley itself. Returns the light on open ground."""
+    from scipy import ndimage
     L = light(work, 'ground')
     c = L['sky'] + L['bounce']
     open_ = np.percentile(c.mean(2), 85)
     white = c[np.abs(c.mean(2) - open_) < .02].mean(0)
     log('open ground light', white)
+    np.save(f'{work}/white.npy', white)
+    # The town begins behind its wall.
+    c = lift(c, white, town_part(c))
     save_light(c, f'{level}/ground_light.webp')
     grey(L['sun'], f'{level}/ground_sun.webp', 82)
     L = light(work, 'level')
@@ -438,35 +475,44 @@ def finish(work, game):
     bad = p.mean(2) < .02
     p, _ = spread(p, ~bad, 12)
     p = ndimage.gaussian_filter(p, (.8, .8, 0))
+    p = lift(p, white, town_part(p))
     save_light(p, f'{level}/probe.png')
-    for house in HOUSES:
-        out = f'{game}/{house}'
-        os.makedirs(out, exist_ok=True)
-        L = light(work, house)
-        c, v = L['sky'] + L['bounce'], L['sun']
-        c[-8:, :8], v[-8:, :8] = white, 1
-        save_light(c, f'{out}/light.webp', 88)
-        grey(half(v), f'{out}/sun.webp', 80)
-        # Few and dim lamps get by with half the size where the mains have a picture of their own.
-        save_light(half(L['lamp']) if 'main' in L else L['lamp'], f'{out}/lamp.webp', 88)
-        if 'main' in L:
-            save_light(L['main'], f'{out}/main.webp', 88)
-        dressed(work, house, out)
-    shapes(work, level)
+    ground_files(level)
+    mountains(level)
     geometry(work)
+    return white
+
+
+def indoors(work, house, out, white):
+    """The light in a house, on its furniture and round people in it."""
+    os.makedirs(out, exist_ok=True)
+    L = light(work, house)
+    c, v = L['sky'] + L['bounce'], L['sun']
+    if house in OPEN:
+        c = lift(c, white)
+    c[-8:, :8], v[-8:, :8] = white, 1
+    save_light(c, f'{out}/light.webp', 88)
+    grey(half(v), f'{out}/sun.webp', 80)
+    # Few and dim lamps get by with half the size where the mains have a picture of their own.
+    if 'lamp' in L:
+        save_light(half(L['lamp']) if 'main' in L else L['lamp'], f'{out}/lamp.webp', 88)
+    if 'main' in L:
+        save_light(L['main'], f'{out}/main.webp', 88)
+    dressed(work, house, out, white)
 
 
 def half(a):
     return a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, *a.shape[2:]).mean((1, 3))
 
 
-def dressed(work, house, out):
+def dressed(work, house, out, white):
     """The light on the furniture (four points on five sides of every piece) and round people on each floor."""
     d = json.load(open(f'{work}/{house}.json'))
     n = len(d['rows'])
     main = 'mains' in d
     on = lambda k: felt(work, f'{house}_boxes', k, n * 20)
-    sky, lamp, sun = on('sky') + on('bounce'), on('lamp'), on('sun')
+    sky, sun = on('sky') + on('bounce'), on('sun')
+    lamp = np.zeros_like(sky) if house in OPEN else on('lamp')
     kinds = [sky, lamp] + ([on('main')] if main else [])
     both = sum(kinds).mean(1).reshape(n, 20)
     # Points that ended up inside a wall or a neighbour feel nothing: they take half of what the others feel.
@@ -478,9 +524,21 @@ def dressed(work, house, out):
         a[:] = np.where(w, a, mean * .5)
     sun = np.repeat((sun.reshape(n, 20, 3).max((1, 2)) > .02)[:, None, None], 20, 1).repeat(3, 2) * TOP
     kinds = [k.reshape(n, 20, 3) for k in kinds]
+    if house in OPEN:
+        kinds[0] = lift(kinds[0], white)
     save_light(np.concatenate([*kinds[:2], sun, *kinds[2:]], 0), f'{out}/pieces.png')
+    if HOUSES[house]:
+        around(work, house, d, len(kinds), out)
+    out_ = {k: d[k] for k in ('pieces', 'rows', 'lamps', 'fires', 'cases', 'places', 'tops', 'rooms', 'loose', 'swaps', 'shut', 'parts', 'ways') if k in d}
+    json.dump({**out_, **({'open': True} if house in OPEN else {}), 'boxes': d['boxes_of'], 'main': main, 'people': [[g['x0'], -g['y0'] - g['ny'] * g['wide'], g['nx'], g['ny'], g['levels'], g['z0'], g['step'], g['wide']] for g in HOUSES[house]]},
+              open(f'{out}/house.json', 'w'), separators=(',', ':'))
+    log('furniture', house, n, 'dark points', int(dark.sum()))
+
+
+def around(work, house, d, kinds, out):
+    """The light round people on each floor of a house."""
     b = np.array([r[:9] for r in d['boxes']], float)
-    lit, start, walled = [[] for _ in kinds], 0, 0
+    lit, start, walled = [[] for _ in range(kinds)], 0, 0
     for g in HOUSES[house]:
         shape = (g['levels'], g['ny'], g['nx'])
         q = people_points(g)
@@ -492,7 +550,7 @@ def dressed(work, house, out):
             u, v = r[:, 0] * c - r[:, 1] * s, r[:, 0] * s + r[:, 1] * c
             inside |= (np.abs(u) < hx + .12) & (np.abs(v) < hz + .12) & (np.abs(r[:, 2]) < hy + .1)
         ok = ~inside.reshape(shape)
-        for k, part in enumerate((('sky', 'bounce'), ('lamp',), ('main',))[:len(kinds)]):
+        for k, part in enumerate((('sky', 'bounce'), ('lamp',), ('main',))[:kinds]):
             a = sum(felt(work, f'{house}_people', w, (start + len(q)) * 4) for w in part)[start * 4:].reshape(-1, 4, 3)
             a = (a[:, 0] * .5 + a[:, 1:].mean(1) * .5).reshape(*shape, 3)
             lit[k] += [spread(e, f, 30)[0].reshape(-1, 3) for e, f in zip(a, ok)]
@@ -501,10 +559,7 @@ def dressed(work, house, out):
     flat = [np.concatenate(k) for k in lit]
     flat = [np.pad(k, ((0, -len(k) % 128), (0, 0))).reshape(-1, 128, 3) for k in flat]
     save_light(np.concatenate(flat, 0), f'{out}/people.png')
-    out_ = {k: d[k] for k in ('pieces', 'rows', 'lamps', 'fires', 'cases', 'places', 'tops', 'rooms', 'loose', 'swaps', 'shut', 'parts', 'ways') if k in d}
-    json.dump({**out_, 'boxes': d['boxes_of'], 'main': main, 'people': [[g['x0'], -g['y0'] - g['ny'] * g['wide'], g['nx'], g['ny'], g['levels'], g['z0'], g['step'], g['wide']] for g in HOUSES[house]]},
-              open(f'{out}/house.json', 'w'), separators=(',', ':'))
-    log('furniture', house, n, 'dark points', int(dark.sum()), 'people', start, 'inside walls', walled)
+    log('people', house, start, 'inside walls', walled)
 
 
 def openness(p):
@@ -519,34 +574,37 @@ def openness(p):
     return s / 10
 
 
-def shapes(work, game):
-    """Heights of the ground, what covers it, the mountains, and the light on each plant."""
-    from PIL import Image
+def solids(work, level):
+    """What one cannot walk through in all places together, and the light on each plant."""
     d = json.load(open(f'{work}/level.json'))
     for name in HOUSES:
         house = json.load(open(f'{work}/{name}.json'))
-        for k in ('boxes', 'cyls', 'floors'):
-            d[k] += house[k]
+        for k in ('boxes', 'cyls', 'floors', *(LISTS if name in OPEN else ())):
+            d[k] = d.get(k, []) + house.get(k, [])
     for key, up in (('trees', 6.0), ('bushes', .8)):
         q = np.array([t[-5:] for t in d[key]], float)
         at = np.stack([q[:, 0], -q[:, 2], q[:, 1] + up * q[:, 3]], 1)
         sun, sky = ground.sunlit(at), openness(at)
         for t, a, b in zip(d[key], sun, sky):
             t += [round(float(a), 2), round(float(min(1, b * 1.12)), 2)]
-    json.dump(d, open(f'{game}/level.json', 'w'), separators=(',', ':'))
+    json.dump(d, open(f'{level}/level.json', 'w'), separators=(',', ':'))
+
+
+def ground_files(level):
+    """Heights of the ground, and what covers it."""
+    from PIL import Image
     _, _, h = ground.close()
-    np.round(h * 100).astype('<i2').tofile(f'{game}/ground.bin')
+    np.round(h * 100).astype('<i2').tofile(f'{level}/ground.bin')
     w = ground.layers(1024)
-    Image.fromarray((w[..., :3] * 255 + .5).astype(np.uint8)).save(f'{game}/splat.webp', quality=88, method=5)
-    mountains(game)
+    Image.fromarray((w[..., :3] * 255 + .5).astype(np.uint8)).save(f'{level}/splat.webp', quality=88, method=5)
 
 
-def mountains(game):
+def mountains(level):
     """The land beyond the valley floor: rings of points, with sun and openness for each."""
     p, _ = ground.backdrop()
-    around = 232
+    around = ground.AROUND
     sun, open_ = ground.sunlit(p), openness(p)
-    with open(f'{game}/far.bin', 'wb') as f:
+    with open(f'{level}/far.bin', 'wb') as f:
         np.array([len(p) // around, around], '<u4').tofile(f)
         (p[:, :2] * 20).round().astype('<i2').tofile(f)
         np.round(p[:, 2] * 20).astype('<i2').tofile(f)
@@ -575,4 +633,4 @@ if __name__ == '__main__':
     elif a[0] == 'bake':
         bake(*P, a[3], a[4], *[int(x) for x in a[5:]])
     else:
-        finish(P[1], os.path.abspath(a[3]))
+        finish(P[1], os.path.abspath(a[3]), *a[4:])

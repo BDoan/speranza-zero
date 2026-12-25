@@ -44,6 +44,8 @@ export abstract class Warden extends Foe {
   public spent = false;
   /** Lies folded up, with a light that breathes, until something wakes it. */
   private asleep = false;
+  /** Stands at a place and looks at something, for years if it has to, and comes back when it has been disturbed. */
+  private vigil: { place: THREE.Vector3; at: THREE.Vector3; keen: number } | null = null;
 
   /** `own`: where one of them differs from its kind. */
   constructor(
@@ -95,6 +97,18 @@ export abstract class Warden extends Foe {
     if (this.asleep) this.wake();
   }
 
+  /** From now on it stands here and looks at something. It cares little for the rest of the world: `keen`, 1 = wide awake. */
+  public watch(at: THREE.Vector3, keen = 0.4): void {
+    this.vigil = { place: this.pos.clone(), at, keen };
+    this.senses.keen = keen;
+    this.yaw = Math.atan2(at.x - this.pos.x, at.z - this.pos.z);
+  }
+
+  /** It is where it wants to be, and nobody has disturbed it. */
+  public get waiting(): boolean {
+    return !!this.vigil && this.alive && this.mode === 'patrol' && this.pos.distanceTo(this.vigil.place) < 1.2;
+  }
+
   private wake(): void {
     this.asleep = false;
     this.senses.keen = 1;
@@ -106,6 +120,10 @@ export abstract class Warden extends Foe {
   protected onMode(to: Mode, from: Mode): void {
     const A = this.arena;
     if (this.asleep) this.wake();
+    if (this.vigil) {
+      this.senses.keen = to === 'patrol' ? this.vigil.keen : 1;
+      this.machine.crouch = 0;
+    }
     this.machine.mood(to === 'fight' ? ANGRY : to === 'patrol' ? CALM : ALERT);
     if (to === 'fight' && from !== 'search') this.shout();
     else if (to === 'look') A.sound.play('notice', this.pos, 0.6, this.voice());
@@ -153,6 +171,13 @@ export abstract class Warden extends Foe {
 
   protected patrol(dt: number): void {
     if (this.asleep) return;
+    if (this.vigil) {
+      const { place, at } = this.vigil;
+      if (!this.walkTo(dt, place, this.pace() * 0.5)) return;
+      this.face(at, 3, dt);
+      this.machine.crouch = 0.16 + 0.16 * Math.sin(this.arena.time * 3.1 + this.id);
+      return;
+    }
     if (Number.isNaN(this.goal.x) && !this.path.length) {
       this.timer -= dt;
       this.yaw += Math.sin(this.modeTime * 0.7 + this.id) * 0.6 * dt;

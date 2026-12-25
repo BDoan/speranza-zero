@@ -16,7 +16,19 @@ export const BLOCKS_EYES = 4;
 /** Thinner than this (half its width, in metres) is a post or a bar. */
 const SLIM = 0.12;
 
+/** The stretch of valley whose ground is known: its north-west corner, and how many metres it goes east and south from there. */
+export interface Stretch {
+  x0: number;
+  z0: number;
+  wide: number;
+  deep: number;
+}
+
 export interface SolidData {
+  /** The stretch whose ground is known: x and z of its north-west corner, metres to the east and to the south. */
+  area: [number, number, number, number];
+  /** How far anyone can walk: least and greatest x, least and greatest z. */
+  limit: [number, number, number, number];
   boxes: number[][];
   cyls: number[][];
   /** x, z, half length, half width, yaw, height at the start and at the end; a storey also has its thickness and surface. */
@@ -92,17 +104,14 @@ export interface RayHit {
 }
 
 const CELL = 4;
-/** The ground is known this far from the middle. */
-const HALF = 80;
-/** Buildings may reach further, into the rock and under the lake. */
-const EDGE = 108;
-const CELLS = (EDGE * 2) / CELL;
+/** Buildings may reach this much further than the known ground, into the rock and under the lake. */
+const MARGIN = 28;
 /** Feet find a floor that is at most this much higher than they are. */
 const CLIMB = 0.6;
 
 /**
  * Everything in the valley that is solid. Walls are turned boxes and upright cylinders in a grid of
- * 4 m cells; the ground is a square of heights, one per metre, plus a few raised floors and ramps.
+ * 4 m cells; the ground is a rectangle of heights, one per metre, plus a few raised floors and ramps.
  * Buildings add storeys, one above the other: ask for a height there with the height you are at.
  */
 export class Solids {
@@ -115,13 +124,28 @@ export class Solids {
   private floorCells: number[][] = [];
   private storeyCells: number[][] = [];
   private stamp = 1;
+  /** One height per metre, row by row from the north-west corner of the stretch: one more each way than it has metres. */
   public readonly heights: Float32Array;
-  /** How far from the middle anyone can walk. */
-  public readonly limit = { minX: -71.5, maxX: 71.5, minZ: -104, maxZ: 71 };
+  public readonly area: Stretch;
+  /** How far anyone can walk. */
+  public readonly limit: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** The grid of cells: its north-west corner, and how many there are each way. */
+  private readonly edgeX: number;
+  private readonly edgeZ: number;
+  private readonly across: number;
+  private readonly down: number;
 
   constructor(heights: Float32Array, data: SolidData) {
     this.heights = heights;
-    for (let i = 0; i < CELLS * CELLS; i++) {
+    const [x0, z0, wide, deep] = data.area;
+    this.area = { x0, z0, wide, deep };
+    const [minX, maxX, minZ, maxZ] = data.limit;
+    this.limit = { minX, maxX, minZ, maxZ };
+    this.edgeX = x0 - MARGIN;
+    this.edgeZ = z0 - MARGIN;
+    this.across = Math.ceil((wide + MARGIN * 2) / CELL);
+    this.down = Math.ceil((deep + MARGIN * 2) / CELL);
+    for (let i = 0; i < this.across * this.down; i++) {
       this.boxCells.push([]);
       this.cylCells.push([]);
       this.floorCells.push([]);
@@ -169,17 +193,17 @@ export class Solids {
   }
 
   private cover(x0: number, x1: number, z0: number, z1: number, put: (cell: number) => void): void {
-    const a = Math.max(0, Math.floor((x0 + EDGE) / CELL));
-    const b = Math.min(CELLS - 1, Math.floor((x1 + EDGE) / CELL));
-    const c = Math.max(0, Math.floor((z0 + EDGE) / CELL));
-    const d = Math.min(CELLS - 1, Math.floor((z1 + EDGE) / CELL));
-    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) put(j * CELLS + i);
+    const a = Math.max(0, Math.floor((x0 - this.edgeX) / CELL));
+    const b = Math.min(this.across - 1, Math.floor((x1 - this.edgeX) / CELL));
+    const c = Math.max(0, Math.floor((z0 - this.edgeZ) / CELL));
+    const d = Math.min(this.down - 1, Math.floor((z1 - this.edgeZ) / CELL));
+    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) put(j * this.across + i);
   }
 
   private cellAt(x: number, z: number): number {
-    const i = Math.floor((x + EDGE) / CELL);
-    const j = Math.floor((z + EDGE) / CELL);
-    return i < 0 || j < 0 || i >= CELLS || j >= CELLS ? -1 : j * CELLS + i;
+    const i = Math.floor((x - this.edgeX) / CELL);
+    const j = Math.floor((z - this.edgeZ) / CELL);
+    return i < 0 || j < 0 || i >= this.across || j >= this.down ? -1 : j * this.across + i;
   }
 
   public addBox(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw: number, kind: Surface, block = 3): number {
@@ -224,6 +248,11 @@ export class Solids {
     }
   }
 
+  /** The boxes whose middles lie this close to a place. */
+  public boxesAt(x: number, z: number, r: number): number[] {
+    return this.boxes.flatMap((b, i) => (Math.hypot(b.x - x, b.z - z) < r ? [i] : []));
+  }
+
   /** Opens or closes a box: a door, a cabin that arrives. */
   public setBox(index: number, block: number): void {
     const b = this.boxes[index];
@@ -232,13 +261,14 @@ export class Solids {
 
   /** Height of the bare ground. */
   public ground(x: number, z: number): number {
-    const u = Math.min(HALF * 2 - 0.001, Math.max(0, x + HALF));
-    const v = Math.min(HALF * 2 - 0.001, Math.max(0, z + HALF));
+    const { x0, z0, wide, deep } = this.area;
+    const u = Math.min(wide - 0.001, Math.max(0, x - x0));
+    const v = Math.min(deep - 0.001, Math.max(0, z - z0));
     const i = Math.floor(u);
     const j = Math.floor(v);
     const a = u - i;
     const b = v - j;
-    const n = HALF * 2 + 1;
+    const n = wide + 1;
     const h = this.heights;
     const o = j * n + i;
     // The drawn mesh splits each square the same way, so feet touch what you see.
@@ -429,18 +459,19 @@ export class Solids {
     let found = false;
     const stamp = ++this.stamp;
     // Walk the grid cells under the line.
-    let x = Math.floor((ox + EDGE) / CELL);
-    let z = Math.floor((oz + EDGE) / CELL);
+    const { edgeX, edgeZ, across, down } = this;
+    let x = Math.floor((ox - edgeX) / CELL);
+    let z = Math.floor((oz - edgeZ) / CELL);
     const sx = dx > 0 ? 1 : -1;
     const sz = dz > 0 ? 1 : -1;
     const tdx = Math.abs(dx) > 1e-9 ? CELL / Math.abs(dx) : Infinity;
     const tdz = Math.abs(dz) > 1e-9 ? CELL / Math.abs(dz) : Infinity;
-    let tx = Math.abs(dx) > 1e-9 ? ((x + (dx > 0 ? 1 : 0)) * CELL - EDGE - ox) / dx : Infinity;
-    let tz = Math.abs(dz) > 1e-9 ? ((z + (dz > 0 ? 1 : 0)) * CELL - EDGE - oz) / dz : Infinity;
+    let tx = Math.abs(dx) > 1e-9 ? ((x + (dx > 0 ? 1 : 0)) * CELL + edgeX - ox) / dx : Infinity;
+    let tz = Math.abs(dz) > 1e-9 ? ((z + (dz > 0 ? 1 : 0)) * CELL + edgeZ - oz) / dz : Infinity;
     let from = 0;
     for (let guard = 0; guard < 120; guard++) {
-      if (x >= 0 && z >= 0 && x < CELLS && z < CELLS) {
-        const c = z * CELLS + x;
+      if (x >= 0 && z >= 0 && x < across && z < down) {
+        const c = z * across + x;
         for (const i of this.boxCells[c]) {
           const b = this.boxes[i];
           if (b.mark === stamp || !(b.block & mask)) continue;

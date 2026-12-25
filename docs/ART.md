@@ -66,8 +66,10 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `furniture.py`, `furnish.py`, `fittings.py` | The furniture: thinned out from free models, or made with the shapes of `build.py`, all on two sets of pictures. `furnish.py` also holds some of the machines for the hall in the dam |
 | `dam.py` | The dam: its face with gates and stairs, the road on top, the lake behind it, and the solid concrete round the hall |
 | `powerhouse.py`, `powerhouse_plan.py`, `powerhouse_rooms.py`, `powerhouse_things.py`, `power_signs.py` | The machine hall inside it: walls and vault, lists of parts, openings and names, what stands where, generators, crane, turbines and desks, and its signs, posters and dials |
-| `light.py` | Light and shade of the valley, of the hotel with its 87 lamps and of the machine hall, once with its red lamps and once with the mains on, computed with path tracing and cleaned with a denoiser |
-| `world.sh` | All of it in the right order: the valley, the hotel and the machine hall, their light, packed and put into `public/assets` |
+| `town_plan.py`, `town.py`, `town_works.py`, `town_houses.py`, `town_rooms.py`, `town_big.py`, `town_square.py` | The town of Stillwater: a plan of lists, and what is built from it. Wall, stairs, canal, railway, houses, shops, the big buildings from outside, the festival |
+| `town_things.py`, `town_train.py`, `town_signs.py` | Its pieces (windows, shop fronts, stalls, cows, small cars), the night train, and 60 signs |
+| `light.py` | Light and shade of the valley, of the town, of the hotel with its 87 lamps and of the machine hall, once with its red lamps and once with the mains on, computed with path tracing and cleaned with a denoiser |
+| `world.sh` | All of it in the right order: the valley, the hotel, the machine hall and the town, their light, packed and put into `public/assets`. Steps can be done for one place alone: `shapes:town`, `rough:town`, `fine:town`, `put:town` |
 | `textures.py`, `shrink.py`, `sky.py` | Surfaces (packed: colour, bumps, roughness), sky and reflections |
 | `gltf_out.py`, `pack.mjs` | Files for the game: rounded numbers, meshopt compression, a light version for the distance (`--error` = how far a surface may move, as a share of the piece, `--most` = the same in metres, `--least` = loose parts smaller than this are left out) |
 | `../fx/sheets.py`, `../fx/fluid.py` | A fireball, a puff of smoke and a flame, simulated and photographed picture by picture onto one sheet |
@@ -83,9 +85,9 @@ not turned.
 
 | | Now | Goal for the Fold 7 |
 | :--- | ---: | ---: |
-| Draw calls, 41 enemies in the valley | 105 (relay house) to 228 (in front of the hotel) | 200 to 300 |
-| Triangles, 41 enemies in the valley | 430,000 to 770,000, of which 150,000 to 200,000 for the shadows | 1,000,000 |
+| Draw calls, about 40 enemies in the valley | 105 (relay house) to 228 (in front of the hotel), 141 to 222 in the town | 200 to 300 |
+| Triangles, about 40 enemies in the valley | 430,000 to 860,000, of which 150,000 to 200,000 for the shadows; 1,010,000 at the worst place of the town, looking along all of Main Street | 1,000,000 |
 | The same in the machine hall, 59 enemies, 32 of them in the hall | up to 160 draw calls and 470,000 triangles | |
-| Download before the title | 23.4 MB | 25 MB |
-| Download after it | 6 MB of music, jokes and guns while one looks around at home. 0.5 MB for each unusual gun and 113 KB for each voice that is met | as little as possible |
+| Download before the title | 26.4 MB, 2.6 MB of it the town | 25 to 30 MB |
+| Download after it | 13 MB while one looks around at home: hotel, machine hall, music, jokes and guns. 41.1 MB in all in a raid. 0.5 MB for each unusual gun and 113 KB for each voice that is met | as little as possible |
 | Biggest picture | 2048² | 2048² |

@@ -5,11 +5,11 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
-## Handoff #048: All fifty have a trick
+## Handoff #049: All fifty have a trick
 - **Date:** 25 December 2026
 - **What it is:** the 22 guns that belong to somebody and had no trick yet (#042) have one now. They bring something along (a ghost bus, a judge's gavel, parcels from above, a wet floor, a cardboard
   bush, garden gnomes, sheep to count), change somebody (big head, wrong turn, all pink, snowman, holiday photo, wool, signs, very small), or bring company (power chords, a bass drop, a surprise
-  party, ducks, machines that change sides, playing cards). Goran's borrows from thirteen others and never says which. What each of them does: `GAME_DEV_BIBLE.md` section 5. Why like this: ADR-055.
+  party, ducks, machines that change sides, playing cards). Goran's borrows from thirteen others and never says which. What each of them does: `GAME_DEV_BIBLE.md` section 5. Why like this: ADR-057.
 - **What comes next:** the owner wants plain guns, easy to find and cheap to make and to buy. After those come recipes and kinds of ammunition for the workbenches of the new base, which is
   built first, together with the world. Later: number 51, a present from Grandma for a full album (needs a `mine` line in `src/config/lines.ts`), and a film of the 22 tricks. This work
   rests at the moment.
@@ -38,6 +38,53 @@ the first version, "Speranza Zero", oldest first.
   the trick; Contempt of Court does 1.55 times as much. Small Business did less than without, because the bot missed whoever had shrunk. That is mended, but no raids were run after it.
 - Changing guns in the middle of everything, with all fifty and with the fourteen from the shop. The finished website by touch.
 - **Not checked:** the real phone, how loud and how bright all of it is there, and how strong it feels to a person.
+
+## Handoff #048: A town below the station
+- **Date:** 25 December 2026
+- **What it is:** the valley is twice as long. Behind the station a wall drops six metres to the town of Stillwater, which was left in the middle of its 87th cheese
+  festival: Main Street under the rope, a square with the largest fondue pot in the world, a canal, a railway, and lift 5 at the far end. 27 houses, five shops to
+  walk into, a ruin, a courtyard with stairs to a roof, and the outsides of six big buildings. About 30 machines and rivals live there, most of whom have come for
+  something else than the player. One can roll a one-ton cheese through it, shoot a church bell, make a cow play the drums, and stop a train that runs in its sleep.
+  The cabin on the title now rides over all of it. Why like this: ADR-055 and ADR-056.
+- **What comes next:** the insides of the big buildings, each with its own checkpoint. The cinema LUX first (machines watch a film, and stay peaceful as long as it runs), then the
+  department store GALERIE STILLWATER with its Black Friday, then cheese works, railway station and church. Fifteen finds of the town are in the tables already
+  (`AT_HOME.town` and `SURE` in `src/world/loot.ts`), and lie in the cases as soon as `LOOT_TEMPLATES` knows them.
+
+### Where things are
+- `tools/art/town_plan.py`: where everything lies. Streets, houses, bridges, shops, trees and the names on the map are lists there; the rest of the tools reads them.
+- `tools/art/town.py` builds it out of `town_works.py` (wall, stairs, ramp, canal, railway), `town_houses.py` (houses out of a few numbers each), `town_rooms.py` (what one can walk into),
+  `town_big.py` (the big buildings from outside), `town_square.py` (festival, lamps, cows, cars), `town_things.py` and `town_train.py` (pieces) and `town_signs.py` (60 signs).
+  `town.py <textures> <work> preview.jpg <camera>…` gives quick looks.
+- `tools/art/world.sh`: `shapes:town`, `rough:town`, `fine:town`, `put:town`. The town is a house without a roof for these tools (`OPEN` in `light.py`): it has its own model, its own furniture and
+  its own light, and stands in the light of the valley.
+- `src/world/town.ts` (`Town`): what is on in town during a raid. `train.ts` (`NightTrain`), `rolling.ts` (`CheeseRoll`), `bell.ts` (`Bell`), `band.ts` (`Band`). `crush.ts` (`Crush`): whatever is heavy and
+  rolls, for train and wheel: who is hit, who is pushed aside, who is flat.
+- `src/ai/townsfolk.ts` (`Townsfolk`): who lives there and what they are busy with. `src/ai/company.ts` (`Company`) is the part it shares with the hotel and the hall: they come in one after the
+  other, out of sight, when the player gets near, and mind their own business until somebody disturbs them.
+- `src/engine/player.ts`, `shade()`: how much of the picture lies in shade, for the eyes. `src/ai/nav.ts`, `squeeze()`: ways up narrow stairs.
+
+### Good to know
+- **Heights:** the street lies at y = -6 (`ground.TOWN`), the bed of the canal at -9, the ground ends at z = 240. The valley above has not moved.
+- **Everything goes back** when a raid ends or begins: whoever moves a loose piece or switches a solid off has to put it back in `dispose()`. `boxes` that belong to the level are never released.
+- **Loose pieces** (`d.loose` in the tools, `House.loose` in the game) get a mesh of their own as soon as the furniture has loaded: the four parts of the train, its doors, the wheel, its wedge, the bell, the
+  drummer, the wheel of the mill. The small cars are pieces of the kit, so that something can roll over them; bus and lorry are part of the shell.
+- **Machines that watch something** use `watch(at, keen)`: they stand and look there, and see little else. `Townsfolk` tells the queue when somebody stands in front of it.
+- **Ways:** the squares of the ways are a metre wide with their middle at the half, and need .38 m on each side. Flights of stairs may not climb more than .7 m on a metre.
+- **The big ones** cannot get everywhere: a Bulwark does not fit through the arches and the narrow streets. That is meant to be a way to get rid of one.
+- **Train and player:** it brakes for nobody. Whoever stands in its way is thrown aside with up to 150 damage, of which shield and vest take their share, and nobody in good health is dead at once.
+- The raid map draws the town by itself. `LANDMARKS` in the plan are the names on roofs of buildings that nobody gets into yet.
+
+### Checked
+- **Walking:** 269,961 spots of the town on a quarter metre grid. 269,861 can be reached on foot, there is no trap, and the player gets to all 31 cases. The machines' ways lead to all 31 as well, and to all in
+  hotel (31) and hall (26).
+- **Raids with a bot:** 24 in the town (rank 1: 5 of 5 of the last series got home after about six minutes with 17 to 21 cases opened; rank 3: 3 of 5), 3 each in hotel and hall. No errors, nobody under the ground.
+  Three raids in a row start alike: everything is back in its place.
+- **Who lives there:** 27 machines and rivals at rank 1, 30 at rank 3, 33 at rank 5, counted. The queue, the fans before the stage and the sleeper by the pot stay peaceful until they are disturbed.
+- **Train:** flattens a Skitter, a Mauler and a Bulwark; rivals jump aside or fly; stops 23 seconds after the lever, opens its doors, its luggage opens, and it takes the player home. **Wheel:** down the ramp, over a parked
+  car and two machines, into the mill, and leaves the FIRST PRIZE behind. **Bell and band:** stun and dance, and end again.
+- With the final light and the other threads' work: six more raids from the station (rank 1 and 3), all of which found their way down into the town; five got home. Draw calls 141 to 222, up to 860,000 triangles
+  (1,010,000 at the worst place). 26.4 MB up to the title, 41.1 MB in a raid.
+- **Not checked:** the real phone (speed, heat, brightness), how anything sounds to a person, milk that leaks from the wagon, and machines inside a car of the train.
 
 ## Handoff #047: In somebody else's clothes
 - **Date:** 25 December 2026

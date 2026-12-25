@@ -12,13 +12,16 @@ const DRESS = 46;
 const ENTER = 26;
 
 interface Guest {
-  floor: number;
+  /** About where it lives. */
+  home: THREE.Vector3;
   /** People have to be dressed first: who it is, or '' for the next lifter on the list. */
   name?: string;
   /** Where it turns up. */
   where: () => THREE.Vector3;
   enter: (at: THREE.Vector3) => void;
 }
+
+const middle = (a: Area): THREE.Vector3 => new THREE.Vector3((a.x0 + a.x1) / 2, a.y, (a.z0 + a.z1) / 2);
 
 /**
  * Those who live in a big building this time. They turn up one after the other while the player walks
@@ -36,10 +39,10 @@ export abstract class Company {
     protected readonly rank: number
   ) {}
 
-  /** `sleep`: it dozes, or it is switched off until there is power. */
-  protected machine(kind: MachineKind, home: Area, at?: THREE.Vector3, sleep?: 'dozes' | 'off', yaw?: number): void {
+  /** `sleep`: it dozes, or it is switched off until there is power. `then`: what else it has in mind. */
+  protected machine(kind: MachineKind, home: Area, at?: THREE.Vector3, sleep?: 'dozes' | 'off', yaw?: number, then?: (f: Warden) => void): void {
     this.due.push({
-      floor: home.y,
+      home: at ?? middle(home),
       where: () => at ?? this.stage.nav.within(home, roomFor(kind)),
       enter: (p) => {
         const f = this.stage.addWarden(kind, p) as Warden | null;
@@ -47,6 +50,7 @@ export abstract class Company {
         f.post = home;
         if (yaw !== undefined) f.yaw = yaw;
         if (sleep) f.nap(sleep === 'off');
+        then?.(f);
         this.machines.push(f);
         f.pose();
       }
@@ -55,7 +59,7 @@ export abstract class Company {
 
   protected person(squad: Squad, home: Area, at: THREE.Vector3, who?: Somebody, sit?: { yaw: number; habit: 'sit_talk' | 'arms' }): void {
     this.due.push({
-      floor: home.y,
+      home: at,
       name: who?.name ?? '',
       where: () => at,
       enter: () => {
@@ -67,30 +71,45 @@ export abstract class Company {
     });
   }
 
-  /** Those on this floor are there from the start. */
+  /** Those who live at this height are there from the start. */
   protected now(floor: number): void {
-    for (const g of this.due.filter((d) => d.floor === floor)) g.enter(g.where());
-    this.due = this.due.filter((d) => d.floor !== floor);
+    this.admit((g) => g.home.y === floor);
+  }
+
+  /** Lets some of them in at once. */
+  protected admit(which: (g: Guest) => boolean): void {
+    const [early, late] = [this.due.filter(which), this.due.filter((g) => !which(g))];
+    this.due = late;
+    for (const g of early) g.enter(g.where());
+  }
+
+  /** How close the player is to somebody's home: 0 = far away, 1 = time to get dressed, 2 = time to turn up. */
+  protected call(home: THREE.Vector3): 0 | 1 | 2 {
+    const p = this.stage.player.pos;
+    const way = this.house.distanceToPoint(p);
+    return way > DRESS ? 0 : way > ENTER || Math.abs(home.y - p.y) > FLOORS ? 1 : 2;
+  }
+
+  /** Nobody may see anybody turn up out of nothing. */
+  protected unseen(at: THREE.Vector3): boolean {
+    const { player, solids } = this.stage;
+    const p = player.pos;
+    return !solids.clear(p.x, p.y + 1.6, p.z, at.x, at.y + 1, at.z);
   }
 
   public update(dt: number): void {
     this.wait -= dt;
     if (this.wait > 0 || !this.due.length) return;
     this.wait = 0.25;
-    const S = this.stage;
-    const p = S.player.pos;
-    const way = this.house.distanceToPoint(p);
-    if (way > DRESS) return;
-    for (const d of this.due) if (d.name) expect(d.name);
-    if (way > ENTER) return;
-    for (const d of this.due) {
-      if (Math.abs(d.floor - p.y) > FLOORS || (d.name !== undefined && !dressed(d.name || undefined))) continue;
-      const at = d.where();
-      if (S.solids.clear(p.x, p.y + 1.6, p.z, at.x, at.y + 1, at.z)) continue;
-      this.due.splice(this.due.indexOf(d), 1);
-      d.enter(at);
+    const near = this.due.map((g) => ({ g, call: this.call(g.home) })).filter((x) => x.call);
+    for (const { g } of near) if (g.name) expect(g.name);
+    for (const { g, call } of near) {
+      if (call < 2 || (g.name !== undefined && !dressed(g.name || undefined))) continue;
+      const at = g.where();
+      if (!this.unseen(at)) continue;
+      this.due.splice(this.due.indexOf(g), 1);
+      g.enter(at);
       return;
     }
   }
 }
-

@@ -19,16 +19,18 @@ export interface HouseData {
   lamps: [number, number, number, string, number, number][];
   /** x, height, z, size. */
   fires: [number, number, number, number][];
-  /** Things to search: x, height, z, turn, kind; for furniture also its row, and the row of the same piece standing open. */
-  cases: [number, number, number, number, string, number?, number?][];
+  /** Things to search: x, height, z, turn, kind; then the name of a loose one, or the rows of furniture with its doors shut and open. */
+  cases: [number, number, number, number, string, (number | string)?, number?][];
   /** Rooms with a name, the special ones first: least and greatest x and z, height of the floor, name, how high it is. */
   places: [number, number, number, number, number, string, number?][];
   /** What one can walk on over its rooms, written like a room: the map has a floor for it. */
   tops?: HouseData['places'];
   /** The rooms beside the open hall, the same on every floor: least and greatest x and z. */
   rooms: [number, number, number, number][];
-  /** Light round people. The last grid that holds a place counts: finer ones lie inside the first. */
+  /** Light round people. The last grid that holds a place counts: finer ones lie inside the first. None in the open air. */
   people: Grid[];
+  /** Streets and squares under the sky: the light there is the light near the ground, and one sees far. */
+  open?: boolean;
   /** It has lamps that only burn when the mains are on. */
   main: boolean;
   /** Pieces that move, by name: their rows. */
@@ -78,6 +80,9 @@ const PARTED: Range = { front: [48, 99], inside: [90, 99] };
 /** The furniture of a large part is drawn in pieces of so many metres. */
 const PIECE = 18;
 
+/** In a town: how large its pieces are, from which size on a thing belongs to the look of the houses, and how far one sees the smaller ones. */
+const TOWN = { piece: 34, large: 2.15, far: 52 };
+
 /** From here on (metres) furniture is drawn with fewer triangles. */
 const SIMPLE = [9, 20];
 
@@ -126,22 +131,26 @@ export class House {
 
   /** Its lists, and the light round people in it: enough to walk, search and fight there. `name`: its folder in the game's files. */
   public static async load(name: string): Promise<House> {
-    const [data, people] = await Promise.all([assets.json<HouseData>(`${name}/house.json`), assets.pixels(`${name}/people.png`)]);
-    return new House(name, data, readPeople(people, data));
+    const data = await assets.json<HouseData>(`${name}/house.json`);
+    return new House(name, data, data.people.length ? readPeople(await assets.pixels(`${name}/people.png`), data) : []);
   }
 
   /** Fetches its walls and its furniture and puts them up. That may come later: the house works without being seen. */
   public async build(stack: SurfaceStack, aniso: number): Promise<this> {
+    await Promise.all([this.wall(stack, aniso), this.dress(stack)]);
+    return this;
+  }
+
+  /** Only its walls: all one sees from far away. */
+  public async wall(stack: SurfaceStack, aniso: number): Promise<this> {
     const { name, data } = this;
-    const [shell, kit, light, sun, lamp, main, signs, pieces] = await Promise.all([
+    const [shell, light, sun, lamp, main, signs] = await Promise.all([
       assets.model(`${name}/shell.glb`),
-      assets.model(`${name}/kit.glb`),
       assets.texture(`${name}/light.webp`, { srgb: true, channel: 1 }),
       assets.texture(`${name}/sun.webp`, { red: true, channel: 1 }),
-      assets.texture(`${name}/lamp.webp`, { srgb: true, channel: 1 }),
+      data.open ? undefined : assets.texture(`${name}/lamp.webp`, { srgb: true, channel: 1 }),
       data.main ? assets.texture(`${name}/main.webp`, { srgb: true, channel: 1 }) : undefined,
-      assets.texture(`${name}/signs.webp`, { srgb: true, aniso }),
-      assets.pixels(`${name}/pieces.png`)
+      assets.texture(`${name}/signs.webp`, { srgb: true, aniso })
     ]);
     const baked: Baked = { light, sun, lamp, main };
     const wall = buildingMaterial(stack, baked);
@@ -154,7 +163,13 @@ export class House {
       this.walls.push({ mesh: m, zone: Number(zone ?? -1) });
       this.group.add(m);
     }
-    await this.furnish(readKit(kit.scene), pieces, pieceMaterial(stack, data.main));
+    return this;
+  }
+
+  /** What stands in it. */
+  public async dress(stack: SurfaceStack): Promise<this> {
+    const [kit, pieces] = await Promise.all([assets.model(`${this.name}/kit.glb`), assets.pixels(`${this.name}/pieces.png`)]);
+    await this.furnish(readKit(kit.scene), pieces, pieceMaterial(stack, this.data.main));
     return this;
   }
 
@@ -173,34 +188,27 @@ export class House {
 
   /** Joins the copies of furniture that stand together, a few at a time so that nothing on the screen stops. */
   private async furnish(kit: Kit, light: ImageData, mat: THREE.Material): Promise<void> {
-    const { rows, boxes, people, rooms, loose = {} } = this.data;
-    const [x0, z0, nx, nz, , y0, step] = people[0];
+    const { rows, boxes, loose = {} } = this.data;
     const n = rows.length;
     const lit = decode(light);
-    const cells = new Map<string, number[]>();
+    const cells = new Map<string, { zone: number; range: Range; list: number[] }>();
     await detailReady;
     rows.forEach((r, i) => {
       if (Object.values(loose).includes(i)) return;
-      const room = rooms.findIndex(([a, b, c, d]) => r[1] > a && r[1] < c && r[3] > b && r[3] < d);
-      let key: string;
-      if (this.sight) key = `${r[9]}|0|${r[9] === CREW ? room : -1}|${r[9] === CREW && room >= 0 ? 0 : Math.floor(r[1] / PIECE)}`;
-      else {
-        const floor = Math.round((r[2] - y0 - 0.6) / step);
-        const where = r[9] > HALL && r[9] !== TORN && room >= 0 ? room : `${r[1] < x0 + nx / 2 ? 'w' : 'e'}${r[3] < z0 + nz / 2 ? 'n' : 's'}`;
-        key = `${r[9]}|${r[9] === OUT ? Math.min(floor, 5) : floor}|${where}`;
-      }
-      cells.set(key, [...(cells.get(key) ?? []), i]);
+      const [where, range] = this.corner(r);
+      const key = `${r[9]}|${where}`;
+      const cell = cells.get(key);
+      if (cell) cell.list.push(i);
+      else cells.set(key, { zone: r[9], range, list: [i] });
     });
-    for (const [key, list] of cells) {
-      const [zone, , where] = key.split('|');
+    for (const [key, { zone, range, list }] of cells) {
       const mesh = new THREE.Mesh(this.join(kit, boxes, list, lit, n), mat);
       // While everything that opens still stands there both open and shut.
       while (!refine(mesh.geometry, true));
       mesh.name = `rooms_${key}`;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
-      const range = this.sight ? PARTED : (RANGE[Number(zone)] ?? (Number(where) >= 0 ? ROOMS : CORRIDORS));
-      this.cells.push({ mesh, box: mesh.geometry.boundingBox!, zone: Number(zone), ...range });
+      this.cells.push({ mesh, box: this.reach(mesh.geometry.boundingBox!), zone, ...range });
       this.group.add(mesh);
       await new Promise((ok) => setTimeout(ok));
     }
@@ -218,20 +226,54 @@ export class House {
     for (const [row, on] of early) this.show(row, on);
   }
 
+  /** Furniture with the same answer is drawn in one go: a room, a floor, a corner of the hall, a street. And from how far. */
+  private corner([kind, x, y, z, , , , , size, zone]: HouseData['rows'][number]): [string, Range] {
+    const { boxes, people, rooms, open } = this.data;
+    if (open) {
+      const b = boxes[kind];
+      const large = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) * size > TOWN.large;
+      const far: [number, number] = [large ? Infinity : TOWN.far, 99];
+      return [`${large ? 'large' : 'small'}|${Math.floor(x / TOWN.piece)}|${Math.floor(z / TOWN.piece)}`, { front: far, inside: far }];
+    }
+    const room = rooms.findIndex(([a, b, c, d]) => x > a && x < c && z > b && z < d);
+    if (this.sight) return [zone === CREW ? `${room}|${room >= 0 ? 0 : Math.floor(x / PIECE)}` : `-1|${Math.floor(x / PIECE)}`, PARTED];
+    const [x0, z0, nx, nz, , y0, step] = people[0];
+    const floor = Math.round((y - y0 - 0.6) / step);
+    const inRoom = zone > HALL && zone !== TORN && room >= 0;
+    const where = inRoom ? room : `${x < x0 + nx / 2 ? 'w' : 'e'}${z < z0 + nz / 2 ? 'n' : 's'}`;
+    return [`${zone === OUT ? Math.min(floor, 5) : floor}|${where}`, RANGE[zone] ?? (inRoom ? ROOMS : CORRIDORS)];
+  }
+
+  /** What hangs in a room as high as two floors can be seen from the lower one. */
+  private reach(box: THREE.Box3): THREE.Box3 {
+    const { places } = this.data;
+    const c = box.getCenter(P);
+    const name = this.place(c);
+    const out = box.clone();
+    for (const [x0, z0, x1, z1, y, text] of places) if (text === name && c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1) out.min.y = Math.min(out.min.y, y);
+    return out;
+  }
+
   /** Just before the doors of a piece that opens, as high as hands are: where its sign hangs. */
   public front(i: number): THREE.Vector3 {
-    const [, , , turn, , shut] = this.data.cases[i];
-    const [piece, x, y, z] = this.data.rows[shut!];
+    const turn = this.data.cases[i][3];
+    const [piece, x, y, z] = this.data.rows[this.doors(i)![0]];
     const [, , , , tall, deep] = this.data.boxes[piece];
     return new THREE.Vector3(x + Math.sin(turn) * (deep + 0.08), y + Math.min(1.05, tall * 0.6), z + Math.cos(turn) * (deep + 0.08));
   }
 
+  /** The rows of a piece that opens: shut, and with its doors open. */
+  private doors(i: number): [number, number] | null {
+    const [shut, open] = this.data.cases[i].slice(5);
+    return open === undefined ? null : [Number(shut), Number(open)];
+  }
+
   /** Opens a wardrobe or a safe: the shut one goes, the same with its doors open takes its place. */
   public open(i: number): void {
-    const [shut, open] = this.data.cases[i].slice(5) as number[];
-    if (open === undefined) return;
-    this.show(shut, false);
-    this.show(open, true);
+    const pair = this.doors(i);
+    if (!pair) return;
+    this.show(pair[0], false);
+    this.show(pair[1], true);
   }
 
   /** Which of two pieces that take turns stands there: the second or the first. */
@@ -245,12 +287,12 @@ export class House {
   /** Shuts everything again for the next raid, and puts back what was broken. */
   public shut(): void {
     this.whole();
-    for (const c of this.data.cases) {
-      const [shut, open] = c.slice(5) as number[];
-      if (open === undefined) continue;
-      this.show(open, false);
-      this.show(shut, true);
-    }
+    this.data.cases.forEach((_, i) => {
+      const pair = this.doors(i);
+      if (!pair) return;
+      this.show(pair[1], false);
+      this.show(pair[0], true);
+    });
     for (const name in this.data.swaps) this.turn(name, false);
   }
 
@@ -268,6 +310,26 @@ export class House {
     const home = this.home(s);
     const all = s.corners.array as Float32Array;
     for (let i = 1; i < home.length; i += 3) all[s.first * 3 + i] = home[i] - metres;
+    this.moved(s);
+  }
+
+  /** Presses a piece flat: this share of its height is left. */
+  public press(row: number, share: number): void {
+    const s = this.spots.get(row);
+    if (!s) return;
+    this.broken.add(row);
+    const home = this.home(s);
+    const [, x, y, z] = this.data.rows[row];
+    const all = s.corners.array as Float32Array;
+    for (let i = 0; i < home.length; i += 3) {
+      const [dx, dy, dz] = [home[i] - x, home[i + 1] - y, home[i + 2] - z];
+      // The higher up, the farther it is squeezed out, and nothing stays even.
+      const out = 1 + (1 - share) * 0.22 * Math.min(1, dy);
+      const dent = 0.09 * (1 - share) * Math.min(1, dy) * Math.sin(home[i] * 7 + home[i + 2] * 5);
+      all[s.first * 3 + i] = x + dx * out;
+      all[s.first * 3 + i + 1] = y + dy * share + dent;
+      all[s.first * 3 + i + 2] = z + dz * out;
+    }
     this.moved(s);
   }
 
@@ -404,6 +466,7 @@ export class House {
 
   /** Which floor a height belongs to: 0 = lobby, 6 = roof. */
   public floor(y: number): number {
+    if (this.data.open) return 0;
     const [, , , , floors, y0, step] = this.data.people[0];
     return Math.max(0, Math.min(floors - 1, Math.floor((y - y0 + 0.9) / step)));
   }

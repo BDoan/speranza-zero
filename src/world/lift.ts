@@ -24,8 +24,24 @@ const v0 = new THREE.Vector3();
 const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
 
+/** What brings the player into the valley, or home. */
+export interface Ride {
+  /** The player and the view hang on it. */
+  readonly car: THREE.Object3D;
+  /** Seconds since it has set off, and how many the way home takes. */
+  readonly time: number;
+  readonly long: number;
+  /** Which way one looks back over the valley. */
+  readonly back: number;
+  /** Metres over its station, if it climbs. */
+  readonly climbed: number | null;
+}
+
+/** Where a ride starts: the middle of the station, and the place where it stands. */
+export type Station = Pick<Lift, 'center' | 'dock'>;
+
 /** One cableway: a station, its cabin, and the rope up the mountain. */
-export class Lift {
+export class Lift implements Ride {
   public readonly car = new THREE.Group();
   public readonly lever = new THREE.Vector3();
   public readonly dock = new THREE.Vector3();
@@ -93,6 +109,19 @@ export class Lift {
 
   public get name(): string {
     return this.data.sign;
+  }
+
+  public get long(): number {
+    return LIFT_RIDE;
+  }
+
+  /** Out through the doors. */
+  public get back(): number {
+    return this.car.rotation.y + Math.PI;
+  }
+
+  public get climbed(): number {
+    return this.car.position.y - this.dock.y;
   }
 
   private along(u: number, out: THREE.Vector3): THREE.Vector3 {

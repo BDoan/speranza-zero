@@ -50,6 +50,8 @@ gone, but a free kit always waits at the station.
   cards on floor 1, floor 2 still burns, machines sleep on floor 3, and in the suites somebody still takes his job very seriously.
 - **The machine hall**: inside the dam, under the lake, dark until somebody pulls the switch that says DO NOT PULL. Then the lamps go on, the
   strong room opens, a fourth lift runs, and everything in there wakes up. The Foreman is a giant, and peaceful as long as you wear a hat.
+- **The town of Stillwater**: below the station, in the middle of its 87th cheese festival. Robots queue for a shop that has not opened since, a cow plays the drums, a
+  one-ton cheese waits at the top of a ramp for somebody to kick its wedge away, and a train runs through all of it in its sleep.
 - **Six Wardens** that see, hear, warn and then attack, each in its own way: Skitter, Shrike, Cinder, Wrecker, Mauler
   and Bulwark. Rotors, legs, pods and tanks can be shot off.
 - **Rival lifters**, run by the computer: they search, take cover, flank, throw grenades, patch themselves up and fight
