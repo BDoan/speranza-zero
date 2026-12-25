@@ -76,10 +76,12 @@ npm run build:page   # dist-page/: runs from any folder, without the cloud save
 | `src/world` | The valley, plants, weather, lifts, loot |
 | `src/entities` | People, robots and guns as models that move |
 | `src/ui`, `src/controls` | Title, menus (`src/ui/pages`), raid screen, thumbs, gamepad, keyboard |
-| `src/audio` | Every sound and the music, computed when the game starts |
+| `src/audio` | The band that follows the raid, the wisecracks, every sound |
+| `src/fx` | Fire, smoke, sparks, lightning, fireworks |
 | `src/systems`, `src/cloud` | Gear, stash, jobs, saving on the device and in the cloud |
 | `src/config` | All names the player reads, all numbers behind the feel |
-| `tools/art` | Scripts that build every model and picture in `public/assets` |
+| `tools/art`, `tools/fx` | Scripts that build every model and picture in `public/assets` |
+| `tools/audio` | The recordings, and the script that mixes them |
 | `dev` | Test pages and a bot that plays raids |
 
 ## Documents
@@ -87,7 +89,9 @@ npm run build:page   # dist-page/: runs from any folder, without the cloud save
 - [Handoffs](docs/HANDOFFS.md): the current state, newest first. Start here.
 - [Game bible](docs/GAME_DEV_BIBLE.md): the world, names, rules and numbers.
 - [Art](docs/ART.md): how the models are made, sources and licences.
+- [Sound](docs/SOUND.md): how the music follows the raid, where every sound comes from, all prompts.
 - [Decisions](docs/DECISIONS.md) · [Roadmap](docs/ROADMAP.md) · [Research](docs/RESEARCH.md)
 
+The music, the voice and the recorded sounds were made for this game with AI and belong to it: please do not reuse them.
 Everything in the game that was not made for it is CC0, except the letters (Barlow and Archivo, Open Font License), most
 icons (Phosphor Icons, MIT) and the libraries (three.js and others). The list is in [`public/licences.txt`](public/licences.txt).

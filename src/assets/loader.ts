@@ -7,8 +7,8 @@ const BASE = `${import.meta.env.BASE_URL}assets/`;
 /** Set by `vite.config.ts`: changes with the files. */
 declare const __ASSETS__: string;
 
-/** A copy for somebody else's page carries models and raw data as text, see `vite.config.ts`. */
-const AS_TEXT = import.meta.env.MODE === 'page' ? /\.(glb|bin)$/ : null;
+/** A copy for somebody else's page carries models, sounds and raw data as text, see `vite.config.ts`. */
+const AS_TEXT = import.meta.env.MODE === 'page' ? /\.(glb|bin|ogg)$/ : null;
 
 /** Rough sizes in KB, so the loading bar moves evenly. */
 const WEIGHT: Record<string, number> = { glb: 900, webp: 220, png: 40, bin: 60, json: 40 };
@@ -102,6 +102,18 @@ class AssetStore {
 
   public binary(path: string): Promise<ArrayBuffer> {
     return this.once('binary', path, (b) => b);
+  }
+
+  /** Music and voices come after everything else. The loading bar does not wait for them, and the game runs without. */
+  public sound(path: string): Promise<ArrayBuffer> {
+    const key = `sound:${path}`;
+    let p = this.files.get(key) as Promise<ArrayBuffer> | undefined;
+    if (!p) {
+      p = this.bytes(path);
+      this.files.set(key, p);
+      p.catch(() => this.files.delete(key));
+    }
+    return p;
   }
 
   /** The decoded picture, drawn into memory so its numbers can be read. */

@@ -7,6 +7,7 @@ import { Input } from '../controls/input';
 import { GunRack, UNUSUAL } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
+import { loadFire } from '../fx/sheet';
 import { freeKit, insurePrice } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
@@ -165,7 +166,7 @@ export class Game {
       await r.need([this.profile.loadout.weapon.platform]);
       return r;
     });
-    const parts = Promise.all([Valley.load(this.stage.renderer), guns, loadPeople(), loadMachines(), loadProps()]);
+    const parts = Promise.all([Valley.load(this.stage.renderer), guns, loadPeople(), loadMachines(), loadProps(), loadFire()]);
     const noises = this.sound.prepare(breathe, (k) => {
       sounds = k;
       show();
@@ -191,6 +192,8 @@ export class Game {
     this.lobby.prepare();
     this.faces = this.lobby.portraits();
     this.pictures = new Pictures(this.stage, this.scene, rack, () => [this.profile.loadout.weapon.platform]);
+    // The band and the wisecracks may come later.
+    void this.sound.fetch();
     tell(1);
   }
 
@@ -212,6 +215,7 @@ export class Game {
     this.stage.scale = 0.25;
     this.stage.resize();
     raid.fx.explosion(at.set(p.x, p.y, p.z - 7), 1);
+    raid.fx.wreck(at, 1);
     for (let i = 0; i < 2; i++) {
       raid.update(1 / 30, none, this.camera);
       this.stage.render(this.scene, this.camera, 0);
@@ -291,7 +295,6 @@ export class Game {
       if (this.mode === 'raid' && this.raid) this.raidStep(dt);
       else if (this.mode === 'home') {
         this.lobby.update(Math.min(dt, 0.1), this.camera, this.home.free());
-        this.sound.score.tension = 0;
         this.stage.fade = Math.max(this.fade, this.lobby.dip);
       }
       this.doors.update(dt);

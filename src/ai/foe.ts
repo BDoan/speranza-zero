@@ -340,6 +340,10 @@ export abstract class Foe implements Target {
       amount -= s / d.shield;
       dealt += s;
       feel = feel === 'weak' ? 'weak' : 'shield';
+      if (this.shield <= 0) {
+        this.arena.fx.shatter(this.center(v1), 1);
+        this.arena.sound.play('shieldbreak', this.pos, d.from === this.arena.player ? 1 : 0.6);
+      }
     }
     this.hp -= amount;
     dealt += amount;

@@ -70,10 +70,23 @@ export abstract class Warden extends Foe {
   protected onMode(to: Mode, from: Mode): void {
     const A = this.arena;
     this.machine.mood(to === 'fight' ? ANGRY : to === 'patrol' ? CALM : ALERT);
-    if (to === 'fight' && from !== 'search') A.sound.play('alert', this.pos, 0.9, this.voice());
+    if (to === 'fight' && from !== 'search') this.shout();
     else if (to === 'look') A.sound.play('notice', this.pos, 0.6, this.voice());
     else if (to === 'patrol') A.sound.play('calm', this.pos, 0.4, this.voice());
     if (to !== 'fight') this.setAct('move');
+  }
+
+  /** It has seen somebody. */
+  protected shout(): void {
+    this.arena.sound.play('alert', this.pos, 0.9, this.voice());
+  }
+
+  /** The giants let the whole valley know. */
+  protected roar(sound: string, rate: number, reach: number): void {
+    const A = this.arena;
+    A.sound.play(sound, this.pos, 1, rate);
+    A.fx.roar(this.eye(v0), reach);
+    A.fx.shake += 0.7 * Math.max(0, 1 - this.pos.distanceTo(A.player.pos) / 40);
   }
 
   /** Small machines chirp, large ones growl. */
@@ -142,7 +155,9 @@ export abstract class Warden extends Foe {
     const A = this.arena;
     this.center(v0);
     A.fx.spark(v0, 22, '#ffb45a', 7);
-    A.sound.play('powerdown', this.pos, 1, this.voice());
+    const giant = this.kind === 'mauler' || this.kind === 'bulwark';
+    if (!giant) A.fx.wreck(v0, { skitter: 0.35, shrike: 0.6, cinder: 0.6, wrecker: 0.9 }[this.kind]);
+    A.sound.play(giant ? 'bigdie' : 'powerdown', this.pos, 1, { skitter: 1.35, shrike: 1.1, cinder: 1, wrecker: 0.85, mauler: 1.15, bulwark: 0.9 }[this.kind]);
     A.salvage(v0.clone(), { skitter: 1, shrike: 2, cinder: 2, wrecker: 2, mauler: 4, bulwark: 7 }[this.kind], this.kind);
   }
 
@@ -295,6 +310,8 @@ abstract class Flyer extends Warden {
   protected ring = 15;
   protected wobble = 0;
   private hum = Math.random() * 3;
+  /** What is left of it lies on the ground. */
+  private down = false;
 
   constructor(kind: MachineKind, arena: Arena) {
     super(kind, arena);
@@ -376,15 +393,17 @@ abstract class Flyer extends Warden {
   public draw(dt: number): void {
     const m = this.machine;
     if (!this.alive) {
-      // Falls out of the sky.
-      const g = this.arena.solids.height(this.pos.x, this.pos.z, this.pos.y) + 0.34;
-      if (this.pos.y > g) {
+      if (!this.down) {
+        // Falls out of the sky.
         this.vel.y -= 13 * dt;
         this.pos.addScaledVector(this.vel, dt);
         this.yaw += dt * 7;
         this.arena.fx.smoke(this.pos, 0.7, 0.2, 0.4);
+        if (Math.random() < dt * 34) this.arena.fx.flame(this.pos, v1.copy(this.vel).multiplyScalar(0.4), 0.34);
+        const g = this.arena.solids.height(this.pos.x, this.pos.z, this.pos.y - this.vel.y * dt) + 0.34;
         if (this.pos.y <= g) {
           this.pos.y = g;
+          this.down = true;
           this.crash();
         }
       }
@@ -394,8 +413,8 @@ abstract class Flyer extends Warden {
   }
 
   protected crash(): void {
-    this.arena.fx.explosion(this.pos, 0.55);
-    this.arena.fx.shake += this.near(0.35, 18);
+    this.arena.fx.explosion(this.pos, 0.75);
+    this.arena.fx.shake += this.near(0.45, 20);
     this.arena.sound.play('crash', this.pos, 1);
     this.arena.noise(this.pos, 34, null, 'blast');
   }
@@ -745,6 +764,10 @@ export class Mauler extends Warden {
     return 5.3;
   }
 
+  protected shout(): void {
+    this.roar('growl', 0.8, 9);
+  }
+
   protected accel(): number {
     return 6;
   }
@@ -804,8 +827,7 @@ export class Mauler extends Warden {
         this.want.set(0, 0, 0);
         this.setAct('rest');
         m.crouch = 0.8;
-        A.fx.dust(this.pos, 2.6, 12);
-        A.fx.ring(v0.copy(this.pos).setY(this.pos.y + 0.3), 4.6, '#ffb98a', 0.35, 1.2);
+        A.fx.slam(this.pos, 4.6);
         A.sound.play('slam', this.pos, 1);
         A.blast(v0.copy(this.pos).setY(this.pos.y + 0.4).clone(), 4.6, 46 * T.foeDamage.v, this, 7);
         this.giveToken('melee');
@@ -919,10 +941,11 @@ export class Mauler extends Warden {
   protected onDeath(by: Target | null): void {
     super.onDeath(by);
     this.machine.air = 0;
+    const A = this.arena;
     this.center(v0);
-    this.arena.fx.explosion(v0, 1.1);
-    this.arena.fx.shake += 0.6 * Math.max(0, 1 - this.pos.distanceTo(this.arena.player.pos) / 26);
-    this.arena.sound.play('boom', this.pos, 1, 0.9);
+    A.fx.finale(v0, 1.2, (what, p) => A.sound.play(what, p));
+    A.fx.shake += 0.6 * Math.max(0, 1 - this.pos.distanceTo(A.player.pos) / 26);
+    A.sound.play('boom', this.pos, 1, 0.9);
   }
 }
 
@@ -949,6 +972,10 @@ export class Bulwark extends Warden {
 
   protected pace(): number {
     return 1.7;
+  }
+
+  protected shout(): void {
+    this.roar('roar', 1, 16);
   }
 
   protected accel(): number {
@@ -992,10 +1019,9 @@ export class Bulwark extends Warden {
       if (this.actTime > 0.75) {
         this.setAct('move');
         this.cool = 1.4;
-        A.fx.dust(this.pos, 3, 14);
-        A.fx.ring(v0.copy(this.pos).setY(this.pos.y + 0.4), 5.4, '#ffb98a', 0.4, 1.2);
+        A.fx.slam(this.pos, 5.4);
         A.sound.play('slam', this.pos, 1, 0.8);
-        A.blast(v0.clone(), 5.4, 38 * T.foeDamage.v, this, 9);
+        A.blast(v0.copy(this.pos).setY(this.pos.y + 0.4).clone(), 5.4, 38 * T.foeDamage.v, this, 9);
       }
       return;
     }
@@ -1145,10 +1171,9 @@ export class Bulwark extends Warden {
     super.onDeath(by);
     const A = this.arena;
     this.center(v0);
-    A.fx.explosion(v0, 2);
+    A.fx.finale(v0, 2, (what, p) => A.sound.play(what, p));
     A.blast(v0.clone(), 9, 70, by, 10);
     A.fx.shake += 1.2 * Math.max(0, 1 - this.pos.distanceTo(A.player.pos) / 40);
-    A.sound.play('boom', this.pos, 1, 0.6);
   }
 }
 

@@ -12,14 +12,14 @@ import { Kit } from '../combat/kit';
 import { Shots, ShotSpec } from '../combat/shots';
 import { Damage, enemies, firstTarget, HitResult, Target } from '../combat/targets';
 import { GAME, WARDEN } from '../config/names';
-import { T } from '../config/tuning';
+import { options, T } from '../config/tuning';
 import { GunRack } from '../entities/guns';
 import { MachineKind } from '../entities/robots';
 import { Worn } from '../entities/worn';
-import { Effects } from '../fx/effects';
+import { CHEERS, Effects } from '../fx/effects';
 import { gear, gearItem, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
-import { LootItem, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
+import { LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
 import { heartOf, LootBox, Scrap, searchable } from '../world/loot';
 import { EntityLight } from '../world/materials';
@@ -63,6 +63,10 @@ const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
 const n0 = new THREE.Vector3();
 const blowing = new THREE.Vector2();
+/** The light over what is worth a walk. */
+const GLEAM: Partial<Record<LootRarity, string>> = { epic: '#c07cff', mythic: '#ffb13d' };
+const finest = (items: LootItem[]): LootRarity => (['mythic', 'epic', 'rare'] as const).find((r) => items.some((i) => i.rarity === r)) ?? 'common';
+const isGiant = (t: Target): boolean => t instanceof Warden && (t.kind === 'mauler' || t.kind === 'bulwark');
 
 /** One trip into the valley, from the lift down to the lift up. */
 export class Raid implements Arena {
@@ -117,7 +121,7 @@ export class Raid implements Arena {
   private shelterWait = 0;
   private wind: Loop;
   private rain: Loop | null = null;
-  private fires: { p: THREE.Vector3; size: number; wait: number }[] = [];
+  private fires: { p: THREE.Vector3; size: number }[] = [];
   /** The two fires that can be heard: the closest ones. */
   private crackle: Loop[] = [];
   private river: Loop;
@@ -129,6 +133,14 @@ export class Raid implements Arena {
   private singe = 0;
   private pending: { at: number; fn: () => void }[] = [];
   private closing = 0;
+  /** Machines beaten one right after the other, when the last one was, and how many of them have been counted out loud. */
+  private streak = { n: 0, at: -99, told: 0 };
+  /** The giants who have seen the player, and until when the circus plays for the last one. */
+  private met = new Set<Foe>();
+  private circus = 0;
+  /** Rockets let off on the way home, and whether the view turns by itself. */
+  private cheers = 0;
+  private turns = true;
 
   constructor(
     private valley: Valley,
@@ -143,6 +155,7 @@ export class Raid implements Arena {
     this.solids = valley.solids;
     this.solidMark = this.solids.mark();
     this.fx = new Effects((x, z, y) => this.solids.height(x, z, y));
+    this.fx.sight = (p, d, max) => this.solids.ray(p.x, p.y, p.z, d.x, d.y, d.z, max)?.dist ?? max;
     this.scene.add(this.fx.group);
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
@@ -154,6 +167,7 @@ export class Raid implements Arena {
     this.arsenal = new Arsenal(this, (d, t, r) => this.seenHit(d, t, r));
     this.kit = new Kit(this, (text, kind) => this.events.onFeed(text, kind));
     this.wirePlayer();
+    sound.quips.onSay = (text) => this.hud.caption(this.player, text);
     this.shots.onBurst = (s, at) => this.arsenal.burst(s, at);
     this.shots.onWhizz = (p) => sound.play('whizz', p, 0.8, rnd(0.85, 1.2));
     this.shots.onHit = (d, t, r) => this.seenHit(d, t, r);
@@ -176,11 +190,10 @@ export class Raid implements Arena {
     this.weather(root);
     this.wind = sound.loop('wind');
     this.river = sound.loop('water');
-    for (const b of valley.data.braziers) this.fires.push({ p: new THREE.Vector3(...b), size: 0, wait: 0 });
-    for (const [x, y, z, size] of valley.house.data.fires) this.fires.push({ p: new THREE.Vector3(x, y, z), size, wait: 0 });
+    for (const b of valley.data.braziers) this.fires.push({ p: new THREE.Vector3(...b), size: 0 });
+    for (const [x, y, z, size] of valley.house.data.fires) this.fires.push({ p: new THREE.Vector3(x, y, z), size });
     this.crackle = [sound.loop('fire'), sound.loop('fire')];
     sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
-    sound.score.on = true;
 
     this.director = new Director(this, setup.rank);
     this.director.begin();
@@ -231,6 +244,7 @@ export class Raid implements Arena {
     this.ride = null;
     this.began = true;
     this.events.onFeed('Take what you can. Call a lift to get home.', 'info');
+    this.sound.quips.say(this.setup.weather === 'hurricane' ? 'storm' : 'start', 0.3);
     // The cabin goes back up without you.
     this.later(26, () => l.state === 'open' && !l.inside(p.pos) && l.leave(false));
   }
@@ -307,13 +321,10 @@ export class Raid implements Arena {
   public blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push = 5, hop = false): void {
     const big = radius / 5;
     this.fx.explosion(p, big);
-    this.sound.play(radius > 4 ? 'boom' : 'pop', p, 1, radius > 7 ? 0.8 : 1);
+    this.sound.play(radius > 7 ? 'bigboom' : radius > 4 ? 'boom' : 'pop', p, 1, rnd(0.93, 1.05));
     const pd = this.player.pos.distanceTo(p);
     this.fx.shake += Math.max(0, 1.1 - pd / (radius * 3.2));
-    if (pd < radius * 1.1 && this.player.alive) {
-      this.sound.stun(0.9);
-      if (pd < radius * 0.8) this.sound.play('ring', null, 0.3);
-    }
+    if (pd < radius * 1.1 && this.player.alive) this.sound.stun(0.9);
     for (const t of [...this.targets]) {
       if (!t.alive) continue;
       const own = t === from;
@@ -380,10 +391,26 @@ export class Raid implements Arena {
       }
     }
     if (mine) {
-      this.stop = Math.max(this.stop, T.hitStop.v * (who instanceof Warden && (who.kind === 'mauler' || who.kind === 'bulwark') ? 3 : 1));
+      const giant = isGiant(who);
+      this.stop = Math.max(this.stop, T.hitStop.v * (giant ? 3 : 1));
       this.sound.play('kill', null, 0.7);
       this.events.onHit('kill');
+      this.streak.n = this.time - this.streak.at < 5 ? this.streak.n + 1 : 1;
+      this.streak.at = this.time;
+      if (this.streak.n === 1) this.streak.told = 1;
+      if (giant) {
+        this.sound.score.triumph();
+        this.sound.quips.say('felled', 0.9);
+      } else this.later(0.3, () => this.cheer());
     }
+  }
+
+  /** Counts out loud how many went down in a row, a moment later, because the next one may already be falling. */
+  private cheer(): void {
+    const { n, told } = this.streak;
+    if (n === told || !this.player.alive) return;
+    this.streak.told = n;
+    this.sound.quips.say(n === 2 ? 'two' : n === 3 ? 'three' : n === 4 ? 'four' : 'many');
   }
 
   private earn(n: number, text: string): void {
@@ -396,6 +423,13 @@ export class Raid implements Arena {
     const box = new LootBox('bag', 'MACHINE CORE', this.nav.snap(p.clone(), 0.5), Math.random() * 6, this, 1);
     box.items = [item];
     this.boxes.push(box);
+    // A light stands over it until somebody has taken it.
+    const shine = (): void => {
+      if (!box.items.length) return;
+      this.fx.pillar(v0.copy(box.pos), GLEAM[item.rarity] ?? '#8fd0ff', 26, 5, 1);
+      this.later(4.2, shine);
+    };
+    this.later(2.2, shine);
   }
 
   public salvage(p: THREE.Vector3, n: number, kind: string): void {
@@ -413,6 +447,7 @@ export class Raid implements Arena {
     const clothes = Object.values(worn).map(keyOf).filter((k) => gear(k)?.price);
     if (clothes.length && Math.random() < 0.3) box.items.unshift(gearItem(clothes[Math.floor(Math.random() * clothes.length)]));
     this.boxes.push(box);
+    this.fx.scatter(v0.copy(p).setY(p.y + 1));
   }
 
   // ------------------------------------------------------------------ who is here
@@ -454,7 +489,9 @@ export class Raid implements Arena {
       this.slow = 0.35;
       this.sound.stun(1);
       this.sound.play('fallen', null, 0.7);
-      this.sound.play('lose', null, 0.7);
+      this.sound.play('backspin', null, 0.7);
+      this.later(0.4, () => this.sound.play('lose', null, 0.8));
+      this.sound.quips.say('dead', 3.6);
       this.events.onFeed(by ? `Taken down by ${by.name}` : `Lost to ${how}`, 'bad');
       this.hud.closeAll = true;
     };
@@ -535,6 +572,7 @@ export class Raid implements Arena {
     if (r.killed) return;
     const kind = r.feel === 'weak' ? 'weak' : r.feel === 'shield' ? 'shield' : r.feel === 'plate' ? 'plate' : 'hit';
     this.sound.play(kind === 'shield' ? 'shieldhit' : kind, null, kind === 'weak' ? 0.6 : 0.42, rnd(0.95, 1.05));
+    if (kind === 'weak' && t instanceof Warden) this.sound.quips.say('weak', 0.15);
     this.events.onHit(kind);
   }
 
@@ -566,7 +604,9 @@ export class Raid implements Arena {
     if (!b || i < 0) return false;
     if (!this.stow(b.items[i], toPouch)) return false;
     const [item] = b.items.splice(i, 1);
-    this.sound.play(item.rarity === 'epic' || item.rarity === 'mythic' ? 'rare' : 'take', null, 0.6);
+    const rare = item.rarity === 'epic' || item.rarity === 'mythic';
+    this.sound.play('take', null, 0.6);
+    if (rare) this.sound.quips.say(item.rarity === 'mythic' ? 'jackpot' : 'rare', 0.35);
     this.xp += 6;
     this.hud.tell({ kind: 'item', item });
     return true;
@@ -676,7 +716,7 @@ export class Raid implements Arena {
       const [x] = this.pending.splice(i, 1);
       x.fn();
     }
-    this.rideOn(dt, c);
+    this.rideOn(dt, c, camera);
     if (this.began && p.alive && !this.ride) this.interact(dt, c);
     if (c.talk && p.alive) this.talk();
 
@@ -699,7 +739,7 @@ export class Raid implements Arena {
     if (this.began && p.alive) this.director.update(dt);
     dressAhead();
     this.sky(dt, camera);
-    this.fx.update(dt);
+    this.effects(dt, camera);
 
     if (!p.alive) {
       this.slow = Math.min(1, this.slow + real * 0.12);
@@ -715,22 +755,50 @@ export class Raid implements Arena {
     this.report(real, camera);
   }
 
+  private effects(dt: number, camera: THREE.PerspectiveCamera): void {
+    const { fx, stage } = this;
+    fx.eye.copy(camera.position);
+    fx.much = { low: 0.45, medium: 0.75, high: 1 }[stage.detail];
+    fx.update(dt);
+    const k = options.shakeOff ? 0.25 : 1;
+    stage.flash = fx.flash * k;
+    stage.punch = fx.punch * k;
+    stage.waves = fx.waves;
+  }
+
+  /** Tells the band what is going on. */
   private music(): void {
-    let x = 0.05;
+    // The rehearsal behind the loading picture is over by then.
+    if (this.time < 0.15) return;
+    const m = this.sound.score;
     const p = this.player;
+    let x = 0.05;
     for (const f of this.foes) {
       if (!f.alive) continue;
       const n = f.notice();
       const d = f.pos.distanceTo(p.pos);
       if (d > 62) continue;
-      if (f.mode === 'fight' && f.track?.target === p) x = Math.max(x, d < 45 ? 1 : 0.7);
-      else if (n > 0.3) x = Math.max(x, 0.5);
+      if (f.mode === 'fight' && f.track?.target === p) {
+        x = Math.max(x, d < 45 ? 1 : 0.7);
+        if (isGiant(f)) this.meet(f);
+      } else if (n > 0.3) x = Math.max(x, 0.5);
       else if (f.mode === 'fight') x = Math.max(x, 0.4);
     }
     if (this.lifts.some((l) => l.state !== 'away')) x = Math.max(x, 0.75);
-    if (this.ride) x = 0.12;
-    if (!p.alive) x = 0;
-    this.sound.score.tension = x;
+    m.enter(!p.alive ? 'lost' : !this.ride ? 'raid' : this.ride.up ? 'up' : 'ride');
+    m.tension = x;
+    m.wild = this.setup.weather === 'hurricane' || this.time < this.circus;
+    const doors = Math.min(...this.lifts.map((l) => (l.state === 'coming' ? l.eta() : l.state === 'open' || l.state === 'closing' ? 0 : Infinity)));
+    m.doors = doors < Infinity ? doors : -1;
+    m.faint = Math.max(0, 1 - p.hp / 38) * 0.5;
+  }
+
+  /** One of the giants has it in for the player: send in the clowns. */
+  private meet(f: Foe): void {
+    this.circus = this.time + 8;
+    if (this.met.has(f)) return;
+    this.met.add(f);
+    this.sound.quips.say('giant', 1.6);
   }
 
   private enemies(dt: number): void {
@@ -758,7 +826,7 @@ export class Raid implements Arena {
     }
   }
 
-  private rideOn(dt: number, c: Controls): void {
+  private rideOn(dt: number, c: Controls, camera: THREE.PerspectiveCamera): void {
     const r = this.ride;
     if (!r) return;
     const p = this.player;
@@ -766,12 +834,28 @@ export class Raid implements Arena {
       if (r.lift.state === 'open' && r.lift.doors > 0.55) this.endRideIn();
       return;
     }
-    if (r.lift.time > LIFT_RIDE - 1.2) this.fade = Math.min(1, this.fade + dt * 0.9);
-    if (r.lift.time > LIFT_RIDE) {
+    const t = r.lift.time;
+    // Home alive: a last look back over the valley through the doors, unless the player looks somewhere else, and somebody has rockets left.
+    if (t > 0.9) {
+      if (c.lookX || c.lookY) this.turns = false;
+      if (this.turns) {
+        const k = 1 - Math.exp(-2.8 * dt);
+        const off = r.lift.car.rotation.y + Math.PI - p.yaw;
+        p.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * k;
+        p.pitch += (-0.06 - p.pitch) * k;
+      }
+    }
+    if (t > 1.5 + this.cheers * 0.36 && this.cheers < 10) {
+      // As high as one can see out of the windows.
+      const at = this.fx.beyond(v0.copy(camera.position).addScaledVector(camera.getWorldDirection(v1), 14), -0.06, 0.12);
+      this.fx.firework(at, CHEERS[this.cheers++ % CHEERS.length], rnd(0.9, 1.3));
+      if (this.cheers % 2) this.sound.play('firework', at, 0.9);
+    }
+    if (t > LIFT_RIDE - 1.2) this.fade = Math.min(1, this.fade + dt * 0.9);
+    if (t > LIFT_RIDE) {
       p.frozen = true;
       this.finish('EXTRACTED');
     }
-    void c;
   }
 
   private interact(dt: number, c: Controls): void {
@@ -789,6 +873,7 @@ export class Raid implements Arena {
         inCar.time = 0;
         this.closing = LIFT_SHUT;
         this.sound.play('beep', null, 0.7);
+        this.sound.quips.say('up');
       }
       const before = Math.ceil(this.closing);
       this.closing -= dt;
@@ -804,6 +889,7 @@ export class Raid implements Arena {
         p.car = inCar.car;
         p.stopTask();
         this.sound.play('win', null, 0.8);
+        this.sound.quips.say('home', 0.15);
         this.shots.clear();
         return;
       }
@@ -859,6 +945,11 @@ export class Raid implements Arena {
       this.metrics.cratesSearched++;
       this.earn(safe ? 80 : 20, safe ? 'Safe cracked' : 'Searched');
       if (b.kind !== 'bag') this.sound.play('lid', b.pos, 0.9, safe ? 0.6 : 1);
+      const light = GLEAM[finest(b.items)];
+      if (light) {
+        this.fx.pillar(v0.copy(b.pos), light, 18, 3, 0.9);
+        this.sound.play('rare', null, 0.6);
+      }
       this.events.onOpen(b);
       this.noise(b.pos, 9, p, 'thing');
     }, 1.2);
@@ -917,7 +1008,7 @@ export class Raid implements Arena {
       if (this.storm <= 0) {
         this.storm = rnd(7, 15);
         this.valley.lightning(1);
-        this.thunder = rnd(0.4, 1.8);
+        this.bolt(camera);
         this.later(0.09, () => this.valley.lightning(0.25));
         this.later(0.16, () => this.valley.lightning(0.9));
         this.later(0.3, () => this.valley.lightning(0));
@@ -950,6 +1041,7 @@ export class Raid implements Arena {
       if (!this.last && this.left < 75) {
         this.last = true;
         this.events.onFeed('LAST CALL: both lifts come down one more time', 'bad');
+        this.sound.quips.say('hurry');
         for (const l of this.lifts) {
           if (l.state === 'away' || l.state === 'leaving') {
             l.state = 'away';
@@ -967,30 +1059,26 @@ export class Raid implements Arena {
     }
   }
 
-  /** Braziers, and what still burns in the hotel. */
+  /** Braziers, and what still burns in the hotel: `size` tells how much of a room. */
   private burn(dt: number): void {
     const p = this.player;
     const near: [number, THREE.Vector3][] = [];
-    for (const f of this.fires) {
+    this.fires.forEach((f, i) => {
       const d = f.p.distanceTo(p.pos);
       if (d < 16) near.push([d, f.p]);
-      f.wait -= dt;
       // Through ceilings nobody sees them.
-      if (d > 60 || f.wait > 0 || (f.size && d > 14 && Math.abs(f.p.y - p.pos.y) > 6)) continue;
-      const wide = 0.16 + f.size * 0.42;
-      f.wait = f.size ? 0.035 : 0.05;
-      const x = rnd(-wide, wide);
-      const z = rnd(-wide, wide);
-      const low = 1 - Math.hypot(x, z) / (wide * 1.6);
-      this.fx.flame(v0.set(f.p.x + x, f.p.y + 0.05, f.p.z + z), v1.set(0, 1.1 + f.size * 0.9 * low, 0), 0.34 + f.size * 0.42 * low);
-      if (Math.random() < 0.2) this.fx.glow(v0.set(f.p.x, f.p.y + 0.35 + f.size * 0.3, f.p.z), 1.7 + f.size * 1.6, '#ff8a30', 0.5, 0.2);
-      if (Math.random() < 0.07) this.fx.smoke(v0.set(f.p.x, f.p.y + 0.9 + f.size * 0.5, f.p.z), 0.6 + f.size * 0.7, 0.3 - f.size * 0.12, 0.14 + f.size * 0.08);
-      if (f.size && Math.random() < 0.03) this.fx.spark(v0.set(f.p.x + x, f.p.y + 0.4, f.p.z + z), 2, '#ffb45a', 1.8);
-    }
+      if (d > 80 || (f.size && d > 14 && Math.abs(f.p.y - p.pos.y) > 6)) return;
+      this.fx.fire(f.p, f.size ? 1.3 * f.size : 0.8, i * 0.37, dt);
+      if (!f.size) return;
+      for (let k = 0; k < 3; k++) {
+        const a = i * 1.7 + k * 2.1;
+        this.fx.fire(v0.set(f.p.x + Math.sin(a) * 0.5 * f.size, f.p.y - 0.08, f.p.z + Math.cos(a) * 0.5 * f.size), (0.75 - 0.12 * k) * f.size, i * 0.37 + k * 0.29, dt * 0.3);
+      }
+      // Hot.
+      if (p.alive && !this.ride && Math.abs(p.pos.y - f.p.y) < 1 && Math.hypot(p.pos.x - f.p.x, p.pos.z - f.p.z) < 0.3 + f.size * 0.55) this.scorch(dt);
+    });
     near.sort((a, b) => a[0] - b[0]);
     this.crackle.forEach((l, i) => l.set(near[i]?.[1] ?? null, near[i] ? 0.8 : 0));
-    // Hot.
-    if (p.alive && !this.ride) for (const f of this.fires) if (f.size && Math.abs(p.pos.y - f.p.y) < 1 && Math.hypot(p.pos.x - f.p.x, p.pos.z - f.p.z) < 0.3 + f.size * 0.55) this.scorch(dt);
   }
 
   /** Standing in a fire. */
@@ -1000,6 +1088,26 @@ export class Raid implements Arena {
     if (this.singe > 0) return;
     this.singe = 0.25;
     p.hurt({ amount: 3.2, dir: v1.set(0, 1, 0).clone(), point: p.center(v0).clone(), zone: 'body', from: null, kind: 'fire', pen: 0, shield: 1, armor: 1 });
+  }
+
+  /** Lightning, somewhere ahead: most of it far off, now and then close enough to make one jump. */
+  private bolt(camera: THREE.PerspectiveCamera): void {
+    const a = Math.atan2(camera.getWorldDirection(v0).x, v0.z) + rnd(-0.55, 0.55);
+    const near = Math.random() < 0.3;
+    const far = near ? rnd(24, 46) : rnd(120, 260);
+    const { x, z } = camera.position;
+    const to = new THREE.Vector3(x + Math.sin(a) * far, 0, z + Math.cos(a) * far);
+    to.y = this.solids.height(to.x, to.z);
+    const from = new THREE.Vector3(to.x + rnd(-0.25, 0.25) * far, to.y + (near ? 60 : 130), to.z + rnd(-0.25, 0.25) * far);
+    if (near && !this.targets.some((t) => t.pos.distanceTo(to) < 7)) {
+      this.fx.skyBolt(from, to);
+      this.fx.explosion(to, 0.7, '#a8ccff');
+      this.fx.shake += 0.4;
+      this.thunder = 0.08;
+    } else {
+      this.fx.skyBolt(from, to);
+      this.thunder = rnd(0.4, 1.4);
+    }
   }
 
   // ------------------------------------------------------------------ the screen
@@ -1132,10 +1240,12 @@ export class Raid implements Arena {
     this.crackle.forEach((l) => l.stop());
     this.scene.removeFromParent();
     this.solids.release(this.solidMark);
-    this.stage.hurt = this.stage.faint = this.stage.frost = 0;
+    this.stage.hurt = this.stage.faint = this.stage.frost = this.stage.flash = this.stage.punch = 0;
+    this.stage.waves = [];
     this.stage.eyes = 1;
     this.sound.blocked = null;
-    this.sound.score.tension = 0;
+    this.sound.quips.onSay = null;
+    this.sound.score.enter('home');
     void this.boarded;
   }
 }
