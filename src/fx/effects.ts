@@ -49,13 +49,13 @@ export interface Wave {
   power: number;
 }
 
-/** Everything that flashes, burns, smokes, sparks and flies about. */
 /** Something that wants to know where shots pass and where it blows up. */
 export interface Watcher {
   shot(from: THREE.Vector3, to: THREE.Vector3): void;
   blast(at: THREE.Vector3, size: number): void;
 }
 
+/** Everything that flashes, burns, smokes, sparks and flies about. */
 export class Effects {
   public readonly group = new THREE.Group();
   /** Camera shake asked for this frame; the camera reads and clears it. */
@@ -182,9 +182,9 @@ export class Effects {
     this.furniture?.update(dt);
   }
 
-  /** A shot on its way from one place to another: up to so many pieces that it goes through answer. */
-  public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2): void {
-    this.furniture?.shot(from, to, most);
+  /** A shot on its way from one place to another: up to so many pieces that it goes through answer. `worth`: see `Furniture.shot`. */
+  public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2, worth = 0): void {
+    this.furniture?.shot(from, to, most, worth);
     this.gale?.shot(from, to);
     for (const w of this.watchers) w.shot(from, to);
   }
@@ -199,6 +199,11 @@ export class Effects {
 
   public hole(at: THREE.Vector3, normal: THREE.Vector3, size: number, tile: Tile = Tile.Hole, heat = 0, cool = 1): void {
     this.marks.add(at, normal, size, tile, heat, cool);
+  }
+
+  /** What stood here is gone, and the holes in it with it. */
+  public wipe(at: THREE.Vector3, reach: number): void {
+    this.marks.wipe(at, reach);
   }
 
   public clear(): void {
@@ -315,7 +320,7 @@ export class Effects {
         else this.chip(at, t2, rnd(0.02, 0.07), rnd(0.02, 0.05), rnd(0.02, 0.06), color, 1.6);
       }
     }
-    this.hole(at, n, metal ? 0.14 : kind === Surface.Ground ? 0.17 : 0.2, Tile.Hole, metal ? 1.1 : 0.35, metal ? 0.9 : 0.35);
+    if (!this.furniture?.away(at)) this.hole(at, n, metal ? 0.14 : kind === Surface.Ground ? 0.17 : 0.2, Tile.Hole, metal ? 1.1 : 0.35, metal ? 0.9 : 0.35);
   }
 
   /** Bullets on machine shells. */
