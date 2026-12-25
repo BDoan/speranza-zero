@@ -8,10 +8,15 @@ import { Tile } from './sprites';
 
 /** What is thrown, what becomes of it, and what it looks like when it works. */
 
-/** Everything there is a model of. */
-export type Prop = 'banana' | 'duck' | 'duckling' | 'globe' | 'globe_glass' | 'disco' | 'disco_move' | 'snowman' | 'heap' | 'dome';
+/** Everything there is a model of. The second line comes along with somebody's gun. */
+export type Prop =
+  | 'banana' | 'duck' | 'duckling' | 'globe' | 'globe_glass' | 'disco' | 'disco_move' | 'snowman' | 'heap' | 'dome'
+  | 'gavel' | 'parcel' | 'gnome' | 'gnome_hat' | 'wet' | 'sheep' | 'bush';
 /** How many of each at the most. The dome is the globe's glass once more, with somebody inside. */
-const MOST: Record<Prop, number> = { banana: 16, duck: 6, duckling: 20, globe: 4, globe_glass: 4, disco: 4, disco_move: 4, snowman: 16, heap: 16, dome: 4 };
+const MOST: Record<Prop, number> = {
+  banana: 16, duck: 6, duckling: 40, globe: 4, globe_glass: 4, disco: 4, disco_move: 4, snowman: 16, heap: 16, dome: 4,
+  gavel: 4, parcel: 8, gnome: 8, gnome_hat: 8, wet: 8, sheep: 24, bush: 2
+};
 const CLEAR: Prop[] = ['globe_glass', 'dome'];
 
 const WHITE = new THREE.Color(1, 1, 1);
@@ -49,6 +54,7 @@ export class Cast {
 
   public add(name: Prop, at: THREE.Vector3, turn: THREE.Quaternion, size: number, color = WHITE): void {
     const s = this.shown.get(name) ?? this.first(name);
+    if (!s) return;
     s.many.add(at, turn, size, color);
     const d = at.distanceToSquared(this.eye);
     if (d >= s.near) return;
@@ -56,11 +62,13 @@ export class Cast {
     s.at.copy(at);
   }
 
-  private first(name: Prop): Shown {
+  /** Null as long as its file is not here. */
+  private first(name: Prop): Shown | null {
     const light = newEntityLight();
     const part = this.make(name === 'dome' ? 'globe_glass' : name, light);
+    if (!part) return null;
     // One stands inside it, too.
-    if (part && name === 'dome') part.paint.side = THREE.DoubleSide;
+    if (name === 'dome') part.paint.side = THREE.DoubleSide;
     const s: Shown = { many: new Many(this.scene, part, MOST[name], !CLEAR.includes(name)), light, near: Infinity, at: new THREE.Vector3() };
     this.shown.set(name, s);
     this.wait = 0;

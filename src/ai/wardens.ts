@@ -40,6 +40,8 @@ export abstract class Warden extends Foe {
   protected charge = 0;
   /** Somebody special: what it is worth besides, what the screen says at its end, and what lies in its wreck. */
   public readonly fame: { xp: number; text: string; drops: string[] } | null = null;
+  /** Nothing in its wreck is worth anything any more. */
+  public spent = false;
   /** Lies folded up, with a light that breathes, until something wakes it. */
   private asleep = false;
   /** Stands at a place and looks at something, for years if it has to, and comes back when it has been disturbed. */
@@ -63,7 +65,7 @@ export abstract class Warden extends Foe {
   }
 
   public center(out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(this.pos).setY(this.pos.y + this.machine.build.height * this.machine.build.scale);
+    return out.copy(this.pos).setY(this.pos.y + this.machine.build.height * this.machine.build.scale * this.body.scale.y);
   }
 
   public aimAt(out: THREE.Vector3): THREE.Vector3 {
@@ -219,7 +221,7 @@ export abstract class Warden extends Foe {
     const giant = this.kind === 'mauler' || this.kind === 'bulwark';
     if (!giant) A.fx.wreck(v0, { skitter: 0.35, shrike: 0.6, cinder: 0.6, wrecker: 0.9 }[this.kind]);
     A.sound.play(giant ? 'bigdie' : 'powerdown', this.pos, 1, { skitter: 1.35, shrike: 1.1, cinder: 1, wrecker: 0.85, mauler: 1.15, bulwark: 0.9 }[this.kind]);
-    A.salvage(v0.clone(), { skitter: 1, shrike: 2, cinder: 2, wrecker: 2, mauler: 4, bulwark: 7 }[this.kind], this.kind);
+    if (!this.spent) A.salvage(v0.clone(), { skitter: 1, shrike: 2, cinder: 2, wrecker: 2, mauler: 4, bulwark: 7 }[this.kind], this.kind);
   }
 
   public draw(dt: number): void {

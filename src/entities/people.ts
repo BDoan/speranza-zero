@@ -1065,10 +1065,23 @@ export class Person {
     return out.copy(this.gun.sockets.eject).applyQuaternion(this.gunRot).add(this.gunPos).applyMatrix4(this.root.matrixWorld);
   }
 
+  /** How large the head is, with everything on it: 1 as it grew. */
+  public set swell(k: number) {
+    this.swollen = k;
+    this.bones[this.i('Head')].scale.setScalar(k);
+    this.solid[0].r = 0.165 * k;
+  }
+
+  public get swell(): number {
+    return this.swollen;
+  }
+
+  private swollen = 1;
+
   /** Middle of the head in the world. */
   public head(out: THREE.Vector3): THREE.Vector3 {
     out.copy(this.wp[this.i('Head')]);
-    out.y += 0.09;
+    out.y += 0.09 * this.swollen;
     return out.applyMatrix4(this.root.matrixWorld);
   }
 
@@ -1119,7 +1132,7 @@ export class Person {
   public shapes(): Shape[] {
     const s = this.solid;
     this.head(s[0].a);
-    s[0].b.copy(s[0].a).setY(s[0].a.y + 0.06);
+    s[0].b.copy(s[0].a).setY(s[0].a.y + 0.06 * this.swollen);
     this.bone('pelvis', s[1].a);
     this.bone('spine_03', s[1].b);
     s[1].b.y += 0.1;

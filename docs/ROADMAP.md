@@ -27,9 +27,9 @@ get wide (ADR-031).
 ## Next to it: everything else a full game needs
 1. What the owner finds: feel (TUNE), speed (speed report), anything that breaks.
 2. Gear: ten unusual guns, helmets, vests and backpacks to pick one by one, 13 attachments with a trick each and four things to throw are
-   in the game, and so are fifty guns that belong to somebody and can be taken away from them. 28 of those have a trick of their own, the
-   other 22 come next. After that more to throw (a whoopee cushion, a garden gnome whom everybody shoots at, a vacuum cleaner), and odd
-   rounds: rubber that bounces, popcorn, honey.
+   in the game, and so are fifty guns that belong to somebody, can be taken away from them, and have a trick each. Next comes number 51, a
+   present from Grandma for a full album. After that more to throw (a whoopee cushion, a garden gnome whom everybody shoots at, a vacuum
+   cleaner), something to slap people with, and odd rounds: rubber that bounces, popcorn, honey.
 3. Menus, title and raid screen are new, on the phone and on a computer, somebody new is led through the first raid, there is a map with
    every floor, an album of everything one has ever carried home, the fifteen things of the town below the station included, and post from
    everybody who had something broken. Next come photographs of what one wears, and a look back at the way one took.

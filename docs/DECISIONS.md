@@ -570,3 +570,13 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   does the same to everybody: what flattens machines flattens the player too, a little less. None of them needs a key or a menu, only curiosity.
 - **Consequences:** Machines can watch something (`watch()` in `wardens.ts`), and `Company` is shared by hotel, hall and town. Whoever lives far from the player is not there yet, and comes in out of sight.
   Whatever rolls uses one class for hitting people (`Crush`). Jokes about the festival are the town's thread through all signs, and none of them is needed to play.
+
+## ADR-057: A trick may bring a bus, and tidies up after itself
+- **Status:** Accepted (25 December 2026; the owner wants more unique weapons, says "I do like wild!", and loves Borderlands and Duke Nukem. What the 22 do was our own idea).
+- **Context:** The first 28 tricks (ADR-050) count, pay, heal and push, and get by with words. For the other 22 the jokes need things and people of their own: a bus nobody
+  waits for, a gavel as high as a house, a squad of garden gnomes. And they change others: their size, their colour, their voice, the way they walk.
+- **Decision:** They may. All models lie in one extra file, which is only fetched when somebody carries one of the eight guns that need it. A trick reaches into others only through a few
+  switches with a plain meaning (how fast, how strong, how large, how high the voice, where to go first), and whatever it turns it turns back itself. Tricks work in the player's hands
+  only: a rival with the same gun shoots with it like anybody. A trick is worth about a quarter more damage, and some are worth none at all: a rival who dances has already helped.
+- **Consequences:** Whoever writes a new trick needs a model only if a word will not do. Whoever changes how people move, how they are drawn or how they speak has to keep those
+  switches working. The numbers come from a bot that plays without humour and without fear, so a person should have the last word about them.

@@ -337,8 +337,8 @@ goes on on the other side, and Suri's says NOBODY HERE. The parts on it change f
   others. Each has something to say about itself.
 - The card of a rival whom you meet for the first time says CARRIES FAMILY TIES, a golden light stands over the pack of whoever had one,
   and in the pack it lies on a golden card.
-- **Each has a trick,** and writes what it does into the air like a comic: TIMBER!, 7/10, PAID IN FULL! So far 28 of the 50 have one; the other
-  22 only hit harder. Most make the gun about a quarter stronger, some only funnier or more useful.
+- **Each has a trick,** and writes what it does into the air like a comic: TIMBER!, 7/10, PAID IN FULL! Most make the gun about a quarter
+  stronger, some only funnier or more useful. Nothing that a trick does to somebody hurts the player, and it works only in the player's hands.
 
 | Gun | Whose, and what it is | Its trick |
 | :--- | :--- | :--- |
@@ -370,6 +370,28 @@ goes on on the other side, and Suri's says NOBODY HERE. The parts on it change f
 | Monologue | Casimir, Longhand | Up to 2.4 times as hard after three seconds without a shot |
 | Late Checkout | The Concierge, Bellringer | Whoever has less than 40 % of their health left (giants: 15 %) is CHECKED OUT |
 | Excess Baggage | Bellhop, Vesper-9 | Up to 50 % harder with a full backpack |
+| Last Stop | Petra, Ridge Carbine | Every fifteenth hit calls the ghost of a bus. It is there a second later, says LAST STOP and does not stop |
+| Contempt of Court | Ngozi, Knocker-12 | Every third hit a judge's hammer, larger than they are, comes down on them and whoever stands beside them. ORDER! |
+| Express Delivery | Mei, Knocker-12 | Every third hit gets a parcel delivered, from nine metres above |
+| Wet Floor | Osk, Vesper-9 | Kills and every tenth hit leave a puddle and a yellow sign for 14 seconds. Everybody slips in it but you |
+| Nobody Here | Suri, Longhand | After a kill you are a cardboard bush for five seconds. Nobody sees you, and the first shot out of it hits half again as hard |
+| The Whole Squad | Imani, Ridge Carbine | Three garden gnomes march ahead of you like geese and shoot at whatever you hit. A kill brings another one, up to seven |
+| Five More Minutes | Mato, Hush | Whoever is hit and lives falls asleep for four seconds, and so does everybody within 4.5 m. Numbered sheep jump over them. Who is woken by the next bolt feels it 60 % harder |
+| Big Head | Femi, Breakwater | Whoever sees the light gets a head more than twice as large for nine seconds, walks slower under it and takes a third more. In the end all the air comes out |
+| Wrong Turn | Noor, Breakwater | Whoever sees the light and lives forgets you and walks off somewhere else for four seconds. The gun gives directions |
+| Makeover | Dalia, Vesper-9 | Every hit makes them pinker, and the pinker they are, the more it hurts, up to a third more. FABULOUS! |
+| Heat Wave | Runa, Ridge Carbine | Every hit makes them slower and bluer. The fourth one makes a snowman, of a giant the ninth |
+| Holiday Snaps | Ludo, Knocker-12 | The first hit takes their picture, and it hangs beside them. The flash blinds them for 1.3 seconds, and everything hurts a fifth more meanwhile |
+| Family Ties | Vik, Ridge Carbine | Red wool ties the last two you have hit together. One feels 55 % of what hurts the other, and when one falls, the other comes flying |
+| Word of Mouth | Carla, Bellringer | Whoever it hits tells on everybody within 36 m. A sign stands over each of them for 6.5 seconds, through walls too, and they take a fifth more |
+| Small Business | Ulf, Longhand | Every hit makes them smaller, down to 40 %, and weaker, slower and squeakier. After twelve seconds they are all grown up again |
+| Power Chord | Rike, Live Wire | Every sixth hit is a chord that pushes them back. It knows three. The third one throws everybody within 4 m |
+| Bass Drop | Zuri, Ridge Carbine | Every kill drops the bass, and everybody within 7 m has to dance for 2.8 seconds |
+| Surprise Party | Dario, Cloudburst | Whoever falls is a party: paper, a horn, and everybody within 4.3 m flies away |
+| Exhibit A | Vesna, Longhand | Whoever falls was two ducks all along. They run after the others and burst |
+| Second Chance | Greta, Live Wire | Machines you break get up again and work for you for 16 seconds, up to three of them. HI! I AM STEVE. Then they quit |
+| House Rules | Yun, Vesper-9 | Deals a card with every reload: spades hit a third harder for a magazine, hearts heal 28, diamonds pay 60, clubs make the next one you finish explode. The joker does all of it |
+| Mmmf | Goran, Sawtooth | Something else after every reload, borrowed from 13 of the others. He says which, through his scarf |
 
 **A second gun.** Any gun in a pack or a case can be used at once (USE IT). One's own then hangs on the back, over the backpack, and a button, X, the mouse
 wheel or LB changes them in half a second. The new one takes the parts one has brought, as far as they fit, and comes with a full magazine

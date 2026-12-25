@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assets } from '../assets/loader';
 import { fits, fitted, isOdd, oddOn, PartKind, plainly } from '../combat/ballistics';
-import { ownGun } from '../config/ownguns';
+import { ownGun, PROPPED } from '../config/ownguns';
 import { refine, rough, shade } from '../engine/detail';
 import { GadgetId, OddId, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight, entityShading } from '../world/materials';
@@ -55,9 +55,9 @@ export interface GunSockets {
 export const UNUSUAL: readonly WeaponPlatformId[] = ['twiceshy', 'bellringer', 'sawtooth', 'cloudburst', 'livewire', 'millrace', 'hush', 'riveter', 'stoker', 'breakwater'];
 /** What is shown when that file could not be loaded. */
 const STAND_IN: Partial<Record<WeaponPlatformId, WeaponPlatformId>> = { twiceshy: 'kestrel12', bellringer: 'ferro308' };
-/** What is not always there: an unusual gun, all the odd parts together, everything that is thrown, or what paints the guns that belong to somebody. */
-export type GunFile = WeaponPlatformId | 'oddities' | 'gadgets' | 'paint';
-const SHARED: readonly GunFile[] = ['oddities', 'gadgets', 'paint'];
+/** What is not always there: an unusual gun, all the odd parts together, everything that is thrown, what paints the guns that belong to somebody, or what comes along with their tricks. */
+export type GunFile = WeaponPlatformId | 'oddities' | 'gadgets' | 'paint' | 'tricks';
+const SHARED: readonly GunFile[] = ['oddities', 'gadgets', 'paint', 'tricks'];
 /** So many painted guns are kept at the same time. */
 const STRIPS = 18;
 /** The unusual guns among these files. */
@@ -67,6 +67,9 @@ export const gunsAmong = (files: readonly GunFile[]): WeaponPlatformId[] => file
 export function filesOf(b: WeaponBuild): GunFile[] {
   return [...(UNUSUAL.includes(b.platform) ? [b.platform] : []), ...(oddOn(b).size ? (['oddities'] as const) : []), ...(fitted(b).own ? (['paint'] as const) : [])];
 }
+
+/** What it needs in a raid on top of that. */
+export const propsOf = (b: WeaponBuild): GunFile[] => (PROPPED.has(fitted(b).own ?? '') ? ['tricks'] : []);
 
 /** What stands about the odd parts beside their models: what moves turns about these places, and how long the barrels are. */
 interface OddData {
@@ -443,6 +446,18 @@ export class GunRack {
   /** The same of something to throw, or of what becomes of it: 'duck', 'snowman'. It stands on the floor and faces +Z. */
   public gadgets(name: string, light: EntityLight): Loose | null {
     return this.many(this.shelves.get('gadgets'), name, light);
+  }
+
+  /** The same of what comes along with somebody's trick: 'bus', 'gnome'. */
+  public tricks(name: string, light: EntityLight): Loose | null {
+    return this.many(this.shelves.get('tricks'), name, light);
+  }
+
+  /** Gets one more file in the middle of a raid, and its pictures onto the graphics card. */
+  public async bring(file: GunFile, renderer: THREE.WebGLRenderer): Promise<void> {
+    await this.need([file]);
+    const s = this.shelves.get(file);
+    if (s) for (const t of pictures(s.base)) renderer.initTexture(t);
   }
 
   private many(from: Shelf | undefined, name: string, light: EntityLight): Loose | null {

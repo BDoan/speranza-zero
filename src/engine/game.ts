@@ -5,7 +5,7 @@ import { About, FIRST } from '../audio/quips';
 import { Sound } from '../audio/sound';
 import { loadOptions, loadTuning, options, saveOptions, tuningText } from '../config/tuning';
 import { HANDHELD, Input } from '../controls/input';
-import { filesOf, GunFile, GunRack, UNUSUAL } from '../entities/guns';
+import { filesOf, GunFile, GunRack, propsOf, UNUSUAL } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
 import { crumb } from '../entities/things';
@@ -317,7 +317,7 @@ export class Game {
     this.lobby.prepare();
     this.faces = this.lobby.portraits();
     // Down there the guns of the others are seen as well.
-    this.pictures = new Pictures(this.stage, this.scene, rack, () => ['gadgets', ...filesOf(this.profile.loadout.weapon), ...(this.mode === 'raid' ? rack.around : [])]);
+    this.pictures = new Pictures(this.stage, this.scene, rack, () => ['gadgets', ...filesOf(this.profile.loadout.weapon), ...(this.mode === 'raid' ? [...rack.around, ...propsOf(this.raid!.player.loadout.weapon)] : [])]);
     this.hud.pictureOf = (key) => this.pictures.gear(key, this.profile.loadout.weapon.platform);
     // Who has never come home finds only new things, and has enough to look at.
     collector((id) => !this.profile.raidsCompleted || has(this.profile, id));
@@ -525,7 +525,8 @@ export class Game {
     for (const g of nextNames(LIFTERS.length).map(gun)) if (pool.size < 3 && may.includes(g)) pool.add(g);
     letPass(14, (name) => !UNUSUAL.includes(gun(name)) || pool.has(gun(name)));
     this.rack.around = [...pool, 'oddities', 'gadgets', 'paint'];
-    void this.rack.need(this.rack.around);
+    // Nobody but the player brings a bus.
+    void this.rack.need(this.rack.around).then(() => this.rack.need(['tricks']));
   }
 
   private makeRaid(weather: WeatherCondition, mode: RaidMode, rehearsal = false): Raid {
@@ -607,7 +608,8 @@ export class Game {
     if (this.input.device !== 'touch') window.addEventListener('beforeunload', stay);
     void this.stayAwake();
     this.changed();
-    const files = [...this.rack.around, ...filesOf(p.loadout.weapon)];
+    const { weapon } = p.loadout;
+    const files = [...this.rack.around, ...filesOf(weapon), ...propsOf(weapon)];
     const guns = this.rack.need(files).then(() => this.unpack(files));
     // A raid without a map is better than none.
     const need = Promise.all([guns, this.fetchRest(), this.survey().catch(() => null)]);

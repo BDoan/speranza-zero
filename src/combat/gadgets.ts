@@ -253,6 +253,19 @@ export class Gadgets {
     this.kinds.banana.trip(foe, this.me, along);
   }
 
+  /** The same for the other three: somebody is a snowman, everybody here has to dance for so many seconds, ducklings look for somebody. */
+  public freeze(foe: Foe): void {
+    this.kinds.globe.freeze(foe, this.me);
+  }
+
+  public party(at: THREE.Vector3, who: Foe[], seconds: number): void {
+    this.kinds.disco.throw(at, who, seconds);
+  }
+
+  public hatch(at: THREE.Vector3, n: number): void {
+    this.kinds.duck.hatch(at, this.me, n);
+  }
+
   // ------------------------------------------------------------------ in the hands of rivals
 
   /** Somebody else throws one, from their hand to about there. */

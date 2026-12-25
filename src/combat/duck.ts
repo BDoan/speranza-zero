@@ -82,9 +82,15 @@ export class Duck implements Antic {
     quacked(arena.fx, p, 1);
     arena.sound.play('pop', p, 0.8, rnd(1, 1.1));
     arena.sound.play('quack', p, 1, rnd(0.95, 1.05));
+    this.hatch(p, who, DUCKLING.n);
+  }
+
+  /** So many children of hers, wherever they come from. */
+  public hatch(p: THREE.Vector3, who: Target, n: number): void {
     let before: Duckling | null = null;
-    for (let i = 0; i < DUCKLING.n; i++) {
-      const a = (i / DUCKLING.n) * 6.283 + rnd(-0.3, 0.3);
+    const first = rnd(0, 6.283);
+    for (let i = 0; i < n; i++) {
+      const a = first + (i / n) * 6.283 + rnd(-0.3, 0.3);
       const feet = new Feet();
       feet.toss(rnd(4.5, 7));
       const d: Duckling = { who, p: p.clone(), v: new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(rnd(2, 3.4)), feet, yaw: a, left: DUCKLING.chase + rnd(0, 0.7), bored: DUCKLING.walk, step: Math.random(), goal: null, look: 0, before };

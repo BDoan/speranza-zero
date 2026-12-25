@@ -17,7 +17,7 @@ CAPS = string.ascii_uppercase + string.digits + " !?+-%.,:'&/"
 # Our name: package, file, letters.
 LETTERS = {
     'saloon': ('rye', 'rye-latin-400-normal', 'UNPAID TAB HOUSE RULES PLUS ONE RENT IS DUE PAY UP'),
-    'marker': ('permanent-marker', 'permanent-marker-latin-400-normal', 'LEG DAY GOING VIRAL HOLD MY SOUP BUG SPRAY SEE ME!? ICE 0123456789.-/+'),
+    'marker': ('permanent-marker', 'permanent-marker-latin-400-normal', 'LEG DAY GOING VIRAL HOLD MY SOUP BUG SPRAY SEE ME!? ICE SMILE BLINKED WISH YOU WERE HERE MY BAD SIDE NO FILTER 0123456789.-/+'),
     'comic': ('bangers', 'bangers-latin-400-normal', CAPS),
     'pixel': ('press-start-2p', 'press-start-2p-latin-400-normal', 'LAG NOWHERE 0123456789%'),
     'typed': ('special-elite', 'special-elite-latin-400-normal', 'EXHIBIT A FINAL NOTICE EXCESS BAGGAGE 0123456789 NOPAID'),
