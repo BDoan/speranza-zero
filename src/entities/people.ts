@@ -750,7 +750,7 @@ export class Person {
         const c = I('spine_03');
         r.setFromEuler(new THREE.Euler(0.15, 0, 0.62)).multiply(Q().setFromAxisAngle(X, Math.PI / 2)).premultiply(this.wq[c]);
         // Close to the back, or behind what hangs there already.
-        const behind = this.outfit.worn.pack || this.outfit.dress.pieces.includes('bedroll') ? 0.42 : 0.23;
+        const behind = this.outfit.worn.pack || ['bedroll', 'suitcase'].some((n) => this.outfit.dress.pieces.includes(n)) ? 0.42 : 0.23;
         p.set(-0.06, 0.02, -behind).applyQuaternion(this.wq[c]).add(this.wp[c]);
       }
       rot.slerp(r, 1 - own);

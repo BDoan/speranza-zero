@@ -306,10 +306,11 @@ def masks(t, S):
     for sx in (1, -1):
         m = xf((.034 * sx, -.138, 1.640), (90, 0, 13 * sx))
         k.lathe([(.030, -.010), (.031, .006), (.027, .010)], 14, m=m, mat=rubber)
-        k.lathe([(.027, .006), (.0285, .008), (.0285, .021), (.026, .023), (.023, .021)], 14, m=m, mat=frame)
+        # The lathe closes both ends: the lid has to lie under the glass.
+        k.lathe([(.027, .006), (.0285, .008), (.0285, .021), (.026, .023), (.023, .021), (.0225, .013)], 14, m=m, mat=frame)
         k.lathe([(.024, .0195), (.014, .0215), (0, .0225)], 14, m=m, mat=glass)
     k.box((.016, .010, .008), .002, 1, m=xf((0, -.156, 1.642)), mat=frame)
-    around(k, S, slots(leather('goggle_strap', light=.45), 'band', pattern=False), lambda a: 1.641 + .012 * (1 - math.cos(a)) / 2, 40, 320, .024, .003, lift=.004)
+    around(k, S, slots(leather('goggle_strap', light=.45), 'band', pattern=False), lambda a: 1.641 + .012 * (1 - math.cos(a)) / 2, 33, 327, .024, .003, lift=.004)
 
     # Glasses.
     k.node, k.bone = 'glasses', 'Head'
@@ -387,30 +388,40 @@ def beards(t, S):
     ix = nd.distance_transform_edt(skin <= 0, return_distances=False, return_indices=True)
     full = skin[tuple(ix)]
     b = np.abs(a)
-    lips = np.sqrt((a / 15) ** 2 + ((y - 1.5665) / .0085) ** 2) < 1
-    tash = (b < 23) & (y < 1.5935 - .00022 * b ** 1.2) & (y > 1.5745 - .0004 * b)
-    cheek = np.interp(b, [0, 16, 24, 45, 66, 82], [1.552, 1.556, 1.585, 1.590, 1.612, 1.640])
-    jaw = (y < cheek) & (b < 84)
+    # Every outline as metres to the edge, below 0 outside: joined with max, cut with min.
+    side = lambda limit: (limit - b) * .00148
+    lips = (np.sqrt((a / 15) ** 2 + ((y - 1.5665) / .0085) ** 2) - 1) * .0085
+    # The two halves of a moustache are thickest beside the nose and run out in a point.
+    middle = np.interp(b, [0, 8, 16, 24, 33], [1.5840, 1.5840, 1.5790, 1.5675, 1.5520])
+    lip = lambda ends: np.interp(b, [0, 6, 16, 25, 33], [.0060, .0085, .0088, *ends]) - np.abs(y - middle)
+    tash = np.minimum(lip((.009, .009)), side(26))
+    cheek = np.interp(b, [0, 16, 24, 45, 66, 82, 100], [1.552, 1.556, 1.584, 1.588, 1.606, 1.640, 1.68])
+    cheek = nd.gaussian_filter1d(cheek, 3, axis=1)
+    jaw = np.minimum(cheek - y, side(86))
+    # The lower edge follows the jaw up to the ear.
+    lower = {'beard': [1.488, 1.493, 1.522, 1.566], 'longbeard': [1.440, 1.462, 1.518, 1.566], 'goatee': [1.490, 1.505, 1.53, 1.56]}
     strands = .0016 * np.sin(a * 1.9 + 3 * np.sin(y * 120)) + .0012 * np.sin(a * 4.3 + 1.7)
     hair = fabric('beard', 'beard', light=.5, fold=.5, weave=2.5, vary=.5, rough=.85, pattern=False)
     chin = np.exp(-(b / 26) ** 2)
-    for name, mask, thick, low, tris in (
-            ('beard', (jaw | tash) & ~lips, .007 + .010 * chin * np.clip((1.57 - y) / .04, 0, 1), 1.488, 460),
-            ('longbeard', (jaw | tash) & ~lips, .008 + .016 * chin * np.clip((1.57 - y) / .03, 0, 1), 1.445, 560),
-            ('moustache', (b < 30) & (y < 1.5935 - .00022 * b ** 1.2) & (y > 1.5745 - .0011 * np.maximum(b - 8, 0)) & ~lips, .0085 + 0 * y, 1.54, 200),
-            ('goatee', (((b < 19) & (y < 1.557)) | tash) & ~lips, .006 + .010 * chin * np.clip((1.555 - y) / .03, 0, 1), 1.490, 300)):
+    full_jaw = np.minimum(np.maximum(jaw, tash), lips)
+    for name, edge, thick, tris in (
+            ('beard', full_jaw, .007 + .010 * chin * np.clip((1.57 - y) / .04, 0, 1), 560),
+            ('longbeard', full_jaw, .008 + .016 * chin * np.clip((1.57 - y) / .03, 0, 1), 660),
+            ('moustache', np.minimum(lip((.0062, .0004)), lips), .0045 + .0050 * np.clip((33 - b) / 14, 0, 1), 260),
+            ('goatee', np.minimum(np.maximum(np.minimum(side(20), 1.557 - y), tash), lips), .006 + .010 * chin * np.clip((1.555 - y) / .03, 0, 1), 380)):
         s = full.copy()
-        if name in ('longbeard', 'beard', 'goatee'):
+        if name in lower:
             # Below the chin it hangs from where the chin is widest.
             deep = np.maximum.accumulate(np.where((y < 1.548), full, 0), 0)
             fall = {'longbeard': .16, 'beard': .75, 'goatee': .55}[name]
             s = np.where(y < 1.548, np.maximum(full, deep - fall * np.clip(1.535 - y, 0, 1) - .10 * np.clip(b - 12, 0, 90) / 100 * np.clip(1.535 - y, 0, .06) / .06), full)
-            taper = low + (.030 if name == 'longbeard' else .018) * (b / 60) ** 1.5
-            mask = mask & (y > taper)
-        r = np.where(mask, s + thick + strands, 0)
-        R, _, M = shell(r, r * 0 + .5, full, f, rim=.0045, close=1, smooth=1.0)
-        p, tr = surface(R, M, f, 3 if tris > 350 else 2)
-        p, tr = decimate(p, tr.tolist(), tris, None, True)
+            # Ends in tufts, not on a line.
+            tuft = .0035 * np.abs(np.sin(a * .16 + .6 * np.sin(a * .07))) * np.exp(-(b / 40) ** 2)
+            edge = np.minimum(edge, y - nd.gaussian_filter1d(np.interp(b, [0, 20, 45, 86], lower[name]), 3, axis=1) - tuft)
+        r = np.where(edge > 0, s + thick + strands, 0)
+        R, _, ends, edge = shell(r, r * 0 + .5, full, f, rim=.0045, close=1, smooth=1.0, ragged=0, far=edge, loose=.018)
+        p, tr, edge = surface(R, ends, f, 1, edge)
+        p, tr = decimate(p, tr.tolist(), tris, .55 * np.exp(-(edge / .006) ** 2), True)
         uv = f.place(p)[tr].reshape(-1, 2)
         c = Cut(p, [tuple(int(i) for i in q) for q in tr], uv, np.zeros((len(p), len(t.names))))
         c.w[:, t.names.index('Head')] = 1

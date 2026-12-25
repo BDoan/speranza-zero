@@ -5,6 +5,70 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #020: Real steps, doors and weather, and rooms that echo
+- **Date:** 25 December 2026
+- **What it is:** 44 sounds that the game used to compute are recordings now: feet, reloading, silenced guns, doors, chests, bandages,
+  falls, hits on walls, motors, steam, wind, rain, fire. Rooms and halls have an echo of their own. Before it, in pull request 22:
+  the words and moments of 103 more jokes, for wild attachments, for whatever one puts on for the first time, and for the four guns
+  that come next. Why like this: ADR-034. How it is done, and whose recordings they are: [SOUND.md](SOUND.md).
+
+### Where things are
+- `tools/audio/mix.py`: `everyday()` makes them, from `tools/audio/free`. `endless()` is for what goes round and round.
+- `src/audio/sound.ts`: `ECHOES`, `around()`, `foot(what, how loud, whose)`, `DULLED` (what is muffled by ceilings although it does not
+  carry far), `snow`.
+- `src/engine/raid.ts`: `walls()` measures a room. `burn()`: fires are heard on their own floor only.
+- `src/audio/banter.ts`: `ROOMS`, his remarks about places. Every room of the hotel that has one was tried.
+
+### What waits
+- 30 recordings (jokes l to s, a rooster, a pig, a gull, a stapler, an alarm clock, an umbrella, flames, a foghorn, a slide whistle) are
+  finished but not here: they have to come through the owner. They go into `tools/audio/takes`, then `mix.py` puts in 103 lines and nine
+  sounds (`cock`, `coin`, `alarm`, `gull`, `umbrella`, `carried`, `gun-riveter`, `gun-stoker`, `gun-breakwater`). Until then he keeps
+  quiet at those moments, and rooster and pig are computed. Afterwards `cock` and `coin` can go from `oddClips.ts`.
+- `pop`, `tada`, `honk`, `crystal` and `cork` are asked for since pull request 22.
+
+### Good to know
+- A floor sounds like the `kind` of its solid. For steel stairs or floorboards in a new building nothing else has to be done.
+- A place with a roof counts as indoors when `House.place()` or a shelter has a name for it (`Raid.dry`).
+
+### Checked
+- Loudness of every new sound next to the one it replaces, out of the packed file. What a sound recogniser takes them for, before and after.
+- Shots, steps and a chest in the open, in a bedroom, the ballroom, the lobby and the turbine hall: half a second later the lobby is
+  about 6 dB louder than the bedroom.
+- Three raids of the bot, one in each weather, and both finished builds by touch: no errors.
+- **Not checked:** how it sounds to a person.
+
+## Handoff #019: The hotel's staff, and hair with round edges
+- **Date:** 25 December 2026
+- **What it is:** clothes, faces, voices and 38 lines for The Concierge and his Bellhop on the fourth floor, and new shapes for all
+  hair and beards. Who they are: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 4.
+
+### Where things are
+- `src/entities/look.ts`, `STAFF`: what they wear. A word like `dye:hat:#dba83a` gives one part a colour of its own, whatever the
+  palette says; it works for everybody.
+- `src/config/lines.ts`, `STAFF_VOICES`: what they say, and the job on their card (`job`). They are not among the 48, so the card
+  comes in every raid and nobody has to collect them.
+- `tools/art/folk_hotel.py`: tailcoat, tunic, shirt front with a bow tie, keys, suitcase, bell, pillbox, top hat, curled moustache, monocle.
+  Anybody may wear them: Casimir has the top hat.
+- Whoever wears the bell rings when a shot hits the head (`Rival.onZone`).
+
+### Good to know
+- `shell()` in `folk_hair.py` works out how far every spot of the scalp is from the edge of the hair, in metres. `surface()` cuts the
+  mesh along that line, so the edge is as round as the outline that was drawn, however few triangles there are. The edge dives under
+  the skin. `face=degrees` keeps hair out of the face.
+- Hair under a hat is pressed flat up to a finger's width beside it, where it can still be seen. Everything else hides only what lies a
+  bit inside its own edge (`covers()` in `folk.py`).
+- Strands of hair that falls from the crown are worked out in the shader from the place on the head (`cloth.z` below -0.1).
+- Goggles on a forehead: rubber, rim and glass of each eye move together (`cups()` in `wardrobe.ts`), or the glass sinks into its rim.
+- Trousers fall over the boots, only breeches are stuck into them. The leg of the boot spreads the trousers and is then left out.
+- The face on a card is framed by the joint of that person's head and the top of their hat (`portrait.ts`), and seen from below when
+  they look down.
+
+### Checked
+- All 54 faces from close up, both uniforms from every side, all 50 cards.
+- Both stand in their suite, say their lines, get their cards, and ring. Nine robot raids, six of them beside the staff: no faults.
+- Both builds start and load the voices.
+- **Not checked:** how the two voices sound to a person.
+
 ## Handoff #018: The Grand Hotel
 - **Date:** 25 December 2026
 - **What it is:** the first huge building: seven floors, 824 pieces of furniture, 31 things to search and up to 25 inhabitants on the
@@ -50,7 +114,7 @@ the first version, "Speranza Zero", oldest first.
 - Rooms are darker than they look: the picture gets brighter as the eyes get used to it (`Stage.eyes`). Set it to 1 for test pictures.
 - The camera looks past posts and bars, but not through walls. In narrow rooms it moves closer.
 - A new piece of furniture that is thin or taller than a person needs an own solid, or the camera and bullets go through it.
-- Stand-ins: The Concierge and the Bellhop wear clothes of the wardrobe (`STAFF` in `look.ts`) and have no voices yet.
+- The Concierge and the Bellhop: `STAFF` in `look.ts`. Clothes and voices of their own came with #019.
 
 ### Checked
 - Every room and every case can be reached. Every kind of enemy finds its way in and out, or knows that it does not fit.

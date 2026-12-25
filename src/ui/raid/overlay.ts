@@ -385,8 +385,12 @@ export class Overlay {
       const lines = split(g, c.text, Math.min(236, this.w * 0.44));
       const wide = Math.max(...lines.map((l) => g.measureText(l).width));
       const tall = lines.length * 17;
-      const x = Math.max(wide / 2 + 14, Math.min(this.w - wide / 2 - 14, c.screen.x * this.w));
+      const at = c.screen.x * this.w;
       let y = c.screen.y * this.h - 8;
+      // Beside the buttons, not under them.
+      const [from, to] = this.gap(y - tall - 20, y + 11);
+      const x = Math.max(from + wide / 2 + 14, Math.min(to - wide / 2 - 14, at));
+      const tip = Math.max(x - wide / 2, Math.min(x + wide / 2, at));
       // Two people side by side: one line goes above the other.
       for (const o of said) if (Math.abs(o.x - x) < (o.w + wide) / 2 + 20 && y > o.y - o.h - 24 && y - tall < o.y + 6) y = o.y - o.h - 26;
       y = Math.max(y, tall + 30);
@@ -394,9 +398,9 @@ export class Overlay {
       g.fillStyle = PLATE;
       g.beginPath();
       g.roundRect(x - wide / 2 - 9, y - tall - 3, wide + 18, tall + 8, 5);
-      g.moveTo(x - 6, y + 5);
-      g.lineTo(x + 6, y + 5);
-      g.lineTo(x, y + 11);
+      g.moveTo(tip - 6, y + 5);
+      g.lineTo(tip + 6, y + 5);
+      g.lineTo(tip, y + 11);
       g.fill();
       write(g, c.name.toUpperCase(), x, y - tall - 8, 10, TEAM[c.team] ?? CREAM, { wide: true });
       lines.forEach((l, i) => write(g, l, x, y - tall + 13 + i * 17, 16, CREAM));

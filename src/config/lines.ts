@@ -910,6 +910,61 @@ export type Signal = 'look' | 'push' | 'flank';
 /** Everything somebody in the valley can say, by the name it is recorded under. */
 export type Line = Exclude<Moment, 'chat'> | 'chat0' | 'chat1' | Signal;
 
+/** Those who never left the grand hotel. They come with the house, so they are not counted among the new faces. */
+export interface StaffVoice extends Voice, Record<Signal, string> {
+  /** What they are, on their card. */
+  job: string;
+}
+export const STAFF_VOICES: Record<string, StaffVoice> = {
+  'The Concierge': {
+    job: 'HOTEL MANAGEMENT',
+    tag: 'The hotel closed forty years ago. Nobody dared to tell him.',
+    meet: 'Good evening! Do you have a reservation?',
+    fight: 'Checkout was at eleven!',
+    robot: 'Sir! No pets in the hotel!',
+    lost: 'Leaving without paying? How very modern.',
+    chat: ['Forty years without a single complaint. Also, without a single guest.', 'The pool is empty, the roof is gone, and dinner is at eight.'],
+    back: 'I shall make a note of that. And then lose it.',
+    hurt: "Mind the carpet! It's older than you!",
+    load: 'Please hold! Your call is important to us!',
+    boom: 'Compliments of the house!',
+    yes: 'Splendid. Would you like a room with a ceiling?',
+    no: "I'm afraid we are fully booked.",
+    cross: 'This WILL be on your bill!',
+    mate: 'And who carries the luggage now?',
+    last: 'Please... rate... your stay...',
+    won: 'Thank you for staying with us. Forever, it seems.',
+    look: 'Who rang? Nobody ever rings.',
+    push: "I'm getting the manager! I AM the manager!",
+    flank: "I'll take the service stairs!"
+  },
+  Bellhop: {
+    job: 'HOTEL STAFF, ALL OF IT',
+    tag: 'Nine years in the job. Still waiting for the first tip.',
+    meet: 'Welcome! May I take your bag? I insist.',
+    fight: 'Hey! No shooting before breakfast!',
+    robot: 'Boss! The vacuum cleaner is back!',
+    lost: 'Hello? You forgot your... everything!',
+    chat: ['Somebody left this suitcase nine years ago. It hums.', 'The elevator is stuck again. So now I AM the elevator.'],
+    back: "Yes, boss. Right away, boss. What's a guest?",
+    hurt: 'Ow! They pay me in mints!',
+    load: 'Just a moment! Wrong pocket!',
+    boom: 'Your luggage is here!',
+    yes: 'Great! That will be a five coin tip.',
+    no: 'Sorry! House rules!',
+    cross: "And you didn't even TIP!",
+    mate: "Boss? Does this mean I'm the boss?",
+    last: 'Tell them... I was... employee of the month...',
+    won: 'Enjoy your stay! On the floor!',
+    look: 'Boss? I think I saw a guest!',
+    push: 'Coming up!',
+    flank: 'Taking the stairs!'
+  }
+};
+
+/** What a rival has to say, whether they belong to the valley or to the hotel. */
+export const voiceOf = (name: string): Voice | undefined => VOICES[name] ?? STAFF_VOICES[name];
+
 export function signal(name: string, what: Signal): string {
   if (name === 'Goran') return { look: 'Mmf? (He heard something.)', push: 'Mmf mmf! (He is coming.)', flank: 'Mmmf! (He is going round.)' }[what];
   const n = Object.keys(VOICES).indexOf(name) + 1;
@@ -993,9 +1048,9 @@ export const WELCOMES: Record<'alive' | 'lost' | 'mourn', TownLine[][]> = {
 /** Every line somebody has, by the name it is recorded under. */
 export function script(name: string): Record<string, string> {
   const out: Record<string, string> = {};
-  const all: object = VOICES[name] ? { ...VOICES[name], look: signal(name, 'look'), push: signal(name, 'push'), flank: signal(name, 'flank') } : TOWN_VOICES[name] ?? {};
+  const all: object = VOICES[name] ? { ...VOICES[name], look: signal(name, 'look'), push: signal(name, 'push'), flank: signal(name, 'flank') } : STAFF_VOICES[name] ?? TOWN_VOICES[name] ?? {};
   for (const [id, text] of Object.entries(all)) {
-    if (id === 'tag') continue;
+    if (id === 'tag' || id === 'job') continue;
     if (typeof text === 'string') out[id] = text;
     else (text as string[]).forEach((t, i) => (out[`${id}${i}`] = t));
   }

@@ -4,7 +4,7 @@
  * line of words per person. Strangers are mixed from two of these lines.
  */
 import { Outfit } from './people';
-import { Dress, PAINTS, Paint, Print, PRINTS, Slot, wardrobe } from './wardrobe';
+import { BEARDS, Dress, HATS, PAINTS, Paint, Print, PRINTS, Slot, TOPS, wardrobe } from './wardrobe';
 import { WORN, Worn, wornFor, WornId, WornSlot } from './worn';
 
 /** Main colour, second colour, trousers, leather, accent. */
@@ -55,7 +55,8 @@ const PALETTES: Record<string, [string, string, string, string, string]> = {
   arctic: ['#c8d0cc', '#8a4a2a', '#3a4a50', '#3a2a22', '#f06a28'],
   crimson: ['#26262b', '#b8202f', '#232327', '#1a1718', '#c5283a'],
   party: ['#f2694c', '#2f50c4', '#3a5a8a', '#ece6da', '#f5d84a'],
-  gold: ['#1f8a80', '#f2c83a', '#2f4a4a', '#5a3a24', '#f2c83a']
+  gold: ['#1f8a80', '#f2c83a', '#2f4a4a', '#5a3a24', '#f2c83a'],
+  grand: ['#a01c2c', '#dba83a', '#25222a', '#1c1719', '#1d1a1f']
 };
 
 const HAIR: Record<string, string> = {
@@ -81,7 +82,7 @@ const BUILDS: Record<Build, [number, number]> = { thin: [-0.35, -0.95], slim: [0
 /**
  * One line each: sex, age, where from, build, height, then pieces, prints, palette, hair colour and
  * paint in any order. `up`: goggles on the forehead. `tucked`: shirt in the trousers. `shaved`, `bald`,
- * `stubble`. `free`: carries nothing on the back, `plate`: wears armour.
+ * `stubble`. `free`: carries nothing on the back, `plate`: wears armour. `dye:hat:#dba83a`: this colour and no other.
  */
 const CAST: Record<string, string> = {
   Mara: 'f 31 cau fit 1.02 coat slim boots shafts brim waves shemagh satchel rust ginger free',
@@ -129,7 +130,7 @@ const CAST: Record<string, string> = {
   Jin: 'm 26 asi fit 1.01 jacket top:digital cargo sneakers cap crop mask asphalt black plate',
   Mato: 'm 61 cau+asi thin 1.0 shirt cloak slim boots kerchief pony stubble earth grey free',
   Ulf: 'm 56 cau broad 1.05 parka cargo boots flyer beard goggles up arctic ginger',
-  Casimir: 'm 34 cau slim 1.09 coat slim boots shafts quiff moustache patch crimson black free',
+  Casimir: 'm 34 cau slim 1.09 coat slim boots shafts tophat quiff handlebar patch crimson black free dye:hat:#1e1b21 dye:band:#b8202f',
   Dario: 'm 29 cau fit .99 tee top:splash jeans sneakers bucket mop stubble paint:skull:#ece6da party darkbrown',
   Femi: 'm 38 afr heavy 1.06 jacket top:zigzag jeans sneakers afro visor gold black pouches free'
 };
@@ -143,8 +144,8 @@ const TOWN: Record<string, string> = {
 
 /** Those who still run the grand hotel. */
 const STAFF: Record<string, string> = {
-  'The Concierge': 'm 58 cau slim 1.1 coat slim boots shafts quiff moustache gloves crimson black tucked free',
-  Bellhop: 'm 21 cau thin .97 jacket slim boots cap crop gloves signal ginger free'
+  'The Concierge': 'm 58 cau slim 1.1 tails bowtie slim boots bell quiff handlebar monocle keys gloves grand grey free dye:shoe:#0d0b0c dye:under:#efe9dd dye:hat:#dba83a dye:band:#1d1a1f dye:scarf:#1d1a1f dye:metal:#dba83a dye:patch:#dba83a dye:palm:#efe9dd dye:tip:#efe9dd',
+  Bellhop: 'm 21 cau thin .97 tunic slim boots pillbox crop suitcase gloves grand ginger free dye:shoe:#0d0b0c dye:hat:#a01c2c dye:band:#dba83a dye:metal:#dba83a dye:patch:#dba83a dye:over:#8a5a32 dye:accent:#2f8f8a dye:edge:#e8a0b0 dye:under:#efe9dd dye:palm:#efe9dd dye:tip:#efe9dd'
 };
 
 /** The player's own lifter. */
@@ -226,9 +227,6 @@ function skinOf(sex: 'f' | 'm', age: number, from: Folk, skins: string[]): strin
   return want.map((a) => `${a}_${FULL[from]}_${s}`).find((n) => skins.includes(n)) ?? skins[0];
 }
 
-const TOPS = ['jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'boiler', 'coat', 'robe', 'dungarees'];
-const HATS = ['beanie', 'cap', 'brim', 'bucket', 'flyer', 'kerchief', 'balaclava'];
-const BEARDS = ['beard', 'longbeard', 'moustache', 'goatee'];
 const DYED = new Set(['teal', 'pink', 'green', 'purple', 'blue', 'red', 'orange']);
 
 /** Reads a line of the cast. `mark`: the colour of the light on the arm, for friend and foe. */
@@ -285,6 +283,7 @@ export function read(line: string, name: string, armor = 2, mark = ''): Outfit {
     const [slot, what, dye] = x.split(':');
     if (!what) continue;
     if (slot === 'paint' && PAINTS.includes(what as Paint)) paint = { kind: what as Paint, color: dye };
+    else if (slot === 'dye') cloth[what as Slot] = dye;
     else if (PRINTS.includes(what as Print)) prints[slot as Slot] = what as Print;
   }
 
