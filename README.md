@@ -17,6 +17,8 @@ plays with a gamepad or with keyboard and mouse.
 | A case and your bag | The lift is coming | Every button can be moved |
 | ![A helmet with a bird cage on it](docs/pictures/gear.jpg) | ![A telephone as a backpack](docs/pictures/pack.jpg) | ![Leaping over the road on steam](docs/pictures/leap.jpg) |
 | Helmets | Backpacks | A leap with the Kettle |
+| ![A golden statuette on a small stage, behind a bus](docs/pictures/stage.jpg) | ![Notes fly from a trombone on a rifle](docs/pictures/trombone.jpg) | ![A clown springs out of the magazine](docs/pictures/clown.jpg) |
+| Good Seats: seen through a bus | The Trombone | The Jack-in-the-box |
 
 All pictures are taken in the game.
 
@@ -37,6 +39,9 @@ gone, but a free kit always waits at the station.
 - **Ten guns.** Four plain ones to build from sights, barrels, muzzles, magazines and rounds, and six with rules of their
   own: a double barrel that throws people, a rifle that rings, bouncing saw blades, canisters, lightning, turning barrels.
   What you pick is what you see in your hands.
+- **Thirteen odd attachments**: a rooster that points at enemies, opera glasses that put people behind walls on a stage, a
+  trombone that plays higher and hits harder with every hit, a goldfish that forgets to count your shots, a jack-in-the-box
+  whose tune ends with a bang.
 - **Six helmets, eight vests, six backpacks**, each with a trick: a canary that dies in your place, a mask machines fall for,
   a vest that goes off when your shield breaks, a kettle that turns rolls into leaps on steam. You wear what you picked.
 - **Strong aim help** and an optional auto-fire, both adjustable.

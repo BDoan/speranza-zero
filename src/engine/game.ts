@@ -5,7 +5,7 @@ import type { About } from '../audio/quips';
 import { Sound } from '../audio/sound';
 import { loadOptions, loadTuning, options, saveOptions, tuningText } from '../config/tuning';
 import { Input } from '../controls/input';
-import { GunRack, UNUSUAL } from '../entities/guns';
+import { filesOf, GunRack, UNUSUAL } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
 import { loadFire } from '../fx/sheet';
@@ -127,6 +127,7 @@ export class Game {
       drag: (dx) => this.lobby?.drag(dx),
       portraits: () => (this.faces ??= this.lobby.portraits()),
       gun: (b) => this.pictures.gun(b),
+      piece: (key, gun) => this.pictures.gear(key, gun),
       trip: () => ({ minutes: RAID_SECONDS / 60, lifts: this.valley.data.stations.filter((x) => x.exit).length }),
       cloud: () => this.cloudState,
       signIn: () => void this.signIn(),
@@ -172,7 +173,7 @@ export class Game {
       show();
     });
     const guns = GunRack.load().then(async (r) => {
-      await r.need([this.profile.loadout.weapon.platform]);
+      await r.need(filesOf(this.profile.loadout.weapon));
       return r;
     });
     const parts = Promise.all([Valley.load(this.stage.renderer), guns, loadPeople(), loadMachines(), loadProps(), loadFire()]);
@@ -200,7 +201,7 @@ export class Game {
     await this.rehearse(() => show(0.07));
     this.lobby.prepare();
     this.faces = this.lobby.portraits();
-    this.pictures = new Pictures(this.stage, this.scene, rack, () => [this.profile.loadout.weapon.platform]);
+    this.pictures = new Pictures(this.stage, this.scene, rack, () => filesOf(this.profile.loadout.weapon));
     // The band and the wisecracks may come later.
     void this.sound.fetch();
     tell(1);
@@ -354,12 +355,12 @@ export class Game {
     };
   }
 
-  /** Chooses the unusual guns that rivals bring next time, and fetches them while there is time. */
+  /** Chooses the unusual guns that rivals bring next time, and fetches them and the odd parts while there is time. */
   private rumors(): void {
     const pool: WeaponPlatformId[] = this.profile.level < 3 ? ['twiceshy', 'bellringer', 'sawtooth'] : [...UNUSUAL];
     while (pool.length > 2) pool.splice(Math.floor(Math.random() * pool.length), 1);
-    this.rack.around = pool;
-    void this.rack.need(pool);
+    this.rack.around = [...pool, 'oddities'];
+    void this.rack.need(this.rack.around);
   }
 
   private makeRaid(weather: WeatherCondition, mode: RaidMode, rehearsal = false): Raid {
@@ -404,8 +405,8 @@ export class Game {
     this.fullscreen(false);
     void this.stayAwake();
     this.changed();
-    const guns = [...this.rack.around, p.loadout.weapon.platform];
-    const need = this.rack.need(guns).then(() => this.rack.show(guns, this.stage.renderer));
+    const files = [...this.rack.around, ...filesOf(p.loadout.weapon)];
+    const need = this.rack.need(files).then(() => this.rack.show(files, this.stage.renderer));
     const trip = { way: 'GOING DOWN', place: GAME.map.toUpperCase(), from: TOWN, to: VALLEY };
     this.doors.shut(trip, () => {
       this.home.hide();
@@ -432,6 +433,7 @@ export class Game {
     this.hud.show(false);
     this.raid!.dispose();
     this.raid = null;
+    this.rack.clear();
     this.mode = 'home';
     this.fade = s.outcome === 'EXTRACTED' ? 0 : 1;
     this.fadeTo = 0;

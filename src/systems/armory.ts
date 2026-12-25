@@ -1,4 +1,4 @@
-import { fits, PartKind } from '../combat/ballistics';
+import { PartKind, suits } from '../combat/ballistics';
 import { GUN_NAMES } from '../config/names';
 import { WORN, WornId } from '../entities/worn';
 import { HelmetId, LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, PackId, VestId, WeaponBuild } from '../types/game';
@@ -36,15 +36,28 @@ export const GEAR: Gear[] = [
   g('optic', 'iron', 'Iron sights', 0, 'Light, nothing in the way.', 'Two bits of metal and a lot of hope.'),
   g('optic', 'holo', 'Red dot', 1200, 'Clear aim, a little closer.', 'Put the dot on the problem.'),
   g('optic', 'scope4x', 'Long scope', 3600, 'Sees across the valley. Slow to raise.', 'See who hates you from much farther away.'),
+  g('optic', 'weathercock', 'Weathercock', 3000, 'Turns to whoever is closest, walls or not.', 'Shows which way the wind blows. And who broke it.'),
+  g('optic', 'seats', 'Good Seats', 4200, 'Look at somebody once and you see them through walls for a while.', 'Opera glasses. Somebody always dies in the last act.'),
+  g('optic', 'orb', 'Crystal Ball', 6800, 'Shots bend towards whoever you mean.', 'It knew you would buy it.'),
   g('muzzle', 'flash', 'Flash hider', 0, 'Hides the flash, no more.', 'For shy people.'),
   g('muzzle', 'comp', 'Muzzle brake', 1400, 'Kicks a quarter less, louder.', 'Sorry? What? Speak up!'),
   g('muzzle', 'suppressor', 'Suppressor', 3900, 'Few will hear you. Slower to raise.', 'Shh.'),
+  g('muzzle', 'loud', 'Loudmouth', 3600, 'Every shot shoves back whoever stands close. Everybody hears it.', 'Has strong opinions. Will share them.'),
+  g('muzzle', 'breath', 'Bad Breath', 5200, 'Breathes fire over everybody within six steps.', 'We tried mints.'),
+  g('muzzle', 'cosy', 'Tea Cosy', 4600, 'The quietest thing there is. Takes a little force.', 'Grandma knitted it. She did not ask what for.'),
   g('barrel', 'standard', 'Standard barrel', 0, 'A fair middle.', 'It is a tube. We did our best.'),
   g('barrel', 'compact', 'Short barrel', 900, 'Quick to raise, wider shots.', 'It has heard every joke you are about to make.'),
   g('barrel', 'precision', 'Long barrel', 2800, 'Hits harder and tighter, heavy.', 'Yes, it makes up for something. Distance.'),
+  g('barrel', 'trombone', 'Trombone', 5800, 'Every hit in a row plays higher and hits harder. A miss starts over.', 'Lessons were too expensive. Bullets were not.'),
+  g('barrel', 'corkscrew', 'Corkscrew', 6400, 'Goes through everybody in line, and through thin walls.', 'Opens bottles, doors and lifters.'),
+  g('barrel', 'candles', 'Candelabra', 4900, 'Three shots side by side for the price of one.', 'Nothing says romance like three holes.'),
   g('mag', 'mag20', 'Short magazine', 0, 'Quick to change.', 'For people who are sure.'),
   g('mag', 'mag30', 'Long magazine', 900, 'Half as many shots again.', 'For people who are pretty sure.'),
   g('mag', 'drum45', 'Drum', 2800, 'Shoots on and on. Slow to change.', 'For people who have never been sure of anything.'),
+  g('mag', 'pig', 'Piggy Bank', 3000, 'Every kill pays. Holds a little less.', 'Violence pays. We checked.'),
+  g('mag', 'lunch', 'Lunchbox', 3800, 'Reloading is also a bite to eat. A full one heals you a little.', 'Sandwich included.'),
+  g('mag', 'bowl', 'Goldfish Bowl', 4400, 'One shot in four is free. The fish keeps forgetting to count.', 'What was his name again? He would like to know, too.'),
+  g('mag', 'jack', 'Jack-in-the-box', 5400, 'Listen for the tune: the last round goes off with a bang.', 'You know how the song ends. They do not.'),
   g('ammo', 'fmj', 'Ball rounds', 0, 'Good against everything, best against nothing.', 'The dry toast of bullets.'),
   g('ammo', 'hp_flesh', 'Soft rounds', 600, 'Tear flesh, bounce off plates.', 'Named by somebody who was never hit by one.'),
   g('ammo', 'ap_m', 'Hard rounds', 1600, 'Go through plates and machine shells.', 'Armor is only a suggestion.'),
@@ -165,13 +178,13 @@ export function equip(p: LifterProfile, key: string): boolean {
 }
 
 const PARTS: GearKind[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'] satisfies PartKind[];
-/** True for a part that is chosen but does not fit the gun in hand. It stays at home. */
-const idle = (l: LifterLoadout, kind: GearKind): boolean => PARTS.includes(kind) && !fits(l.weapon.platform, kind as PartKind);
+/** True for a part that is chosen but does not go on the gun in hand. It stays at home. */
+const idle = (l: LifterLoadout, kind: GearKind, id: string): boolean => PARTS.includes(kind) && !suits(l.weapon.platform, kind as PartKind, id);
 
 /** Pieces of a kit that cost something. */
 export const pieces = (l: LifterLoadout): Gear[] =>
   (Object.entries(worn(l)) as [GearKind, string][])
-    .filter(([kind]) => !idle(l, kind))
+    .filter(([kind, key]) => !idle(l, kind, key.slice(kind.length + 1)))
     .map(([, key]) => gear(key)!)
     .filter((x) => x && x.price > 0);
 
@@ -275,12 +288,25 @@ export const gearKey = (i: Pick<LootItem, 'templateId'>): string => i.templateId
 const FINDS: [string, number][] = [
   ['optic:holo', 5],
   ['optic:scope4x', 2],
+  ['optic:weathercock', 0.8],
+  ['optic:seats', 0.6],
+  ['optic:orb', 0.3],
   ['muzzle:comp', 4],
   ['muzzle:suppressor', 2],
+  ['muzzle:loud', 0.7],
+  ['muzzle:breath', 0.5],
+  ['muzzle:cosy', 0.6],
   ['barrel:compact', 4],
   ['barrel:precision', 2],
+  ['barrel:trombone', 0.4],
+  ['barrel:corkscrew', 0.4],
+  ['barrel:candles', 0.5],
   ['mag:mag30', 5],
   ['mag:drum45', 2],
+  ['mag:pig', 0.8],
+  ['mag:lunch', 0.7],
+  ['mag:bowl', 0.6],
+  ['mag:jack', 0.5],
   ['ammo:hp_flesh', 4],
   ['ammo:ap_m', 3],
   ['ammo:emp_ion', 3],
