@@ -50,7 +50,7 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
 | `terrain.py`, `ground.py`, `level.py`, `kit.py`, `bl.py`, `decals.py`, `plants.py`, `props.py` | The valley, its buildings, plants, cabin and cases, and the simple solids for walking and shooting |
 | `rooms.py` | Any building from floor plans: rooms painted on a grid of metres become walls, floors, doors, windows and the simple solids; a cut tears a corner away |
-| `hotel.py`, `hotel_inside.py`, `hotel_signs.py`, `hotel_out.py` | The Grand Hotel Acquaferma: plans of its seven floors, stairs, columns, railings, the fallen corner, signs, and its files for the game |
+| `hotel.py`, `hotel_inside.py`, `hotel_signs.py`, `house_out.py` | The Grand Hotel Acquaferma: plans of its seven floors, stairs, columns, railings, the fallen corner, signs, and its files for the game |
 | `hotel_rooms.py`, `dressing.py`, `hotel_things.py` | What stands in its rooms, floor by floor. Every piece of furniture is kept once and copied when the game loads |
 | `furniture.py`, `furnish.py`, `fittings.py` | The furniture: thinned out from free models, or made with the shapes of `build.py`, all on two sets of pictures. `furnish.py` also holds the machines for the hall in the dam |
 | `light.py` | Light and shade of the valley and of the hotel with its 87 lamps, computed once with path tracing and cleaned with a denoiser |

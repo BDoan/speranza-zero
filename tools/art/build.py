@@ -31,7 +31,7 @@ KIND = {'concrete': 0, 'asphalt': 0, 'plaster': 3, 'plate': 1, 'corrugated': 1, 
         'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1, 'iron': 1, 'fittings': 2, 'furniture': 2, 'marble': 3, 'carpet': 2, 'paper': 3, 'panel': 2, 'glaze': 3, 'parquet': 2, 'mains': 1, 'water': 1}
 # The order in which the game stacks the surfaces (KINDS in src/world/surfaces.ts). Every corner of a building carries its number.
 KINDS = ['concrete', 'plate', 'corrugated', 'steel', 'stone', 'tiles', 'planks', 'plaster', 'cliff', 'asphalt',
-         'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass']
+         'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass', 'mains']
 # Surfaces whose paint colour goes over everything; on the others it follows the red channel of the data picture.
 PAINTED = ('stone', 'tiles', 'planks', 'cliff', 'marble', 'panel', 'parquet')
 

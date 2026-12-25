@@ -286,15 +286,17 @@ def cradle(w):
 
 # ------------------------------------------------------------------ strong room
 @piece
-def light_bulb(w):
-    """The last bulb of the works on a velvet cushion under glass: a pillar 1.05 m high. It still burns."""
+def light_bulb(w, there=True):
+    """The last bulb of the works on a velvet cushion: a pillar 1.05 m high. It still burns."""
     w.lathe([(0, 0), (.30, 0), (.30, .08), (.24, .12), (.20, .20), (.20, .84), (.24, .92), (.30, .96), (.30, 1.02), (0, 1.02)], 18, mat='marble', tint=IVORY)
     w.lathe([(.27, 1.02), (.29, 1.02), (.29, 1.05), (.27, 1.05)], 18, mat='metal', tint=BRASS)
     w.loft([oval(.17, .17, 1.03, 12, 5), oval(.19, .19, 1.075, 12, 4), oval(.15, .15, 1.115, 12, 4), oval(.03, .03, 1.10, 12, 3)], mat='cloth', tint=WINE)
+    w.solid((.6, .6, 1.3), (0, 0, .65), 0, METAL)
+    if not there:
+        return
     m = T(0, 0, 1.14) @ R(62, 'Y')
     w.lathe([(0, -.01), (.020, 0), (.022, .055), (.030, .07), (.052, .11), (.058, .145), (.045, .185), (.020, .205), (0, .208)], 12, m=m, mat='lamp', tint=rgb('#ffcf7a'), lit=False)
     w.lathe([(0, -.012), (.021, -.002), (.024, .058), (0, .058)], 10, m=m, mat='metal', tint=BRASS)
-    w.solid((.6, .6, 1.3), (0, 0, .65), 0, METAL)
 
 
 @piece
@@ -320,3 +322,45 @@ def flap(w):
         p = [Vector((math.cos(a + t * .9) * (.2 + t * .22), math.sin(a + t * .9) * (.2 + t * .22), .03)) for t in range(4)]
         w.tube(p, .022, 4, mat='iron', tint=SOOT, cap=False)
     w.lathe([(0, .01), (.26, .01), (.30, .09), (.28, .09), (.25, .03), (0, .03)], 14, mat='metal', tint=SIGNAL)
+
+
+# ------------------------------------------------------------------ lift
+@piece
+def platform(w):
+    """What the freight lift carries: 4.2 x 3.8 m, open to the west, its top at z = 0. It moves in the game."""
+    L, D = 4.2, 3.8
+    bx(w, 'plate', (L, D, .05), (0, 0, -.025), rgb('#5a625e'), 0)
+    for y in (-D / 2 + .1, 0, D / 2 - .1):
+        bx(w, 'plate', (L, .14, .26), (0, y, -.18), SUN, 0)
+    for x in (-L / 2 + .08, 0, L / 2 - .08):
+        bx(w, 'plate', (.14, D, .22), (x, 0, -.16), SUN, 0)
+    picture(w, 'hazard', (D, .26), T(-L / 2 - .004, 0, -.15) @ R(-90, 'Z'))
+    for s in (-1, 1):
+        w.rail([(-L / 2 + .06, s * (D / 2 - .06), 0), (L / 2 - .06, s * (D / 2 - .06), 0)], 1.1, 1.4, SUN, 'plain', solid=False)
+        bx(w, 'plate', (L, .03, .16), (0, s * (D / 2 - .03), .08), SUN, 0)
+    w.rail([(L / 2 - .06, -D / 2 + .06, 0), (L / 2 - .06, D / 2 - .06, 0)], 1.1, 1.3, SUN, 'plain', solid=False)
+    bx(w, 'plate', (.03, D, .16), (L / 2 - .03, 0, .08), SUN, 0)
+    # The post with its lever.
+    bx(w, 'plate', (.16, .16, .95), (1.62, -1.35, .475), SUN, .01)
+    bx(w, 'paint', (.34, .30, .34), (1.58, -1.35, 1.08), PETROL, .02)
+    w.tube([(1.44, -1.35, 1.12), (1.28, -1.35, 1.30)], .02, 6, mat='metal', tint=STEEL)
+    w.lathe([(0, -.035), (.035, 0), (0, .035)], 8, m=T(1.27, -1.35, 1.32), mat='paint', tint=SIGNAL)
+    for i, c in enumerate(('#58e08a', '#ff4326')):
+        bx(w, 'mains', (.02, .06, .06), (1.405, -1.42 + i * .14, 1.0), rgb(c), 0, lit=False)
+
+
+@piece
+def gate(w, folded=False, wide=3.6, high=2.2):
+    """A folding gate across the way into the lift, its middle at x = 0. Folded it hangs at one side."""
+    n = 9
+    a, b = (-wide / 2 + .06, wide / 2 - .06) if not folded else (-wide / 2 + .06, -wide / 2 + .66)
+    at = [a + (b - a) * i / n for i in range(n + 1)]
+    for i, x in enumerate(at):
+        bx(w, 'plain', (.035, .03, high - .1), (x, 0, high / 2 + .02), SUN if i % 2 else rgb('#5a625e'), 0)
+    for x0, x1 in zip(at, at[1:]):
+        for z in (.16, .16 + (high - .34) / 2):
+            for s in (0, 1):
+                p, q = (x0, .018 if s else -.018, z + s * (high - .34) / 2), (x1, .018 if s else -.018, z + (1 - s) * (high - .34) / 2)
+                w.beam('plain', p, q, .024, .012, tint=rgb('#5a625e'), up=(0, 1, 0))
+    for z in (.03, high):
+        bx(w, 'plate', (wide, .07, .05), (0, 0, z), SUN, 0)

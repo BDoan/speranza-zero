@@ -1,13 +1,15 @@
-"""Bakes the light that falls on the valley and the hotel and writes the files the game loads.
+"""Bakes the light that falls on the valley and its big buildings and writes the files the game loads.
 
     python -I light.py uv     <tex> <work> <object> [size]     unwrap for the light map -> <object>.uv.blend
     python -I light.py bake   <tex> <work> <part> <pass> [samples]
-                              part: level | ground | probe | hotel | boxes | people,  pass: sky | bounce | sun | lamp
-    python -I light.py finish <tex> <work> <game asset folder>/level     (the hotel's files go to <…>/hotel)
+                              part: level | ground | probe | <house> | <house>_boxes | <house>_people
+                              pass: sky | bounce | sun | lamp | main
+    python -I light.py finish <tex> <work> <game asset folder>     (into <…>/level, <…>/hotel, <…>/power)
 
-Objects: `level` (level.py) and `hotel` (hotel.py), both in the work folder as <object>.raw.blend.
-Passes: `sky` = light of the sky with every bounce, `bounce` = sunlight after its first hit, `sun` = where the
-sun itself reaches (the game multiplies its live sun with it), `lamp` = the lamps with every bounce.
+Objects: `level` (level.py) and the houses `hotel` (hotel.py) and `power` (powerhouse.py), in the work folder as
+<object>.raw.blend. Passes: `sky` = light of the sky with every bounce, `bounce` = sunlight after its first hit,
+`sun` = where the sun itself reaches (the game multiplies its live sun with it), `lamp` = the lamps with every bounce,
+`main` = the lamps that burn only when the mains are on.
 """
 import json
 import math
@@ -20,11 +22,15 @@ import numpy as np
 
 import bl
 import ground
+import powerhouse_plan
 import terrain
 
 TOP = 2.2          # brightest light the pictures hold
-SIZES = {'level': 2048, 'ground': 1024, 'probe': 160, 'hotel': 2048}
-UNLIT = ('lamp', 'glass')
+SIZES = {'level': 2048, 'ground': 1024, 'probe': 160, 'hotel': 2048, 'power': 2048}
+UNLIT = ('lamp', 'glass', 'mains', 'water')
+# The big buildings, and where light is measured in them for people: least x and y, squares along x and y, floors,
+# height of the lowest, from floor to floor, how wide the squares are.
+HOUSES = {'hotel': [dict(x0=-72, y0=10, nx=23, ny=39, z0=.45, step=3.4, levels=7, wide=1)], 'power': powerhouse_plan.PEOPLE}
 
 
 def log(*a):
@@ -137,26 +143,50 @@ def tree_shades(work):
         bpy.context.scene.collection.objects.link(o)
 
 
-def lamps(path):
+def lamps(path, key='lamps', watts=14):
     d = json.load(open(path))
-    for x, z, y, col, power, reach in d['lamps']:
+    for x, z, y, col, power, reach in d[key]:
         o = bpy.data.objects.new('lamp', bpy.data.lights.new('lamp', 'POINT'))
-        o.data.energy, o.data.shadow_soft_size = power * 14, .25
+        o.data.energy, o.data.shadow_soft_size = power * watts, .25
         o.data.color = tuple((int(col[i:i + 2], 16) / 255) ** 2.2 for i in (1, 3, 5))
         o.location = (x, -y, z)
         bpy.context.scene.collection.objects.link(o)
 
 
-def scene(work):
-    """The hotel with its furniture, and the valley."""
-    bpy.ops.wm.open_mainfile(filepath=f'{work}/hotel.uv.blend')
-    with bpy.data.libraries.load(f'{work}/level.uv.blend') as (src, dst):
-        dst.objects = ['level']
-    bpy.context.scene.collection.objects.link(dst.objects[0])
+def shine(what):
+    """Round windows with the lake behind them, and glass with the mains behind it."""
+    for name, power in (('water', 3.0 if what == 'sky' else 0), ('mains', 1.5 if what == 'main' else 0)):
+        m = bpy.data.materials.get(name)
+        if not m or not power:
+            continue
+        p = m.node_tree.nodes['Principled BSDF']
+        tint = next(n for n in m.node_tree.nodes if n.type == 'ATTRIBUTE')
+        m.node_tree.links.new(tint.outputs['Color'], p.inputs['Emission Color'])
+        p.inputs['Emission Strength'].default_value = power
+    if what == 'sky' and 'power' in bpy.data.objects:
+        for x, y, z, r in powerhouse_plan.lakes():
+            o = bpy.data.objects.new('lake', bpy.data.lights.new('lake', 'AREA'))
+            o.data.shape, o.data.size, o.data.energy, o.data.color = 'DISK', r * 1.8, 190, (.16, .72, .66)
+            o.location = (x, y, z)
+            bpy.context.scene.collection.objects.link(o)
+
+
+def scene(work, part):
+    """A house with its furniture and what stands round it. The machine hall lies under the lake: from there one sees
+    nothing of the hotel, and from the valley only the hall's bare walls behind the gates."""
+    house = part.split('_')[0]
+    home = house if house in HOUSES else 'hotel'
+    bpy.ops.wm.open_mainfile(filepath=f'{work}/{home}.uv.blend')
+    for name in ('level',) if home == 'power' else ('level', 'power'):
+        with bpy.data.libraries.load(f'{work}/{name}.uv.blend') as (src, dst):
+            dst.objects = [name]
+        bpy.context.scene.collection.objects.link(dst.objects[0])
 
 
 def bake(tex, work, part, what, samples=0):
-    scene(work)
+    house, _, of = part.partition('_')
+    scene(work, part)
+    shine(what)
     bpy.ops.preferences.addon_enable(module='cycles')
     s = bpy.context.scene
     s.render.engine, s.cycles.device = 'CYCLES', 'CPU'
@@ -166,12 +196,14 @@ def bake(tex, work, part, what, samples=0):
     terrain.sky(s, f'{work}/sky.exr' if sky else None, sun=4.2 if sun else 0)
     if not sky:
         s.world.node_tree.nodes['Background'].inputs[1].default_value = 0
-    # The lamps of the valley shine into its sky picture, those of the hotel have pictures of their own.
-    if sky and part in ('level', 'ground', 'probe'):
+    # The lamps of the valley shine into its sky picture, those of the houses have pictures of their own.
+    if sky and house not in HOUSES:
         lamps(f'{work}/level.json')
     if what == 'lamp':
-        lamps(f'{work}/hotel.json')
-    s.cycles.samples = samples or {'sky': 144, 'bounce': 144, 'sun': 24, 'lamp': 144}[what]
+        lamps(f'{work}/{house}.json')
+    if what == 'main':
+        lamps(f'{work}/{house}.json', 'mains', 24)
+    s.cycles.samples = samples or {'sky': 144, 'bounce': 144, 'sun': 24, 'lamp': 144, 'main': 144}[what]
     s.cycles.use_adaptive_sampling = False
     s.cycles.max_bounces, s.cycles.diffuse_bounces = 5, 5
     s.cycles.glossy_bounces, s.cycles.transparent_max_bounces = 0, 6
@@ -186,14 +218,14 @@ def bake(tex, work, part, what, samples=0):
                     m.node_tree.links.remove(ln)
             b.inputs['Metallic'].default_value, b.inputs['Roughness'].default_value = 0, 1
             b.inputs['Specular IOR Level'].default_value = 0
-    if part in ('level', 'hotel'):
+    if part in ('level', *HOUSES):
         ob, layer, size = bpy.data.objects[part], 'light', (SIZES[part],) * 2
     elif part == 'ground':
         ob, layer, size = close, 'map', (SIZES[part],) * 2
     elif part == 'probe':
         ob, layer, size = probe_plane(), 'map', (SIZES[part],) * 2
     else:
-        ob, size = {'boxes': boxes, 'people': people}[part](work)
+        ob, size = {'boxes': boxes, 'people': people}[of](work, house)
         layer = 'map'
     im = bpy.data.images.new('bake', *size, alpha=True, float_buffer=True)
     im.colorspace_settings.name = 'Non-Color'
@@ -210,13 +242,13 @@ def bake(tex, work, part, what, samples=0):
     bpy.context.view_layer.objects.active = ob
     import time
     t0 = time.time()
-    f = {'sky': {'DIRECT', 'INDIRECT'}, 'lamp': {'DIRECT', 'INDIRECT'}, 'bounce': {'INDIRECT'}, 'sun': {'DIRECT'}}[what]
+    f = {'bounce': {'INDIRECT'}, 'sun': {'DIRECT'}}.get(what, {'DIRECT', 'INDIRECT'})
     bpy.ops.object.bake(type='DIFFUSE', pass_filter=f, uv_layer=layer, margin=0, use_clear=True)
     a = np.empty(size[0] * size[1] * 4, np.float32)
     im.pixels.foreach_get(a)
     np.save(f'{work}/bake_{part}_{what}.npy', a.reshape(size[1], size[0], 4)[::-1].astype(np.float16))
     log('bake', part, what, s.cycles.samples, 'samples', round(time.time() - t0), 's')
-    if what == 'sun' and part in ('level', 'ground', 'hotel'):
+    if what == 'sun' and part in ('level', 'ground', *HOUSES):
         # Facing of each texel, to turn sunlight into "sun reaches here".
         s.cycles.samples = 1
         s.render.bake.normal_space = 'OBJECT'
@@ -267,9 +299,9 @@ def turned(q):
 SIDES = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, -1)], float)     # game axes: y is up
 
 
-def box_points(work):
+def box_points(work, house):
     """For each piece of furniture four points on five sides of its box, in the axes of the game: centre, normal."""
-    d = json.load(open(f'{work}/hotel.json'))
+    d = json.load(open(f'{work}/{house}.json'))
     rows = np.array([r[:9] for r in d['rows']], float)
     box = np.array(d['boxes_of'], float)[rows[:, 0].astype(int)]
     lo, hi = box[:, :3], box[:, 3:]
@@ -292,23 +324,21 @@ def tools_axes(p):
     return np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1)
 
 
-def boxes(work):
-    c, n = box_points(work)
+def boxes(work, house):
+    c, n = box_points(work, house)
     return patches('boxes', tools_axes(c), tools_axes(n))
 
 
-PEOPLE = dict(x0=-72, y0=10, nx=23, ny=39, z0=.45, step=3.4, levels=7)       # squares of a metre on each floor of the hotel
 LOOK = np.array([(0, 0, 1), (.94, 0, -.33), (-.47, .82, -.33), (-.47, -.82, -.33)])
 
 
-def people_points():
-    g = PEOPLE
-    z, y, x = np.meshgrid(np.arange(g['levels']) * g['step'] + g['z0'] + 1.15, np.arange(g['ny']) + g['y0'] + .5, np.arange(g['nx']) + g['x0'] + .5, indexing='ij')
+def people_points(g):
+    z, y, x = np.meshgrid(np.arange(g['levels']) * g['step'] + g['z0'] + 1.15, (np.arange(g['ny']) + .5) * g['wide'] + g['y0'], (np.arange(g['nx']) + .5) * g['wide'] + g['x0'], indexing='ij')
     return np.stack([x, y, z], -1).reshape(-1, 3)
 
 
-def people(work):
-    p = people_points()
+def people(work, house):
+    p = np.concatenate([people_points(g) for g in HOUSES[house]])
     return patches('people', np.repeat(p, 4, 0), np.tile(LOOK, (len(p), 1)))
 
 
@@ -353,10 +383,10 @@ def denoise(a):
 
 
 def light(work, part):
-    b = {k: np.load(f'{work}/bake_{part}_{k}.npy').astype(np.float32) for k in ('sky', 'bounce', 'lamp', 'sun', 'normal') if os.path.exists(f'{work}/bake_{part}_{k}.npy')}
+    b = {k: np.load(f'{work}/bake_{part}_{k}.npy').astype(np.float32) for k in ('sky', 'bounce', 'lamp', 'main', 'sun', 'normal') if os.path.exists(f'{work}/bake_{part}_{k}.npy')}
     mask = b['sky'][..., 3] > .5
     out = {}
-    for k in ('sky', 'bounce', 'lamp'):
+    for k in ('sky', 'bounce', 'lamp', 'main'):
         if k not in b:
             continue
         a, m = spread(b[k][..., :3], mask, 10)
@@ -382,39 +412,47 @@ def save_light(a, path, q=90):
     Image.fromarray((e * 255 + .5).astype(np.uint8)).save(path, quality=q, method=5)
 
 
-def finish(work, game):
+def grey(v, path, q):
     from PIL import Image
+    Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=q, method=5)
+
+
+def finish(work, game):
     from scipy import ndimage
-    os.makedirs(game, exist_ok=True)
-    house = f'{game}/../hotel'
-    os.makedirs(house, exist_ok=True)
-    grey = lambda v, path, q: Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=q, method=5)
+    level = f'{game}/level'
+    os.makedirs(level, exist_ok=True)
     L = light(work, 'ground')
     c = L['sky'] + L['bounce']
     open_ = np.percentile(c.mean(2), 85)
     white = c[np.abs(c.mean(2) - open_) < .02].mean(0)
     log('open ground light', white)
-    save_light(c, f'{game}/ground_light.webp')
-    grey(L['sun'], f'{game}/ground_sun.webp', 82)
+    save_light(c, f'{level}/ground_light.webp')
+    grey(L['sun'], f'{level}/ground_sun.webp', 82)
     L = light(work, 'level')
     c, v = L['sky'] + L['bounce'], L['sun']
     c[-8:, :8], v[-8:, :8] = white, 1
-    save_light(c, f'{game}/level_light.webp')
-    grey(v, f'{game}/level_sun.webp', 84)
-    L = light(work, 'hotel')
-    c, v = L['sky'] + L['bounce'], L['sun']
-    c[-8:, :8], v[-8:, :8] = white, 1
-    save_light(c, f'{house}/light.webp', 88)
-    grey(half(v), f'{house}/sun.webp', 80)
-    save_light(L['lamp'], f'{house}/lamp.webp', 88)
+    save_light(c, f'{level}/level_light.webp')
+    grey(v, f'{level}/level_sun.webp', 84)
     # Light around people: skip what was measured inside solid things.
     p = np.load(f'{work}/bake_probe_sky.npy').astype(np.float32)[..., :3] + np.load(f'{work}/bake_probe_bounce.npy').astype(np.float32)[..., :3]
     bad = p.mean(2) < .02
     p, _ = spread(p, ~bad, 12)
     p = ndimage.gaussian_filter(p, (.8, .8, 0))
-    save_light(p, f'{game}/probe.png')
-    dressed(work, house)
-    shapes(work, game)
+    save_light(p, f'{level}/probe.png')
+    for house in HOUSES:
+        out = f'{game}/{house}'
+        os.makedirs(out, exist_ok=True)
+        L = light(work, house)
+        c, v = L['sky'] + L['bounce'], L['sun']
+        c[-8:, :8], v[-8:, :8] = white, 1
+        save_light(c, f'{out}/light.webp', 88)
+        grey(half(v), f'{out}/sun.webp', 80)
+        # Few and dim lamps get by with half the size where the mains have a picture of their own.
+        save_light(half(L['lamp']) if 'main' in L else L['lamp'], f'{out}/lamp.webp', 88)
+        if 'main' in L:
+            save_light(L['main'], f'{out}/main.webp', 88)
+        dressed(work, house, out)
+    shapes(work, level)
     geometry(work)
 
 
@@ -422,47 +460,51 @@ def half(a):
     return a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, *a.shape[2:]).mean((1, 3))
 
 
-def dressed(work, house):
+def dressed(work, house, out):
     """The light on the furniture (four points on five sides of every piece) and round people on each floor."""
-    d = json.load(open(f'{work}/hotel.json'))
+    d = json.load(open(f'{work}/{house}.json'))
     n = len(d['rows'])
-    sky = felt(work, 'boxes', 'sky', n * 20) + felt(work, 'boxes', 'bounce', n * 20)
-    lamp, sun = felt(work, 'boxes', 'lamp', n * 20), felt(work, 'boxes', 'sun', n * 20)
-    both = (sky + lamp).mean(1).reshape(n, 20)
+    main = 'mains' in d
+    on = lambda k: felt(work, f'{house}_boxes', k, n * 20)
+    sky, lamp, sun = on('sky') + on('bounce'), on('lamp'), on('sun')
+    kinds = [sky, lamp] + ([on('main')] if main else [])
+    both = sum(kinds).mean(1).reshape(n, 20)
     # Points that ended up inside a wall or a neighbour feel nothing: they take half of what the others feel.
     dark = both < .04 * np.median(np.sort(both, 1)[:, 10:], 1)[:, None]
-    for a in (sky, lamp):
+    for a in kinds:
         a = a.reshape(n, 20, 3)
         w = (~dark)[..., None]
         mean = (a * w).sum(1, keepdims=True) / np.maximum(1, w.sum(1, keepdims=True))
         a[:] = np.where(w, a, mean * .5)
     sun = np.repeat((sun.reshape(n, 20, 3).max((1, 2)) > .02)[:, None, None], 20, 1).repeat(3, 2) * TOP
-    save_light(np.concatenate([sky.reshape(n, 20, 3), lamp.reshape(n, 20, 3), sun], 0), f'{house}/pieces.png')
-    g = PEOPLE
-    shape = (g['levels'], g['ny'], g['nx'])
-    q = people_points()
+    kinds = [k.reshape(n, 20, 3) for k in kinds]
+    save_light(np.concatenate([*kinds[:2], sun, *kinds[2:]], 0), f'{out}/pieces.png')
     b = np.array([r[:9] for r in d['boxes']], float)
-    # Points inside walls and wardrobes take the light next to them on the same floor.
-    inside = np.zeros(len(q), bool)
-    for x, y, z, hx, hy, hz, yaw, *_ in b:
-        r = q - (x, -z, y)
-        c, s = math.cos(yaw), math.sin(yaw)
-        u, v = r[:, 0] * c - r[:, 1] * s, r[:, 0] * s + r[:, 1] * c
-        inside |= (np.abs(u) < hx + .12) & (np.abs(v) < hz + .12) & (np.abs(r[:, 2]) < hy + .1)
-    out = []
-    for part in (('sky', 'bounce'), ('lamp',)):
-        a = sum(felt(work, 'people', k, len(q) * 4) for k in part).reshape(-1, 4, 3)
-        a = a[:, 0] * .5 + a[:, 1:].mean(1) * .5
-        a, ok = a.reshape(*shape, 3), ~inside.reshape(shape)
-        rows = []
-        for k in range(shape[0]):
-            e, _ = spread(a[k], ok[k], 30)
-            rows.append(e)
-        out.append(np.concatenate(rows, 0))
-    save_light(np.concatenate(out, 1), f'{house}/people.png')
-    json.dump({'pieces': d['pieces'], 'boxes': d['boxes_of'], 'rows': d['rows'], 'lamps': d['lamps'], 'fires': d['fires'], 'cases': d['cases'], 'places': d['places'], 'rooms': d['rooms'],
-               'people': [g['x0'], -g['y0'] - g['ny'], g['nx'], g['ny'], g['levels'], g['z0'], g['step']]}, open(f'{house}/hotel.json', 'w'), separators=(',', ':'))
-    log('furniture', n, 'dark points', int(dark.sum()), 'people', shape, 'inside walls', int(inside.sum()))
+    lit, start, walled = [[] for _ in kinds], 0, 0
+    for g in HOUSES[house]:
+        shape = (g['levels'], g['ny'], g['nx'])
+        q = people_points(g)
+        # Points inside walls and wardrobes take the light next to them on the same floor.
+        inside = np.zeros(len(q), bool)
+        for x, y, z, hx, hy, hz, yaw, *_ in b:
+            r = q - (x, -z, y)
+            c, s = math.cos(yaw), math.sin(yaw)
+            u, v = r[:, 0] * c - r[:, 1] * s, r[:, 0] * s + r[:, 1] * c
+            inside |= (np.abs(u) < hx + .12) & (np.abs(v) < hz + .12) & (np.abs(r[:, 2]) < hy + .1)
+        ok = ~inside.reshape(shape)
+        for k, part in enumerate((('sky', 'bounce'), ('lamp',), ('main',))[:len(kinds)]):
+            a = sum(felt(work, f'{house}_people', w, (start + len(q)) * 4) for w in part)[start * 4:].reshape(-1, 4, 3)
+            a = (a[:, 0] * .5 + a[:, 1:].mean(1) * .5).reshape(*shape, 3)
+            lit[k] += [spread(e, f, 30)[0].reshape(-1, 3) for e, f in zip(a, ok)]
+        start, walled = start + len(q), walled + int(inside.sum())
+    # One light after the other, in rows of 128 points.
+    flat = [np.concatenate(k) for k in lit]
+    flat = [np.pad(k, ((0, -len(k) % 128), (0, 0))).reshape(-1, 128, 3) for k in flat]
+    save_light(np.concatenate(flat, 0), f'{out}/people.png')
+    out_ = {k: d[k] for k in ('pieces', 'rows', 'lamps', 'fires', 'cases', 'places', 'rooms', 'loose', 'swaps', 'parts', 'ways') if k in d}
+    json.dump({**out_, 'boxes': d['boxes_of'], 'main': main, 'people': [[g['x0'], -g['y0'] - g['ny'] * g['wide'], g['nx'], g['ny'], g['levels'], g['z0'], g['step'], g['wide']] for g in HOUSES[house]]},
+              open(f'{out}/house.json', 'w'), separators=(',', ':'))
+    log('furniture', house, n, 'dark points', int(dark.sum()), 'people', start, 'inside walls', walled)
 
 
 def openness(p):
@@ -481,9 +523,10 @@ def shapes(work, game):
     """Heights of the ground, what covers it, the mountains, and the light on each plant."""
     from PIL import Image
     d = json.load(open(f'{work}/level.json'))
-    house = json.load(open(f'{work}/hotel.json'))
-    for k in ('boxes', 'cyls', 'floors'):
-        d[k] += house[k]
+    for name in HOUSES:
+        house = json.load(open(f'{work}/{name}.json'))
+        for k in ('boxes', 'cyls', 'floors'):
+            d[k] += house[k]
     for key, up in (('trees', 6.0), ('bushes', .8)):
         q = np.array([t[-5:] for t in d[key]], float)
         at = np.stack([q[:, 0], -q[:, 2], q[:, 1] + up * q[:, 3]], 1)
@@ -514,14 +557,14 @@ def mountains(game):
 
 def geometry(work):
     """The valley's own buildings: the dam, four quarters of the valley, and what stands far away."""
-    import hotel_out
+    import house_out
     bpy.ops.wm.open_mainfile(filepath=f'{work}/level.uv.blend')
-    c, name, _ = hotel_out.corners(bpy.data.objects['level'], 'light')
+    c, name, _ = house_out.corners(bpy.data.objects['level'], 'light')
     at = c['position'].reshape(-1, 3, 3).mean(1)
     x, z = at[:, 0], at[:, 2]
     zone = np.where(z < -68, 4, (x > 0).astype(int) + 2 * (z < 2).astype(int))
     zone = np.where((np.abs(x) > 78) | (z > 78), 5, zone)
-    hotel_out.write(c, name, zone, f'{work}/level.raw.glb')
+    house_out.write(c, name, zone, f'{work}/level.raw.glb')
 
 
 if __name__ == '__main__':

@@ -58,6 +58,11 @@ def kit(d):
     D('cradle', p.cradle)
     D('flap', p.flap)
     D('light_bulb', p.light_bulb)
+    D('light_bulb_open', lambda w: p.light_bulb(w, False))
+    D('fan', p.fan)
+    D('platform', p.platform)
+    D('gate', p.gate)
+    D('gate_open', lambda w: p.gate(w, True))
     D('bars', p.bars)
     for i in range(3):
         D(f'goods{i}', lambda w, i=i: p.goods(w, i + 1), (2.35, .72, 2.31))
@@ -145,19 +150,19 @@ def nave(d):
         d.wall('cabinet', 'S', 79, 10.4 + i * .92)
     d.wall('server_rack', 'S', 79, 15.6)
     d.wall('server_rack', 'S', 79, 16.3)
-    d.wall('locker', 'S', 79, 2.0)
+    d.search('locker', 'S', 79, 2.0)
     d.wall('locker_open', 'S', 79, 3.4)
     d.wall('extinguisher', 'S', 79, 5.4, solid=False)
     # Along the ends.
     d.wall('workbench', 'W', -36, 89.7)
     d.wall('workbench', 'W', -36, 92.1)
-    d.wall('locker', 'W', -36, 98.6)
+    d.search('locker', 'W', -36, 98.6)
     d.put('drum_flat', -34.6, 101.6)
     d.put('tank', 34.5, 96.9)
     d.put('tank', 34.5, 99.3, 0, 30, tint=None)
     d.put('barrel', 33.0, 98.2)
     d.put('barrel_blue', 33.1, 97.4, 0, 60)
-    d.put('crates', 34.9, 87.6, 0, 8)
+    d.put('crates', 34.6, 85.7, 0, 8)
     # A transformer that was to be brought in on the last day.
     d.put('flat_car', EAST, 93.6)
     d.put('transformer', EAST, 93.6, .95, 90)
@@ -184,6 +189,10 @@ def nave(d):
     d.put('papers0', -6.4, 86.0, solid=False)
     d.put('papers1', 12.0, 85.4, solid=False)
     d.put('hat', -.7, 91.9, .96, 40, solid=False)
+    for x, y, yaw in ((-33.4, 94.9, 78), (-11.2, 101.9, 4), (12.8, 101.8, -8)):
+        d.case(x, y, 0, yaw)
+    d.put('fan', 36.35, 91, 12.6, 0, tilt=(0, -90), solid=False)
+    d.loose['fan'] = len(d.rows) - 1
     # A camp beside the tunnel: somebody holds the way in.
     d.put('sandbags', 24.6, 83.4, 0, 180)
     d.put('sandbags', 22.0, 82.0, 0, 90)
@@ -207,8 +216,10 @@ def gallery(d):
     d.put('ammo', 4.4, 79.5, z, 180)
     d.put('mattress', -1.6, 79.7, z, 90, tint='#6a5a45')
     d.put('crate', 19.2, 79.6, z, 10)
-    d.wall('locker', 'S', 79, 27.6, z)
+    d.search('locker', 'S', 79, 27.6, z)
     d.put('crates_low', -34.8, 98.2, z, 12)
+    d.case(-35.2, 93.6, z, 86)
+    d.case(35.3, 97.8, z, -90)
     # The staff's beach under the lake: nobody had seen the sun for years.
     d.put('parasol', 34.4, 102.0, z, 20, tint='#c9552e')
     d.put('lounge_chair', 32.6, 101.9, z, -120)
@@ -297,6 +308,8 @@ def cellar(d):
     d.put('barrel', -4.3, 82.8, z)
     d.put('barrel_blue', -4.6, 83.7, z)
     d.put('crates_low', 27.0, 83.6, z, 40)
+    for x, y, yaw in ((-25.2, 101.9, 0), (8.7, 82.4, 160), (30.4, 101.6, 12)):
+        d.case(x, y, z, yaw)
     for x, y in ((-31.5, 85), (-22.5, 88.6), (-13.5, 89), (-4.5, 90), (4.5, 88.5), (13.5, 89), (22.5, 85), (31.5, 88.6), (-4.5, 100), (22.5, 99)):
         cage(d, x, y, -.5, 9, 11, COLD)
     for x, y, side, line in ((-36, 92.8, 'W', -36), (36, 92.4, 'E', 36)):
@@ -330,8 +343,8 @@ def office(d):
     d.wall('server_rack', 'S', 75, -23.4, z)
     d.wall('cabinet', 'S', 75, -20.9 + .1, z, tint=None)
     d.wall('switch_off', 'S', 75, -28.65, z)
-    d.switch = (-28.65, 75, z)
-    d.wall('locker_open', 'W', -34, 78.0, z)
+    d.swaps['switch'] = d.swap(len(d.rows) - 1, 'switch_on')
+    d.search('locker', 'W', -34, 78.0, z)
     d.put('plant_broad', -19.0, 75.7, z, 40, shade=.8)
     d.put('papers0', -26.6, 76.6, z, solid=False)
     d.put('papers1', -31.6, 76.4, z, 90, solid=False)
@@ -357,7 +370,7 @@ def crew(d):
     w.zone = 3
     X, Y = CREW
     P = lambda name, u, v, yaw=0, z=0.0, **k: d.put(name, X + u, Y + v, z, yaw, **k)
-    A = lambda name, side, line, at, z=0.0, **k: d.wall(name, side, (Y if side in 'NS' else X) + line, (X if side in 'NS' else Y) + at, z, **k)
+    A = lambda name, side, line, at, z=0.0, put=d.wall, **k: put(name, side, (Y if side in 'NS' else X) + line, (X if side in 'NS' else Y) + at, z, **k)
     H = 3.2
     # The guard's room behind the west gate.
     P('desk', -2.6, 1.5, 90)
@@ -365,7 +378,7 @@ def crew(d):
     P('radio', -2.55, 1.2, 90, .78, solid=False)
     P('sandbags', -4.6, 6.8, 90)
     d.wall('hat_rack', 'W', WEST - 3, Y + 5.0, solid=False)
-    d.wall('locker', 'W', WEST - 3, Y + 2.6)
+    d.search('locker', 'W', WEST - 3, Y + 2.6)
     P('crates_low', -5.6, 7.1, 20)
     red(d, 'W', WEST - 3, Y + 3.9, 3.0, 5, 8)
     cage(d, WEST, Y + 4.2, 4.6, 8, 10)
@@ -388,7 +401,8 @@ def crew(d):
     # Workshop.
     for u in (1.4, 3.8):
         A('workbench', 'S', 0, u)
-    A('locker', 'W', 0, 3.6)
+    A('locker', 'W', 0, 3.6, put=d.search)
+    d.case(X + 8.0, Y + 4.5, 0, 0)
     P('drum', 6.4, 1.2, 80)
     P('drum_flat', 8.4, 1.4)
     A('shelf_wide', 'S', 0, 10.6)
@@ -408,8 +422,8 @@ def crew(d):
     for u in (1.2, 3.1):
         P('steel_table', u, 16.0, 180)
     A('range', 'N', 19, 1.6)
-    A('fridge', 'N', 19, 3.4)
-    A('fridge', 'N', 19, 4.3, tint='#b9c7bd')
+    A('fridge', 'N', 19, 3.4, put=d.search)
+    A('fridge', 'N', 19, 4.3, put=d.search, tint='#b9c7bd')
     P('crate', 5.6, 18.3, 12)
     P('barrel', 6.7, 18.4)
     P('candles', 5.2, 13.3, 0, .78, solid=False)
@@ -421,7 +435,8 @@ def crew(d):
     for v in (9.15, 12.9):
         P('bunk', 9.25, v, 0 if v > 11 else 180, tint=None)
     P('bunk', 12.75, 13.1, 0)
-    P('locker', 13.6, 9.1, -90)
+    A('locker', 'E', 13.9, 9.1, put=d.search)
+    d.case(X + 8.6, Y + 10.9, 0, 90)
     P('mattress', 11.6, 10.9, 14, tint='#5b6f8a')
     P('crate', 10.6, 13.3, 8)
     P('radio', 10.6, 13.3, -8, .37, solid=False)
@@ -431,8 +446,8 @@ def crew(d):
     cage(d, X + 11, Y + 11, H, 6, 8, WARM)
     red(d, 'N', Y + 13.9, X + 11.0, 2.5, 3, 6)
     # Lockers and showers.
-    for u in (14.85, 16.15 + .01):
-        P('locker', u + .02, 13.62, 0)
+    A('locker', 'N', 13.9, 14.87)
+    A('locker', 'N', 13.9, 16.18, put=d.search)
     for v in (9.0, 10.05, 11.1):
         A('shower', 'E', 19, v)
     A('washbasin', 'S', 8.1, 18.2)
@@ -447,6 +462,8 @@ def crew(d):
     P('crates_low', 13.6, 15.2, 40)
     P('crates_low', 10.2, 14.9, 4)
     P('ammo', 17.9, 18.2, -20)
+    d.case(X + 9.0, Y + 16.9, 0, 86)
+    d.case(X + 12.3, Y + 14.7, 0, 176)
     P('jerrycan', 16.6, 18.4, 80, tint='#a8402f')
     P('jerrycan', 16.2, 18.5, 96, tint='#5d7f78')
     for u in (10.5, 15.5):
@@ -477,16 +494,25 @@ def shafts(d):
     red(d, 'E', x1, (y0 + y1) / 2, 3.2, 3.5, 7)
     red(d, 'E', x1, (y0 + y1) / 2, 11.5, 3, 7)
     red(d, 'E', x1, (y0 + y1) / 2, 19.5, 3, 7)
+    d.put('platform', (x0 + x1) / 2, (y0 + y1) / 2, 0, 0, solid=False)
+    d.loose['platform'] = len(d.rows) - 1
+    for name, x, y, z in (('below', 36.62, 81.3, 0), ('above', 36.98, 81.0, CREST)):
+        d.put('gate', x, y, z, 90, solid=False)
+        d.swaps[name] = d.swap(len(d.rows) - 1, 'gate_open')
     d.main(x1 - .5, (y0 + y1) / 2, 6.0, MILKY, 10, 12)
     d.main(x1 - .5, (y0 + y1) / 2, 16.0, MILKY, 10, 12)
     w.zone = 5
     x0, y0, x1, y1 = SHAFT[0], 88, SHAFT[0] + 10, 98
-    d.wall('vault_door', 'E', 36, 92)
-    d.vault = len(d.rows) - 1
-    d.wall('safe', 'E', x1, 90.0)
-    d.wall('safe', 'E', x1, 91.2)
-    d.wall('safe', 'E', x1, 95.0)
-    d.put('light_bulb', x1 - 2.2, 93.0)
+    # The solids are those of the open door; the game shuts it.
+    d.wall('vault_door', 'E', 36, 92, solid=False)
+    d.swaps['vault'] = d.swap(len(d.rows) - 1, 'vault_door_open')
+    for loc, size, yaw, kind, block in d.boxes['vault_door_open']:
+        with w.at(36, 92, 0, YAW['E']):
+            w.solid(size, loc, yaw, kind, block)
+    for y in (90.0, 91.2, 95.0):
+        d.search('safe', 'E', x1, y)
+    d.put('light_bulb', x1 - 2.2, 93.0, 0, -90)
+    d.case(x1 - 2.2, 93.0, 0, -90, 'light_bulb')
     d.lamp(x1 - 2.2, 93.0, 1.45, WARM, 5, 7)
     for i, x in enumerate((x0 + 3.0, x0 + 6.0)):
         d.wall('shelf_wide', 'N', y1, x)

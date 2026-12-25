@@ -42,6 +42,8 @@ class Dressing:
         self.rows, self.lamps, self.cases, self.fires = [], [], [], []
         self.mains = []          # lamps that burn only when somebody has switched the power on
         self.spare = set()       # rows that only show once somebody has opened what stands in their place
+        self.loose = {}          # names of rows that move: they are drawn on their own
+        self.swaps = {}          # names of rows that take turns with a second one, such as a door shut and open
         self.kit, self.boxes, self.default, self.size = {}, {}, {}, {}
         self.rounds = {}         # solids of large round pieces; those of small ones are boxes
         self.make = {}
@@ -164,11 +166,21 @@ class Dressing:
         near = [((r[1].translation - p).length, i) for i, r in enumerate(self.rows) if r[0] == kind]
         d, i = min(near)
         assert d < .6, (kind, x, y, z, d)
-        name, m, zone, tint, shade = self.rows[i]
-        self._piece(f'{kind}_open')
+        row += self.swap(i, f'{kind}_open')
+
+    def swap(self, i, other):
+        """Another piece that can take the place of row i. Returns both rows."""
+        _, m, zone, tint, shade = self.rows[i]
+        self._piece(other)
         self.spare.add(len(self.rows))
-        row += [i, len(self.rows)]
-        self.rows.append((f'{kind}_open', m, zone, tint, shade))
+        self.rows.append((other, m, zone, tint, shade))
+        return [i, len(self.rows) - 1]
+
+    def search(self, name, side, line, at, z=0.0, **k):
+        """Furniture with its back to a wall that can be opened and searched."""
+        self.wall(name, side, line, at, z, **k)
+        p = self.w.space.inverted() @ self.rows[-1][1].translation
+        self.case(p.x, p.y, p.z, YAW[side], name)
 
     # ------------------------------------------------------------ for pictures and for the game
     def painted(self, name, tint, shade):

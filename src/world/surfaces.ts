@@ -50,7 +50,7 @@ const FINE = 512;
 
 /** Left and right half of the furniture sheet are two surfaces. */
 const HALVES: Partial<Record<Kind | Earth, [string, 0 | 1]>> = { furniture0: ['furniture', 0], furniture1: ['furniture', 1] };
-/** Sheets of different things keep their places in finer steps than tiles do (`numbered` in tools/art/hotel_out.py). */
+/** Sheets of different things keep their places in finer steps than tiles do (`numbered` in tools/art/house_out.py). */
 const SHEET_FROM = KINDS.indexOf('fittings');
 const TILE_STEP = 1 / 512;
 const SHEET_STEP = 1 / 16384;

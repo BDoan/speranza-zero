@@ -22,6 +22,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 import bl
+import powerhouse_plan as plan
 from build import CONCRETE, CREAM, DARK, METAL, STONE, WOOD, World, materials, merge, rgb, triangles, write_json
 from dam import CONTROL, CREST, DOOR, EAST, GATE, HALL, HEAD, HOLE, SHAFT, SILL, TOWER, UP, WEST, WINDOWS, front
 from dressing import Dressing
@@ -821,7 +822,8 @@ def main():
     print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles; by zone',
           [sum(size[names[r[0]]] for r in rows if r[9] == z) for z in range(9)], flush=True)
-    write_json(f'{out}/power.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'mains': d.mains, 'cases': d.cases, 'fires': d.fires})
+    write_json(f'{out}/power.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'mains': d.mains, 'cases': d.cases, 'fires': d.fires,
+                                     'loose': d.loose, 'swaps': d.swaps, 'parts': plan.parts(), 'ways': plan.ways(), 'places': plan.places(), 'rooms': plan.rooms()})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/power.raw.blend', compress=False, relative_remap=False)
 
