@@ -199,8 +199,12 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 | On the way home | The song from "Last lift out!" on, and it goes on in town |
 | You go down | Somebody stops the record |
 
-- **Your lifter cracks jokes** when something big happens: machines beaten one right after the other, rare loot, a giant, the
-  last lift. The words are on the screen too. "Wisecracks" in the settings turns him off.
+- **Your lifter cracks jokes**, 154 of them, about whatever happens: robots that notice him and robots that come apart, an empty
+  magazine, a broken shield, rare loot and plain junk, houses he has never been in, the weather, his own gear, prices
+  at home. When nobody is about he talks to himself. He is brave, greedy and easily pleased, misses his sandwich, calls every robot a
+  toaster and wants Grandma to be proud. He never swears, and never makes fun of the player. Dry and close, no echo.
+- He tells all his jokes before he starts again, and a long one never twice in the same raid. The words are on the screen too.
+  "Wisecracks" in the settings turns him off.
 - The guns, blasts and voices of the machines are recordings, made for this game. Everything in the valley has direction,
   distance and echo, and walls make it duller. How it is made: [SOUND.md](SOUND.md).
 
@@ -211,6 +215,8 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 - **Effects are loud, bright and a little silly.** Machines burst into gears and springs, giants roar so that the air bends and
   go out in a chain of blasts with fireworks behind them, rare loot stands in a pillar of light, a storm has real lightning,
   and the third hit in a row with the Bellringer swings a bell of light as big as a church's (`src/fx`).
+- **They never hide the player for long.** A blast right in front of the lens bursts open to the sides instead of filling the
+  screen, and what glows on the ground stays on the ground, below everybody's knees.
 - Goals for the Fold 7: 60 pictures a second, up to 200 draw calls, up to about 900,000 triangles in the biggest fight.
 - **Auto** lowers the number of dots first, then grass and shadow, and tries again after a while of smooth running
   (`Stage.pace`). 120 pictures a second can be switched on.

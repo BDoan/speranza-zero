@@ -99,7 +99,7 @@ export function gunPicture(a: HomeActions, b: WeaponBuild, here: boolean): HTMLI
 
 /** Not enough tokens. */
 export function poor(d: Desk, price: number): void {
-  d.a.click('deny');
+  d.a.click('poor');
   d.toast(`You need ${money(price - d.a.profile().credits)} more tokens`, 'bad');
 }
 

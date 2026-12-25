@@ -201,9 +201,10 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   script. The music is cut on its bar lines, so the raid can steer it without anybody hearing a seam. Everything small and
   everything that runs on stays computed. Music and voice are fetched after the start. Where it all comes from: [SOUND.md](SOUND.md).
   The voice began as an announcer like in a sports game, with the echo of a hall. The owner took it for the character, and likes
-  games whose heroes crack jokes. So it is the character's now, dry and close.
-- **Consequences:** 3 MB more to download, 2.5 MB of it in the background. About 65 MB of memory for music at the most. The
-  recordings belong to this game: whoever takes the code for something else has to replace them.
+  games whose heroes crack jokes. So it is the character's now, dry and close, with 154 lines of our own.
+- **Consequences:** 4 MB more to download, 3.5 MB of it in the background. About 65 MB of memory for music at the most; of the
+  voice only the line that is being said is unpacked. The recordings belong to this game: whoever takes the code for something
+  else has to replace them.
 
 ## ADR-027: Effects are written once and drawn by the graphics chip
 - **Status:** Accepted (25 December 2026; the owner asked for outrageous effects, on a phone).
