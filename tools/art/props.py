@@ -42,12 +42,17 @@ def text(k, body, size, m, mat, depth=.004):
 
 
 def cabin():
-    """Ten people and their luggage, long ago. The rope runs 4.82 m above the floor."""
+    """Ten people and their luggage, long ago. The rope runs 4.69 m above the floor (ROPE in src/world/lift.ts).
+    Nothing reaches more than .10 below the floor: the cabin comes to rest a hand's breadth above the platform."""
     k, s = Kit(), colours(1.6)
     k.node = 'cabin'
     W, D, H = 2.5, 3.0, 2.42
-    k.box((W, D, .10), .02, 1, m=T(0, 0, -.05), mat=s['dark'])
-    k.box((W - .3, D - .3, .16), .03, 1, m=T(0, 0, -.17), mat=s['steel'])
+    U = 4.69
+    k.box((W, D, .05), .01, 1, m=T(0, 0, -.05), mat=s['dark'])
+    for i in range(14):
+        k.box((W - .18, .192, .03), .006, 1, m=T(0, (i - 6.5) * .202, -.015), mat=s['wood'])
+    for sx in (-1, 1):
+        k.box((.14, D - .5, .04), .01, 1, m=T(sx * .72, 0, -.08), mat=s['steel'])
     for sx in (-1, 1):
         k.box((.16, D + .04, .16), .04, 2, m=T(sx * (W / 2 - .02), 0, -.02), mat=s['orange'])
     for sy in (-1, 1):
@@ -101,14 +106,14 @@ def cabin():
         k.box((.05, .42, .42), .008, 1, m=T(x, D / 2 - .36, .23), mat=s['steel'])
     # The arm up to the rope, with its running gear.
     for sx in (-1, 1):
-        k.tube([(sx * .42, 0, H + .06), (sx * .40, 0, H + .75), (sx * .20, 0, H + 1.45), (sx * .15, 0, 4.60)], .065, 10, mat=s['orange'])
+        k.tube([(sx * .42, 0, H + .06), (sx * .40, 0, H + .75), (sx * .20, 0, H + 1.45), (sx * .15, 0, U - .22)], .065, 10, mat=s['orange'])
     k.box((.9, .5, .09), .02, 1, m=T(0, 0, H + .12), mat=s['steel'])
     k.box((.50, .12, .10), .02, 1, m=T(0, 0, H + 1.45), mat=s['orange'])
-    k.box((.50, .12, .12), .02, 1, m=T(0, 0, 4.58), mat=s['steel'])
+    k.box((.50, .12, .12), .02, 1, m=T(0, 0, U - .24), mat=s['steel'])
     for sx in (-1, 1):
-        k.prism([(-.85, 4.66), (-.62, 4.94), (.62, 4.94), (.85, 4.66), (.55, 4.52), (-.55, 4.52)], .03, .006, 1, m=T(sx * .13, 0, 0), mat=s['orange'])
+        k.prism([(-.85, U - .16), (-.62, U + .12), (.62, U + .12), (.85, U - .16), (.55, U - .30), (-.55, U - .30)], .03, .006, 1, m=T(sx * .13, 0, 0), mat=s['orange'])
     for y in (-.62, -.22, .22, .62):
-        k.lathe([(.04, -.08), (.17, -.08), (.13, -.02), (.13, .02), (.17, .08), (.04, .08)], 18, m=T(0, y, 4.96), axis='X', mat=s['steel'])
+        k.lathe([(.04, -.08), (.17, -.08), (.13, -.02), (.13, .02), (.17, .08), (.04, .08)], 18, m=T(0, y, U + .14), axis='X', mat=s['steel'])
     pv = {'cabin': (None, (0, 0, 0))}
     for i, sx in enumerate((-1, 1)):
         k.node = f'door{i}'

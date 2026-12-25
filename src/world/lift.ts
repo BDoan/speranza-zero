@@ -15,7 +15,10 @@ export const LIFT_STAY = 42;
 export const LIFT_SHUT = 3.5;
 /** Seconds of riding up before the raid is won. */
 export const LIFT_RIDE = 6.5;
-const ROPE = 4.82;
+/** Metres from the floor of the cabin up to the rope. */
+export const ROPE = 4.69;
+/** The floor of a cabin that has come to rest is this much higher than the platform; what is under it (0.10) stays clear of the concrete. */
+export const SILL = 0.13;
 
 const v0 = new THREE.Vector3();
 const v1 = new THREE.Vector3();
@@ -45,6 +48,7 @@ export class Lift {
   private boxes: number[] = [];
   private glass: number[] = [];
   private door = -1;
+  private boards = -1;
   private speed = 0;
   private hum: Loop | null = null;
   private blink = 0;
@@ -103,7 +107,7 @@ export class Lift {
     const cos = Math.cos(yaw);
     const sin = Math.sin(yaw);
     const put = (lx: number, ly: number, lz: number, hx: number, hy: number, hz: number, kind = Surface.Metal): number =>
-      S.addBox(this.dock.x + lx * cos + lz * sin, this.dock.y + ly, this.dock.z - lx * sin + lz * cos, hx, hy, hz, yaw, kind, 0);
+      S.addBox(this.dock.x + lx * cos + lz * sin, this.dock.y + SILL + ly, this.dock.z - lx * sin + lz * cos, hx, hy, hz, yaw, kind, 0);
     for (const x of [-1, 1]) {
       this.boxes.push(put(x * 1.22, 0.53, 0, 0.07, 0.53, 1.5));
       this.boxes.push(put(x * 0.93, 0.53, 1.47, 0.33, 0.53, 0.07));
@@ -115,12 +119,15 @@ export class Lift {
     for (const x of [-1, 1]) this.glass.push(put(x * 1.24, 1.7, 0, 0.09, 0.7, 1.5));
     this.glass.push(put(0, 1.7, -1.5, 1.25, 0.7, 0.09));
     this.door = put(0, 1.0, 1.52, 0.6, 1.0, 0.05);
+    this.boards = S.addFloor([this.dock.x, this.dock.z, 1.28, 1.54, yaw, this.dock.y + SILL, this.dock.y + SILL]);
+    S.setFloor(this.boards, false);
   }
 
   private solid(on: boolean): void {
     for (const b of this.boxes) this.arena.solids.setBox(b, on ? 3 : 0);
     for (const b of this.glass) this.arena.solids.setBox(b, on ? BLOCKS_EYES : 0);
     this.arena.solids.setBox(this.door, on && this.doors < 0.5 ? 3 : 0);
+    this.arena.solids.setFloor(this.boards, on);
   }
 
   /** Is this place inside the cabin? */
@@ -252,7 +259,8 @@ export class Lift {
     this.along(u + 2.5, v1).sub(this.along(u - 2.5, v2));
     this.sway += dt;
     this.swing *= Math.exp(-1.1 * dt);
-    const w = Math.min(1, this.s / 12) * 0.012 + this.swing * 0.02;
+    // Near the platform it hangs almost still, or a corner would dip into the concrete.
+    const w = Math.min(1, this.s / 12) * 0.012 + this.swing * 0.006;
     this.car.position.set(v0.x, v0.y - ROPE, v0.z);
     this.car.rotation.set(Math.sin(this.sway * 1.5) * w, Math.atan2(-v1.x, -v1.z), Math.sin(this.sway * 1.1 + 1) * w * 1.4);
     // Hangs from the rope, so it swings round that point.

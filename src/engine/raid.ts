@@ -20,7 +20,7 @@ import { cells, pack, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
 import { LootItem, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY, LIFT_WAIT } from '../world/lift';
 import { heartOf, LootBox, Scrap } from '../world/loot';
-import { Solids, Surface } from '../world/solids';
+import { Mark, Solids, Surface } from '../world/solids';
 import { Valley } from '../world/valley';
 import { HudState } from './hud';
 import { Controls, MED_INFO, Player } from './player';
@@ -101,7 +101,7 @@ export class Raid implements Arena {
   private boarded: Lift | null = null;
   private kills = { arc: 0, rival: 0 };
   private metrics: RaidEventMetrics;
-  private solidMark: { boxes: number; cyls: number };
+  private solidMark: Mark;
   private frost = 0;
   private gust = 0;
   private gustGoal = 0;

@@ -72,6 +72,7 @@ PADS = [
     (-47, -14, 7, 6, 1.6, 6), (-52, -35, 6, 6, 1.9, 6), (-60, -24, 3, 3, 2.3, 4),   # hamlet
     (40, -24, 11, 9, .0, 6),          # container yard
     (0, 62, 34, 5, .0, 5),            # pool
+    (-57, 29, 15.5, 20.5, .2, 5),     # hotel and the square before it
 ]
 
 
@@ -142,13 +143,14 @@ def layers(n=1024):
     corner = np.hypot(np.maximum(8.2 - ax, 0) * (ax > 4), np.maximum(7.6 - np.abs(y - 6), 0) * (np.abs(y - 6) > 3))
     asphalt = 1 - step(road + edge * .55, -.10, .16)
     apron = np.minimum.reduce([rect(x, y, 0, 53, 22, 4.5), rect(x, y, 40, -24, 10.5, 8), rect(x, y, -13.2, 12, 3.0, 7),
-                               rect(x, y, 17, 20, 4, 5)])
+                               rect(x, y, 17, 20, 4, 5), rect(x, y, -45.6, 28, 4.4, 14.5)])
     worn = 1 - step(apron + edge * 1.5, .0, .5)
     paths = np.minimum.reduce([np.abs(y - 50 - 1.5 * np.sin(x / 9)) + np.maximum(ax - 48, 0) - 1.6,
                                np.hypot(x - 10, y - 30) - 7.2,
                                np.abs(x - creek(y)) + 60 * step(y, 30, 42) - 3.4,
                                rect(x, y, 28, 20, 9, 8) - .5, rect(x, y, -26, 11, 12, 9) - 1.0,
-                               np.maximum(np.abs(y + 14 - (x + 47) * .10) - 1.3, np.maximum(-x - 47, x + 4))])
+                               np.maximum(np.abs(y + 14 - (x + 47) * .10) - 1.3, np.maximum(-x - 47, x + 4)),
+                               rect(x, y, -46, 28, 5.5, 18) - .5])
     gravel = np.maximum(1 - step(road + edge * 1.3, .5, 2.1), 1 - step(paths + edge * 1.4, .0, 1.4))
     gravel = np.maximum(gravel, worn)
     s = slope(x, y)
