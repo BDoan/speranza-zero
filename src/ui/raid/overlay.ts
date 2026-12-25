@@ -365,7 +365,7 @@ export class Overlay {
     g.stroke();
     stamp(g, m.kind === 'pod' ? 'case' : 'lift', x, y, 17, strong ? '#0a0f12' : color);
     const floor = m.up > STOREY ? 1 : m.up < -STOREY ? -1 : 0;
-    const text = `${m.kind === 'pod' ? 'POD' : m.name}  ${Math.round(m.dist)} m`;
+    const text = `${m.name}  ${Math.round(m.dist)} m`;
     write(g, text, x, y + 28, 13.5, color, { weight: 700 });
     if (floor) floorArrow(g, x + 8 + text.length * 2.8, y + 23.5, floor, color);
     if (m.text) write(g, m.text, x, y - 18, 13, color, { wide: true });

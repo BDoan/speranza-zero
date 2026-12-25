@@ -1,9 +1,9 @@
 // Shrinks the models for download.
-//   node tools/art/pack.mjs <folder with node_modules of @gltf-transform/cli> [--error 0.004] [--most 1[,mesh=0.002…]] [--least 0] <in.glb> <out.glb> [in out …]
+//   node tools/art/pack.mjs <folder with node_modules of @gltf-transform/cli> [--error 0.004] [--most 1[,mesh=0.002…]] [--least 0[,mesh=0.01…]] <in.glb> <out.glb> [in out …]
 // An output name ending in _lo.glb gets about a quarter of the triangles and no pictures or movements.
 // Things made of many small parts lose triangles only with a larger --error (share of a thing's size it may be off,
 // but never more than --most metres, for single meshes less), and with --least: loose parts smaller than this many metres
-// are left out of the _lo file.
+// are left out of the _lo file, of single meshes other ones.
 // All pieces of one file share the same rounding, so the game can join them without conversions.
 // Buildings (shell.glb, level.glb) and their furniture (kit.glb) are rounded more. The pieces of a kit come as one mesh;
 // its `extras.pieces` say where each begins: [name, first corner, corners, first index, indices].
@@ -15,16 +15,21 @@ import { dirname } from 'node:path';
 const [, , lib, ...files] = process.argv;
 const option = (name, normal) => (files[0] === name ? files.splice(0, 2)[1] : normal);
 const error = +option('--error', 0.004);
-const [most, ...finer] = option('--most', '1').split(',');
-const own = new Map(finer.map((f) => f.split('=')));
-const least = +option('--least', 0);
+/** A number for all meshes, and others for single ones. */
+const each = (name, normal) => {
+  const [all, ...rest] = option(name, normal).split(',');
+  const own = new Map(rest.map((f) => f.split('=')));
+  return (mesh) => +(own.get(mesh.getName()) ?? all);
+};
+const most = each('--most', '1');
+const least = each('--least', '0');
 
 /** Leaves out loose parts that nobody can see from afar: rivets, buttons, bristles. */
 function withoutSmall(doc) {
   const seen = new Set();
   for (const mesh of doc.getRoot().listMeshes())
     for (const prim of mesh.listPrimitives()) {
-      if (seen.has(prim)) continue;
+      if (seen.has(prim) || !least(mesh)) continue;
       seen.add(prim);
       const pos = prim.getAttribute('POSITION').getArray();
       const idx = prim.getIndices().getArray();
@@ -56,7 +61,7 @@ function withoutSmall(doc) {
       }
       const big = (i) => {
         const b = box.get(top(at[i]));
-        return Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) >= least;
+        return Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) >= least(mesh);
       };
       const keep = [];
       for (let i = 0; i < idx.length; i += 3) if (big(idx[i])) keep.push(idx[i], idx[i + 1], idx[i + 2]);
@@ -78,7 +83,7 @@ for (let i = 0; i < files.length; i += 2) {
   if (files[i + 1].endsWith('_lo.glb')) {
     doc.getRoot().listAnimations().forEach((a) => a.dispose());
     doc.getRoot().listTextures().forEach((t) => t.dispose());
-    if (least) withoutSmall(doc);
+    withoutSmall(doc);
     await doc.transform(weld());
     const done = new Set();
     for (const mesh of doc.getRoot().listMeshes())
@@ -88,7 +93,7 @@ for (let i = 0; i < files.length; i += 2) {
         const pos = prim.getAttribute('POSITION');
         const [lo, hi] = [pos.getMin([]), pos.getMax([])];
         const size = Math.max(...hi.map((h, k) => h - lo[k]));
-        simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: 0.26, error: Math.min(error, (own.get(mesh.getName()) ?? most) / size) });
+        simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: 0.26, error: Math.min(error, most(mesh) / size) });
       }
     await doc.transform(prune({ keepAttributes: true }));
     let n = 0;

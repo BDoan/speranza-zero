@@ -1,4 +1,5 @@
 import { el } from './dom';
+import { ui } from './scale';
 
 const WAIT = ['Greasing the cable', 'Checking the brakes', 'Waking the Wardens', 'Filling the lamps', 'Counting tokens', 'Closing the cabin door'];
 
@@ -18,6 +19,7 @@ export class Title {
 
   public ready(open: () => void): void {
     this.progress(1);
+    if (ui.device !== 'touch') this.root.querySelector('.tap')!.textContent = 'CLICK OR PRESS ANY KEY';
     this.root.dataset.state = 'ready';
     const go = (): void => {
       this.root.removeEventListener('click', go);

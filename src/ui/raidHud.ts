@@ -59,7 +59,7 @@ export class RaidHud {
       this.over.canvas,
       el('div.top', {}, this.compass.root, this.time.e, this.cards.lift.e, this.foe.box.e),
       this.ride.box.e,
-      el('div.side', {}, this.cards.place, this.cards.feed),
+      el('div.side', {}, this.cards.place, this.cards.step.e, this.cards.feed),
       this.meet.root,
       this.vitals.root,
       this.cards.pops,

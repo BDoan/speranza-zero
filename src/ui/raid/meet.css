@@ -140,6 +140,15 @@
   transform: translateY(98px);
 }
 
+/* Clear of the lift at the left end of the compass, and how far it is. */
+.raid[data-shape='inner'] .meet {
+  top: 53px;
+}
+
+.raid[data-shape='inner'].meets .side {
+  transform: translateY(111px);
+}
+
 .raid.meets.due .side {
   transform: translateY(158px);
 }

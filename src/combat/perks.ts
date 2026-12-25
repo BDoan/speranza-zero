@@ -53,6 +53,7 @@ const FACTORS = new Set<string>(['hit', 'blast', 'fire', 'fall', 'sprint', 'effo
 
 /** By the keys of the armory. A piece that is not in here only looks good. */
 export const PERKS: Record<string, Partial<Perks>> = {
+  'helmet:hard': { blast: 0.9 },
   'helmet:crag': { fall: 0.5, blast: 0.75 },
   'helmet:slag': { fire: 0, blast: 0.67 },
   'helmet:ears': { ears: 26 },

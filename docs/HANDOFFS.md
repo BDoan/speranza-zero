@@ -5,6 +5,42 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #024: The menus on a computer, and the first raid
+- **Date:** 25 December 2026
+- **What it is:** the menus have keys and use a wide window: pages at the top in the middle, names on the things in the stash, a title
+  screen with a camera place of its own. Somebody who has never come home is led through the first raid by one line, on the phone too.
+  The roll button shows when it climbs. New loading pictures with the hotel. Why the first raid is like this: ADR-037.
+
+### Where things are
+- `src/ui/home.ts`, `key()`: the keys of the menus. They press buttons, nothing else: Enter the one with the class `enter`, Esc `.back`.
+  A new page gets both by giving its buttons these classes. `menuKey()` in `src/ui/caps.ts` draws the key, only with a keyboard.
+- `src/ui/pages/raid.ts`, `first()`: the plate YOUR FIRST RAID. On the phone the figure needs that place, so it is missing there.
+- `src/engine/raid.ts`: `setup.first` is true until somebody has come home once. `h.lead` is the step (`case`, then `lift`), and
+  `wayToCase()` hangs the yellow sign on the nearest case. A place with a goal of its own (`h.goal`) switches the steps off.
+- `src/ui/raid/cards.ts`, `lead()`: the words.
+- `src/engine/player.ts`: `climbs` is looked up every 0.15 seconds with the same `wayOver()` that the roll takes, so the sign cannot lie.
+- `src/engine/lobby.ts`: four camera places for the title. `index.html` has a still of each: `public/cover.webp` (unfolded),
+  `cover-tall.webp`, `cover-wide.webp`, `cover-pc.webp`.
+
+### Good to know
+- When the valley around the station changes, the four stills need renewing. The title comes to life out of them, so they have to match
+  it: open `/?still&title` in the four shapes, set `game.lobby.time = 0` and `game.lobby.ride = 100`, take a few steps with
+  `game.step(1 / 60, true)`, and save what is on the canvas.
+- After a click no button keeps the focus on a computer, or Enter would press it again.
+- The mouse is asked for before the full screen, and the full screen waits for the answer (`Mouse.answered`): it uses the click up.
+- Between #018 and #022 a raid did not start with ten of the guns one can build, for example a Sawtooth with its iron sight: `simplify()`
+  of meshoptimizer stops the game when it is asked for more triangles than a shape has. Always hand it `Math.min()`.
+
+### Checked
+- In full Chromium with nothing but real keys and mouse moves, from the title to the menu after it: three raids won at 1920 × 1080, one
+  lost at 1366 × 768. Enter leads down again, and after coming home the steps are gone. For those that were won the player could not
+  die and whatever came close fell by itself: they show that the way works, not how hard it is.
+- 25 presses of the menu keys. All menu pages in four sizes of window, the title in seven, the first raid in five.
+- All 6,133 guns one can build, the four of #022 among them, are put together without an error, and a raid with the Sawtooth starts.
+- On the phone nothing has moved: 6,506 buttons and texts in four shapes compared with the version before. The touch tests went
+  through, one raid won and one lost among them.
+- **Not checked:** a real computer, a real gamepad, Firefox and Safari, and how somebody new gets on with it.
+
 ## Handoff #023: The hotel's furniture answers when it is shot
 - **Date:** 25 December 2026
 - **What it is:** 641 of the hotel's 824 pieces of furniture do something when a bullet, a beam, a flame or a blast hits them. Thirty kinds of
@@ -78,8 +114,9 @@ the first version, "Speranza Zero", oldest first.
 - The finished build by touch: down with the lift, and fire.
 - **Not checked:** speed and feel on the phone. Balance is the bot's opinion only. It holds the trigger of a gun that charges now
   (`dev/bot.ts`), and since then the Breakwater does as well as the carbine; before, it let go too early.
-- **Left to do:** the pads on the chest strap of the Rucksack show through the doctor's coat. It has to sit 4 mm further out
-  (`lift` in `bodice()`, `tools/art/gear.py`) when gear is baked the next time.
+- **Done since,** together with the hard hat (Thick Skull): the doctor's coat sits 4 mm further out, so that the pads on the chest
+  strap of the Rucksack no longer show through it. `raid.kit.dress('helmet:hard')` puts something on in the middle of a raid, with
+  what it does. Print on a helmet is `words()` and `sticker()` in `tools/art/gear.py`; the light version leaves the letters out.
 
 ## Handoff #021: A circus lives round the station
 - **Date:** 25 December 2026
@@ -324,7 +361,7 @@ SIZE=1024 python -I tools/art/oddities.py <out>
 node tools/art/pack.mjs <folder> <out>/oddities.raw.glb public/assets/guns/oddities.glb   # and copy <out>/oddities.json next to it
 
 # the gear, light version (the full one as in #011)
-node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.005 --least 0.035 <out>/worn.raw.glb public/assets/gear/worn_lo.glb
+node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.005,hard=0.0008 --least 0.035,hard=0.05 <out>/worn.raw.glb public/assets/gear/worn_lo.glb
 ```
 
 ### Good to know

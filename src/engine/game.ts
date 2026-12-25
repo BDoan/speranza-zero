@@ -14,6 +14,7 @@ import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
 import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
 import { GAME } from '../config/names';
+import { press } from '../ui/caps';
 import { el, money } from '../ui/dom';
 import { Doors } from '../ui/doors';
 import { CloudState, Home } from '../ui/home';
@@ -361,7 +362,7 @@ export class Game {
     try {
       if (this.mode === 'raid' && this.raid) this.raidStep(dt);
       else if (this.mode === 'home') {
-        this.lobby.update(Math.min(dt, 0.1), this.camera, this.home.free());
+        this.lobby.update(Math.min(dt, 0.1), this.camera, this.home.stage());
         this.stage.fade = Math.max(this.fade, this.lobby.dip);
       }
       this.doors.update(dt);
@@ -433,7 +434,7 @@ export class Game {
       this.sound,
       this.stage,
       this.scene,
-      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, known: p.hideout.met },
+      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, known: p.hideout.met, first: !p.raidsCompleted },
       {
         onOpen: (b) => this.sheets.loot(b),
         onFeed: (t, k) => rehearsal || this.hud.feed(t, k),
@@ -464,7 +465,6 @@ export class Game {
     this.gossip.hush();
     this.gossip.away = true;
     this.sound.quips.say('leave', 0.5);
-    // The mouse first: going to the full screen uses the click up.
     this.input.grab();
     this.fullscreen(false);
     if (this.input.device !== 'touch') window.addEventListener('beforeunload', stay);
@@ -585,7 +585,7 @@ export class Game {
 
   /** Tells the player when something breaks, and offers the details to paste into the chat. */
   private faults(host: HTMLElement): void {
-    const pill = copyButton('Something went wrong. Tap to copy the details', { click: () => this.click('ui'), report: () => this.report() }, '.fault', (ok) => {
+    const pill = copyButton(`Something went wrong. ${press(true)} to copy the details`, { click: () => this.click('ui'), report: () => this.report() }, '.fault', (ok) => {
       if (ok) setTimeout(() => (pill.hidden = true), 1500);
     });
     pill.hidden = true;
@@ -603,8 +603,11 @@ export class Game {
       return;
     }
     if (!asked && !HANDHELD && (!options.full || window.matchMedia('(display-mode: fullscreen)').matches)) return;
-    this.input.calm();
-    void e.requestFullscreen?.({ navigationUI: 'hide' }).then(() => this.input.keepEsc()).catch(() => undefined);
+    // The mouse first, if it was asked for: going to the full screen uses the click up.
+    void this.input.mouse.answered.then(() => {
+      this.input.calm();
+      void e.requestFullscreen?.({ navigationUI: 'hide' }).then(() => this.input.keepEsc()).catch(() => undefined);
+    });
   }
 
   /** On a computer Esc belongs to the game while it fills the screen. Whoever leaves that all the same wants it so. */
@@ -730,7 +733,7 @@ export class Game {
     this.choosing = true;
     const line = (x: LifterProfile): string => `Level ${levelOf(x.xp)}, ${money(x.credits)} tokens, ${x.raidsCompleted} raids survived`;
     this.home.ask('TWO SAVED GAMES', 'This phone and the cloud each hold a game of yours. Which one do you want to go on with? The other one is replaced.', [
-      { label: 'THE ONE ON THIS PHONE', sub: line(mine) },
+      { label: `THE ONE ON THIS ${HANDHELD ? 'PHONE' : 'COMPUTER'}`, sub: line(mine) },
       { label: 'THE ONE FROM THE CLOUD', sub: line(p) }
     ], (n) => {
       this.choosing = false;

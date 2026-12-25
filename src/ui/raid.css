@@ -140,6 +140,20 @@
 }
 
 /* The big push button of the cableway: a cream ring, a gap, an orange plate. */
+/* Something low is in front: the roll leads over it. */
+.raid .pad.climb {
+  background: rgba(242, 239, 230, calc(var(--solid) * 0.9));
+  color: #0a0f12;
+}
+
+.raid .pad.climb em {
+  opacity: 1;
+}
+
+.raid .pad.climb .ic {
+  filter: none;
+}
+
 .raid .pad.fire {
   background: radial-gradient(circle, rgba(255, 106, 43, calc(0.16 + var(--solid) * 0.74)) 0 calc(var(--d) * 0.405), rgba(8, 14, 17, calc(var(--solid) * 0.5)) calc(var(--d) * 0.415));
   box-shadow: inset 0 0 0 2.5px rgba(242, 239, 230, calc(var(--solid) * 1.1));
@@ -577,6 +591,47 @@
     transform: translateX(-16px);
     opacity: 0;
   }
+}
+
+/* The very first raid: what to do next. */
+.raid .step {
+  display: none;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 10px 14px 11px 16px;
+  border-radius: 6px;
+  background: rgba(8, 14, 17, 0.78);
+  box-shadow: inset 4px 0 0 var(--orange);
+}
+
+.raid[data-phase='raid'] .step.show {
+  display: grid;
+}
+
+.raid .step.new {
+  animation: enter-step 0.5s var(--ease);
+}
+
+@keyframes enter-step {
+  from {
+    transform: translateX(-46px);
+    opacity: 0;
+  }
+}
+
+.raid .step b {
+  font: 800 14px/1.1 var(--wide);
+}
+
+.raid .step span {
+  font: 600 15px/1.25 var(--head);
+  color: #d3d7d3;
+  text-wrap: balance;
+}
+
+.raid .step .cap {
+  font-size: 12px;
+  vertical-align: 1px;
 }
 
 .raid .feed {

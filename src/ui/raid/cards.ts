@@ -1,5 +1,6 @@
 import { HudState, News } from '../../engine/hud';
 import { LootItem } from '../../types/game';
+import { capFor } from '../caps';
 import { clock, el, esc, Live, money } from '../dom';
 import { icon, lootIcon } from '../icons';
 import { replay } from '../motion';
@@ -15,6 +16,10 @@ export class Cards {
   public readonly pops = el('div.pops');
   /** The name of a place, when the player walks in. */
   public readonly place = el('div.place');
+  /** What to do next, for somebody who has never come home. */
+  public readonly step = new Live(el('div.step'));
+  private stepName = new Live(el('b'));
+  private stepText = new Live(el('span'));
   /** The lift that comes or waits, under the clock. */
   public readonly lift = new Live(el('div.lift'));
   private liftIcon = new Live(el('em'));
@@ -31,6 +36,7 @@ export class Cards {
   private time = 0;
 
   constructor() {
+    this.step.e.append(this.stepName.e, this.stepText.e);
     this.lift.e.append(this.liftIcon.e, el('div', {}, this.liftText.e, this.liftHint.e), this.liftLeft.e, el('div.bar', {}, this.liftBar.e));
   }
 
@@ -120,6 +126,7 @@ export class Cards {
       this.wait = 0.09;
     }
     this.where(h);
+    this.lead(h);
     const g = h.goal;
     this.lift.cls('show', !!g && h.phase === 'raid');
     if (!g) return;
@@ -130,6 +137,26 @@ export class Cards {
     this.liftHint.text(g.state === 'coming' ? 'Hold out. Everyone heard it.' : g.state === 'open' ? 'Get in before it leaves' : 'The doors are closing');
     this.liftLeft.text(g.left < 60 ? String(Math.ceil(g.left)) : clock(g.left));
     this.liftBar.style('transform', `scaleX(${Math.max(0, Math.min(1, g.share)).toFixed(3)})`);
+  }
+
+  /** The first raid, step by step. From the call on, the card of the lift says the rest. */
+  private lead(h: HudState): void {
+    this.step.cls('show', !!h.lead);
+    if (!h.lead) return;
+    const key = capFor('use');
+    if (h.lead === 'case') {
+      this.stepName.text('OPEN A CASE');
+      this.stepText.html(`The yellow sign leads to one.${key && ` ${key} opens it.`}`);
+    } else {
+      const l = h.markers.filter((m) => m.kind === 'lift').sort((a, b) => a.dist - b.dist)[0];
+      this.stepName.text('CALL A LIFT');
+      if (l && l.dist < 13) this.stepText.html(key ? `Its lever does it. ${key} pulls it.` : 'Its lever does it.');
+      else this.stepText.html(`${l ? `${esc(plain(l.name))} is ${Math.round(l.dist)} m away. ` : ''}Or take more first.`);
+    }
+    if (this.step.e.dataset.step !== h.lead) {
+      this.step.e.dataset.step = h.lead;
+      replay(this.step.e, 'new');
+    }
   }
 
   private where(h: HudState): void {

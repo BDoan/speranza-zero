@@ -25,9 +25,12 @@ export function capFor(act: Act): string {
   return code ? cap(code) : '';
 }
 
+/** A key of the menus. Nobody can change those, and only a keyboard has them. */
+export const menuKey = (code: string): string => (ui.device === 'mouse' ? cap(code) : '');
+
 /** Shows on a button which key does the same. */
-export function keyed(b: HTMLElement, act: Act): HTMLElement {
-  b.insertAdjacentHTML('beforeend', capFor(act));
+export function keyed(b: HTMLElement, sign: string): HTMLElement {
+  b.insertAdjacentHTML('beforeend', sign);
   return b;
 }
 

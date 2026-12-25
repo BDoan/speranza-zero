@@ -67,6 +67,7 @@ export const GEAR: Gear[] = [
   g('ammo', 'ap_m', 'Hard rounds', 1600, 'Go through plates and machine shells.', 'Armor is only a suggestion.'),
   g('ammo', 'emp_ion', 'Spark rounds', 1900, 'Burn shields away and shock machines.', 'Now with more bzzt.'),
   g('helmet', 'none', 'Bare head', 0, 'Nothing between you and the weather.', 'Hair this good deserves to be seen. Briefly.'),
+  g('helmet', 'hard', 'Thick Skull', 300, 'Blasts hurt a tenth less. The Foreman nods at it.', 'No hat, no entry. No head, no problem.'),
   g('helmet', 'crag', 'Cragsman', 1200, 'Falls hurt half as much, blasts a quarter less.', 'Gravity hates this one weird hat.'),
   g('helmet', 'slag', 'Slagface', 2600, 'Fire cannot touch you. Blasts hurt a third less.', 'Keeps out fire, sparks and small talk.'),
   g('helmet', 'ears', 'Long Ears', 3400, 'Shows you every step close by, right through the walls.', 'You will also hear what they say about the hat.'),

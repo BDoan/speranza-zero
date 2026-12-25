@@ -3,6 +3,7 @@ import { LobbyView } from '../../engine/lobby';
 import { Gear, rebuy, rebuyPrice } from '../../systems/armory';
 import { offerFor, sell } from '../../systems/hideoutData';
 import { Homecoming, levelOf, levelShare } from '../../systems/saveGame';
+import { keyed, menuKey } from '../caps';
 import { clock, el, money } from '../dom';
 import { icon } from '../icons';
 import { count } from '../motion';
@@ -102,8 +103,8 @@ export class AfterPage implements Page {
               this.d.draw();
             }, '.wide', 'gun')
           : null,
-        button('HOME', () => this.leave('raid'), '', 'home'),
-        button('GO DOWN AGAIN', () => this.again(), '.go', 'lift')
+        keyed(button('HOME', () => this.leave('raid'), '', 'home'), menuKey('Escape')),
+        keyed(button('GO DOWN AGAIN', () => this.again(), '.go.enter', 'lift'), menuKey('Enter'))
       )
     );
     this.told = true;

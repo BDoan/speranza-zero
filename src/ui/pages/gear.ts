@@ -2,6 +2,7 @@ import { computeWeaponStats, fits, fitted, PartKind, suits } from '../../combat/
 import { LobbyView } from '../../engine/lobby';
 import { buy, equip, fillMeds, fillPrice, Gear, GEAR, gear, GearKind, gearOf, kitWorth, MED_FULL, MED_NAME, MED_PRICE, medsWorth, owned, put, worn } from '../../systems/armory';
 import { LifterLoadout, MedPouch, WeaponPlatformId } from '../../types/game';
+import { press } from '../caps';
 import { el, esc, money } from '../dom';
 import { icon } from '../icons';
 import { button } from '../parts';
@@ -241,7 +242,7 @@ export class GearPage implements Page {
       'section.page.side.gear',
       {},
       el('header.head', {}, this.back(), el('h2', {}, el('span', {}, 'MEDICINE')), el('span.worth', {}, money(medsWorth(m)))),
-      el('div.scroll.stack', {}, ...rows, el('p.hint', {}, 'Tap to buy one more.')),
+      el('div.scroll.stack', {}, ...rows, el('p.hint', {}, `${press(true)} to buy one more.`)),
       fill
         ? el('footer', { 'data-in': '' }, button(`FILL UP FOR ${money(fill)}`, () => {
             if (!fillMeds(p)) return poor(this.d, fill);
