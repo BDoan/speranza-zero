@@ -110,6 +110,12 @@ doors bring you home. After a raid the town stands there to greet you, or your c
 with the best thing you brought, large, with turning rays behind it if it is rare. All the rest stands on a shelf below: tap a thing, and it
 tells you about itself. What was sold on the way in carries a stamp. Whoever stayed below sees what is still safe in the pocket.
 
+**The post** comes with it, if anything broke down there. The Grand Hotel sends a bill on good paper, typed by the Bellhop. The Stillwater Power
+Company sends Form 88. The town writes about its cars, its lamp posts and the bus. Each of them lists what is gone and what it was worth, adds
+what is still open from all the letters before, and gets less polite each time: YOUR BILL, A FRIENDLY REMINDER, FINAL FINAL REMINDER, OUR LAWYER
+HAS QUIT. The one thing to do with a letter is to tear it up. There is a pink copy under it, and a yellow one under that. None of it ever costs a
+token, but the sum is never forgotten.
+
 **Grandma's album** remembers everything you have ever carried home, whether you sold it or not. Each thing is a sticker, on the colour of how
 rare it is; what you never had is a dark shape with a few words in Grandma's handwriting about where to look. There are five pages of things: the hotel, the
 dam, the machines, the old valley, and her shopping list. A new thing is slapped onto its place while you watch, and teaches
@@ -452,7 +458,7 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 - **And in the end it breaks.** Each piece falls apart into its own legs, boards, cushions and bottles, and stays like that until the next raid. A
   chandelier comes down on whoever stands below it (up to 170 damage), a locked door falls out of its frame and shows what the management
   has put behind it, red barrels do what red barrels do in every game, and a fire extinguisher flies round the room. The first of each kind gets
-  a remark ("Royal flush", "Now in B flat"), and the hotel writes a bill that nobody will ever pay.
+  a remark ("Royal flush", "Now in B flat"), and the hotel writes a bill that nobody will ever pay (chapter 3, the post).
 - **The valley answers, too.** Three cars, two lorries and the bus of line 42 can be shot, and are not happy about it. They sound their alarm, which lures up to
   four enemies who are near enough to hear it, and say what they think ("Please step away from the vehicle."). When they have had enough they burn, blow up
   (up to 210 damage, 9 m), fly five metres high, come down on whoever stands there, and have a last word when it is quiet again ("Door ajar."). Lamp posts
