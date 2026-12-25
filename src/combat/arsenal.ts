@@ -420,7 +420,8 @@ export class Arsenal {
       t.aimAt(c);
       strike(A.fx, c, 1 - 0.2 * i);
       way.subVectors(c, start).normalize();
-      const d: Damage = { amount: st.fleshDamage * T.damage.v * JUMPS[i], dir: way.clone(), point: c.clone(), zone: 'body', from: p, kind: 'shock', pen: st.penPower, shield: st.shieldMult, armor: st.arcArmorMult };
+      const d: Damage = { amount: st.fleshDamage * T.damage.v * JUMPS[i], dir: way.clone(), point: c.clone(), zone: 'body', from: p, kind: 'shock', gun: true, pen: st.penPower, shield: st.shieldMult, armor: st.arcArmorMult };
+      A.knacks.aim(d, t);
       const r = t.hurt(d);
       if (!i || r.killed) this.seen(d, t, r);
       if (i) A.sound.play('zap-jump', c, 0.5, 0.85 + Math.random() * 0.4);

@@ -69,7 +69,8 @@ export class Breakwater implements Trick {
     let killed = 0;
     let through = false;
     const walls = this.shine(from, dir, reach, p, to, (t, zone, at, force, behind) => {
-      const d: Damage = { amount: st.fleshDamage * T.damage.v * force * A.arena.oddities.boost(t), dir: dir.clone(), point: at, zone, from: p, kind: 'bullet', pen: st.penPower, shield: st.shieldMult, armor: st.arcArmorMult };
+      const d: Damage = { amount: st.fleshDamage * T.damage.v * force * A.arena.oddities.boost(t), dir: dir.clone(), point: at, zone, from: p, kind: 'bullet', gun: true, pen: st.penPower, shield: st.shieldMult, armor: st.arcArmorMult };
+      A.arena.knacks.aim(d, t);
       const r = t.hurt(d);
       A.seen(d, t, r);
       A.daze(t, REELS.seconds, REELS.push, dir, REELS.up);

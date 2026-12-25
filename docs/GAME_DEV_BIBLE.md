@@ -99,7 +99,8 @@ beside it.
   the pylon and through the station.
 - **RAID**: your lifter beside the crate. Weather, free kit or own gear, peaceful lifters, GO DOWN.
 - **GEAR**: your gun on the crate, or your lifter while you pick what to wear. What you touch is on them at once.
-- **STASH**: the grid, what a thing is worth and to whom. What you choose stands large on a plate, with who pays the most for it.
+- **STASH**: the grid, what a thing is worth and to whom. What you choose stands large on a plate, with who pays the most for it. Beside
+  it, as a second view of the same page, lies Grandma's album.
 - **TOWN**: Odile, Bram and Dr. Seva under the station roof with their jobs, the workbench, and the new cable line.
 - **Settings**: the cog in the corner.
 
@@ -108,6 +109,16 @@ over the whole screen, the metres count down from 2,140, and the doors open on t
 doors bring you home. After a raid the town stands there to greet you, or your crate stands there without you. The page beside it begins
 with the best thing you brought, large, with turning rays behind it if it is rare. All the rest stands on a shelf below: tap a thing, and it
 tells you about itself. What was sold on the way in carries a stamp. Whoever stayed below sees what is still safe in the pocket.
+
+**Grandma's album** remembers everything you have ever carried home, whether you sold it or not. Each thing is a sticker, on the colour of how
+rare it is; what you never had is a dark shape with a few words in Grandma's handwriting about where to look. There are five pages: the hotel, the
+dam, the machines, the old valley, and her shopping list. A new thing is slapped onto its place while you watch, and teaches
+you something (40 to 320 experience). A full page pays tokens once and gives you a name that stands beside your level: TOWEL THIEF, DAM GOOD LIFTER,
+HEARTBREAKER, TRASH ROYALTY, ERRAND HERO. A microwave stands on the list as well, and nobody has ever seen one. In the valley, whatever
+is not in the album yet carries a small NEW, so that a tin of seeds can be worth more to you than a gold bar.
+
+**From close up**: tap the picture of a thing, in the album, in the stash or after a raid, and it fills the screen under a lamp. It leans the way your
+finger or the mouse pushes it, and one can read what is written on it. A swipe to the side goes on to the next one, a swipe down puts it away.
 
 ## 4. Fighting
 
@@ -279,6 +290,39 @@ goes on on the other side, and Suri's says NOBODY HERE. The parts on it change f
   others. Each has something to say about itself.
 - The card of a rival whom you meet for the first time says CARRIES FAMILY TIES, a golden light stands over the pack of whoever had one,
   and in the pack it lies on a golden card.
+- **Each has a trick,** and writes what it does into the air like a comic: TIMBER!, 7/10, PAID IN FULL! So far 28 of the 50 have one; the other
+  22 only hit harder. Most make the gun about a quarter stronger, some only funnier or more useful.
+
+| Gun | Whose, and what it is | Its trick |
+| :--- | :--- | :--- |
+| Unpaid Tab | Mara, Ridge Carbine | Every hit leaves a chalk mark over their head. Each mark makes the next hit 12 % harder, up to five |
+| Count to Three | Ilse, Longhand | ONE, TWO, THREE! The third hit counts 2.2 times and throws them back |
+| Call-Out Fee | Bruno, Riveter | 30 scrap for the first hit on anybody, 50 for finishing the work |
+| Leg Day | Tove, Millrace | Three hits on the legs and down they go. Other hits count a third |
+| Déjà Vu | Anselm, Longhand | Every hit comes back 2.4 seconds later with 40 % of its strength |
+| Plus One | Joss, Knocker-12 | Every hit pulls them closer |
+| Going Viral | Nico, Vesper-9 | Hearts and followers: 5 % harder for every kill, up to ten |
+| Slow Cooker | Hedda, Stoker | Whoever the flame touches cooks on for 5.5 seconds: rare, medium, well done. Then the bell rings and that hurts |
+| Do Not Disturb | Lenz, Hush | 40 % harder on whoever suspects nothing, and everybody within 18 m of them forgets about you |
+| Rough Landing | Sanna, Ridge Carbine | Every fifth hit sends them more than two metres into the air. Coming down hurts |
+| Timber! | Corin, Sawtooth | Whoever falls knocks everybody within 4.8 m over |
+| Inner Peace | Amaya, Longhand | Stand still for two seconds: half as much damage again, and the shield comes back |
+| Participation Trophy | Oona, Ridge Carbine | A miss goes back into the magazine |
+| Rent Is Due | Wanda, Twice Shy | 20 scrap for every hit, 45 from whoever stands still |
+| Final Notice | Signe, Riveter | 60 % of what it takes off a shield goes onto yours |
+| Hold My Soup | Tamsin, Twice Shy | Up to 75 % harder, the less life you have left |
+| Long Story | Otto, Millrace | Up to 60 % harder while it keeps talking. A second of silence, and it has to begin again |
+| Personal Best | Kofi, Vesper-9 | Loads itself while you sprint. A kill gets your breath back |
+| Dripping Tap | Haru, Ridge Carbine | A round drips into the magazine every 0.85 seconds |
+| From One to Ten | Emil, Knocker-12 | Every shot gets a grade: a one hits with 70 %, a nine with 160 %, a ten with 260 % |
+| Cliffhanger | Idris, Longhand | The last round in the magazine hits like four |
+| Zero Stars | Tadeo, Knocker-12 | Every kill heals 22, and gets a bad review |
+| Bug Spray | Sven, Stoker | 80 % harder on Skitters, Maulers and Bulwarks |
+| Buy One, Get One | Baptiste, Vesper-9 | Every second round is free |
+| Lag | Jin, Vesper-9 | Hits arrive 1.3 seconds late, all at once and a third harder. Until then they stutter about |
+| Monologue | Casimir, Longhand | Up to 2.4 times as hard after three seconds without a shot |
+| Late Checkout | The Concierge, Bellringer | Whoever has less than 40 % of their health left (giants: 15 %) is CHECKED OUT |
+| Excess Baggage | Bellhop, Vesper-9 | Up to 50 % harder with a full backpack |
 
 **A second gun.** Any gun in a pack or a case can be used at once (USE IT). One's own then hangs on the back, over the backpack, and a button, X, the mouse
 wheel or LB changes them in half a second. The new one takes the parts one has brought, as far as they fit, and comes with a full magazine

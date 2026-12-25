@@ -5,6 +5,8 @@ import { money } from './dom';
  * other in from the other side. `dir`: 1 to the right or deeper, -1 back, 0 straight up.
  */
 export function swap(host: HTMLElement, page: HTMLElement, dir: 1 | -1 | 0): void {
+  // A leaf of a book takes longer to turn over.
+  const stay = page.classList.contains('turns') ? 430 : 170;
   for (const old of [...host.children] as HTMLElement[]) {
     if (old.classList.contains('out')) {
       old.remove();
@@ -14,7 +16,7 @@ export function swap(host: HTMLElement, page: HTMLElement, dir: 1 | -1 | 0): voi
     old.classList.add('out');
     old.style.setProperty('--dir', String(dir));
     old.inert = true;
-    setTimeout(() => old.remove(), 170);
+    setTimeout(() => old.remove(), stay);
   }
   page.style.setProperty('--dir', String(dir));
   page.classList.add('in');
@@ -46,6 +48,25 @@ export function count(e: HTMLElement, from: number, to: number, ms = 700, show: 
     if (k < 1) requestAnimationFrame(tick);
   };
   tick();
+}
+
+/** A finger that goes sideways over `e` and lifts off: 1 to the left, for what comes next. The mouse has other ways. */
+export function onSwipe(e: HTMLElement, act: (dir: 1 | -1) => void): void {
+  let from: PointerEvent | null = null;
+  e.addEventListener('pointerdown', (p) => (from = p.isPrimary && p.pointerType !== 'mouse' ? p : null));
+  e.addEventListener('pointercancel', () => (from = null));
+  e.addEventListener('pointerup', (p) => {
+    if (!from) return;
+    const dx = p.clientX - from.clientX;
+    const dy = p.clientY - from.clientY;
+    from = null;
+    if (Math.abs(dx) < 46 || Math.abs(dx) < 1.3 * Math.abs(dy)) return;
+    // What lies under the finger was not tapped. The browser asks at once or not at all.
+    const deaf = (c: Event): void => c.stopPropagation();
+    e.addEventListener('click', deaf, true);
+    setTimeout(() => e.removeEventListener('click', deaf, true), 80);
+    act(dx < 0 ? 1 : -1);
+  });
 }
 
 /** Plays a CSS animation class again from its beginning. */

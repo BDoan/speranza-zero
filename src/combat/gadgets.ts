@@ -86,7 +86,7 @@ export class Gadgets {
   public readonly kind: GadgetId;
   public left: number;
   public readonly cast: Cast;
-  private kinds: Record<GadgetId, Antic> & { disco: Dance };
+  private kinds: { banana: Banana; duck: Duck; globe: Snowday; disco: Dance };
   private flying: Thrown[] = [];
   private arm: 'down' | 'back' | 'off' = 'down';
   /** It has left the hand. */
@@ -117,6 +117,10 @@ export class Gadgets {
 
   public get me(): Player {
     return this.arena.player as Player;
+  }
+
+  private get antics(): Antic[] {
+    return Object.values(this.kinds);
   }
 
   /** For the button on the screen. */
@@ -244,6 +248,11 @@ export class Gadgets {
     goal.addScaledVector(way.normalize(), 0.8);
   }
 
+  /** Somebody goes down as if on a peel, because of something the player has done. */
+  public trip(foe: Foe, along: THREE.Vector3): void {
+    this.kinds.banana.trip(foe, this.me, along);
+  }
+
   // ------------------------------------------------------------------ in the hands of rivals
 
   /** Somebody else throws one, from their hand to about there. */
@@ -276,7 +285,7 @@ export class Gadgets {
   /** One step of its way. True when it flies no more. */
   private fly(x: Thrown, dt: number): boolean {
     const { solids, targets, fx } = this.arena;
-    const kind = this.kinds[x.kind];
+    const kind: Antic = this.kinds[x.kind];
     x.t += dt;
     if (x.met >= 0) x.met += dt;
     if (kind.fly?.(x, dt) || x.t > 9) return true;
@@ -341,7 +350,7 @@ export class Gadgets {
         this.show(x.kind, lies, x.turn, Math.min(1, hand + x.t * 3));
       }
     }
-    for (const k of Object.values(this.kinds)) k.update(dt);
+    for (const k of this.antics) k.update(dt);
     this.carried();
     if (this.samples) this.sample(this.samples);
     cast.end(dt);
@@ -367,12 +376,12 @@ export class Gadgets {
   // ------------------------------------------------------------------ the raid
 
   public threats(): Threat[] {
-    return Object.values(this.kinds).flatMap((k) => k.threats?.() ?? []);
+    return this.antics.flatMap((k) => k.threats?.() ?? []);
   }
 
   /** The player's bullet has gone from here to there. */
   public shot(from: THREE.Vector3, to: THREE.Vector3): void {
-    for (const k of Object.values(this.kinds)) k.shot?.(from, to);
+    for (const k of this.antics) k.shot?.(from, to);
   }
 
   /** All that is in the air now, for those who look after what is still flying. */
@@ -395,7 +404,7 @@ export class Gadgets {
   public clear(): void {
     if (this.throwing) this.lower();
     this.flying.length = 0;
-    for (const k of Object.values(this.kinds)) k.clear();
+    for (const k of this.antics) k.clear();
   }
 
   public dispose(): void {

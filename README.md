@@ -29,6 +29,8 @@ plays on a computer, with keyboard and mouse or with a gamepad.
 | Hush: leaving by air | Stoker, almost golden | Breakwater |
 | ![The menu on a computer, with a plate YOUR FIRST RAID](docs/pictures/pc-menu.jpg) | ![The raid on a computer: keys instead of buttons](docs/pictures/pc-raid.jpg) | ![The stash on a computer, every thing with its name](docs/pictures/pc-stash.jpg) |
 | On a computer: before the first raid | Down in the valley | The stash |
+| ![A page of an old album: stickers of finds, and two dark shapes with hints](docs/pictures/album.jpg) | ![A lunch box from close up, with NOT YOURS on it and two sandwiches in front](docs/pictures/closeup.jpg) | ![The page after a raid: the best find, and four new things for the album](docs/pictures/after.jpg) |
+| Grandma's album | Everything can be seen from close up | Home alive |
 
 All pictures are taken in the game.
 
@@ -62,6 +64,8 @@ gone, but a free kit always waits at the station.
 - **Strong aim help** and an optional auto-fire, both adjustable.
 - **Three kinds of weather**: clear, frost and storm. The worse it is, the more there is to find.
 - A stash, three traders with jobs, a workbench, a doctor and a second cable line the whole town is saving for.
+- **Grandma's album**: a sticker for everything you have ever carried home, a dark shape with a hint for the rest, and a prize for every
+  full page.
 
 ## Controls on the phone
 
@@ -137,5 +141,5 @@ npm run build:page   # dist-page/: runs from any folder, without the cloud save
 - [Decisions](docs/DECISIONS.md) · [Roadmap](docs/ROADMAP.md) · [Research](docs/RESEARCH.md)
 
 The music, the voice and the recorded sounds were made for this game with AI and belong to it: please do not reuse them.
-Everything in the game that was not made for it is CC0, except the letters (Barlow and Archivo, Open Font License), most
+Everything in the game that was not made for it is CC0, except the letters (Barlow, Archivo and Caveat, Open Font License), most
 icons (Phosphor Icons, MIT) and the libraries (three.js and others). The list is in [`public/licences.txt`](public/licences.txt).

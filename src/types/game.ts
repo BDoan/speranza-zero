@@ -141,6 +141,17 @@ export interface HideoutState {
   /** Names of the rivals who have been met so far, and of those who were caught at what they do when nobody is looking. */
   met?: string[];
   caught?: string[];
+  scrapbook?: Scrapbook;
+}
+
+/** What was ever carried home: see `systems/scrapbook.ts`. */
+export interface Scrapbook {
+  /** How many of each thing, by its id. */
+  had: Record<string, number>;
+  /** Found for the first time and not looked at in there yet. */
+  fresh: string[];
+  /** Pages whose prize was taken, the last one at the end. */
+  paid: string[];
 }
 
 export interface LifterProfile {

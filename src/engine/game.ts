@@ -13,13 +13,14 @@ import { loadFire } from '../fx/sheet';
 import { freeKit, insurePrice, put, trophies, worn } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
+import { has } from '../systems/scrapbook';
 import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
 import { GAME, letPass, LIFTERS, nextNames } from '../config/names';
 import { OWN_GUNS, ownGun } from '../config/ownguns';
 import { press } from '../ui/caps';
 import { el, money } from '../ui/dom';
 import { Doors } from '../ui/doors';
-import { loadFinds, photographer } from '../ui/finds';
+import { collector, loadFinds, photographer } from '../ui/finds';
 import { CloudState, Home } from '../ui/home';
 import { Shout } from '../ui/pages/shout';
 import { RaidHud } from '../ui/raidHud';
@@ -283,6 +284,8 @@ export class Game {
     // Down there the guns of the others are seen as well.
     this.pictures = new Pictures(this.stage, this.scene, rack, () => ['gadgets', ...filesOf(this.profile.loadout.weapon), ...(this.mode === 'raid' ? rack.around : [])]);
     this.hud.pictureOf = (key) => this.pictures.gear(key, this.profile.loadout.weapon.platform);
+    // Who has never come home finds only new things, and has enough to look at.
+    collector((id) => !this.profile.raidsCompleted || has(this.profile, id));
     photographer((key) => {
       if (!key.startsWith('gun:')) return this.pictures.gear(key, this.profile.loadout.weapon.platform);
       const kit = freeKit();
@@ -325,6 +328,7 @@ export class Game {
     raid.fx.explosion(at.set(p.x, p.y, p.z - 7), 1);
     raid.fx.wreck(at, 1);
     raid.gadgets.sample(at.clone());
+    raid.knacks.sample(at.clone());
     const bit = crumb(at);
     this.scene.add(bit);
     for (let i = 0; i < 2; i++) {
