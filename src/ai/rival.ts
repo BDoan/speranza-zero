@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { computeWeaponStats, GUNS } from '../combat/ballistics';
+import { computeWeaponStats, GUNS, ODDITIES } from '../combat/ballistics';
 import { T } from '../config/tuning';
 import { callName, nextNames } from '../config/names';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
-import { GunRack } from '../entities/guns';
+import { GunFile, GunRack } from '../entities/guns';
 import { lookOf } from '../entities/look';
 import { Outfit, Person, under } from '../entities/people';
 import { Shape } from '../entities/robots';
@@ -77,10 +77,11 @@ function comes(name: string, team: Team): Person {
   return p;
 }
 
-/** `unusual`: the special guns that are around in this raid. */
-function randomGun(unusual: WeaponPlatformId[]): WeaponBuild {
+/** `special`: the unusual guns that are around in this raid, and whether the odd parts are. */
+function randomGun(special: GunFile[]): WeaponBuild {
+  const unusual = special.filter((f): f is WeaponPlatformId => f !== 'oddities');
   const platform = unusual.length && Math.random() < 0.28 ? pick(unusual) : pick(['carbine74', 'carbine74', 'vesper9', 'vesper9', 'ferro308', 'kestrel12'] as const);
-  return {
+  const gun: WeaponBuild = {
     platform,
     optic: platform === 'ferro308' ? 'scope4x' : pick(['iron', 'holo', 'holo'] as const),
     muzzle: pick(['flash', 'comp', 'suppressor'] as const),
@@ -88,6 +89,13 @@ function randomGun(unusual: WeaponPlatformId[]): WeaponBuild {
     mag: pick(['mag20', 'mag30', 'drum45'] as const),
     ammo: 'fmj'
   };
+  // Now and then somebody has been to the wrong shop.
+  const { odd } = GUNS[platform];
+  if (odd && special.length > unusual.length && Math.random() < 0.3) {
+    const place = pick(odd);
+    Object.assign(gun, { [place]: pick(ODDITIES[place]) });
+  }
+  return gun;
 }
 
 type Act = 'none' | 'cover' | 'hide' | 'peek' | 'flank' | 'push' | 'retreat' | 'heal' | 'throw';
@@ -457,22 +465,25 @@ export class Rival extends Foe {
     this.lead(t, speed, v1, v2, 0.85);
     const v = Math.hypot(t.target.vel.x, t.target.vel.z);
     const miss = ((0.022 + 0.085 * Math.exp(-t.watched / 0.8) + v * 0.0034 + this.scared * 0.03) * loose) / (T.foeAim.v * this.skill * A.skill);
-    const k = miss + (this.stats.pellets > 1 ? 0.045 : 0);
+    const k = miss + (g.pellets > 1 ? 0.045 : 0);
+    // A barrel that makes three shots out of one round makes weaker ones.
+    const split = this.stats.pellets / (g.pellets * (g.volley ?? 1));
     for (let i = 0; i < this.stats.pellets; i++) {
       dir.subVectors(v2, v1).normalize();
       dir.x += rnd(-k, k);
       dir.y += rnd(-k, k) * 0.7;
       dir.z += rnd(-k, k);
       dir.normalize();
-      if (g.fires === 'bullet') A.shoot({ from: this, at: v1, dir, speed, damage: g.foe.hit * T.foeDamage.v, pen: this.stats.penPower, shield: 1, armor: 1, color: '#ffd27a', size: 0.05 });
+      if (g.fires === 'bullet') A.shoot({ from: this, at: v1, dir, speed, damage: (g.foe.hit * T.foeDamage.v) / split ** 0.75, pen: this.stats.penPower, shield: 1, armor: 1, color: '#ffd27a', size: 0.05 });
     }
     this.person.recoil(0.8);
     A.sound.shot(id, this.stats.suppressed, v1);
     A.noise(this.pos, this.stats.noiseRadius * 0.75, this, this.stats.suppressed ? 'quiet' : 'shot');
     if (g.fires !== 'bullet' || g.volley) A.arsenal.rival(this, id, v1, v2, dir, t.target);
+    A.oddities.rival(this, this.person.gun!.build, v1, dir);
     if (g.fires !== 'bullet') return;
     A.fx.muzzle(v1, dir, g.volley ? 1.8 : 0.9, this.stats.suppressed);
-    if (!g.volley) A.fx.shell(this.person.ejector(v3), v0.set(Math.cos(this.yaw) * -2, 1.6, Math.sin(this.yaw) * 2), this.stats.pellets > 1);
+    if (!g.volley) A.fx.shell(this.person.ejector(v3), v0.set(Math.cos(this.yaw) * -2, 1.6, Math.sin(this.yaw) * 2), g.pellets > 1);
   }
 
   private gunId(): WeaponBuild['platform'] {

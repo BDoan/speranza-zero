@@ -61,6 +61,10 @@ export const MED_INFO: Record<MedId, { label: string; long: number }> = {
 const SHIELD = { 1: 60, 2: 90, 3: 125 } as const;
 
 const ROLL = 0.62;
+/** The strongest zoom that still shows the player's own shoulder. */
+const OVER = 2;
+/** Radians between two shots that leave side by side. */
+const FAN = 0.0225;
 /** A landing faster than this hurts: about three and a half metres down. */
 const HARD = 12.4;
 /** What the camera cannot look through. */
@@ -139,6 +143,11 @@ export class Player implements Target {
   public onHurt: ((d: Damage, dealt: number, shield: boolean) => void) | null = null;
   public onDeath: ((by: Target | null, how: string) => void) | null = null;
   public onEmpty: (() => void) | null = null;
+  /** True when a shot costs no ammunition. */
+  public onSpend: (() => boolean) | null = null;
+  /** The hands begin to load the gun; and so many rounds have gone in. */
+  public onLoading: (() => void) | null = null;
+  public onLoaded: ((n: number) => void) | null = null;
   /** The shield has gone out. */
   public onBroke: (() => void) | null = null;
   /** This would be the end. True when something has kept it from happening. */
@@ -378,6 +387,7 @@ export class Player implements Target {
     this.stopTask();
     this.reloading = this.stats.reloadSec;
     this.reloadStep = 0;
+    this.onLoading?.();
   }
 
   private cancelReload(): void {
@@ -419,6 +429,7 @@ export class Player implements Target {
       this.mag += need;
       this.reserve -= need;
       this.cancelReload();
+      this.onLoaded?.(need);
     }
   }
 
@@ -468,7 +479,7 @@ export class Player implements Target {
       this.fireWait += st.fireInterval;
       shots++;
       const both = Math.min(g.volley ?? 1, this.mag);
-      this.mag -= both;
+      if (!this.onSpend?.()) this.mag -= both;
       this.oneShot(both / (g.volley ?? 1));
     }
     this.triggered = true;
@@ -482,6 +493,8 @@ export class Player implements Target {
     this.person.muzzle(v2);
     this.aimRay(eye, fwd);
     const pellets = Math.max(1, Math.round(st.pellets * share));
+    // Some barrels make several shots of one, side by side.
+    const split = st.pellets / (this.gun.pellets * (this.gun.volley ?? 1));
     for (let i = 0; i < pellets; i++) {
       v1.copy(fwd);
       const s = this.spread;
@@ -489,8 +502,8 @@ export class Player implements Target {
       const a = Math.random() * 6.283;
       right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
       v0.crossVectors(right, fwd);
-      if (st.pellets === 1) this.assist.bend(eye, v1, this.aimK > 0.5);
-      v1.addScaledVector(right, Math.cos(a) * r).addScaledVector(v0, Math.sin(a) * r).normalize();
+      if (this.gun.pellets === 1 || this.assist.bends) this.assist.bend(eye, v1, this.aimK > 0.5);
+      v1.addScaledVector(right, Math.cos(a) * r + ((i % split) - (split - 1) / 2) * FAN).addScaledVector(v0, Math.sin(a) * r).normalize();
       this.onShot?.(v1, eye, v2);
     }
     this.onFired?.(v0.copy(fwd), v2);
@@ -509,7 +522,7 @@ export class Player implements Target {
       // Over the sights the flash is close to the eye: smaller, so that it does not hide the target.
       A.fx.muzzle(v2, fwd, power, st.suppressed, power * (1 - 0.45 * this.aimK));
     }
-    if (this.gun.fires === 'bullet' && !this.gun.volley) A.fx.shell(this.person.ejector(v0), v1.set(Math.cos(this.yaw) * rnd(1.8, 2.6) + this.vel.x, rnd(1.4, 2.2), -Math.sin(this.yaw) * rnd(1.8, 2.6) + this.vel.z), st.pellets > 1);
+    if (this.gun.fires === 'bullet' && !this.gun.volley) A.fx.shell(this.person.ejector(v0), v1.set(Math.cos(this.yaw) * rnd(1.8, 2.6) + this.vel.x, rnd(1.4, 2.2), -Math.sin(this.yaw) * rnd(1.8, 2.6) + this.vel.z), this.gun.pellets > 1);
     A.sound.shot(this.loadout.weapon.platform, st.suppressed);
     A.noise(this.pos, st.noiseRadius, this, st.suppressed ? 'quiet' : 'shot');
     buzz(st.fireInterval < 0.12 ? 7 : 16);
@@ -617,7 +630,7 @@ export class Player implements Target {
     const range = st.adsZoom > 3 ? 120 : 62;
     const wantAim = c.aim && this.roll <= 0 && !this.task;
     const slow = this.assist.slow(range);
-    const speed = T.look.v * THREE.MathUtils.lerp(1, T.lookAim.v * (this.scoped ? 0.55 : 1), this.aimK);
+    const speed = T.look.v * THREE.MathUtils.lerp(1, T.lookAim.v * (this.scoped ? 0.55 : Math.min(1, 1.6 / st.adsZoom)), this.aimK);
     this.yaw -= c.lookX * speed * slow;
     this.pitch = THREE.MathUtils.clamp(this.pitch + c.lookY * speed * slow, -1.25, 1.3);
     this.assist.update(dt, this.camAt, this.yaw, this.pitch, range);
@@ -924,7 +937,7 @@ export class Player implements Target {
     cam.rotation.set(pitch, yaw, roll, 'YXZ');
     // Too close to the camera, the figure would fill the screen.
     this.person.root.visible = !this.scoped && this.back > 0.42;
-    this.lens(cam, THREE.MathUtils.lerp(1, this.scoped ? this.stats.adsZoom : Math.min(1.5, this.stats.adsZoom), a) / (1 + 0.06 * sprint), dt);
+    this.lens(cam, THREE.MathUtils.lerp(1, this.scoped ? this.stats.adsZoom : Math.min(OVER, this.stats.adsZoom), a) / (1 + 0.06 * sprint), dt);
   }
 
   /** Width of view: kept between narrow and wide on every screen shape. */

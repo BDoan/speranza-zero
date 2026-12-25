@@ -25,7 +25,7 @@ import bl
 from body import top_weights
 from gltf_out import Out, geometry
 from guns import R, T, wood
-from kit import SURFACES, bake, cloth, glow, join, lens, pack_maps, paint, surface_tree, unwrap
+from kit import SURFACES, bake, cloth, drop_hidden, glow, join, lens, pack_maps, paint, rays_from, surface_tree, unwrap
 from people import Figure, read
 
 ARMS = ('upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
@@ -1511,8 +1511,7 @@ def trim(f, names, rays=14, far=.25):
 
     What an arm or a fold under it hides comes to light as soon as it moves: arms only count for what they carry."""
     rng = np.random.default_rng(1)
-    d = rng.normal(size=(rays * 8, 3))
-    d /= np.linalg.norm(d, axis=1)[:, None]
+    d = rays_from(rng, rays * 8)
     gone = kept = 0
     for name in names:
         parts = [ob for ob in f.k.parts if ob['node'] == name]
@@ -1520,37 +1519,8 @@ def trim(f, names, rays=14, far=.25):
         own = lambda ob: ob['bone'].startswith(ARMS)
         trees = {a: surface_tree([f.sleeves if a else f.firm] + [ob for ob in parts if own(ob) == a]) for a in {own(ob) for ob in parts}}
         for ob in parts:
-            me = ob.data
-            tree = trees[own(ob)]
-            drop = []
-            for p in me.polygons:
-                n = p.normal
-                c = p.center
-                spots = [c] + [c.lerp(me.vertices[i].co, .7) for i in p.vertices[::max(1, len(p.vertices) // 2)]][:2]
-                free = 0
-                for q in spots:
-                    q = q + n * .0008
-                    for v in d[int(rng.integers(0, len(d) - rays)):][:rays]:
-                        v = Vector(v)
-                        if v.dot(n) < 0:
-                            v = -v
-                        if tree.ray_cast(q, v, far)[0] is None:
-                            free += 1
-                            if free > 1:
-                                break
-                    if free > 1:
-                        break
-                if free < 2:
-                    drop.append(p.index)
-            kept += len(me.polygons) - len(drop)
-            gone += len(drop)
-            if drop:
-                bm = bmesh.new()
-                bm.from_mesh(me)
-                bm.faces.ensure_lookup_table()
-                bmesh.ops.delete(bm, geom=[bm.faces[i] for i in drop], context='FACES')
-                bm.to_mesh(me)
-                bm.free()
+            gone += drop_hidden(ob, trees[own(ob)], rng, d, rays, far)
+            kept += len(ob.data.polygons)
     f.k.parts = [ob for ob in f.k.parts if len(ob.data.polygons)]
     print(f'faces nobody sees: {gone} of {gone + kept}', flush=True)
 

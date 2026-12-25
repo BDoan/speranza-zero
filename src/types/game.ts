@@ -14,10 +14,16 @@ export type WeaponPlatformId =
   | 'cloudburst'
   | 'livewire'
   | 'millrace';
-export type OpticId = 'iron' | 'holo' | 'scope4x';
-export type MuzzleId = 'flash' | 'comp' | 'suppressor';
-export type BarrelId = 'compact' | 'standard' | 'precision';
-export type MagId = 'mag20' | 'mag30' | 'drum45';
+/** The last ones in each line are the odd parts: they do something no other part does (`combat/oddities.ts`). */
+export type OpticId = 'iron' | 'holo' | 'scope4x' | OddOptic;
+export type MuzzleId = 'flash' | 'comp' | 'suppressor' | OddMuzzle;
+export type BarrelId = 'compact' | 'standard' | 'precision' | OddBarrel;
+export type MagId = 'mag20' | 'mag30' | 'drum45' | OddMag;
+export type OddOptic = 'weathercock' | 'seats' | 'orb';
+export type OddMuzzle = 'loud' | 'breath' | 'cosy';
+export type OddBarrel = 'trombone' | 'corkscrew' | 'candles';
+export type OddMag = 'bowl' | 'pig' | 'jack' | 'lunch';
+export type OddId = OddOptic | OddMuzzle | OddBarrel | OddMag;
 export type AmmoId = 'hp_flesh' | 'fmj' | 'ap_m' | 'emp_ion';
 export type HelmetId = 'none' | 'crag' | 'slag' | 'ears' | 'deep' | 'borrowed' | 'canary';
 /** Vests with a trick of their own. The plain ones go by their armor class. */

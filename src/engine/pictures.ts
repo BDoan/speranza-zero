@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { fitted } from '../combat/ballistics';
-import { GunRack } from '../entities/guns';
-import { WeaponBuild, WeaponPlatformId } from '../types/game';
+import { filesOf, GunFile, GunRack } from '../entities/guns';
+import { WeaponBuild } from '../types/game';
 import { newEntityLight } from '../world/materials';
 import { FILM, Stage } from './stage';
 
@@ -28,8 +28,8 @@ export class Pictures {
     private stage: Stage,
     private root: THREE.Scene,
     private rack: GunRack,
-    /** The guns that are seen in the valley; the others leave the graphics card again. */
-    private keep: () => WeaponPlatformId[]
+    /** The files of what is seen in the valley; the others leave the graphics card again. */
+    private keep: () => GunFile[]
   ) {
     this.light.uAmb.value.setRGB(1.25, 1.25, 1.25);
     this.cam.layers.set(LAYER);
@@ -65,7 +65,7 @@ export class Pictures {
     const url = this.seen.get(key);
     if (url) return url;
     // Without its file it is a plainer gun: shown, but not kept.
-    if (!this.rack.has(b.platform)) return this.rack.need([b.platform]).then(() => (this.rack.has(b.platform) ? this.gun(b) : this.take(b)));
+    if (!this.rack.complete(b)) return this.rack.need(filesOf(b)).then(() => (this.rack.complete(b) ? this.gun(b) : this.take(b)));
     const shot = this.take(b);
     this.seen.set(key, shot);
     this.rack.show(this.keep(), this.stage.renderer);

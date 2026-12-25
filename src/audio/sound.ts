@@ -5,12 +5,14 @@ import { WeaponBuild } from '../types/game';
 import { Surface } from '../world/solids';
 import { ARSENAL_CLIPS, ARSENAL_REACH } from './arsenalClips';
 import { CLIPS, RATE } from './clips';
+import { ODD_CLIPS, ODD_REACH } from './oddClips';
 import { Line, Quips } from './quips';
 import { Score } from './score';
 
 /** How far a sound carries, in metres. Everything not listed: 34. */
 const REACH: Record<string, number> = {
   ...ARSENAL_REACH,
+  ...ODD_REACH,
   boom: 170, bigboom: 300, crash: 130, bigdie: 130, roar: 160, firework: 240, slam: 90, siren: 210, thunder: 400, rocket: 90, pop: 80, gatling: 120, alert: 62, growl: 60, powerdown: 46,
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
   dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20
@@ -19,8 +21,8 @@ const REACH: Record<string, number> = {
 const GUN_REACH: Record<WeaponBuild['platform'], number> = {
   carbine74: 130, vesper9: 105, ferro308: 190, kestrel12: 150, twiceshy: 180, bellringer: 180, sawtooth: 90, cloudburst: 100, livewire: 70, millrace: 150
 };
-/** The sounds that are made by the game itself, those of the unusual guns in a file of their own. All others are recorded. */
-const MADE = { ...CLIPS, ...ARSENAL_CLIPS };
+/** The sounds that are made by the game itself, those of the unusual guns and of the odd parts in files of their own. All others are recorded. */
+const MADE = { ...CLIPS, ...ARSENAL_CLIPS, ...ODD_CLIPS };
 /** Written by tools/audio/mix.py: where each recorded sound begins in its file, and how long it is. Several places: several takes. */
 interface Places {
   clips: Record<string, [number, number][]>;

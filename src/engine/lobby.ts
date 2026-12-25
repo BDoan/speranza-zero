@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { lookOf, yourLook } from '../entities/look';
 import { Habit, Person } from '../entities/people';
-import { Gun, GunRack } from '../entities/guns';
+import { filesOf, Gun, GunRack } from '../entities/guns';
 import { wornOf } from '../entities/worn';
 import { LifterLoadout, TraderId, WeatherCondition } from '../types/game';
 import { newEntityLight } from '../world/materials';
@@ -236,9 +236,8 @@ export class Lobby {
   /** Shows this kit on the figure and its gun on the case. A gun that is not loaded yet comes a moment later. */
   public dress(l: LifterLoadout): void {
     this.kit = l;
-    const gun = l.weapon.platform;
-    if (this.rack.has(gun)) this.put(l);
-    else void this.rack.need([gun]).then(() => this.kit === l && l.weapon.platform === gun && this.put(l));
+    if (this.rack.complete(l.weapon)) this.put(l);
+    else void this.rack.need(filesOf(l.weapon)).then(() => this.kit === l && this.put(l));
   }
 
   private put(l: LifterLoadout): void {

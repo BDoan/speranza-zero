@@ -60,6 +60,8 @@ export class AimAssist {
   public on = false;
   /** Helps towards heads and weak spots instead of the middle of the body. */
   public picky = false;
+  /** Degrees by which something on the gun bends shots, if that is more than the usual help. */
+  public bends = 0;
   private onFor = 0;
   private offFor = 9;
 
@@ -131,7 +133,7 @@ export class AimAssist {
     if (best && best.mid > 16 * RAD) best = null;
     if (best?.target !== this.focus && best) best.fresh = true;
     this.focus = best?.target ?? null;
-    this.on = !!best && best.edge < T.bend.v * RAD * 0.6 * Math.max(0.2, T.assist.v);
+    this.on = !!best && best.edge < Math.max(T.bend.v * Math.max(0.2, T.assist.v), this.bends) * RAD * 0.6;
     if (this.on) {
       this.onFor += dt;
       this.offFor = 0;
@@ -222,7 +224,7 @@ export class AimAssist {
   public bend(from: THREE.Vector3, dir: THREE.Vector3, aiming: boolean): void {
     const s = this.pick();
     if (!s || !s.visible) return;
-    const max = T.bend.v * T.assist.v * RAD * (aiming ? 1 : 1.35);
+    const max = Math.max(T.bend.v * T.assist.v * (aiming ? 1 : 1.35), this.bends) * RAD;
     const spot = s.weak && weakSpot(s.target, p);
     if (!spot) s.target.aimAt(p);
     const off = missAngle(from, dir, p, spot ? 0.1 : Math.min(0.5, s.target.reach * 0.35));
