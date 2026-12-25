@@ -9,6 +9,7 @@ import { LootItem } from '../types/game';
 import { LootBox } from '../world/loot';
 import { capFor, keyed, press } from './caps';
 import { clock, el, esc, Live, money } from './dom';
+import { find, show } from './finds';
 import { icon } from './icons';
 import { Chart } from './map/chart';
 import type { Land } from './map/land';
@@ -246,12 +247,13 @@ export class RaidSheets {
   private about(r: Raid, item: LootItem): HTMLElement {
     const inPouch = r.pouch.some((i) => i.id === item.id);
     const info = el(`div.thing.${item.rarity}`);
-    info.innerHTML = `<b>${esc(item.name)}</b><p>${esc(item.description)}</p>`;
+    info.innerHTML = `<i></i><b>${esc(item.name)}</b><p>${esc(item.description)}</p>`;
+    show(info.querySelector('i')!, item);
     info.append(
       el(
         'div.acts',
         {},
-        button(inPouch ? 'TO THE BAG' : 'TO THE POCKET', () => {
+        button(inPouch ? 'BAG' : 'POCKET', () => {
           if (r.shift(item.id)) this.chosen = null;
           this.draw();
         }),
@@ -318,7 +320,7 @@ export class RaidSheets {
     const meds = (Object.keys(MEDS) as MedId[]).map((id) => {
       const n = p.meds[id];
       const m = el(`button.dose${n && p.helps(id) ? '.now' : ''}`, { 'data-med': id, 'aria-label': `${MED_INFO[id].label}, ${n}` });
-      m.innerHTML = `${icon(MEDS[id])}<b>${n}</b><small>${MED_INFO[id].label}</small>${capFor(id)}`;
+      m.innerHTML = `${find(id, MEDS[id])}<b>${n}</b><small>${MED_INFO[id].label}</small>${capFor(id)}`;
       if (!n) m.setAttribute('disabled', '');
       m.addEventListener('click', () => {
         if (!p.helps(id)) return this.act.click('deny');

@@ -55,7 +55,7 @@ export class RaidPage implements Page {
         this.map(),
         el('div.kits', {}, this.card('free', own), this.card('own', own)),
         el('div.half', {}, own && cost > 0 ? this.insure(cost) : null, this.peace()),
-        own && fill > 0 ? buyRow(this.d, 'heal', 'Fill up medicine', `${have} of ${full} pieces`, fill, () => fillMeds(p)) : null,
+        own && fill > 0 ? buyRow(this.d, 'medkit', 'Fill up medicine', `${have} of ${full} pieces`, fill, () => fillMeds(p)) : null,
         again > 0 && again <= p.credits
           ? buyRow(this.d, 'gun', 'Buy the last kit again', 'The one you lost', again, () => {
               const ok = rebuy(p);

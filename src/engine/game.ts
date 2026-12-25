@@ -19,6 +19,7 @@ import { ownGun } from '../config/ownguns';
 import { press } from '../ui/caps';
 import { el, money } from '../ui/dom';
 import { Doors } from '../ui/doors';
+import { loadFinds, photographer } from '../ui/finds';
 import { CloudState, Home } from '../ui/home';
 import { Shout } from '../ui/pages/shout';
 import { RaidHud } from '../ui/raidHud';
@@ -240,6 +241,7 @@ export class Game {
 
   /** Loads everything. `tell` gets 0..1 for the loading bar. */
   public async load(tell: (share: number) => void): Promise<void> {
+    void loadFinds();
     let files = 0;
     let sounds = 0;
     const show = (rest = 0): void => tell(Math.min(1, files * 0.78 + sounds * 0.12 + rest));
@@ -280,6 +282,10 @@ export class Game {
     // Down there the guns of the others are seen as well.
     this.pictures = new Pictures(this.stage, this.scene, rack, () => ['gadgets', ...filesOf(this.profile.loadout.weapon), ...(this.mode === 'raid' ? rack.around : [])]);
     this.hud.pictureOf = (key) => this.pictures.gear(key, this.profile.loadout.weapon.platform);
+    photographer((key) => {
+      const { weapon } = createDefaultProfile().loadout;
+      return key.startsWith('gun:') ? this.pictures.gun({ ...weapon, platform: key.slice(4) as WeaponPlatformId }) : this.pictures.gear(key, this.profile.loadout.weapon.platform);
+    });
     // The band and the wisecracks may come later, and so may the inside of the dam.
     void this.sound.fetch();
     void this.fetchRest();

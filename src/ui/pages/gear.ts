@@ -4,6 +4,7 @@ import { buy, equip, fillMeds, fillPrice, Gear, GEAR, gear, GearKind, gearOf, ki
 import { LifterLoadout, MedPouch, WeaponPlatformId } from '../../types/game';
 import { press } from '../caps';
 import { el, esc, money } from '../dom';
+import { find } from '../finds';
 import { icon } from '../icons';
 import { button, choice } from '../parts';
 import { placeOf } from '../scale';
@@ -112,7 +113,7 @@ export class GearPage implements Page {
     card.innerHTML = `<b>${esc(gun.name)}</b><span>${esc(gun.line)}</span>${icon('right', 'go-on')}`;
     card.prepend(gunPicture(a, l.weapon, true));
     const meds = el('button.meds', { 'data-slot': 'meds', click: () => this.open('meds') });
-    meds.innerHTML = MED_KEYS.map((k) => `<span class="${l.meds[k] ? '' : 'none'}">${icon(MEDS[k][0])}<b>${l.meds[k]}</b></span>`).join('');
+    meds.innerHTML = MED_KEYS.map((k) => `<span class="${l.meds[k] ? '' : 'none'}">${find(k, MEDS[k][0])}<b>${l.meds[k]}</b></span>`).join('');
     const clothes = el('h3', {}, 'ON YOU');
     const list = el(
       'div.scroll.stack',
@@ -275,7 +276,7 @@ export class GearPage implements Page {
         this.d.draw();
       } });
       const dots = Array.from({ length: Math.max(MED_FULL[k], m[k]) }, (_, i) => `<u class="${i < m[k] ? 'full' : ''}"></u>`).join('');
-      b.innerHTML = `<i>${icon(MEDS[k][0])}</i><span>${MED_NAME[k]}<small>${MEDS[k][1]}</small><s>${dots}</s></span>${coins(MED_PRICE[k])}`;
+      b.innerHTML = `<i class="pic">${find(k, MEDS[k][0])}</i><span>${MED_NAME[k]}<small>${MEDS[k][1]}</small><s>${dots}</s></span>${coins(MED_PRICE[k])}`;
       return b;
     });
     const fill = fillPrice(m);

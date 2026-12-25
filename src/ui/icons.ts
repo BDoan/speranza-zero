@@ -157,7 +157,7 @@ const LINE = {
 export type IconName = keyof typeof SOLID | keyof typeof OWN | keyof typeof LINE;
 
 /** Older names of the same things, and names that recipes and items use. */
-const ALSO: Record<string, IconName> = { bag: 'pack', ammo: 'round', armor: 'vest', head: 'helmet', back: 'pack', gadget: 'bomb' };
+const ALSO: Record<string, IconName> = { bag: 'pack', ammo: 'round', armor: 'vest', head: 'helmet', back: 'pack', gadget: 'bomb', medkit: 'heal' };
 
 const known = (name: string): string => ALSO[name] ?? name;
 

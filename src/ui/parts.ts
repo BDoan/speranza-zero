@@ -1,6 +1,7 @@
 import { LootItem } from '../types/game';
 import { el, esc, money } from './dom';
-import { icon, lootIcon } from './icons';
+import { show } from './finds';
+import { icon } from './icons';
 
 /** Things in a grid, each as wide and tall as it is in the bag. */
 export function grid(items: LootItem[], cols: number, rows: number, opts: { chosen?: string | null; onTap?: (i: LootItem) => void; cls?: string } = {}): HTMLElement {
@@ -25,7 +26,7 @@ export function grid(items: LootItem[], cols: number, rows: number, opts: { chos
 
 function tile(i: LootItem, style: string, opts: { chosen?: string | null; onTap?: (i: LootItem) => void }): HTMLElement {
   const b = el(`button.tile.${i.rarity}${opts.chosen === i.id ? '.chosen' : ''}`, { style, 'data-item': i.id, 'data-name': i.name, 'aria-label': `${i.name}, worth ${i.value}` });
-  b.innerHTML = `${icon(lootIcon(i.templateId))}<small>${money(i.value)}</small>`;
+  show(b, i).append(el('small', {}, money(i.value)));
   if (opts.onTap) b.addEventListener('click', () => opts.onTap!(i));
   return b;
 }
@@ -33,7 +34,7 @@ function tile(i: LootItem, style: string, opts: { chosen?: string | null; onTap?
 /** One line with a thing and what it is worth. */
 export function row(i: LootItem, onTap: (i: LootItem) => void): HTMLElement {
   const b = el(`button.line.${i.rarity}`, { 'data-item': i.id });
-  b.innerHTML = `<i>${icon(lootIcon(i.templateId))}</i><span>${esc(i.name)}</span><b>${money(i.value)}</b>`;
+  b.append(show(el('i'), i), el('span', {}, i.name), el('b', {}, money(i.value)));
   b.addEventListener('click', () => onTap(i));
   return b;
 }

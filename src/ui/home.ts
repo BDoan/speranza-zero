@@ -29,10 +29,10 @@ const ORDER: Tab[] = ['raid', 'gear', 'stash', 'town', 'settings'];
 /** The keys that turn to the tab before and after, where the left hand lies anyway. */
 const TURN = ['KeyQ', 'KeyE'];
 
-/** Moves a long list so that the chosen piece is clear of its faded edges. */
+/** Moves a long list so that the chosen piece, or what can be done with a thing, is clear of its faded edges. */
 function follow(sheet: HTMLElement, behavior: ScrollBehavior): void {
   const list = sheet.querySelector<HTMLElement>('.scroll');
-  const on = list?.querySelector<HTMLElement>('.piece.on');
+  const on = list?.querySelector<HTMLElement>('.piece.on, .about .acts');
   if (!list || !on) return;
   const a = placeOf(list);
   const b = placeOf(on);
@@ -116,7 +116,8 @@ export class Home implements Desk {
       this.a.click();
       this.go(this.tab === 'settings' ? 'raid' : TABS[(at + TABS.length) % TABS.length][0]);
     } else if (e.code === 'Escape') {
-      if (press('.back') || press('.tile.chosen')) return;
+      // First out of a page inside a page, or a thing is let go. After a raid one of them is always chosen.
+      if (press('.back') || (!this.isAfter && press('.tile.chosen'))) return;
       this.a.click('back');
       this.go(this.tab === 'raid' && !this.isAfter ? 'settings' : 'raid');
     } else if (e.code === 'Enter' && document.activeElement === document.body) press('.btn.enter');

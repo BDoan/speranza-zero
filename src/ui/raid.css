@@ -444,10 +444,10 @@
 
 .raid .lift.show {
   display: grid;
-  animation: fall 0.4s var(--ease);
+  animation: lower 0.4s var(--ease);
 }
 
-@keyframes fall {
+@keyframes lower {
   from {
     opacity: 0;
     transform: translateY(-14px);
@@ -726,6 +726,35 @@
   height: 23px;
 }
 
+/* What was taken stands a little out of its card. */
+.raid .card.pick {
+  overflow: visible;
+}
+
+.raid .card.pick i {
+  position: relative;
+  width: 46px;
+  border-radius: 4px 0 0 4px;
+}
+
+.raid .card.pick .shot {
+  position: absolute;
+  inset: -5px 0 0 1px;
+  height: calc(100% + 10px);
+  animation: spring 0.4s 0.1s var(--ease) backwards;
+}
+
+@keyframes spring {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-16deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.2) rotate(3deg);
+  }
+}
+
 .raid .card b {
   margin-left: 3px;
   font: 800 13px/1 var(--wide);
@@ -791,7 +820,7 @@
   text-shadow:
     0 0 4px rgba(5, 9, 10, 0.95),
     0 1px 2px rgba(5, 9, 10, 0.9);
-  animation: rise 0.28s var(--ease);
+  animation: emerge 0.28s var(--ease);
   transition:
     opacity 0.25s,
     transform 0.25s;
@@ -807,7 +836,7 @@
   transform: translateY(-8px);
 }
 
-@keyframes rise {
+@keyframes emerge {
   from {
     opacity: 0;
     transform: translateY(12px) scale(1.12);
@@ -1007,7 +1036,7 @@
   background: rgba(8, 14, 17, 0.8);
   font: 700 14px/1 var(--head);
   letter-spacing: 0.04em;
-  animation: rise 0.28s var(--ease);
+  animation: emerge 0.28s var(--ease);
 }
 
 .raid .chips .ic {
@@ -1145,7 +1174,7 @@
 }
 
 .raid .arrival.show .rope {
-  animation: draw 0.8s var(--ease) backwards;
+  animation: stretch 0.8s var(--ease) backwards;
 }
 
 .raid .arrival.show b {
@@ -1156,7 +1185,7 @@
   animation: unveil 0.7s 0.36s var(--ease) backwards;
 }
 
-@keyframes draw {
+@keyframes stretch {
   from {
     transform: scaleX(0);
   }
