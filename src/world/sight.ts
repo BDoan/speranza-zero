@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /** A box of the valley that belongs to one part of a building: number, then least x, height, z and greatest x, height, z. */
 export type Part = [number, number, number, number, number, number, number];
-/** An opening between two parts: both numbers, its box (flat one way), and its name if it can be shut. */
+/** An opening between two parts: both numbers, its box (as thick as the wall it is in), and its name if it can be shut. */
 export type Way = [number, number, number, number, number, number, number, number, string?];
 /** A piece of the screen: least x, y, greatest x, y, from -1 to 1. */
 type Pane = [number, number, number, number];
@@ -90,27 +90,26 @@ export class Sight {
     const e = this.eye;
     const off = Math.hypot(Math.max(x0 - e.x, 0, e.x - x1), Math.max(y0 - e.y, 0, e.y - y1), Math.max(z0 - e.z, 0, e.z - z1));
     if (off < AT_IT) return WHOLE;
-    // Its four corners, one after the other round it.
-    const c = x0 === x1 ? [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]] : y0 === y1 ? [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]] : [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]];
-    c.forEach(([x, y, z], i) => C[i].set(x, y, z, 1).applyMatrix4(this.m));
+    for (let i = 0; i < 8; i++) C[i].set(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0, 1).applyMatrix4(this.m);
     let out: Pane | null = null;
     const add = (x: number, y: number): void => {
       out = out ? [Math.min(out[0], x), Math.min(out[1], y), Math.max(out[2], x), Math.max(out[3], y)] : [x, y, x, y];
     };
     // Only what lies in front of the eye: edges that go past it are cut off there.
     const NEAR = 0.05;
-    for (let i = 0; i < 4; i++) {
+    for (const c of C) if (c.w > NEAR) add(c.x / c.w, c.y / c.w);
+    for (const [i, j] of EDGES) {
       const a = C[i];
-      const b = C[(i + 1) % 4];
-      if (a.w > NEAR) add(a.x / a.w, a.y / a.w);
-      if (a.w > NEAR !== b.w > NEAR) {
-        const k = (NEAR - a.w) / (b.w - a.w);
-        add((a.x + (b.x - a.x) * k) / NEAR, (a.y + (b.y - a.y) * k) / NEAR);
-      }
+      const b = C[j];
+      if (a.w > NEAR === b.w > NEAR) continue;
+      const k = (NEAR - a.w) / (b.w - a.w);
+      add((a.x + (b.x - a.x) * k) / NEAR, (a.y + (b.y - a.y) * k) / NEAR);
     }
     return out;
   }
 }
 
 const V = new THREE.Vector4();
-const C = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()];
+const C = Array.from({ length: 8 }, () => new THREE.Vector4());
+/** The edges of a box between its corners, whose numbers say with one bit each how they lie. */
+const EDGES = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [1, 2, 4].filter((bit) => !(i & bit)).map((bit) => [i, i | bit]));

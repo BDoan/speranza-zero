@@ -110,7 +110,14 @@ def solids(w):
 
 
 # ------------------------------------------------------------------ gates and stairs at its foot
+def rails(w, a, b):
+    """The track for wagons, from the square through the east gate to the crane."""
+    for s in (-.72, .72):
+        w.b('steel', (.09, b - a, .07), (EAST + s, (a + b) / 2, .03), bevel=0, solid=False)
+
+
 def gates(w, lamp):
+    rails(w, 66.5, 69.3)
     for x in (EAST, WEST):
         with w.at(x, 0, 0):
             for s in (-1, 1):
@@ -348,6 +355,6 @@ def piles(w):
     """What the station stands on, over the lake."""
     for x in (-3.6, 3.6):
         for y in (85.2, 90, 95.4):
-            w.lathe([(.55, 10), (.45, 23.2)], 12, m=xf((STATION + x, y, 0)), mat='concrete')
+            w.lathe([(.5, 18.4), (.45, 23.2)], 12, m=xf((STATION + x, y, 0)), mat='concrete')      # the hall is right below the lake
     for y in (85.2, 90, 95.4):
         w.b('concrete', (9.2, .8, .6), (STATION, y, 22.7), bevel=.04, solid=False)

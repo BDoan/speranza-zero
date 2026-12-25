@@ -31,21 +31,22 @@ def parts():
 
 
 def ways():
-    """Openings through which one part is seen from another: both parts, the box of the opening (flat one way)."""
-    across = lambda x0, x1, y, z0, z1: block((x0, y, x1, y), z0, z1)
-    along = lambda x, y0, y1, z0, z1: block((x, y0, x, y1), z0, z1)
-    flat = lambda x0, y0, x1, y1, z: block((x0, y0, x1, y1), z, z)
+    """Openings through which one part is seen from another: both parts, and the box of the opening, as deep as the wall round it."""
+    across = lambda x0, x1, y0, y1, z0, z1: block((x0, y0, x1, y1), z0, z1)
+    east = lambda y0, y1, z0, z1: block((X1, y0, SHAFT[0], y1), z0, z1)
+    west = lambda y0, y1, z0, z1: block((X0 - 1, y0, X0, y1), z0, z1)
+    down = lambda x0, y0, x1, y1, z=0.0: block((x0, y0, x1, y1), z - .6, z)
     g = GATE / 2
     return [
-        [VALLEY, TUNNEL, *across(EAST - g, EAST + g, 71.4, 0, GATE)], [TUNNEL, NAVE, *across(EAST - g, EAST + g, 78.8, 0, GATE)],
-        [VALLEY, CREW, *across(WEST - g, WEST + g, 71.4, 0, GATE)],
-        [CREW, NAVE, *along(X0 - .5, 84, 87, 0, 3.2)], [CREW, NAVE, *along(X0 - .5, 94.3, 96.7, 0, 2.8)],
-        [NAVE, STAIRS, *along(X0 - .55, 79.85, 81.15, 0, 2.4)], [NAVE, STAIRS, *along(X0 - .55, 79.85, 81.15, UP, UP + 2.4)],
-        [NAVE, LIFT, *along(X1 + .6, 79.5, 83.1, 0, 3.6)], [NAVE, STRONG, *along(X1 + .6, 90, 94, 0, 3.6), 'vault'],
-        [NAVE, CELLAR, *flat(-19.5, 94, -16.5, 101, -.25)], [NAVE, CELLAR, *flat(16.5, 94, 19.5, 101, -.25)], [NAVE, CELLAR, *flat(6.1, 90.1, 11.9, 95.9, -.25)],
-        [NAVE, OFFICE, *across(-33.8, -18.8, 78.85, UP, 7.9)],
-        [VALLEY, OFFICE, *across(-33.6, -18.8, 73.8, 6.2, 7.8)], [VALLEY, OFFICE, *across(DOOR - .65, DOOR + .65, 73.8, UP, 7.4)],
-        [VALLEY, STAIRS, *flat(TOWER[0], TOWER[1], HOLE, TOWER[3], CREST)], [VALLEY, LIFT, *flat(*SHAFT, CREST)]]
+        [VALLEY, TUNNEL, *across(EAST - g, EAST + g, 69.2, 71.8, 0, GATE)], [TUNNEL, NAVE, *across(EAST - g, EAST + g, Y0 - .6, Y0, 0, GATE)],
+        [VALLEY, CREW, *across(WEST - g, WEST + g, 69.2, 71.8, 0, GATE)],
+        [CREW, NAVE, *west(84, 87, 0, 3.2)], [CREW, NAVE, *west(94.3, 96.7, 0, 2.8)],
+        [NAVE, STAIRS, *west(79.85, 81.15, 0, 2.4)], [NAVE, STAIRS, *west(79.85, 81.15, UP, UP + 2.4)],
+        [NAVE, LIFT, *east(79.5, 83.1, 0, 3.6)], [NAVE, STRONG, *east(90, 94, 0, 3.6), 'vault'],
+        [NAVE, CELLAR, *down(-19.5, 94, -16.5, 101)], [NAVE, CELLAR, *down(16.5, 94, 19.5, 101)], [NAVE, CELLAR, *down(6.1, 90.1, 11.9, 95.9)],
+        [NAVE, OFFICE, *across(-33.8, -18.8, Y0 - .3, Y0, UP, 7.9)],
+        [VALLEY, OFFICE, *across(-33.6, -18.8, 73, CONTROL[1], 6.2, 7.8)], [VALLEY, OFFICE, *across(DOOR - .65, DOOR + .65, 72.7, CONTROL[1], UP, 7.4)],
+        [VALLEY, STAIRS, *down(TOWER[0], TOWER[1], HOLE, TOWER[3], CREST)], [VALLEY, LIFT, *down(*SHAFT, CREST)]]
 
 
 def places():

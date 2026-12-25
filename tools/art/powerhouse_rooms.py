@@ -395,9 +395,10 @@ def crew(d):
     w.decal('hall', 2.6, (-57, Y + 6.5, 3.35), (-1, 0, 0))
     for y in (74.6, 78.0):
         red(d, 'W', WEST - 2.2, y, 3.0, 3, 6)
-        red(d, 'W', EAST - 2.2, y, 3.0, 3, 6)
     cage(d, WEST, 76.2, 4.22, 6, 9)
     w.zone = 8
+    for y in (74.6, 78.0):
+        red(d, 'W', EAST - 2.2, y, 3.0, 3, 6)
     cage(d, EAST, 76.2, 4.22, 6, 9)
     d.wall('hat_rack', 'W', EAST - 2.2, 76.3, solid=False)
     w.decal('hat', .8, (EAST - 2.2, 76.3, 2.42), (1, 0, 0))
@@ -507,17 +508,19 @@ def shafts(d):
     red(d, 'E', x1, (y0 + y1) / 2, 19.5, 3, 7)
     d.put('platform', (x0 + x1) / 2, (y0 + y1) / 2, 0, 0, solid=False)
     d.loose['platform'] = len(d.rows) - 1
-    for name, x, y, z in (('below', 36.62, 81.3, 0), ('above', 36.98, 81.0, CREST)):
+    # The upper gate stands on the road, in the open.
+    for name, x, y, z, w.zone in (('below', 36.62, 81.3, 0, 7), ('above', 36.98, 81.0, CREST, 0)):
         d.put('gate', x, y, z, 90, solid=False)
         d.swaps[name] = d.swap(len(d.rows) - 1, 'gate_open')
+    d.wall('call_box', 'E', x0 - .4, 83.2, CREST + 1.35, solid=False)
+    w.zone = 7
     for z in (6.4, 15.6, CREST - 1.2):
         d.wall('white_lamp', 'E', x1, (y0 + y1) / 2 - 1, z, solid=False)
         d.main(x1 - 1.1, (y0 + y1) / 2 - 1, z, MILKY, 9, 12)
+    w.zone = 1
     d.wall('call_box', 'E', 36, 83.7, 1.35, solid=False)
-    d.wall('call_box', 'E', x0 - .4, 83.2, CREST + 1.35, solid=False)
     # The door slides along the wall of the hall: it is part of that, or it would vanish with the room that it hides.
     # The solids are those of the open door; the game shuts it.
-    w.zone = 1
     d.wall('vault_door', 'E', 36, 92, solid=False)
     d.swaps['vault'] = d.swap(len(d.rows) - 1, 'vault_door_open')
     for loc, size, yaw, kind, block in d.boxes['vault_door_open']:

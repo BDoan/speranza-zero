@@ -79,6 +79,7 @@ put() {
   for at in "${places[@]:1}"; do
     mkdir -p "$assets/$at"
     cp "$work/game/$at"/* "$out/$at/shell.glb" "$out/$at/kit.glb" "$assets/$at/"
+    cp "$tex/${at}_c.webp" "$assets/$at/signs.webp"
   done
 }
 

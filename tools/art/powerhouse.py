@@ -24,7 +24,7 @@ from shapely.ops import unary_union
 import bl
 import powerhouse_plan as plan
 from build import CONCRETE, CREAM, DARK, METAL, STONE, WOOD, World, materials, merge, rgb, triangles, write_json
-from dam import CONTROL, CREST, DOOR, EAST, GATE, HALL, HEAD, HOLE, SHAFT, SILL, TOWER, UP, WEST, WINDOWS, front
+from dam import CONTROL, CREST, DOOR, EAST, GATE, HALL, HEAD, HOLE, SHAFT, SILL, TOWER, UP, WEST, WINDOWS, front, rails
 from dressing import Dressing
 from hotel_inside import flight, pic, slab
 from kit import xf
@@ -405,9 +405,7 @@ def nave_floor(w):
                 kind[j, i] = -1
     for i, j, a, b, k in rectangles(kind):
         w.floor((a / n, b / n), (X0 + (i + a / 2) / n, Y0 + (j + b / 2) / n), 0, thick=SLAB, kind=k)
-    # Rails for wagons, from the gate to the crane.
-    for s in (-.72, .72):
-        w.b('steel', (.09, 96.0 - 66.5, .07), (EAST + s, (96.0 + 66.5) / 2, .03), bevel=0, solid=False)
+    rails(w, Y0, 96.0)
     w.b('steel', (1.7, .3, .5), (EAST, 96.2, .25), bevel=.02)
     # Railings round the stairs down and round the open machine.
     for x in WELLS:
@@ -590,7 +588,7 @@ def tunnels(w):
     X = Vector((1, 0, 0))
     for x, zone in ((EAST, TUNNEL), (WEST, CREW)):
         w.zone = zone
-        a, b, y0, y1 = x - GATE / 2, x + GATE / 2, 71.7, Y0 - .6 if x == EAST else Y0
+        a, b, y0, y1 = x - GATE / 2, x + GATE / 2, 71.66, Y0 - .6 if x == EAST else Y0
         flat(w, box(a, 69.2, b, Y0), .012, True, 'concrete', SHADE)
         flat(w, box(a, y0, b, y1), GATE, False, 'concrete', PALE)
         for side, line in (('E', a), ('W', b)):
@@ -600,6 +598,8 @@ def tunnels(w):
             for s in (-1, 1):
                 w.b('concrete', (.16, .4, GATE - .18), (x + s * (GATE / 2 - .08), y, GATE / 2 - .09), tint=PALE, bevel=0, solid=False)
             w.b('concrete', (GATE, .4, .18), (x, y, GATE - .09), tint=PALE, bevel=0, solid=False)
+        if x == EAST:
+            rails(w, 69.3, Y0)
     w.room = 1.0
 
 
