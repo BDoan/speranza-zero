@@ -5,10 +5,10 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
-## Handoff #037: Take it off them
+## Handoff #038: Take it off them
 - **Date:** 25 December 2026
 - **What it is:** the guns there is only one of (#034) can be taken off their owners and kept, and any gun one finds can be used at once, with
-  one's own on the back. Every one of the fifty has a joke. Why there is only one of each: ADR-047.
+  one's own on the back. Every one of the fifty has a joke. Why there is only one of each: ADR-048.
 - **What comes next:** a trick for each of them. So far they only hit 15 % harder.
 
 ### Where things are
@@ -38,8 +38,52 @@ the first version, "Speranza Zero", oldest first.
 - Home with one, home with two, dead with one, dead in the middle of changing: what is in the armory afterwards, and who has theirs back.
 - The button against all others in 120 layouts: three shapes, ten sizes, both hands, old saved places too. Keys and mouse wheel on a PC, also over an
   open bag and an open map. Pack, bag and the page after a raid in 728 × 656, 840 × 330, 360 × 840 and on a PC in 1280 × 720.
-- 21 raids by the bot, which took 63 guns out of packs and changed them 180 times, mostly at bad moments: no errors, and no gun or round in the wrong place.
+- 21 raids by the bot, which took 63 guns out of packs and changed them 163 times, mostly at bad moments: no errors, and no gun or round in the wrong place.
 - **Not checked:** the real phone. How strong 15 % feel is a guess.
+
+## Handoff #037: Furniture that breaks
+- **Date:** 25 December 2026
+- **What it is:** 458 of the hotel's 824 pieces of furniture and 93 in the machine hall have an end now, 86 kinds of them. Whoever shoots long
+  enough at a chair has fifteen parts of a chair on the floor, and they stay there until the next raid. Chandeliers come down in one piece on
+  whoever stands below. The locked doors of the hotel fall out of their frames, and there is a wall of bricks behind them with a word
+  from the management. Red barrels burn, blow up and set off the next one, blue ones rise on a column of bubble bath, and the fire
+  extinguisher flies through the room. The hotel keeps a bill of all that. With 15 new sounds, made of free ones. Why like this: ADR-047.
+
+### Where things are
+- `src/fx/wrecks.ts` (`Wrecks`): how things fall. It takes a piece out of the mesh of its room (`House.take()`), finds the parts it is made of,
+  and moves their corners: they fall, tumble, bounce off walls, and lie down on the floor, on a table, or on each other.
+- `src/fx/ruins.ts` (`Ruins`): who ends in which way. The table `ENDS` has a line for each kind: how it ends, how many bullets of a common rifle
+  that takes, what comes off before, and how far it hops when it is hit.
+- `src/fx/furniture.ts` finds what a shot or a blast meets, as before, and hands on how hard it was: `Effects.shot(…, worth)` counts in rifle bullets.
+- `src/fx/bricks.ts`: the wall and the signs behind the 29 locked doors.
+- `src/fx/bill.ts` (`Bill`): what each kind costs, and what one reads when the first one of it is gone. After a raid the bill is in
+  `summary.bill`, the dearest first. Nobody ever pays it.
+- `tools/audio/mix.py`: `ruins()`.
+
+### Good to know
+- A new building needs nothing if its furniture comes in the same lists as the hotel's. A new kind of piece needs up to three lines: what flies out of
+  it (`PARTS` in `furniture.ts`), how it ends (`ENDS`), and what it costs (`PRICES` in `bill.ts`). What has no line stays whole.
+- The parts are those of the model: whatever hangs together by its triangles is one part, and what is smaller than 4.5 cm stays with its neighbour. A
+  model that is made of one single skin cannot fall apart, it can only topple (`over`).
+- Nothing new is drawn for it, so a room full of rubble costs as much as a tidy one. Up to 240 parts may move at a time; when there are more, the
+  oldest lie down at once. What lies still costs nothing.
+- Rubble is in nobody's way: the solid box of a broken piece is switched off (`Solids.setBox`), and feet, bullets and the machines' ways go through what
+  is left of it. The ways of machines and rivals were computed with the furniture in place and still lead round it.
+- `House.take()` counts as "moved": when the house shuts or the raid ends, everything is whole again (`House.whole()`).
+- What breaks within 30 m of the player goes on the bill, whoever has done it. The note for the first of each kind comes at most every 2.4 seconds,
+  and brings 10 points like other small jokes.
+- **For the page after a raid** (`src/ui/pages/after.ts`): it does not show the bill yet. It could be a slip of paper from the management.
+- The ballroom's chandelier is not drawn for somebody who stands right below it: its part of the room begins 4.4 m above the floor, and
+  `ROOMS.inside` in `src/world/house.ts` allows 1.3 m above the eyes. It falls all the same.
+
+### Checked
+- Pictures of about 60 kinds, each before, on its way, and at rest, from close by, and of the rubble from far away.
+- Nine raids of the bot in eight rooms of the hotel and in three weathers, with seven guns: no errors, 4 to 24 pieces broken in each, up to 136
+  parts on the move, 0.04 to 0.09 ms for a picture on average.
+- The next raid starts with every corner where it was.
+- The sounds with a recogniser (see SOUND.md), and that no older one has changed.
+- The finished website and the copy for the private page start, load everything and play, without an error.
+- **Not checked:** the real phone, and how it sounds to a person.
 
 ## Handoff #036: Pictures of everything one can find
 - **Date:** 25 December 2026

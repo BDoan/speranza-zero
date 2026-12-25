@@ -24,7 +24,7 @@ import { GunRack } from '../entities/guns';
 import { MachineKind } from '../entities/robots';
 import { Worn } from '../entities/worn';
 import { CHEERS, Effects } from '../fx/effects';
-import { Furniture } from '../fx/furniture';
+import { Furniture, Room } from '../fx/furniture';
 import { Gale } from '../fx/gale';
 import { gear, gearItem, gearKey, isGear, isGun, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
@@ -196,7 +196,19 @@ export class Raid implements Arena {
     this.fx = new Effects((x, z, y) => this.solids.height(x, z, y));
     this.fx.sight = (p, d, max) => this.solids.ray(p.x, p.y, p.z, d.x, d.y, d.z, max)?.dist ?? max;
     this.scene.add(this.fx.group);
-    const room = { ground: (x: number, z: number, y: number) => this.solids.height(x, z, y), light: (at: THREE.Vector3, amb: THREE.Color, glow: THREE.Color) => valley.lightAt(at, amb, glow) };
+    const { boxes } = valley.data;
+    const room: Room = {
+      boxes,
+      ground: (x, z, y) => this.solids.height(x, z, y),
+      light: (at, amb, glow) => void valley.lightAt(at, amb, glow),
+      solid: (i, on) => this.solids.setBox(i, on ? (boxes[i][8] ?? 3) : 0),
+      hurt: (at, radius, damage, mine, bare, note) => {
+        const had = this.kills.arc + this.kills.rival;
+        this.blast(at, radius, damage, mine ? this.player : null, 5, false, bare);
+        if (this.kills.arc + this.kills.rival > had) this.earn(50, note);
+      },
+      note: (text) => this.earn(10, text)
+    };
     const play = (id: string, at: THREE.Vector3, volume: number, rate: number): void => sound.play(id, at, volume, rate);
     this.fx.furniture = new Furniture(this.fx, valley.houses, room, play);
     if (setup.weather === 'hurricane') this.fx.gale = new Gale(this.fx, room, play, (about) => sound.quips.say(about), () => void (this.storm = 0));
@@ -345,7 +357,8 @@ export class Raid implements Arena {
       found: won && this.works.hat ? ['helmet:hard'] : undefined,
       slipped: won ? undefined : all.filter((i) => isGear(i) && gear(gearKey(i))?.own).map(gearKey),
       freeKit: this.setup.free,
-      medsLeft: { ...this.player.meds }
+      medsLeft: { ...this.player.meds },
+      bill: this.fx.furniture?.bill
     });
   }
 
@@ -621,7 +634,7 @@ export class Raid implements Arena {
       }
     }
     const at = v0.clone();
-    this.fx.shot(muzzle, at);
+    this.fx.shot(muzzle, at, 2, THREE.MathUtils.clamp(st.fleshDamage / 28, 0.35, 4));
     this.gadgets.shot(muzzle, at);
     if (hit) this.land(at, dir, hit.target, hit.zone, hit.dist, 1);
     else {
