@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { Foe, rnd } from '../ai/foe';
+import type { Rival } from '../ai/rival';
 import type { Warden } from '../ai/wardens';
 import { T } from '../config/tuning';
 import type { Player } from '../engine/player';
 import { Person } from '../entities/people';
 import { MachineKind } from '../entities/robots';
-import { Bits, breathe, crumbs, Curtains, curve, drilled, puff, roses, smoulder, spiral, surprise, toot, Vane } from '../fx/oddities';
+import { Act, Bits, breathe, crumbs, Curtains, curve, drilled, puff, roses, smoulder, spiral, surprise, toot, Vane } from '../fx/oddities';
 import { OddId, WeaponBuild } from '../types/game';
 import { Surface } from '../world/solids';
 import { computeWeaponStats, GUNS, oddOn } from './ballistics';
@@ -414,7 +415,7 @@ export class Oddities {
         this.once('seats', 'On stage: you see them through walls now, and they take more');
       }
     }
-    const all: Parameters<Curtains['show']>[0] = [];
+    const all: Act[] = [];
     this.stage.forEach((s, id) => {
       s.left -= dt;
       const shut = s.left <= 0 || !s.t.alive;
@@ -423,8 +424,11 @@ export class Oddities {
         this.stage.delete(id);
         return;
       }
-      const man = s.t.team !== 'wardens';
-      all.push({ at: s.t.center(new THREE.Vector3()), w: man ? 0.7 : s.t.reach * 0.8, h: man ? 1.15 : s.t.reach * 0.75, open: s.open });
+      const at = s.t.center(new THREE.Vector3());
+      if (s.t.team === 'wardens') {
+        const { reach, machine } = s.t as Target as Warden;
+        all.push({ id, at, w: reach * 0.8, h: reach * 0.75, open: s.open, body: machine.root, deep: Math.max(0.5, reach * 0.7) });
+      } else all.push({ id, at, w: 0.7, h: 1.15, open: s.open, body: (s.t as Target as Rival).person.root, deep: 0.45 });
     });
     this.curtains!.show(all, p.yaw);
   }

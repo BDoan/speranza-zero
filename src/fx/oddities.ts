@@ -328,35 +328,107 @@ function stage(): THREE.BufferGeometry {
 
 const HOUSES = 8;
 
+/** Somebody on a stage. */
+export interface Act {
+  id: number;
+  at: THREE.Vector3;
+  /** Half its width and height. */
+  w: number;
+  h: number;
+  /** 0..1: how far the curtain is open. */
+  open: number;
+  /** What there is to see, and how deep it is: whatever stands farther before it than this hides it. */
+  body: THREE.Object3D;
+  deep: number;
+}
+
 /** Whoever was seen through the opera glasses stands on a stage that shows through walls, until the curtain falls. */
 export class Curtains {
   private mesh: THREE.InstancedMesh;
+  /** The dark behind the actors. It only covers what hides them. */
+  private dark: THREE.InstancedMesh;
+  /** The actors once more, all in gold: also only seen where something hides them. */
+  private gold = new Map<number, { of: THREE.SkinnedMesh; is: THREE.SkinnedMesh }[]>();
+  private paint = new Map<number, THREE.MeshBasicMaterial>();
 
   constructor(private scene: THREE.Object3D) {
-    this.mesh = new THREE.InstancedMesh(stage(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide }), HOUSES);
-    this.mesh.count = 0;
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 41;
-    scene.add(this.mesh);
+    const set = (g: THREE.BufferGeometry, m: THREE.MeshBasicMaterial, order: number): THREE.InstancedMesh => {
+      const i = new THREE.InstancedMesh(g, m, HOUSES);
+      i.count = 0;
+      i.frustumCulled = false;
+      i.renderOrder = order;
+      scene.add(i);
+      return i;
+    };
+    this.dark = set(new THREE.PlaneGeometry(1.9, 1.93), new THREE.MeshBasicMaterial({ color: '#170a1c', transparent: true, opacity: 0.72, depthFunc: THREE.GreaterDepth, depthWrite: false }), 39);
+    this.mesh = set(stage(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide }), 41);
   }
 
-  /** One for each: the middle, half its width and height, and 0..1 how far the curtain is open. */
-  public show(all: { at: THREE.Vector3; w: number; h: number; open: number }[], yaw: number): void {
+  public show(all: Act[], yaw: number): void {
     q0.setFromEuler(turn.set(0, yaw, 0));
     const n = Math.min(HOUSES, all.length);
     for (let i = 0; i < n; i++) {
-      const { at, w, h, open } = all[i];
-      this.mesh.setMatrixAt(i, m4.compose(at, q0, s0.set(Math.max(0.01, w * open), h * (0.7 + 0.3 * open), 1)));
+      const { at, w, h, open, deep } = all[i];
+      s0.set(Math.max(0.01, w * open), h * (0.7 + 0.3 * open), 1);
+      this.mesh.setMatrixAt(i, m4.compose(at, q0, s0));
+      this.dark.setMatrixAt(i, m4.setPosition(at.x + Math.sin(yaw) * deep, at.y, at.z + Math.cos(yaw) * deep));
     }
-    this.mesh.count = n;
-    this.mesh.visible = n > 0;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    for (const m of [this.mesh, this.dark]) {
+      m.count = n;
+      m.visible = n > 0;
+      m.instanceMatrix.needsUpdate = true;
+    }
+    this.gold.forEach((_, id) => all.some((x) => x.id === id && x.open > 0.3) || this.exit(id));
+    for (const x of all) if (x.open > 0.3) this.enter(x);
+  }
+
+  private enter(x: Act): void {
+    let list = this.gold.get(x.id);
+    if (!list) {
+      const found: THREE.SkinnedMesh[] = [];
+      x.body.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && found.push(o as THREE.SkinnedMesh));
+      list = found.map((of) => {
+        const is = new THREE.SkinnedMesh(of.geometry, this.shine(x.deep));
+        is.bind(of.skeleton, of.bindMatrix);
+        is.renderOrder = 40;
+        is.frustumCulled = of.frustumCulled;
+        is.boundingSphere = of.boundingSphere;
+        of.add(is);
+        return { of, is };
+      });
+      this.gold.set(x.id, list);
+    }
+    // Gear and clothes may have been changed meanwhile.
+    for (const { of, is } of list) is.geometry = of.geometry;
+  }
+
+  private exit(id: number): void {
+    this.gold.get(id)?.forEach(({ is }) => is.removeFromParent());
+    this.gold.delete(id);
+  }
+
+  /** Gold that is only seen behind something. A body is not hidden by its own arms: it counts as a little nearer than it is. */
+  private shine(deep: number): THREE.MeshBasicMaterial {
+    let m = this.paint.get(deep);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf6e').multiplyScalar(1.5), transparent: true, depthFunc: THREE.GreaterDepth, depthWrite: false });
+      m.onBeforeCompile = (s) => {
+        s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n vec4 nearer = projectionMatrix * ( mvPosition + vec4( 0., 0., ${deep.toFixed(2)}, 0. ) );\n gl_Position.z = nearer.z / nearer.w * gl_Position.w;`);
+      };
+      m.customProgramCacheKey = () => `curtains-${deep.toFixed(2)}`;
+      this.paint.set(deep, m);
+    }
+    return m;
   }
 
   public dispose(): void {
-    this.scene.remove(this.mesh);
-    this.mesh.geometry.dispose();
-    (this.mesh.material as THREE.Material).dispose();
-    this.mesh.dispose();
+    [...this.gold.keys()].forEach((id) => this.exit(id));
+    this.paint.forEach((m) => m.dispose());
+    for (const m of [this.mesh, this.dark]) {
+      this.scene.remove(m);
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+      m.dispose();
+    }
   }
 }
