@@ -72,7 +72,7 @@ vec3 handLight( vec3 n ) {
     float d2 = dot( v, v );
     v *= inversesqrt( d2 );
     float cone = smoothstep( .60, .96, - dot( v, uLampDir ) );
-    sum += uLampCol * ( .10 + .90 * cone * cone ) * saturate( dot( n, v ) * .88 + .12 ) / ( 1.0 + d2 * .10 );
+    sum += uLampCol * ( .10 + .90 * cone * cone ) * saturate( dot( n, v ) * .88 + .12 ) / ( 1.0 + d2 * .05 );
   }
   if ( uBlinkCol.r > .003 ) {
     vec3 v = uBlinkAt - vWPos;
@@ -312,7 +312,8 @@ export function entityShading(shader: Shader, light: EntityLight): void {
     .replace(
       '#include <lights_fragment_maps>',
       THREE.ShaderChunk.lights_fragment_maps
-        .replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += getIBLIrradiance( geometryNormal ) * uAmb * uBaked;')
+        // Nobody is only a shadow: as on walls, a little light is left everywhere.
+        .replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += getIBLIrradiance( geometryNormal ) * max( uAmb * uBaked, vec3( .16, .165, .18 ) );')
         .replace(
           'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
           'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * uAmb * uBaked + uGlow * uLamps * ( .6 + .5 * inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ).y );'

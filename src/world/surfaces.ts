@@ -234,8 +234,8 @@ const FRAGMENT_NORMAL = /* glsl */ `
 ${WEATHER}`;
 
 const FRAGMENT_LIGHT = /* glsl */ `
-// Even the darkest corner keeps a little light: the screen is small and often in the sun.
-vec3 skyLight = max( bakedSky * ${(Math.PI * LIGHT_TOP).toFixed(4)}, vec3( .15, .19, .24 ) ) * uBaked;
+// Even the darkest corner keeps a little light, in a storm too: the screen is small and often in the sun.
+vec3 skyLight = max( bakedSky * ${(Math.PI * LIGHT_TOP).toFixed(4)} * uBaked, vec3( .23, .25, .28 ) );
 irradiance += skyLight;
 vec3 lampLight = bakedLamp * ${LIGHT_TOP.toFixed(2)} * uLamps;
 irradiance += lampLight * PI;

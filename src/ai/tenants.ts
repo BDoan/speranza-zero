@@ -100,14 +100,14 @@ export class Tenants {
     } else for (let i = 0; i < 4; i++) this.machine('skitter', i < 2 ? area(0, 30, 13, 36, HALL) : area(0, 0, 13, 9, HALL));
   }
 
-  /** Lifters who have stayed: two sit over the map, one makes the rounds, one watches the stairs. */
+  /** Lifters who have stayed: two sit over the map, one stands guard, and later one makes the rounds. */
   private camp(): void {
     const s = this.stage.squad(Math.random() < (this.rank > 1 ? 0.15 : 0.3) ? 'neutral' : 'hostile');
     const floor = whole(CAMP);
-    if (this.rank > 1) this.person(s, floor, spot(6, 21, CAMP));
     this.person(s, floor, spot(9.55, 2.04, CAMP), undefined, { yaw: turned(200), habit: 'sit_talk' });
     this.person(s, floor, spot(10.57, 3.95, CAMP), undefined, { yaw: turned(-10), habit: 'sit_talk' });
-    if (this.rank >= 3) this.person(s, floor, spot(14.2, 21.6, CAMP), undefined, { yaw: turned(180), habit: 'arms' });
+    if (this.rank > 1) this.person(s, floor, spot(14.2, 21.6, CAMP), undefined, { yaw: turned(180), habit: 'arms' });
+    if (this.rank >= 5) this.person(s, floor, spot(6, 21, CAMP));
   }
 
   /** Fire keeps the machines that love it. */
