@@ -1,3 +1,5 @@
+import type { TraderId } from '../types/game';
+
 /**
  * What people say. Everybody has one idea that all their lines come from; what they look like is in
  * `src/entities/look.ts`. The words are ours: no lines, names or running jokes from other games, films or people.
@@ -964,6 +966,28 @@ export const TOWN_VOICES: Record<string, TownVoice> = {
     alive: ['Two arms, two legs, one head. Perfect score!', "Nobody to sew up? I'm going home early!"],
     lost: ['Good morning! You died a little. Walk it off.', 'I put everything back. There was one piece left over.']
   }
+};
+
+/** The names of the three, by which the save and the jobs know them. */
+export const TOWNSFOLK: Record<TraderId, string> = { shani: 'Odile', vittore: 'Bram', dottore: 'Dr. Seva' };
+
+/** One line of theirs: who, about what, and which of their lines about it. */
+export type TownLine = [TraderId, keyof TownVoice, number];
+
+/** Who has a word for the player when a raid is over, and who answers. `mourn`: only when the player's own gun is gone. */
+export const WELCOMES: Record<'alive' | 'lost' | 'mourn', TownLine[][]> = {
+  alive: [
+    [
+      ['shani', 'alive', 0],
+      ['vittore', 'alive', 0]
+    ],
+    [['dottore', 'alive', 0]],
+    [['vittore', 'alive', 1]],
+    [['shani', 'alive', 1]],
+    [['dottore', 'alive', 1]]
+  ],
+  lost: [[['dottore', 'lost', 0]], [['shani', 'lost', 0]], [['shani', 'lost', 1]], [['dottore', 'lost', 1]]],
+  mourn: [[['vittore', 'lost', 0]], [['vittore', 'lost', 1]]]
 };
 
 /** Every line somebody has, by the name it is recorded under. */

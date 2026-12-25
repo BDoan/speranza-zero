@@ -1,4 +1,4 @@
-import { LobbyView } from '../../engine/lobby';
+import { FreeArea, LobbyView } from '../../engine/lobby';
 import { LifterLoadout, LifterProfile, RaidMode, TraderId, WeaponBuild, WeaponPlatformId, WeatherCondition } from '../../types/game';
 import { el, esc, money } from '../dom';
 import { icon } from '../icons';
@@ -25,6 +25,8 @@ export interface HomeActions extends SettingsActions {
   dress(l: LifterLoadout): void;
   drag(dx: number): void;
   portraits(): Record<TraderId, string>;
+  /** Lets somebody in town say this line of theirs. Comes back when they begin, with the seconds it takes them, or with 0 when they were cut short. */
+  talk(who: TraderId, line: string): Promise<number>;
   /** A picture of a gun with its parts; it comes later when that gun is not loaded yet. */
   gun(b: WeaponBuild): string | Promise<string>;
   /** A picture of an attachment as it looks on this gun, a helmet, a vest or a backpack, by its key in the armory. */
@@ -47,6 +49,8 @@ export interface Desk {
   step(dir: 1 | -1): void;
   go(tab: Tab): void;
   toast(text: string, kind?: 'info' | 'good' | 'bad'): void;
+  /** The part of the screen that no plate covers: there the figure stands. */
+  free(): FreeArea;
 }
 
 /** One screen between raids. */
