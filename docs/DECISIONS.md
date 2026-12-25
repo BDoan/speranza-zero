@@ -450,3 +450,18 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   rare it is stays the business of the tile. Labels and papers carry jokes, for those who look closely.
 - **Consequences:** One download of about 860 KB that nobody waits for. A new find costs a model of some thirty lines; until it has one it shows its sign.
   The models could lie in the cases of the valley one day, but they are made for a picture and would have to become lighter first.
+
+## ADR-047: There is only one, and it can be lost
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons and loves Borderlands).
+- **Context:** Every rival carries a painted gun that nobody else has. One wants to have it as soon as one sees it. In games like this such things
+  are drops: they come with luck, again and again, until nobody looks at them any more. Ours belong to somebody whom the player has met,
+  heard and laughed about.
+- **Decision:** Each of them exists once. It is with its owner or with the player, never with both, and nobody sells it. Beating its owner is
+  the whole price: it always lies in the pack, without luck. It is a bit better than the same gun out of the shop, so that it is worth wearing and
+  not only worth hanging up, and it is lost like everything else one dies with. Then its owner has it back and can be asked again. To make it
+  matter at once, any gun one finds can be shot with on the spot, and the gun from home goes on the back. It stays with the player, so nobody
+  loses anything by trying.
+- **Consequences:** Who somebody is matters now for what one gets from them, and a page with fifty shadows is a reason to go down again. A gun that
+  nobody can lose for good needs no protection against bad luck. Whoever has all fifty meets fifty people with plain guns. Everything that
+  remembers the gun of the player must cope with another one in the middle of a raid.
+

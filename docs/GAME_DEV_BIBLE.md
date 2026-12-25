@@ -271,6 +271,20 @@ the rent, has painted hers RENT IS DUE. Osk's Vesper is a sign for a wet floor, 
 goes on on the other side, and Suri's says NOBODY HERE. The parts on it change from raid to raid, the paint never does. Who has which one:
 `src/config/ownguns.ts`.
 
+- **Nobody sells them.** One takes such a gun off its owner and gets home with it. It hits 15 % harder than the same gun out of the shop and is
+  better at being looked at. As long as it is with the player, its owner comes down with a plain one.
+- **There is only one.** Whoever dies with it, or on the way home with it, has given it back: "Vik has FAMILY TIES back. There was cake."
+  Insurance covers it like any other gun.
+- In the armory the slot GUN has a second side, ONE OF A KIND n/50: yours, those one has seen in the wrong hands, and shadows of the
+  others. Each has something to say about itself.
+- The card of a rival whom you meet for the first time says CARRIES FAMILY TIES, a golden light stands over the pack of whoever had one,
+  and in the pack it lies on a golden card.
+
+**A second gun.** Any gun in a pack or a case can be used at once (USE IT). One's own then hangs on the back, over the backpack, and a button, X, the mouse
+wheel or LB changes them in half a second. The new one takes the parts one has brought, as far as they fit, and comes with a full magazine
+and half of its spare rounds. It changes guns by itself when one has nothing left to shoot. The gun from home never leaves: whoever takes a third gun puts the second
+one back where that was. Getting home with it makes it yours.
+
 **Things to throw** hang on the belt, one kind at a time, as chosen in the armory. They are there again in every raid, and lost with the kit.
 Hold THROW and slide to aim, let go to throw; a tap throws at once. They hurt little. They make somebody harmless for a while.
 
@@ -307,7 +321,8 @@ The middle stays free, and what matters most is where the eyes are already.
 
 Five buttons are always there: FIRE, AIM, ROLL, CROUCH, RELOAD with your gun above its ammunition. HEAL, OPEN / CALL / GET IN
 and TALK come when they make sense. THROW is there for somebody who carries something to throw: it shows the thing itself and how many are
-left, holding it and sliding aims, letting go throws, and the bag or the pause menu puts the thing away again. ROLL turns cream and shows an arrow over a block while something stands in front that it would
+left, holding it and sliding aims, letting go throws, and the bag or the pause menu puts the thing away again. Whoever has a second gun
+sees it on a small button beside RELOAD, and a tap takes it off the back. ROLL turns cream and shows an arrow over a block while something stands in front that it would
 take you over; with a keyboard SPACE CLIMB appears. Map, bag and pause sit in the top corner. Every button can be moved, resized and made paler, separately for the inner screen,
 the cover screen held sideways and held upright.
 
@@ -318,7 +333,7 @@ else first is left alone. Whoever has come home once never sees any of it again.
 
 **Cases and the bag** lie side by side, so that you see what still fits. The case is under the thumb that opened it: a second
 tap on the same spot is TAKE ALL. What is in it comes to light one after the other, and next to each thing is how much room
-it takes. The bag alone shows what you have on you instead: gun, health, shield, and medicine to use with one tap. The valley
+it takes. The bag alone shows what you have on you instead: both guns, health, shield, and medicine to use with one tap. The valley
 goes on meanwhile, and you can walk; a tap beside the sheet closes it. Only the pause menu stops the time.
 
 **Things have faces.** Everything one can find, and all medicine, is a picture of the thing itself, taken in one light, in the bag, in cases, on

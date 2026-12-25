@@ -492,17 +492,17 @@ export class Raid implements Arena {
 
   public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn: Worn = {}, also: string[] = [], gadget: GadgetId | null = null): void {
     const box = new LootBox('bag', `${owner.toUpperCase()}'S PACK`, p, Math.random() * 6, this, 1);
-    // What they carried is there to be taken: the gun, or a part of it. A gun of their own is always there.
+    // What they carried is there to be taken: the gun, or a part of it. A gun of their own is always there, and lies on top.
     const on = (['optic', 'muzzle', 'barrel', 'mag'] as const).filter((k) => suits(gun.platform, k, gun[k])).map((k) => `${k}:${gun[k]}`);
     const parts = [`gun:${gun.platform}`, ...on].filter((k) => gear(k)!.price > 0);
-    if (gun.own) box.items.unshift(gearItem(`gun:${gun.own}`));
-    else if (gear(parts[0])?.kind === 'gun' && Math.random() < 0.5) box.items.unshift(gearItem(parts[0]));
-    else if (parts.length && Math.random() < 0.8) box.items.unshift(gearItem(parts[Math.floor(Math.random() * parts.length)]));
+    if (!gun.own && gear(parts[0])?.kind === 'gun' && Math.random() < 0.5) box.items.unshift(gearItem(parts[0]));
+    else if (!gun.own && parts.length && Math.random() < 0.8) box.items.unshift(gearItem(parts[Math.floor(Math.random() * parts.length)]));
     // Now and then something they wore as well.
     const clothes = Object.values(worn).map(keyOf).filter((k) => gear(k)?.price);
     if (clothes.length && Math.random() < 0.3) box.items.unshift(gearItem(clothes[Math.floor(Math.random() * clothes.length)]));
     if (gadget && gear(`gadget:${gadget}`)?.price) box.items.unshift(gearItem(`gadget:${gadget}`));
     box.items.unshift(...also.map(makeItem));
+    if (gun.own) box.items.unshift(gearItem(`gun:${gun.own}`));
     this.boxes.push(box);
     this.fx.scatter(v0.copy(p).setY(p.y + 1));
     if (also.length || gun.own) this.shine(box);

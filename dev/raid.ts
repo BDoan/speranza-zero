@@ -95,6 +95,7 @@ const test = {
       },
       onHit: (k) => test.screen && hud.hit(k),
       onMeet: () => ++test.met,
+      onArm: () => undefined,
       onFinished: (s) => (test.result = s)
     });
   },
