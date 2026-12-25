@@ -11,6 +11,8 @@ makes them smaller. One file and one picture for all of them, loaded when somebo
     <id>_move         what turns: a rotor
     <id>_glass        what one can see through
     duckling          what comes out of the duck
+    snowman, heap     what the globe makes of people, and what is left of them. As large as the duck: the game
+                      makes them as tall as whoever is in them
 
 The out folder gets gadgets.raw.glb for pack.mjs.
 """
@@ -311,7 +313,59 @@ def disco(k, s):
         k.loft(secs, m=R(a, 'Z'), mat=s['crimson'])
 
 
-THINGS = {'banana': (banana,), 'duck': (duck, duckling), 'globe': (globe,), 'disco': (disco,)}
+def snowman(k, s):
+    """Somebody who stood in the wrong weather. Did not have time to put the hands down."""
+    k.node = 'snowman'
+    for z, r, lo in ((.056, .072, -50), (.146, .054, -60), (.214, .040, -60)):
+        k.ball(1, 26, 18, m=T(0, 0, z) @ S(r, r, r * .95), cut=(lo, 90), mat=s['snow'])
+    k.lathe([(0, .0005), (.078, .0005), (.083, .004), (.076, .011), (.060, .015)], 26, mat=s['snow'])
+    # The scarf, with one end that hangs down.
+    k.torus(.0400, .0125, 26, 9, m=T(0, 0, .1830) @ R(4, 'X'), squash=.72, mat=s['crimson'])
+    k.box((.0230, .0085, .0560), .0024, 2, m=T(.0270, -.0510, .1530) @ R(9, 'Y') @ R(-14, 'X'), mat=s['crimson'])
+    for i in range(4):
+        k.box((.0036, .0060, .0110), .0008, 1, m=T(.0270, -.0510, .1530) @ R(9, 'Y') @ R(-14, 'X') @ T(-.0085 + i * .0057, .0005, -.0320), mat=s['crimson'])
+    cone(k, s, V((0, -.0350, .2170)), V((.0030, -.0860, .2130)), .0100, 'orange', 9)
+    # Wide eyes, and brows that say what the mouth cannot.
+    for sx in (-1, 1):
+        k.ball(1, 10, 7, m=T(.0145 * sx, -.0355, .2290) @ S(.0068, .0048, .0076), mat=s['coal'])
+        k.box((.0190, .0050, .0044), .0010, 1, m=T(.0155 * sx, -.0355, .2425) @ R(20 * sx, 'Y'), mat=s['coal'])
+    for i in range(8):
+        a = i * math.pi / 4
+        k.ball(1, 7, 5, m=T(math.sin(a) * .0074, -.0368 + .0010 * math.cos(a), .1970 + math.cos(a) * .0074) @ S(.0033, .0030, .0033), mat=s['coal'])
+    for z, y in ((.1640, -.0510), (.1440, -.0535), (.1240, -.0490)):
+        k.ball(1, 9, 6, m=T(0, y, z) @ S(.0062, .0044, .0062), mat=s['coal'])
+    # Hands up.
+    for sx in (-1, 1):
+        arm = smooth([V((.0450 * sx, -.004, .1560)), V((.0780 * sx, -.012, .1700)), V((.0980 * sx, -.016, .2060)), V((.1020 * sx, -.020, .2480))], 3)
+        k.tube(arm, np.linspace(.0056, .0032, len(arm)), 6, mat=s['bark'])
+        for dx, dz in ((.020, .022), (-.016, .024), (.026, .004)):
+            k.tube([arm[-2], arm[-2] + V((dx * sx, -.004, dz))], [.0032, .0016], 5, mat=s['bark'])
+    m = T(.0030, .0020, .2475) @ R(9, 'Y') @ R(-5, 'X')
+    top_hat(k, s, m)
+
+
+def top_hat(k, s, m):
+    k.lathe([(0, 0), (.0470, 0), (.0480, .0030), (.0300, .0048), (.0310, .0480), (.0290, .0515), (0, .0520)], 24, m=m, mat=s['coal'])
+    k.lathe([(.0302, .0052), (.0320, .0058), (.0322, .0150), (.0304, .0158)], 24, m=m, mat=s['crimson'])
+
+
+def heap(k, s):
+    """It was a short winter."""
+    k.node = 'heap'
+    k.lathe([(0, .0005), (.100, .0005), (.107, .005), (.098, .014), (.074, .024), (.052, .036), (.030, .046), (0, .049)], 26, mat=s['snow'])
+    for x, y, r in ((.062, -.030, .030), (-.058, -.036, .026), (-.040, .052, .034), (.052, .046, .024), (.004, -.066, .022)):
+        k.ball(1, 14, 9, m=T(x, y, .012) @ S(r, r, r * .78), mat=s['snow'])
+    top_hat(k, s, T(-.004, .002, .0440) @ R(-16, 'Y') @ R(8, 'X'))
+    cone(k, s, V((.030, -.052, .0340)), V((.052, -.098, .0130)), .0100, 'orange', 9)
+    k.torus(.0400, .0110, 24, 8, m=T(.030, .030, .0330) @ R(24, 'Y') @ R(-14, 'X'), squash=.6, mat=s['crimson'])
+    # One hand is still up. It would like to complain.
+    arm = [V((-.066, .010, .020)), V((-.080, .004, .060)), V((-.078, .000, .098))]
+    k.tube(arm, [.0052, .0044, .0032], 6, mat=s['bark'])
+    for dx, dz in ((.018, .020), (-.018, .018), (-.024, .002)):
+        k.tube([arm[1].lerp(arm[2], .8), arm[1].lerp(arm[2], .8) + V((dx, -.004, dz))], [.0032, .0016], 5, mat=s['bark'])
+
+
+THINGS = {'banana': (banana,), 'duck': (duck, duckling), 'globe': (globe,), 'disco': (disco,), 'snowman': (snowman, heap)}
 
 
 # ---------------------------------------------------------------- pictures and files
