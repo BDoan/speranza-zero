@@ -24,7 +24,8 @@ and the lift came ten seconds too late. Three rules follow from that.
 - **Money**: lift tokens.
 
 The look: late afternoon sun, concrete and rust, teal and orange paint on everything that belongs to the lift, so that
-the way home can be seen from everywhere. Menus look like the enamel signs of the station.
+the way home can be seen from everywhere. Menus belong to the cable railway: night-dark glass, cream letters, wide
+headings, orange for whatever you do next, and the double stripe from the side of the cabin.
 
 All names the player reads are in `src/config/names.ts`. Names from other games are not used. Ids inside the code and in
 saves (`leaper_gyro_core`, `shani`, `arcKills`) are from the first version and stay, so that old saves load.
@@ -40,6 +41,21 @@ saves (`leaper_gyro_core`, `shani`, `arcKills`) are from the first version and s
 5. **Up**: 6.5 seconds after the cabin leaves the ground the raid is won.
 
 A raid lasts 12 minutes at most. With 75 seconds left both lifts come down one last time. Who is not on one stays.
+
+**Between raids.** No menu is a page of its own: each one is a place in the valley that the camera goes to, with the words
+beside it.
+
+- **Title**: a cabin with your lifter in it rides down the rope into the valley. A tap lets the camera fly after it, past
+  the pylon and through the station.
+- **RAID**: your lifter beside the crate. Weather, free kit or own gear, peaceful lifters, GO DOWN.
+- **GEAR**: your gun on the crate, or your lifter while you pick what to wear. What you touch is on them at once.
+- **STASH**: the grid, what a thing is worth and to whom.
+- **TOWN**: Odile, Bram and Dr. Seva under the station roof with their jobs, the workbench, and the new cable line.
+- **Settings**: the cog in the corner.
+
+The bar below is a cable with a small cabin that rides to the page you are on. GO DOWN shuts the orange doors of the cabin
+over the whole screen, the metres count from 2,140 down to 1,480, and the doors open on the ride. The same doors bring you
+home. After a raid the town stands there to greet you, or your crate stands there without you.
 
 ## 4. Fighting
 

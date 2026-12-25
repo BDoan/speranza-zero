@@ -101,7 +101,12 @@ export function choice<T extends string>(items: { id: T; label: string; icon?: s
 /** The lower edge of a list fades while there is more to see below it. Call it once the list is on the page. */
 export function fades(list: HTMLElement | null): void {
   if (!list) return;
-  list.onscroll = () => void list.classList.toggle('cut', list.scrollHeight - list.scrollTop - list.clientHeight > 8);
+  list.onscroll = () => {
+    // Measured by hand: while the parts of a page still slide in, the browser counts them where they are now.
+    const kids = [...list.children] as HTMLElement[];
+    const long = kids.length ? Math.max(...kids.map((k) => k.offsetTop + k.offsetHeight)) - kids[0].offsetTop : 0;
+    list.classList.toggle('cut', long - list.scrollTop - list.clientHeight > 8);
+  };
   list.dispatchEvent(new Event('scroll'));
 }
 

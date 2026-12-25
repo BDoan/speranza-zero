@@ -12,7 +12,11 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 | Surfaces: concrete, rust, stone, soil, grass, bark | Poly Haven and ambientCG, npm package `aframe-enviropacks` | CC0 1.0 |
 | Sky and its light | "Table Mountain 1 (Pure Sky)", Greg Zaal and Jarod Guest, Poly Haven | CC0 1.0 |
 | Letters | Barlow and Barlow Condensed, The Barlow Project Authors, npm `@fontsource` | SIL OFL 1.1 |
-| Wardens, guns, lift cabins, cases, buildings, terrain, plants, icons, title picture | made for this game | as this repository |
+| Wide letters of headings | Archivo at width 125 and weight 800, cut down to 7 KB (`src/ui/fonts`), The Archivo Project Authors | SIL OFL 1.1 |
+| Most icons (`src/ui/icons.ts`) | Phosphor Icons 2.1, npm `@phosphor-icons/core` | MIT |
+| Wardens, guns, lift cabins, cases, buildings, terrain, plants, the other icons | made for this game | as this repository |
+| Loading pictures (`public/cover*.webp`), pictures of the dam (`src/ui/pictures`) | taken in the game; snow and rain drawn over it | as this repository |
+| Pictures of guns and faces in the menus | taken by the game itself when it runs (`src/engine/pictures.ts`, `lobby.ts`) | as this repository |
 | Sounds and music | computed by `src/audio` | as this repository |
 
 Full texts: [`public/licences.txt`](../public/licences.txt).

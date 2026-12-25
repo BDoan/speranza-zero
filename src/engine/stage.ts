@@ -22,6 +22,16 @@ const FULL = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position =
 
 const spot = new THREE.Vector3();
 
+/** Filmic curve by Stephen Hill (ACES fit). */
+export const FILM = /* glsl */ `
+        vec3 film( vec3 c ) {
+          const mat3 A = mat3( .59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777 );
+          const mat3 B = mat3( 1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602 );
+          c = A * c;
+          c = ( c * ( c + .0245786 ) - .000090537 ) / ( c * ( .983729 * c + .4329510 ) + .238081 );
+          return clamp( B * c, 0.0, 1.0 );
+        }`;
+
 /** Draws the scene into a bright-light picture, adds glow and grades it like film. */
 export class Stage {
   public readonly renderer: THREE.WebGLRenderer;
@@ -132,14 +142,7 @@ export class Stage {
         varying vec2 vUv; uniform sampler2D uMap, uGlow; uniform float uExposure, uTime, uHurt, uFaint, uFrost, uFade, uAspect, uFlash, uPunch;
         uniform vec4 uWave[ 3 ];
         float h12( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
-        // Filmic curve by Stephen Hill (ACES fit).
-        vec3 film( vec3 c ) {
-          const mat3 A = mat3( .59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777 );
-          const mat3 B = mat3( 1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602 );
-          c = A * c;
-          c = ( c * ( c + .0245786 ) - .000090537 ) / ( c * ( .983729 * c + .4329510 ) + .238081 );
-          return clamp( B * c, 0.0, 1.0 );
-        }
+        ${FILM}
         void main() {
           vec2 p = vUv - .5;
           float r2 = dot( p, p );

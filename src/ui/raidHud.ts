@@ -458,7 +458,7 @@ export class RaidHud {
       g.arc(px, py, 15, 0, 7);
       g.fill();
       g.strokeStyle = CREAM;
-      stamp(g, 'blast', px, py, 19);
+      stamp(g, 'blast', px, py, 19, '#ffd9b0');
     }
   }
 
@@ -596,7 +596,7 @@ export class RaidHud {
       g.arc(px, at, 10.5, 0, 7);
       g.fill();
       g.strokeStyle = color;
-      stamp(g, m.kind === 'pod' ? 'case' : 'lift', px, at, 15, 2.2);
+      stamp(g, m.kind === 'pod' ? 'case' : 'lift', px, at, 16, g.strokeStyle as string);
     }
     g.restore();
   }
@@ -621,7 +621,7 @@ export class RaidHud {
       g.arc(x, y, 12, 0, 7);
       g.fill();
       g.strokeStyle = color;
-      stamp(g, m.kind === 'pod' ? 'case' : 'lift', x, y, 16, 2.1);
+      stamp(g, m.kind === 'pod' ? 'case' : 'lift', x, y, 17, g.strokeStyle as string);
       this.text(`${m.kind === 'pod' ? 'POD' : m.name}  ${Math.round(m.dist)} m`, x, y + 27, 13, color);
       if (m.text) this.text(m.text, x, y - 17, 13, color, 'center', 700);
       g.globalAlpha = 1;

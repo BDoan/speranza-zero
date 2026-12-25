@@ -5,6 +5,39 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #008: New menus and title screen
+- **Date:** 25 December 2026
+- **What it is:** an animated title screen, all menus made new, movement between them, cabin doors between home and raid.
+  What the player sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 3. Why like this: ADR-022. The raid screen still has
+  its old layout in the new colours; it comes next.
+
+### Where things are
+- `src/ui/title.ts` + `index.html`: loading and title. `public/cover*.webp` is the first picture of the title for each
+  screen shape, so that the loading picture turns into the live valley without a jump. Take new ones when the view changes.
+- `src/ui/home.ts`: the frame of the menus (bars, cabin on the cable, messages, questions). One file for each page in
+  `src/ui/pages`; what a page may ask of the frame and of the game is in `desk.ts`.
+- `src/ui/doors.ts`: the cabin doors. `shut(trip, act, { need, until })` shuts, waits for `need`, does `act`, opens.
+- `src/engine/lobby.ts`: where the camera, the lifter and the town stand for each page, and the flight from the title.
+- `src/engine/pictures.ts`: pictures of guns for the menus, taken by the game itself. A gun with a file of its own is only
+  fetched when its picture is on the screen (`gunPicture()` in `desk.ts`).
+- Styles: `style.css` (colours, letters, buttons, switches), `home.css` (menus), `raid.css` (raid screen and its sheets),
+  `doors.css`. Three shapes: inner screen, cover screen upright, cover screen sideways; the inner screen also with the bars
+  of the browser.
+
+### Good to know
+- A new slot in `GEAR` (`src/systems/armory.ts`) shows up on the GEAR page by itself. Its name and icon go into `PLACES` in
+  `src/ui/pages/gear.ts`.
+- `?still` goes straight to the menus with the clock standing, `?still&title` stays on the title.
+- Things tests can hold on to: `[data-tab]`, `[data-kit]`, `[data-slot]`, `[data-key]`, `[data-med]`, `[data-item]`,
+  `[data-job]`, `[data-place]`, `.down`, and `.home header .x` for the settings.
+
+### Checked
+- Every page at 728 × 656, 728 × 536, 384 × 780 and 840 × 330, no faults.
+- By touch: title, all tabs, buying, equipping, selling, settings, GO DOWN, bag, pause, giving up, riding home alive, selling
+  the haul, going down again.
+- Production build and the private test page.
+- **Not checked:** how smooth the flight and the doors are on the phone.
+
 ## Handoff #007: Six unusual guns
 - **Date:** 25 December 2026
 - **What it is:** Twice Shy, Bellringer, Sawtooth, Cloudburst, Live Wire and Millrace: models, sounds, effects, prices,
