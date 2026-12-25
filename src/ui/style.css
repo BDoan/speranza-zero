@@ -14,6 +14,14 @@
   src: url('./fonts/archivo-wide-800.woff2') format('woff2');
 }
 
+/* Grandma's hand. Fetched when she has written something. */
+@font-face {
+  font-family: 'Caveat';
+  font-weight: 700;
+  font-display: block;
+  src: url('./fonts/caveat-700.woff2') format('woff2');
+}
+
 :root {
   --paper: #f2efe6;
   --dim: #a7b0b0;
@@ -35,6 +43,7 @@
   --wide: 'Archivo Wide', 'Arial Black', sans-serif;
   --head: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --body: 'Barlow', system-ui, sans-serif;
+  --hand: 'Caveat', cursive;
   --ease: cubic-bezier(0.16, 0.84, 0.24, 1);
 }
 
@@ -520,6 +529,45 @@ textarea.report {
 .tile.chosen {
   outline: 2.5px solid var(--paper);
   outline-offset: -1px;
+}
+
+/* Never carried home before. */
+.new {
+  flex: none;
+  padding: 2.5px 5px 2px;
+  border-radius: 3px;
+  background: var(--orange);
+  color: var(--ink);
+  font: 800 10px/1 var(--wide);
+  letter-spacing: 0.02em;
+}
+
+.tile .new {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2.5px 5px 2px 4px;
+  border-radius: 0 0 4px;
+  font-size: clamp(8px, calc(var(--cell) * 0.17), 10px);
+}
+
+/* In a list and on a card it sits on the corner of the picture, where it takes no room from the name. */
+.card.pick {
+  position: relative;
+}
+
+.line .new {
+  margin: -1px 0 0 -6px;
+}
+
+.line .new,
+.card .new {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2.5px 5px 2px 4px;
+  border-radius: 4px 0 4px;
+  font-size: 9px;
 }
 
 /* ---------------------------------------------------------------- switches, sliders, choices */

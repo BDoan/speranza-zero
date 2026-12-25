@@ -4,6 +4,7 @@ import { el, esc, money } from '../dom';
 import { find, showGear } from '../finds';
 import { icon } from '../icons';
 import { SettingsActions } from '../settings';
+import type { CloseUp } from '../closeup';
 
 export type Tab = 'raid' | 'gear' | 'stash' | 'town' | 'settings';
 
@@ -50,6 +51,10 @@ export interface Desk {
   step(dir: 1 | -1): void;
   go(tab: Tab): void;
   toast(text: string, kind?: 'info' | 'good' | 'bad'): void;
+  /** Shows something from close up, and the others of the list after it. */
+  look(list: CloseUp[], at: number): void;
+  /** Opens the album at this page. */
+  album(page: string): void;
   /** The part of the screen that no plate covers: there the figure stands. */
   free(): FreeArea;
 }
@@ -63,6 +68,8 @@ export interface Page {
   draw(): HTMLElement;
   /** The player came here from another page. */
   enter?(): void;
+  /** The arrow keys. */
+  arrow?(dir: 1 | -1): void;
 }
 
 export const coins = (n: number): string => `<span class="coin">${icon('token')}${money(n)}</span>`;

@@ -1206,7 +1206,7 @@
   animation: none;
 }
 
-.home .about > i {
+.home .about > .pic {
   --size: var(--one);
   position: relative;
   float: right;
@@ -1214,7 +1214,7 @@
   color: color-mix(in srgb, var(--r) 60%, #fff);
 }
 
-.home .about > i .ic {
+.home .about > .pic > .ic {
   width: 40px;
   height: 40px;
 }
@@ -1226,15 +1226,15 @@
   margin: calc(var(--feet) - var(--size)) -8px 0 0;
 }
 
-.home .about > i:has(> .h2) {
+.home .about > .pic:has(> .h2) {
   --size: calc(1.36 * var(--one));
 }
 
-.home .about > i:has(> .w2) {
+.home .about > .pic:has(> .w2) {
   --size: calc(0.7 * var(--one));
 }
 
-.home .about > i:has(> .w2.h2) {
+.home .about > .pic:has(> .w2.h2) {
   --size: calc(1.1 * var(--one));
 }
 
@@ -1638,13 +1638,36 @@
   box-shadow: inset 3px 0 0 var(--r);
 }
 
-.home .prize > i {
+.home .prize > .pic {
   position: absolute;
   right: 8px;
   bottom: 3px;
   width: 132px;
   height: 102px;
   color: color-mix(in srgb, var(--r) 60%, #fff);
+}
+
+/* A picture that can be seen from close up carries a glass. */
+.home .pic > u {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: rgba(8, 14, 17, 0.72);
+  color: var(--paper);
+}
+
+.home .pic > u .ic {
+  width: 15px;
+  height: 15px;
+}
+
+.home .pic:active .shot {
+  transform: scale(1.07);
 }
 
 .home .prize .shot {
@@ -1706,8 +1729,8 @@
 }
 
 /* Rare things stand before turning rays. */
-.home .epic > i:has(> .shot)::before,
-.home .mythic > i:has(> .shot)::before {
+.home .epic > .pic:has(> .shot)::before,
+.home .mythic > .pic:has(> .shot)::before {
   content: '';
   position: absolute;
   left: 50%;
@@ -1732,7 +1755,7 @@
   isolation: isolate;
 }
 
-.home .about > i::before {
+.home .about > .pic::before {
   z-index: -1;
   top: auto;
   bottom: calc(var(--size) / 2);

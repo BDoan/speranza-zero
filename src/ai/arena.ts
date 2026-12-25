@@ -3,6 +3,7 @@ import { GadgetId, WeaponBuild } from '../types/game';
 import { Sound } from '../audio/sound';
 import type { Arsenal } from '../combat/arsenal';
 import type { Gadgets } from '../combat/gadgets';
+import type { Knacks } from '../combat/knacks';
 import type { Oddities } from '../combat/oddities';
 import { ShotSpec } from '../combat/shots';
 import { Target } from '../combat/targets';
@@ -58,6 +59,8 @@ export interface Arena {
   readonly oddities: Oddities;
   /** What is thrown: bananas, ducks. */
   readonly gadgets: Gadgets;
+  /** What only one gun in the valley can do, in the player's hands. */
+  readonly knacks: Knacks;
   /** Everyone who is still standing, the player included. */
   readonly targets: Target[];
   time: number;

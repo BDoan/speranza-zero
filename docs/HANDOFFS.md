@@ -5,6 +5,84 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #042: Tricks for the guns there is only one of
+- **Date:** 25 December 2026
+- **What it is:** 28 of the fifty guns that belong to somebody (#034, #038) do something now that no other gun does, and say so in comic words over whoever
+  is hit. What each of them does: `GAME_DEV_BIBLE.md` section 5. Why like this: ADR-050. They play the recordings of #040.
+- **What comes next:** the other 22: Osk, Ludo, Petra, Rike, Vik, Zuri, Noor, Yun, Greta, Dalia, Suri, Imani, Mei, Carla, Ngozi, Runa, Vesna, Goran, Mato, Ulf,
+  Dario and Femi. Those need things and people of their own: a bus, a judge's hammer, gnomes. The sounds for them exist and are silent so far. After that a gun
+  from Grandma for a full album (#041), which needs a `mine` line in `src/config/lines.ts`.
+
+### Where things are
+- In the code such a trick is a *knack*. `src/combat/knack.ts`: what one can do (`aim` before a hit counts, `hit` after it, `killed`, `fired`, `loaded`, `free`,
+  `update`, a `gauge` round the aim, a `sign` beside the health).
+- `src/combat/own/`: the tricks. `scores.ts` counts something, `bills.ts` has to do with money and luggage, `moods.ts` looks after its owner, `grudges.ts` has it
+  in for others. The numbers stand at the top of each file.
+- `src/combat/knacks.ts` (`Knacks`, `raid.knacks`): calls the one that belongs to the gun in the hands, and lends all of them the same tools: `over()` writes over
+  somebody's head, `badge()` keeps something there, `gun()` writes beside the gun, `deal()`, `shove()`, `trip()`, `pay()`, `heal()`, `guard()`, `near()`, `after()`.
+- `src/fx/comic.ts` (`Comic`): the words themselves. All of them are written onto one sheet when a gun is taken into the hands, and drawn in one go.
+- `src/config/ownguns.ts`: `line` is what the card says about the trick.
+
+### Good to know
+- **A new trick:** a line in one of the lists in `src/combat/own/` under the owner's id, its words in `cuts`, a `line` in `LIST`. Nothing else has to know about it.
+- `killed` comes before the `hit` of the same shot. Whatever `hit` writes then wipes out the word for the kill, so most tricks do nothing in `hit` when `killed` is set.
+- Only what comes straight out of the gun counts (`Damage.gun`). What a trick does itself must not set it, or it calls itself.
+- All pellets of one shot arrive in `hit` as one blow. `aim` is asked for each of them.
+- A knack lives as long as the raid and goes on when another gun is out: whoever is in the slow cooker stays in there.
+- Letters: A to Z, figures and ` !?+-%.,:'&/`. `|` begins a new line. Long words belong in two lines, or they lie under the buttons on the cover screen.
+- Words go up in a pile over a head, stay below the compass, step aside when there is no room, and make way when their owner begins to talk.
+- `dev/raid.ts` can put any gun into the hands: a loadout with `own: 'mara'`.
+
+### Checked
+- Every trick by itself, shot by shot, with the damage of each hit. The special cases: machines, giants, shields, empty magazines, a full backpack, somebody who dies
+  in the middle of it.
+- 84 raids by the bot, 56 with the tricks and 28 with the same guns without: no errors, nothing impossible in health, shield or magazines. A shot does between 1 and 1.9 times what
+  it does without the trick, mostly 1.1 to 1.4. The bot is patient and stands still a lot, so Inner Peace and Monologue look stronger with it than they are.
+- Changing guns in the middle of everything, with all fifty and with the fourteen from the shop.
+- The words of all 28 in 728 × 656 and 840 × 330, also while somebody is talking. The finished website by touch: a gun taken off somebody, used, changed, brought home.
+- **Not checked:** the real phone, how loud and how bright all of it is there, and how strong it feels to a person.
+
+## Handoff #041: Grandma's album
+- **Date:** 25 December 2026
+- **What it is:** an album of everything one has ever carried home, as a second view of the stash (STASH | ALBUM). Five pages with a sticker for each
+  thing, a dark shape with a hint for what one never had, and a prize for each full page. Things can be looked at from close up. In a raid, whatever is
+  not in the album yet is NEW. In the code the album is called *scrapbook*, because `album.ts` is the page of the fifty guns. Why like this: ADR-049.
+- **What comes next:** a page for everybody one has met. The frame for it is there, see below, and so is Grandma's voice for all of it (#039).
+
+### Where things are
+- `src/config/scrapbook.ts`: the pages (`PAGES`) with Grandma's words, prizes and names, a hint for each thing (`WHERE`), and what the game does not have
+  yet but the album has a place for (`DREAMS`: the microwave).
+- `src/systems/scrapbook.ts`: what is in it. `stick()` puts things in when they come home (`comeHome()` calls it), `has()` says whether a place is
+  filled, `takePrize()` pays, `titleOf()` is the name a full page gives. Saved as `hideout.scrapbook`. A save without one begins with what lies in the stash.
+- `src/ui/pages/scrapbook.ts`: the book, its tabs and its pages. A page is a `Chapter`: what it collects, what a tap does, and, if it likes, who stands
+  beside it. `closeUp()` and `showAll()` make the large view of things.
+- `src/ui/closeup.ts`: the large view itself, for anything that has a picture: `d.look(list, at)` in the menus.
+- `src/ui/finds.ts`: `sharp(id)` fetches the large picture. They lie on one sheet per page, `public/assets/finds/<page>.webp`, 0.5 MB each, and nobody
+  loads one before looking at a thing of that page.
+- `collector()` in `src/ui/finds.ts`: who says what is new. The game sets it, `isNew(item)` asks it, and `NEW` in `src/ui/parts.ts` is the tag.
+
+### Good to know
+- **A new thing** needs its id on a page in `PAGES` and a hint in `WHERE`. Without them it stands on a last page, ODDS AND ENDS, and nothing breaks.
+- **Its pictures**, small and large: photograph it with `finds.py`, once with and once without `LARGE=1`, each into a folder of its own, then `finds.py atlas`
+  and `finds.py scrapbook`. Both take everything else from the sheets there are, so nobody has to photograph the rest again. Without a large picture the
+  small one is shown larger.
+- **The microwave** is a dark shape until it exists. Model and pictures are done. It only needs a line in `LOOT_TEMPLATES` (id `microwave`, 2 × 2), a
+  place in `src/world/loot.ts` and a hint.
+- **Another kind of page** (people, say): a leaf in `BOOK`, a `Chapter` in `OTHERS`, and `has()` and `scrapbookOf(p).fresh` have to know its ids. With
+  `view()` the paper is narrow and somebody can stand beside it.
+- The save in the cloud takes 8,000 characters for the whole hideout. The album needs about 1,000 of them when it is full.
+- In somebody's very first raid nothing is marked as new, because everything is.
+- The handwriting is Caveat, cut down to plain English letters and a few signs (`docs/ART.md` says which). Any other letter needs a new cut.
+
+### Checked
+- By touch in 728 × 656, 384 × 780 and 840 × 330: turning pages by tab and by swipe, looking at things from close up and going on, taking a prize, the
+  name on the page RAID, and the way from a raid to the page of the best new thing.
+- With keys and mouse on a PC: Q and E turn the pages of the menus, the arrows turn the album, Esc goes back one step, and no key reaches the page behind.
+- Looked at in 728 × 536 and 360 × 640 as well, and on a PC from 900 × 700 to 2560 × 1080.
+- One whole raid with real keys and a real mouse, one won and one lost by touch, and the finished website as well as the copy for the private page.
+- Found on the way: when the phone runs out of memory, the message about it lay over the letters of the title on the cover screen. Repaired in `index.html`.
+- **Not checked:** the real phone, Firefox and Safari. Whether the hints help is a guess.
+
 ## Handoff #040: Everything that exists is a recording now
 - **Date:** 25 December 2026
 - **What it is:** 35 new sounds. Eighteen for the tricks of the guns there is only one of (#038), six lines of a navigation system for the one that turns
@@ -171,8 +249,7 @@ the first version, "Speranza Zero", oldest first.
 
 ### Good to know
 - **A new thing** needs its line in `LOOT_TEMPLATES`, a function in `finds.py` and a line in its table `THINGS`. Photograph only that one (about 30
-  seconds), then run `finds.py atlas`: the sheet grows by itself. The other pictures are not in the repository: photograph all of them once
-  (20 minutes) if there is no folder with them.
+  seconds), then run `finds.py atlas`: the sheet grows by itself.
 - Without a picture a thing shows its line sign, and nothing breaks.
 - Names of CSS movements (`@keyframes`) count for the whole game, not for one file. Four of them had the same name in two files, so the lift's
   card blinked and small notices came in wrongly. Look first whether a name is taken.

@@ -38,6 +38,8 @@ interface Victim {
   round: number;
   bumped: boolean;
   risen: boolean;
+  /** It was a peel: they will have something to say about it. */
+  peel: boolean;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -121,12 +123,18 @@ export class Banana implements Antic {
       this.g.arsenal.once('slipped', 'Crouch to get past a banana peel');
       return;
     }
-    const person = personOf(t);
-    const long = person ? FALL.up : isGiant(t) ? WHIRL.giant : WHIRL.long;
-    t.daze(long);
-    t.toss(way, 5, 4);
+    this.trip(t, x.who, way, true);
+  }
+
+  /** The feet of somebody fly up, or it whirls about. */
+  public trip(foe: Foe, by: Target, along: THREE.Vector3, peel = false): void {
+    if (!foe.alive || this.victims.some((v) => v.foe === foe)) return;
+    const person = personOf(foe);
+    const long = person ? FALL.up : isGiant(foe) ? WHIRL.giant : WHIRL.long;
+    foe.daze(long);
+    foe.toss(along, 5, 4);
     if (person) person.act_('knockback', 0.8, true, 0.08);
-    this.victims.push({ foe: t, by: x.who, age: 0, long, way: way.clone(), round: Math.random() < 0.5 ? -1 : 1, bumped: false, risen: false });
+    this.victims.push({ foe, by, age: 0, long, way: along.clone(), round: Math.random() < 0.5 ? -1 : 1, bumped: false, risen: false, peel });
   }
 
   /** One step of a fall. True when it is over. */
@@ -175,7 +183,7 @@ export class Banana implements Antic {
       bonk(fx, person ? person.head(c) : foe.center(c), '#ffe14a');
       fx.dust(foe.pos, 0.9, 6);
       sound.play('bonk', foe.pos, 1, rnd(0.8, 1));
-      if (talks(foe)) this.g.arena.say(foe, 'slip');
+      if (v.peel && talks(foe)) this.g.arena.say(foe, 'slip');
     }
     if (by.team === foe.team || (by === this.g.me && foe.team === 'neutral')) return;
     this.g.hurt(by, foe, Math.min(HURTS.most, Math.max(HURTS.least, foe.maxHp * HURTS.share)), v.way);

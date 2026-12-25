@@ -1,10 +1,29 @@
+import { isGear } from '../systems/armory';
 import { LootItem } from '../types/game';
 import { el, esc, money } from './dom';
-import { show } from './finds';
+import { isNew, show } from './finds';
 import { icon } from './icons';
 
+/** On a thing that was never carried home before. */
+export const NEW = '<mark class="new">NEW</mark>';
+
+interface Tiles {
+  chosen?: string | null;
+  onTap?: (i: LootItem) => void;
+  cls?: string;
+  /** What was never carried home before, when the scrapbook does not know it any more. */
+  fresh?: (i: LootItem) => boolean;
+}
+
+/** The picture of a thing; a tap shows it from close up. */
+export function picture(i: LootItem, onTap: () => void): HTMLElement {
+  const b = show(el('button.pic', { 'aria-label': 'Look closer', click: onTap }), i);
+  if (!isGear(i)) b.insertAdjacentHTML('beforeend', `<u>${icon('zoom')}</u>`);
+  return b;
+}
+
 /** Things in a grid, each as wide and tall as it is in the bag. */
-export function grid(items: LootItem[], cols: number, rows: number, opts: { chosen?: string | null; onTap?: (i: LootItem) => void; cls?: string } = {}): HTMLElement {
+export function grid(items: LootItem[], cols: number, rows: number, opts: Tiles = {}): HTMLElement {
   const g = el(`div.grid${opts.cls ?? ''}`, { style: `--cols:${cols};--rows:${rows}` });
   const over: LootItem[] = [];
   const used = new Set<string>();
@@ -24,9 +43,10 @@ export function grid(items: LootItem[], cols: number, rows: number, opts: { chos
   return g;
 }
 
-function tile(i: LootItem, style: string, opts: { chosen?: string | null; onTap?: (i: LootItem) => void }): HTMLElement {
+function tile(i: LootItem, style: string, opts: Tiles): HTMLElement {
   const b = el(`button.tile.${i.rarity}${opts.chosen === i.id ? '.chosen' : ''}`, { style, 'data-item': i.id, 'data-name': i.name, 'aria-label': `${i.name}, worth ${i.value}` });
   show(b, i).append(el('small', {}, money(i.value)));
+  if ((opts.fresh ?? isNew)(i)) b.insertAdjacentHTML('beforeend', NEW);
   if (opts.onTap) b.addEventListener('click', () => opts.onTap!(i));
   return b;
 }
@@ -35,6 +55,7 @@ function tile(i: LootItem, style: string, opts: { chosen?: string | null; onTap?
 export function row(i: LootItem, onTap: (i: LootItem) => void): HTMLElement {
   const b = el(`button.line.${i.rarity}`, { 'data-item': i.id });
   b.append(show(el('i'), i), el('span', {}, i.name), el('b', {}, money(i.value)));
+  if (isNew(i)) b.firstElementChild!.insertAdjacentHTML('beforeend', NEW);
   b.addEventListener('click', () => onTap(i));
   return b;
 }

@@ -135,7 +135,7 @@ function tint(g: THREE.BufferGeometry, color: string, bright = 1): THREE.BufferG
   return g;
 }
 
-export type BitKind = 'note' | 'coin' | 'bubble';
+export type BitKind = 'note' | 'coin' | 'bubble' | 'heart';
 
 interface Bit {
   kind: BitKind;
@@ -172,7 +172,13 @@ function bubbleShape(): THREE.BufferGeometry {
   return mergeGeometries([tint(new THREE.RingGeometry(0.42, 0.5, 18), '#bfeaff', 1.3), tint(new THREE.CircleGeometry(0.42, 14).translate(0, 0, -0.01), '#5fb8e8', 0.45), tint(new THREE.CircleGeometry(0.09, 8).translate(-0.17, 0.18, 0.01), '#ffffff', 1.6)])!;
 }
 
-/** Small things that fly about: notes, coins, bubbles. Notes and bubbles face the eye, coins tumble. */
+/** As one sees them on every telephone. */
+function heartShape(): THREE.BufferGeometry {
+  const heart = (k: number): THREE.Shape => new THREE.Shape().moveTo(0, -0.5 * k).bezierCurveTo(-0.62 * k, -0.06 * k, -0.6 * k, 0.5 * k, -0.27 * k, 0.5 * k).bezierCurveTo(-0.1 * k, 0.5 * k, 0, 0.38 * k, 0, 0.26 * k).bezierCurveTo(0, 0.38 * k, 0.1 * k, 0.5 * k, 0.27 * k, 0.5 * k).bezierCurveTo(0.6 * k, 0.5 * k, 0.62 * k, -0.06 * k, 0, -0.5 * k);
+  return mergeGeometries([tint(new THREE.ShapeGeometry(heart(1.22), 8), '#ffffff', 1.3), tint(new THREE.ShapeGeometry(heart(1), 8).translate(0, 0, 0.01), '#ff2f6e', 1.5)])!;
+}
+
+/** Small things that fly about: notes, coins, bubbles, hearts. Coins tumble, everything else faces the eye. */
 export class Bits {
   private list: Bit[] = [];
   private meshes = new Map<BitKind, THREE.InstancedMesh>();
@@ -183,7 +189,7 @@ export class Bits {
     let m = this.meshes.get(kind);
     if (m) return m;
     const paint = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: kind === 'bubble', opacity: kind === 'bubble' ? 0.75 : 1, depthWrite: kind !== 'bubble' });
-    m = new THREE.InstancedMesh(kind === 'note' ? noteShape() : kind === 'coin' ? coinShape() : bubbleShape(), paint, MOST);
+    m = new THREE.InstancedMesh({ note: noteShape, coin: coinShape, bubble: bubbleShape, heart: heartShape }[kind](), paint, MOST);
     m.setColorAt(0, col.set('#fff'));
     m.frustumCulled = false;
     m.count = 0;
@@ -211,11 +217,16 @@ export class Bits {
     for (let i = 0; i < n; i++) this.add({ kind: 'bubble', p: at.clone().add(a0.set(rnd(-0.05, 0.05), 0, rnd(-0.05, 0.05))), v: new THREE.Vector3(rnd(-0.6, 0.6), rnd(0.7, 1.6), rnd(-0.6, 0.6)), life: rnd(0.7, 1.4), size: rnd(0.035, 0.1), color: new THREE.Color(1, 1, 1), gravity: -0.5, drag: 1.4, spin: 0 });
   }
 
+  /** `wide`: metres round the place. */
+  public hearts(at: THREE.Vector3, n: number, wide = 0.15): void {
+    for (let i = 0; i < n; i++) this.add({ kind: 'heart', p: at.clone().add(a0.set(rnd(-wide, wide), rnd(-wide, wide) * 0.6, rnd(-wide, wide))), v: new THREE.Vector3(rnd(-0.5, 0.5), rnd(1, 2.4), rnd(-0.5, 0.5)), life: rnd(0.8, 1.4), size: rnd(0.12, 0.24), color: new THREE.Color(1, 1, 1), gravity: -0.6, drag: 1.1, spin: rnd(3, 6) });
+  }
+
   /** `eye`: how the camera is turned. */
   public update(dt: number, yaw: number, pitch: number): void {
     if (!this.list.length && !this.meshes.size) return;
     const eye = q0.setFromEuler(turn.set(pitch, yaw, 0));
-    const n: Record<BitKind, number> = { note: 0, coin: 0, bubble: 0 };
+    const n: Record<BitKind, number> = { note: 0, coin: 0, bubble: 0, heart: 0 };
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i];
       if ((b.age += dt) >= b.life) {
@@ -230,7 +241,7 @@ export class Bits {
       // Pops up, stays, and is gone.
       const size = b.size * Math.min(1, b.age * 14) * (b.kind === 'bubble' ? (k > 0.92 ? 1.35 : 1) : Math.min(1, (1 - k) * 5));
       if (b.kind === 'coin') q1.setFromAxisAngle(b.axis, b.phase + b.spin * b.age);
-      else q1.copy(eye).multiply(q2.setFromAxisAngle(AHEAD, b.kind === 'note' ? 0.3 * Math.sin(b.phase + b.spin * b.age) : 0));
+      else q1.copy(eye).multiply(q2.setFromAxisAngle(AHEAD, b.kind === 'note' || b.kind === 'heart' ? 0.3 * Math.sin(b.phase + b.spin * b.age) : 0));
       const m = this.mesh(b.kind);
       m.setMatrixAt(n[b.kind], m4.compose(b.p, q1, s0.setScalar(size)));
       m.setColorAt(n[b.kind]++, b.color);
