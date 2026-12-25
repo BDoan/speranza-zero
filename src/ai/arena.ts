@@ -72,6 +72,10 @@ export interface Arena {
   alarm(from: Target, about: Target, at: THREE.Vector3, radius: number): void;
   /** Somebody has something to say. Whether they get a word in, `Chatter` decides. */
   say(who: Talker, line: Line): void;
+  /** The player walks about with the gun that is this one's alone. */
+  owes(name: string): boolean;
+  /** The player has seen what somebody does when they think that nobody is looking. */
+  busted(who: Talker): void;
   /** Rations the search for ways, which is the most work an enemy makes. */
   mayPath(): boolean;
   killed(who: Target, by: Target | null): void;
