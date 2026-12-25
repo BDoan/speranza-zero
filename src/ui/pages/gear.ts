@@ -40,18 +40,24 @@ export class GearPage implements Page {
   private slot: GearKind | 'meds' | null = null;
   /** A piece that is only looked at. */
   private trial: string | null = null;
+  /** How far down the list is, and whether what is worn has come into sight there. */
+  private at = 0;
+  private low = false;
 
   constructor(private d: Desk) {}
 
   public enter(): void {
     this.slot = null;
     this.trial = null;
+    this.at = 0;
+    this.low = false;
   }
 
   public view(): LobbyView {
+    if (!this.slot) return this.low ? 'person' : 'gun';
     if (this.slot === 'helmet' || this.slot === 'pack') return this.slot;
     if (this.slot === 'armor') return 'vest';
-    return this.slot && this.slot !== 'gun' && !PARTS.includes(this.slot) ? 'person' : 'gun';
+    return this.slot === 'gun' || PARTS.includes(this.slot) ? 'gun' : 'person';
   }
 
   public kit(): LifterLoadout {
@@ -90,23 +96,28 @@ export class GearPage implements Page {
     card.prepend(gunPicture(a, l.weapon, true));
     const meds = el('button.meds', { 'data-slot': 'meds', click: () => this.open('meds') });
     meds.innerHTML = MED_KEYS.map((k) => `<span class="${l.meds[k] ? '' : 'none'}">${icon(MEDS[k][0])}<b>${l.meds[k]}</b></span>`).join('');
-    return el(
-      'section.page.side.gear',
+    const clothes = el('h3', {}, 'ON YOU');
+    const list = el(
+      'div.scroll.stack',
       {},
-      head('MY GEAR', el('span.worth', {}, money(kitWorth(l)))),
-      el(
-        'div.scroll.stack',
-        {},
-        card,
-        el('div.slots.parts', {}, ...kinds.filter((k) => PARTS.includes(k) && fits(l.weapon.platform, k as PartKind)).map(cell)),
-        this.stats(l, null),
-        el('h3', {}, 'ON YOU'),
-        el('div.slots', {}, ...kinds.filter((k) => !PARTS.includes(k)).map(cell)),
-        el('h3', {}, 'MEDICINE'),
-        meds,
-        el('p.hint', {}, 'This goes down with you when you choose MY GEAR. If you die you lose it. Pieces without a price never run out.')
-      )
+      card,
+      el('div.slots.parts', {}, ...kinds.filter((k) => PARTS.includes(k) && fits(l.weapon.platform, k as PartKind)).map(cell)),
+      this.stats(l, null),
+      clothes,
+      el('div.slots', {}, ...kinds.filter((k) => !PARTS.includes(k)).map(cell)),
+      el('h3', {}, 'MEDICINE'),
+      meds,
+      el('p.hint', {}, 'This goes down with you when you choose MY GEAR. If you die you lose it. Pieces without a price never run out.')
     );
+    // The camera follows the thumb: first the gun on its case, further down whoever carries it all.
+    list.addEventListener('scroll', () => {
+      if (this.slot) return;
+      this.at = list.scrollTop;
+      this.low = clothes.getBoundingClientRect().top - list.getBoundingClientRect().top < list.clientHeight * 0.55;
+      a.view(this.view());
+    });
+    requestAnimationFrame(() => (list.scrollTop = this.at));
+    return el('section.page.side.gear', {}, head('MY GEAR', el('span.worth', {}, money(kitWorth(l)))), list);
   }
 
   private stats(l: LifterLoadout, next: LifterLoadout | null): HTMLElement {
