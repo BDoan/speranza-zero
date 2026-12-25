@@ -63,6 +63,11 @@ function join(all: THREE.BufferGeometry[], g: THREE.BufferGeometry): void {
   });
 }
 
+/** The same surface with about `most` triangles, nowhere farther off than `error`. The tool stops the game when it is asked for more than there are. */
+function fewer(index: Uint32Array, at: Float32Array, most: number, error: number): Uint32Array {
+  return tool.simplify(index, at, 3, Math.min(index.length, most * 3), error, ['ErrorAbsolute', 'Prune', 'Permissive'])[0];
+}
+
 /** Makes the next simpler step of a shape. Says whether all are there. */
 export function refine(g: THREE.BufferGeometry): boolean {
   if (!works || !g.index) return true;
@@ -70,7 +75,7 @@ export function refine(g: THREE.BufferGeometry): boolean {
   const step = STEPS[all.length - 1];
   if (!step) return true;
   const from = all[all.length - 1];
-  const [index] = tool.simplify(new Uint32Array(from.index!.array), spread(g, corners(g)), 3, Math.round((all[0].index!.count / 3) * step[0]) * 3, step[1], ['ErrorAbsolute', 'Prune', 'Permissive']);
+  const index = fewer(new Uint32Array(from.index!.array), spread(g, corners(g)), Math.round((all[0].index!.count / 3) * step[0]), step[1]);
   const simple = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(g.attributes)) simple.setAttribute(name, a);
   simple.morphAttributes = g.morphAttributes;
@@ -141,7 +146,7 @@ export function rough(shapes: THREE.BufferGeometry[], most: number, error: numbe
   const total = parts.reduce((n, p) => n + p.index.length, 0);
   let count = 0;
   for (const p of parts) {
-    if (works) p.index = new Uint32Array(tool.simplify(p.index, p.loose, 3, Math.floor((most * p.index.length) / total) * 3, error, ['ErrorAbsolute', 'Prune', 'Permissive'])[0]);
+    if (works) p.index = new Uint32Array(fewer(p.index, p.loose, Math.floor((most * p.index.length) / total), error));
     count += p.index.length;
   }
   const index = new Uint32Array(count);
