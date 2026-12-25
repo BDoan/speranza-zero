@@ -13,13 +13,7 @@ import {
   doc,
   getDoc,
   getFirestore,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  setDoc,
-  Unsubscribe,
-  where
+  setDoc
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { createDefaultProfile, DEFAULT_HIDEOUT, LifterProfile, LootItem, RaidLogEntry } from '../types/game';
@@ -167,38 +161,35 @@ function serializeProfileDoc(profile: LifterProfile, uid: string) {
   };
 }
 
+/** Throws when the save cannot be read: a new game in its place would soon be written over it. */
 function deserializeProfileDoc(data: Record<string, unknown>, uid: string): LifterProfile {
   const fallback = createDefaultProfile(uid);
-  try {
-    const loadout = typeof data.loadoutJson === 'string' ? JSON.parse(data.loadoutJson) : fallback.loadout;
-    const stashWrap = typeof data.stashJson === 'string' ? JSON.parse(data.stashJson) : { stash: fallback.stash, securePouch: fallback.securePouch };
-    const hideout = typeof data.hideoutJson === 'string' ? JSON.parse(data.hideoutJson) : fallback.hideout;
-    const rawStash = Array.isArray(stashWrap.stash) ? stashWrap.stash : fallback.stash;
-    const rawPouch = Array.isArray(stashWrap.securePouch) ? stashWrap.securePouch : fallback.securePouch;
-    return {
-      ownerId: uid,
-      callsign: typeof data.callsign === 'string' ? data.callsign : fallback.callsign,
-      credits: typeof data.credits === 'number' ? data.credits : fallback.credits,
-      xp: typeof data.xp === 'number' ? data.xp : fallback.xp,
-      level: typeof data.level === 'number' ? data.level : fallback.level,
-      raidsCompleted: typeof data.raidsCompleted === 'number' ? data.raidsCompleted : 0,
-      raidsKia: typeof data.raidsKia === 'number' ? data.raidsKia : 0,
-      arcKills: typeof data.arcKills === 'number' ? data.arcKills : 0,
-      rivalEncounters: typeof data.rivalEncounters === 'number' ? data.rivalEncounters : 0,
-      loadout: { ...fallback.loadout, ...loadout },
-      stash: normalizeGridItems(rawStash, STASH_COLS, STASH_ROWS),
-      securePouch: normalizeGridItems(rawPouch, POUCH_COLS, POUCH_ROWS),
-      hideout: {
-        ...DEFAULT_HIDEOUT,
-        ...hideout,
-        traderRep: { ...DEFAULT_HIDEOUT.traderRep, ...(hideout.traderRep || {}) },
-        contracts: Array.isArray(hideout.contracts) ? hideout.contracts : []
-      },
-      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString()
-    };
-  } catch {
-    return fallback;
-  }
+  const loadout = typeof data.loadoutJson === 'string' ? JSON.parse(data.loadoutJson) : fallback.loadout;
+  const stashWrap = typeof data.stashJson === 'string' ? JSON.parse(data.stashJson) : { stash: fallback.stash, securePouch: fallback.securePouch };
+  const hideout = typeof data.hideoutJson === 'string' ? JSON.parse(data.hideoutJson) : fallback.hideout;
+  const rawStash = Array.isArray(stashWrap.stash) ? stashWrap.stash : fallback.stash;
+  const rawPouch = Array.isArray(stashWrap.securePouch) ? stashWrap.securePouch : fallback.securePouch;
+  return {
+    ownerId: uid,
+    callsign: typeof data.callsign === 'string' ? data.callsign : fallback.callsign,
+    credits: typeof data.credits === 'number' ? data.credits : fallback.credits,
+    xp: typeof data.xp === 'number' ? data.xp : fallback.xp,
+    level: typeof data.level === 'number' ? data.level : fallback.level,
+    raidsCompleted: typeof data.raidsCompleted === 'number' ? data.raidsCompleted : 0,
+    raidsKia: typeof data.raidsKia === 'number' ? data.raidsKia : 0,
+    arcKills: typeof data.arcKills === 'number' ? data.arcKills : 0,
+    rivalEncounters: typeof data.rivalEncounters === 'number' ? data.rivalEncounters : 0,
+    loadout: { ...fallback.loadout, ...loadout },
+    stash: normalizeGridItems(rawStash, STASH_COLS, STASH_ROWS),
+    securePouch: normalizeGridItems(rawPouch, POUCH_COLS, POUCH_ROWS),
+    hideout: {
+      ...DEFAULT_HIDEOUT,
+      ...hideout,
+      traderRep: { ...DEFAULT_HIDEOUT.traderRep, ...(hideout.traderRep || {}) },
+      contracts: Array.isArray(hideout.contracts) ? hideout.contracts : []
+    },
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString()
+  };
 }
 
 export async function saveProfileToCloud(profile: LifterProfile): Promise<AuthAttemptResult & { saved: boolean }> {
@@ -247,68 +238,19 @@ export async function recordRaidLogToCloud(entry: Omit<RaidLogEntry, 'ownerId' |
   }
 }
 
-export function subscribeToCloudState(callbacks: {
-  onAuthChange: (user: User | null) => void;
-  onProfileLoaded: (profile: LifterProfile) => void;
-  onLogsLoaded: (logs: RaidLogEntry[]) => void;
-  onError: (msg: string) => void;
-}): () => void {
-  let unsubLogs: Unsubscribe | null = null;
+/** The save in the cloud, or null when there is none yet. Throws when it cannot be reached or read. */
+export async function readCloudSave(): Promise<LifterProfile | null> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('not signed in');
+  try {
+    const snap = await getDoc(doc(db, 'raiders', uid));
+    return snap.exists() ? deserializeProfileDoc(snap.data() as Record<string, unknown>, uid) : null;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `raiders/${uid}`);
+  }
+}
 
-  const unsubAuth = onAuthStateChanged(auth, async (user) => {
-    unsubLogs?.();
-    unsubLogs = null;
-    callbacks.onAuthChange(user);
-    if (!user) return;
-
-    // Fetch the player's save, if there is one
-    const profilePath = `raiders/${user.uid}`;
-    try {
-      const snap = await getDoc(doc(db, 'raiders', user.uid));
-      if (snap.exists()) {
-        callbacks.onProfileLoaded(deserializeProfileDoc(snap.data() as Record<string, unknown>, user.uid));
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('the client is offline')) {
-        callbacks.onError('The cloud save cannot be reached.');
-      } else {
-        try {
-          handleFirestoreError(err, OperationType.GET, profilePath);
-        } catch (wrapped) {
-          callbacks.onError((wrapped as Error).message);
-        }
-      }
-    }
-
-    // Subscribe to owner-scoped raid logs
-    const q = query(
-      collection(db, 'raid_logs'),
-      where('ownerId', '==', user.uid),
-      orderBy('createdAt', 'desc'),
-      limit(12)
-    );
-    unsubLogs = onSnapshot(
-      q,
-      (snap) => {
-        const logs: RaidLogEntry[] = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<RaidLogEntry, 'id'>)
-        }));
-        callbacks.onLogsLoaded(logs);
-      },
-      (err) => {
-        try {
-          handleFirestoreError(err, OperationType.LIST, 'raid_logs');
-        } catch (wrapped) {
-          callbacks.onError((wrapped as Error).message);
-        }
-      }
-    );
-  });
-
-  return () => {
-    unsubLogs?.();
-    unsubAuth();
-  };
+/** Tells who is signed in, at once and whenever that changes. */
+export function watchAccount(tell: (user: User | null) => void): () => void {
+  return onAuthStateChanged(auth, tell);
 }

@@ -7,8 +7,8 @@ the first version, "Speranza Zero", oldest first.
 
 ## Handoff #006: Last Lift Out, first checkpoint
 - **Date:** 24 December 2026
-- **Where:** branch `claude/project-thread-tc2leu`, with a pull request to `main`. The live site still runs `main` as of
-  handoff #005. Merging does not change the site: somebody has to deploy (see "Going live").
+- **Where:** on `main` since 24 December 2026; the owner tried it and approved it for the live site. Merging does not change
+  the site: somebody has to deploy (see "Going live"). Until that is done the site still runs handoff #005.
 - **What it is:** the game built again from the ground up, except the save data and the web server. New engine code, enemies,
   models, sounds, menus. One map, one complete raid loop. What it does and why: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md),
   [DECISIONS.md](DECISIONS.md) from ADR-013 on.
@@ -18,6 +18,8 @@ the first version, "Speranza Zero", oldest first.
 - `src/config/tuning.ts`: every number behind the feel, also on sliders in the game (TUNE).
 - `src/config/names.ts`: every name the player reads. Do not use names from other games.
 - `src/types/game.ts` + `src/systems/saveGame.ts`: what is saved. Old ids stay as they are; `repair()` fills what is missing.
+- `src/cloud/firebase.ts`: signing in and the save in the cloud. `Game.pull()` reads it after signing in; until that has
+  worked once, `Game.push()` writes nothing, so a bad connection cannot replace an older game with a new one.
 
 ### Testing without a phone
 - `npm run dev`, then `/dev/lab.html` (models and valley) or `/dev/raid.html` (a raid at once; `dev/bot.ts` plays by itself).
@@ -42,7 +44,9 @@ the first version, "Speranza Zero", oldest first.
   warning. When something breaks, a note at the top of the screen offers to copy it. Nothing is sent anywhere by itself.
   To find the place in the minified file, build the same commit with `npx vite build --sourcemap`.
 - Tilting to aim, gamepad, wake lock and full screen on a real device.
-- Signing in with Google and the cloud save with the new code (same database, same form of data).
+- Signing in with Google on the live site. The cloud save itself was tried with stand-ins for the database: saves written by
+  the old version's own code open with the same tokens, experience, stash, gun, contracts and trust, and what the new version
+  writes keeps to `firestore.rules`.
 
 ### Going live
 The site is a Cloud Run service (`speranza-zero`, `us-east1`) that is deployed from the owner's Google chat:

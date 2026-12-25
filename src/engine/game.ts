@@ -66,6 +66,10 @@ export class Game {
   /** A cloud save that came in during a raid. */
   private arrived: LifterProfile | null = null;
   private choosing = false;
+  /** The save in the cloud has been read since signing in. */
+  private cloudKnown = false;
+  private pulling = false;
+  private account = '';
 
   constructor(private host: HTMLElement) {
     loadTuning();
@@ -467,8 +471,10 @@ export class Game {
 
   private wipe(): void {
     forgetLocal();
-    this.profile = repair(createDefaultProfile());
+    const owner = this.cloudState.name ? this.account : undefined;
+    this.profile = repair(createDefaultProfile(owner));
     this.touched = false;
+    if (owner && this.cloudKnown) this.cloudWait = 0.5;
     this.click('back');
     this.home.show('raid');
     this.home.toast('A new beginning');
@@ -491,15 +497,41 @@ export class Game {
 
   private async watchCloud(): Promise<void> {
     const c = await this.module();
-    c?.subscribeToCloudState({
-      onAuthChange: (u) => {
-        this.cloudState.name = u ? u.displayName || 'your account' : null;
-        this.home.refresh();
-      },
-      onProfileLoaded: (p) => this.merge(p),
-      onLogsLoaded: () => undefined,
-      onError: () => this.say('The cloud save cannot be reached right now. Your progress is safe on this device.')
+    c?.watchAccount((u) => {
+      this.cloudState.name = u ? u.displayName || 'your account' : null;
+      this.cloudKnown = false;
+      this.home.refresh();
+      if (u) void this.pull(u.uid);
     });
+  }
+
+  /** Reads the save in the cloud. Until that has worked nothing is written there, so that an older game is never lost. */
+  private async pull(uid = this.account): Promise<void> {
+    this.account = uid;
+    if (this.pulling) return;
+    this.pulling = true;
+    const c = await this.module();
+    try {
+      const p = await c!.readCloudSave();
+      if (uid !== this.account) {
+        // Someone else signed in while this was read.
+        this.pulling = false;
+        return this.pull();
+      }
+      this.cloudKnown = true;
+      this.say('');
+      if (p) this.merge(p);
+      else {
+        // Nothing there yet: this game becomes the one of this account.
+        this.profile.ownerId = uid;
+        this.changed();
+        this.cloudWait = 0.5;
+      }
+    } catch {
+      this.say('The cloud save cannot be reached right now. Your progress is safe on this device.');
+      this.cloudWait = 30;
+    }
+    this.pulling = false;
   }
 
   /** The cloud holds a save too. Two games of one player: the newer one. Two different games: the player says which. */
@@ -538,6 +570,7 @@ export class Game {
 
   private async push(): Promise<void> {
     if (!this.cloudState.name || this.choosing || this.arrived) return;
+    if (!this.cloudKnown) return this.pull();
     const c = await this.module();
     try {
       await c?.saveProfileToCloud(this.profile);
@@ -564,7 +597,6 @@ export class Game {
     this.cloudState.busy = false;
     if (r?.user) {
       this.cloudState.name = r.user.displayName || 'your account';
-      this.cloudWait = 6;
       this.say('');
     } else this.say(r?.errorMessage ?? 'Signing in did not work.');
   }
