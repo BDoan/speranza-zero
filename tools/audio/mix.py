@@ -18,8 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 
 import numpy as np
-from scipy.ndimage import minimum_filter1d, uniform_filter1d
-from scipy.signal import butter, lfilter, resample_poly, sosfilt
+from scipy.ndimage import gaussian_filter1d, minimum_filter1d, uniform_filter1d
+from scipy.signal import butter, fftconvolve, lfilter, resample_poly, sosfilt
 
 from bank import BAND, GAP
 
@@ -226,6 +226,8 @@ CRACK = lambda g=1.0: (noise(0.05, 2600, tau=0.004, kind='hp', attack=0.0002), g
 S = {}
 # These go round and round.
 ENDLESS = set()
+# Of these the longest, which are only heard in one place. They are packed one by one, and the game unpacks them on the spot.
+ROUNDS = ('muzak', 'musicbox', 'polka', 'film-love', 'film-horror', 'film-slides', 'projector', 'popcorn')
 
 
 def sound(name, want, *versions, out=0.06):
@@ -1179,17 +1181,24 @@ def opus(x, rate):
     return subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libopus', '-b:a', rate, '-map_metadata', '-1', '-fflags', '+bitexact', '-f', 'ogg', '-'], input=x.astype(np.float32).tobytes(), capture_output=True, check=True).stdout
 
 
+LAP = 0.1
+
+
+def lapped(x):
+    """What goes round, with the round before and the one after for a tenth of a second: packing smears a little at both ends."""
+    n = int(LAP * SR)
+    return np.r_[fade(x[-n:][::-1], 0.05)[::-1], x, fade(x[:n], 0.05)]
+
+
 def write(path, parts, rate):
     """One sound after another with a little silence between, and where each one is. `parts`: (sound, whether it goes round and round)."""
     where = []
     all_ = [np.zeros(int(0.05 * SR))]
     at = len(all_[0])
     for x, round_ in parts:
-        # Packing smears a little at both ends. What goes round has the next round there and not the silence.
-        n = int(0.1 * SR) if round_ else 0
-        where.append([round((at + n) / SR, 4), round(len(x) / SR, 4)])
-        if n:
-            x = np.r_[fade(x[-n:][::-1], 0.05)[::-1], x, fade(x[:n], 0.05)]
+        where.append([round(at / SR + (LAP if round_ else 0), 4), round(len(x) / SR, 4)])
+        if round_:
+            x = lapped(x)
         gap = np.zeros(int(0.06 * SR) + (-(at + len(x)) % 48))
         all_ += [x, gap]
         at += len(x) + len(gap)
@@ -1361,16 +1370,325 @@ def polka():
     endless('polka', -15.5, warm(y[:n], 0.6), 0)
 
 
+def lips(long, path, seed, restless=0.1, uneven=0.4, breath=0.6, throat=((650, 3.0), (1500, 2.2), (2900, 1.0))):
+    """Rubber, or lips, that air has to push open: every opening is a little burst, and no two of them are the same.
+    `path`: (second, openings a second). `restless`: how much that wavers. `throat`: what rings along, as (pitch, gain)."""
+    r = np.random.default_rng(seed)
+    t = t_(long)
+    waver = gaussian_filter1d(r.standard_normal(len(t)), 0.012 * SR)
+    pace = np.exp(np.interp(t, [a for a, _ in path], [np.log(f) for _, f in path]) + restless * waver / waver.std())
+    turns = np.cumsum(pace) / SR
+    n = turns.astype(int)
+    strong = np.clip(1 + uneven * r.standard_normal(n.max() + 1), 0.15, 2)[n]
+    wide = np.clip(0.42 + 0.12 * r.standard_normal(n.max() + 1), 0.2, 0.75)[n]
+    # They open slowly and shut with a snap.
+    k = (turns - n) / wide
+    gap = np.where(k < 1, np.sin(np.pi * np.clip(k, 0, 1) ** 1.7), 0) * strong
+    snap = np.diff(gap, prepend=0)
+    air = np.resize(free('steam', 1.6, 0.2), len(t))
+    y = 0.55 * snap / np.abs(snap).max() + breath * band(air / np.abs(air).max(), 500, 7000) * gap
+    return 0.25 * y + sum(g * band(y, 0.8 * f, 1.25 * f, 1) for f, g in throat)
+
+
+def balloons():
+    """A head that fills with air, the air that leaves it again, and something to count."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    toy = free('squeak', 0.6, 0)
+    # A toy's own squeak, laid end to end, so that it lasts, and at a changing speed.
+    piece = toy[int(0.255 * SR):int(0.345 * SR)]
+    m = int(0.012 * SR)
+    seam = np.linspace(0, np.pi / 2, m)
+    held = piece
+    while len(held) < 2 * SR:
+        held = np.concatenate([held[:-m], held[-m:] * np.cos(seam) + piece[:m] * np.sin(seam), piece[m:]])
+    slide = lambda x, speed: np.interp(np.cumsum(speed), np.arange(len(x)), x, right=0)
+    way = lambda long, *path: np.exp(np.interp(t_(long), [a for a, _ in path], [np.log(v) for _, v in path]))
+
+    # Air goes in, the rubber groans higher and higher, and squeals when there is no more room.
+    long = 0.47
+    t = t_(long)
+    u = t / long
+    air = np.resize(even(free('steam', 1.6, 0.2)), len(t))
+    blow = even(band(air, 220, 900)) * (1 - u) + even(band(air, 900, 3200)) * np.sin(np.pi * np.clip(1.15 * u, 0, 1)) + 0.7 * even(band(air, 3200, 9000)) * u ** 1.5
+    skin = lips(long, ((0, 85), (0.12, 130), (0.3, 330), (long, 620)), 7, 0.03, 0.2, 0.15, ((500, 2.5), (1100, 2.4), (2300, 1.0)))
+    k = np.linspace(0, 1, int(0.17 * SR))
+    squeal = fade(slide(even(toy[int(0.2 * SR):int(0.42 * SR)]), 1.35 * (0.86 + 0.5 * k ** 1.4)), 0.02, 0.006)
+    sound('inflate', -18.0, stack((blow * np.interp(t, (0, 0.02, 0.26, 0.36, long), (0, 1, 0.9, 0.35, 0)), 0.32, 0), (even(skin * np.interp(t, (0, 0.03, 0.3, 0.35, long), (0, 0.7, 1, 0.6, 0))), 1, 0), (squeal, 1, long - 0.17)), out=0.02)
+
+    # Out it goes, round the room, lower and lower, and then there is not enough left for a tune.
+    def flutter(seed, restless, uneven, breath, squeak):
+        long = 1.3
+        t = t_(long)
+        path = ((0, 336), (0.07, 420), (0.2, 258), (0.34, 384), (0.5, 198), (0.62, 282), (0.76, 138), (0.9, 90), (1.05, 49), (1.18, 31), (long, 30))
+        fades = np.interp(t / long, (0, 0.02, 0.45, 0.75, 0.93, 1), (0, 1, 0.9, 0.8, 0.55, 0))
+        hiss = band(np.resize(even(free('steam', 1.6, 0.2)), len(t)), 1500, 8000) * np.interp(t / long, (0, 0.6, 0.9), (1, 0.6, 0))
+        whine = slide(even(held), way(0.34, (0, 1.5), (0.06, 1.75), (0.2, 1.1), (0.34, 1.35))) * np.minimum(1, t_(0.34) / 0.01) * np.minimum(1, (0.34 - t_(0.34)) / 0.3)
+        return stack((even(dense(even(lips(long, path, seed, restless, uneven, breath)) * fades, 0.7, 0.02)), 1, 0), (hiss * fades, 0.1, 0), (whine, squeak, 0))
+    sound('pfft', -14.0, flutter(38, 0.08, 0.5, 0.58, 0.3), flutter(30, 0.13, 0.55, 0.64, 0.5))
+
+    # Over the fence. They have done this before.
+    sound('baa', -19.0, *[fade(band(free(name, long / rate, at, rate), 240, 4200), 0.16, 0.012) for name, at, long, rate in (('sheep-2', 0.24, 0.6, 1), ('sheep-1', 0.1, 0.66, 1.06), ('sheep', 0.09, 0.61, 0.96))], out=0.16)
+
+
+# ---------------------------------------------------------------- the cinema
+
+def score(notes, long, wrap=True):
+    """Notes as (instrument, key, second, seconds, gain). What still rings at the end goes on at the beginning."""
+    y = np.zeros(int((long + 3) * SR))
+    for instrument, key, at, held, gain in notes:
+        x = fade(played(instrument, key, held), min(0.16, 0.4 * held), 0.002)
+        x = gain * x / 10 ** (loud(x) / 20)
+        i = int(at * SR)
+        y[i:i + len(x)] += x[:len(y) - i]
+    n = int(long * SR)
+    if wrap:
+        y[:len(y) - n] += y[n:]
+    return y[:n]
+
+
+def worn(x, path):
+    """The same music from a machine that does not turn evenly. `path`: (second, how fast), the same at both ends."""
+    t = np.arange(len(x)) / SR
+    pace = np.interp(t, [a for a, _ in path], [k for _, k in path])
+    at = np.cumsum(pace)
+    # As long as before, or it would not fit its pictures.
+    return np.interp(at * (len(x) - 1) / at[-1], np.arange(len(x)), x)
+
+
+def love():
+    """Sixteen bars of waltz for two people on a balcony, on a piano that nobody has tuned since. In bar 12 there is a wrong note, every time."""
+    q = 0.585
+    tune = ((81, 2), (79, 1)), ((77, 2), (72, 1)), ((74, 2), (76, 1)), ((79, 3),), ((82, 2), (81, 1)), ((79, 2), (74, 1)), ((81, 3),), ((79, 1), (78, 1), (79, 1)), \
+           ((81, 2), (79, 1)), ((85, 2), (81, 1)), ((86, 3),), ((84, 1), (82, 1), (81, 1)), ((82, 2), (79, 1)), ((85, 2), (82, 1)), ((81, 1), (77, 1), (79, 1)), ((77, 2), (72, 1))
+    f, gm, c7, a7, dm, d7, bbm = (41, (57, 60, 65)), (43, (55, 58, 62)), (36, (55, 58, 64)), (45, (55, 61, 64)), (38, (53, 57, 62)), (38, (54, 57, 60)), (34, (55, 61, 65))
+    left = f, f, gm, c7, gm, c7, f, c7, f, a7, dm, d7, gm, bbm, (36, (57, 60, 65)), f
+    notes = []
+    for i, (bar, (low, chord)) in enumerate(zip(tune, left)):
+        # He takes his time where it gets sad.
+        late = 0.05 if i in (9, 13) else 0
+        at = i * 3 * q
+        notes.append(('tired-piano', low, at, 1.3, 0.62))
+        for beat in (1, 2):
+            for k, key in enumerate(chord):
+                notes.append(('tired-piano', key, at + beat * q + 0.012 * k, 0.42, 0.24))
+        t = at + late
+        for key, n in bar:
+            if key == 86:
+                # Up there two fingers tremble.
+                for k in range(11):
+                    notes.append(('tired-piano', (86, 81)[k % 2], t + k * 3 * q / 11, 0.24, 0.62 - 0.02 * k))
+            else:
+                if i == 11 and key == 82:
+                    notes.append(('tired-piano', 84 + 1, t, 0.11, 0.7))
+                    t += 0.13
+                notes.append(('tired-piano', key, t, min(1.5, n * q + 0.1), 0.9 if n > 1 else 0.74))
+                if n == 3 and i != 10:
+                    # What the right hand does while it waits.
+                    notes += [('tired-piano', k, t + (1.5 + 0.5 * j) * q, 0.4, 0.3) for j, k in enumerate((72, 76, 79) if i == 3 else (72, 77, 81))]
+            t = at + sum(m for _, m in bar[:bar.index((key, n)) + 1]) * q
+    return score(notes, 48 * q)
+
+
+def horror():
+    """An organ, a saw that somebody bends, and a monster that is a giant magnet: whatever is made of metal flies to it."""
+    r = np.random.default_rng(31)
+    long = 16.0
+    chords = (38, 50, 53, 57, 62), (37, 50, 53, 57, 62), (36, 50, 54, 57, 62), (35, 50, 53, 56, 62), (34, 50, 53, 58, 62), (33, 49, 52, 57, 61)
+    notes = [('organ', key, 2 * i, 2.02, 0.75 if key < 40 else 0.34) for i, c in enumerate(chords) for key in c]
+    # Dun, dun, duuun.
+    for at, held in ((12.0, 0.34), (12.5, 0.34), (13.0, 1.7)):
+        notes += [('organ', key, at, held, g) for key, g in ((38, 0.9), (50, 0.5), (56, 0.5), (59, 0.5), (65, 0.6), (68, 0.5))]
+    y = score(notes, long)
+    t = t_(long)
+    up = lambda k: 440 * 2 ** ((k - 69) / 12)
+    way = (0, 81), (1.4, 81), (1.8, 80), (2.3, 80), (2.6, 81), (3.6, 81), (4.3, 86), (5.7, 86), (6.6, 83), (7.6, 83), (8.0, 82), (9.2, 82), (9.7, 77), (10.6, 76), (11.2, 85), (11.95, 85), (14.6, 69), (15.7, 88), (16, 81)
+    f = np.interp(t, [a for a, _ in way], [np.log(up(k)) for _, k in way])
+    f = np.exp(gaussian_filter1d(f, 0.05 * SR, mode='nearest'))
+    shake = np.interp(t, (0, 1.4, 4.4, 5.7, 11.2, 11.9, 14.6, 16), (0.012, 0.024, 0.01, 0.03, 0.02, 0.034, 0.012, 0.03))
+    turns = 2 * np.pi * np.cumsum(f * (1 + shake * np.sin(2 * np.pi * np.cumsum(5.4 + 0.6 * np.sin(0.7 * t)) / SR))) / SR
+    bow = band(r.standard_normal(len(t)), 1500, 5000) * 0.03
+    saw = (np.sin(turns) + 0.16 * np.sin(2 * turns) + 0.05 * np.sin(3 * turns) + bow) * np.interp(t, (0, 0.2, 11.8, 12.0, 14.5, 14.8, 15.8, 16), (0.75, 1, 1, 0, 0, 1, 0.9, 0.75))
+    y = y / 10 ** (loud(y) / 20) + 0.5 * saw / 10 ** (loud(saw) / 20)
+    for name, at, rate, gain in (('can-drop', 12.02, 1.2, 0.5), ('saucepan-hit', 12.53, 0.9, 0.6), ('hit-metal', 13.03, 0.8, 0.7), ('can-drop', 13.3, 1.4, 0.4), ('saucepan-hit', 13.47, 1.3, 0.4), ('tin-1', 13.6, 1.1, 0.4), ('can-drop', 13.75, 0.9, 0.35)):
+        x = free(name, 0.9, None, rate)
+        i = int(at * SR)
+        y[i:i + len(x)] += gain * x / 10 ** (loud(x) / 20)
+    return y
+
+
+def slides():
+    """The mayor on holiday: eight slow bars. The machine that plays them runs down, and every fourth second a new picture wakes it up."""
+    q = 2 / 3
+    tune = ((74, 2), (71, 1)), ((76, 2), (74, 1)), ((72, 2), (69, 1)), ((71, 3),), ((69, 2), (72, 1)), ((71, 2), (67, 1)), ((69, 1), (66, 1), (69, 1)), ((67, 3),)
+    g, c, am, d7, em = (43, (59, 62, 67)), (48, (60, 64, 67)), (45, (60, 64, 69)), (50, (60, 62, 66)), (40, (59, 64, 67))
+    notes = []
+    for i, (bar, (low, chord)) in enumerate(zip(tune, (g, c, am, g, d7, em, d7, g))):
+        at = i * 3 * q
+        notes.append(('double-bass', low, at + 0.02, 0.8, 0.7))
+        # The third beat comes when it comes.
+        for beat, late in ((1, 0.02), (2, 0.07)):
+            notes += [('ukulele', key, at + beat * q + late + 0.022 * k, 0.5, 0.26) for k, key in enumerate(chord)]
+        t = at
+        for key, n in bar:
+            notes.append(('vibraphone', key, t + 0.03, min(1.9, n * q + 0.35), 0.8))
+            t += n * q
+    y = worn(score(notes, 24 * q), [p for k in range(4) for p in ((4 * k + 0.12, 1.012), (4 * k + 2.4, 1.0), (4 * k + 3.96, 0.955))] + [(16, 1.012)])
+    clack = stack((free('shutter-film', 0.33, 0, 0.8), 1, 0), (free('switch', 0.2, None, 0.7), 0.7, 0.05), (free('latch-metal', 0.3, None, 0.8), 0.6, 0.16))
+    for k in range(4):
+        i = int(4 * k * SR)
+        x = clack / 10 ** (loud(clack) / 20)
+        y[i:i + len(x)] += 0.75 * x[:len(y) - i]
+    # Somebody has seen them before.
+    x = free('yawn-person', 2.4, None, 1.1, 0.4)
+    i = int(13.1 * SR)
+    y[i:i + len(x)] += 0.35 * x / 10 ** (loud(x) / 20)
+    return y
+
+
+def machine(r, f, long, path, kind, throat):
+    """The voice of one small machine: f = how high, `path` = (part of its time, how much higher), `throat` = (part of its time, low and high pitch of the vowel)."""
+    t = t_(long)
+    k = t / long
+    high = np.exp(np.interp(k, [a for a, _ in path], [np.log(v) for _, v in path])) * f
+    if kind == 'whistle':
+        turns = np.cumsum(high * (1 + 0.012 * np.sin(2 * np.pi * r.uniform(6, 9) * t))) / SR
+        y = np.sin(2 * np.pi * turns) + 0.12 * np.sin(4 * np.pi * turns)
+    else:
+        # In steps, like everything a cheap chip does.
+        high = np.exp(np.round(np.log(high) * 24) / 24)
+        turns = np.cumsum(high) / SR
+        y = np.tanh(6 * np.sin(2 * np.pi * turns)) * (0.8 + 0.2 * np.sign(np.sin(2 * np.pi * r.uniform(28, 44) * t)))
+        steps = 6
+        out = np.zeros(len(t))
+        for j in range(steps):
+            # The mouth moves from one vowel to the next.
+            here = np.clip(1 - np.abs(k * (steps - 1) - j), 0, 1)
+            low, over = (np.interp(j / (steps - 1), [a for a, *_ in throat], [v[n] for v in throat]) for n in (1, 2))
+            out += here * (band(y, 0.8 * low, 1.25 * low) + 0.55 * band(y, 0.85 * over, 1.18 * over))
+        y = out + 0.05 * y
+    y = fade(y, 0.3 * long, 0.04)
+    return y / 10 ** (loud(y) / 20)
+
+
+def cinema():
+    """A machine full of film, what it plays, and who watches."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    r = np.random.default_rng(53)
+
+    # Sixteen pictures a second, each pulled down by a claw, and the shutter that hides that.
+    n = 48
+    long = n / 16
+    y = np.zeros(int((long + 0.3) * SR))
+    grains = [free('shutter-quick', 0.05, 0.0, 1.5), free('tick-metal', 0.04, None, 1.2), free('shutter-film', 0.05, 0.0, 1.4), free('tick-metal', 0.05, None, 0.9), free('switch', 0.05, None, 1.6)]
+    for k in range(n):
+        at = k / 16 + r.uniform(-0.0015, 0.0015)
+        for part, late, gain in ((grains[k % 3], 0, 1.0 if k % 4 else 1.35), (grains[3 + k % 2], 0.026, 0.5)):
+            x = gain * r.uniform(0.8, 1.15) * part
+            i = max(0, int((at + late) * SR))
+            y[i:i + len(x)] += x
+    i = int(long * SR)
+    y[:len(y) - i] += y[i:]
+    hum = np.resize(free('washing_machine-spin', 3.0, 1.5, 1.6), i + int(0.3 * SR))
+    m = int(0.3 * SR)
+    hum[:m] = hum[:m] * np.sin(np.linspace(0, np.pi / 2, m)) + hum[i:i + m] * np.cos(np.linspace(0, np.pi / 2, m))
+    endless('projector', -23, warm(even(band(y[:i], 300, 9000)) + 0.16 * even(band(hum[:i], 120, 2500)), 0.8), 0)
+
+    # An old print: thin, and a little worn.
+    old = lambda x: band(x, 190, 6200)
+    endless('film-love', -19, warm(old(worn(love(), [(0, 1.004), (5, 0.997), (11, 1.004), (17, 0.996), (24, 1.004), (28.08, 1.004)])), 0.5), 0)
+    endless('film-horror', -17, warm(old(horror()), 0.6), 0)
+    endless('film-slides', -20, warm(old(slides()), 0.5), 0)
+
+    # Corn in a kettle: no two of them alike, and all of them in the same pot, which rings after each for a tenth of a second.
+    long = 4.0
+    y = np.zeros(int((long + 0.5) * SR))
+    corn = [free(name, 0.05, None) for name in ('bubblewrap-pop', 'popper', 'pop-soft')]
+
+    def popping(y, times, loudness):
+        for at, gain in zip(times, loudness):
+            x = band(resample_poly(corn[r.integers(len(corn))], 100, int(100 * r.uniform(0.7, 1.6))), 350, None)
+            i = int(at * SR)
+            x = gain * (x / np.abs(x).max())[:len(y) - i]
+            y[i:i + len(x)] += x
+
+    ringing = sum(np.exp(-t_(0.16) * d) * np.sin(2 * np.pi * f * t_(0.16)) for f, d in ((880, 60), (1340, 45), (2190, 35), (3260, 30)))
+
+    def pot(y):
+        z = fftconvolve(y, ringing)[:len(y)]
+        return y + 0.5 * z * np.sqrt((y ** 2).mean() / (z ** 2).mean())
+
+    popping(y, np.sort(r.uniform(0, long, 88)), r.uniform(0.08, 1, 88) ** 1.8)
+    y = pot(y)
+    i = int(long * SR)
+    y[:len(y) - i] += y[i:]
+    oil = np.resize(free('pan-sizzle', 4.0, 0.0), i + m)
+    oil[:m] = oil[:m] * np.sin(np.linspace(0, np.pi / 2, m)) + oil[i:i + m] * np.cos(np.linspace(0, np.pi / 2, m))
+    endless('popcorn', -23, even(y[:i]) + 0.45 * even(oil[:i]), 0)
+
+    # The strip rips. The reel does not know that yet, and goes on slapping it round.
+    flap = np.cumsum(np.interp(np.linspace(0, 1, 26), (0, 0.35, 1), (0.062, 0.07, 0.19)))
+    y = [(even(free('paper-rip', 0.34, None, 1.3)), 1.0, 0)]
+    for k, at in enumerate(flap):
+        y.append((even(fade(free('flick-paper', 0.1, None, r.uniform(0.9, 1.2)), 0.05, 0.008)), 0.9 * (1 - 0.7 * k / 26) * r.uniform(0.8, 1.1), 0.3 + at))
+        y.append((even(free('tick-metal', 0.04, None, r.uniform(0.8, 1.1))), 0.12 * (1 - 0.7 * k / 26), 0.325 + at))
+    sound('film-tears', -14, stack(*y), out=0.05)
+
+    # Ten small machines: some whistle, some buzz, and one of them has a loose contact.
+    seats = [('whistle', 880), ('whistle', 1174), ('whistle', 1480), ('buzz', 196), ('buzz', 247), ('buzz', 294), ('buzz', 330), ('buzz', 392), ('buzz', 147), ('buzz', 494)]
+
+    def all_of(path, throat, long, spread, wild=0.06, whistles=0.4):
+        out = []
+        for k, (kind, f) in enumerate(seats):
+            bent = [(a, v * r.uniform(1 - wild, 1 + wild)) for a, v in path]
+            x = machine(r, f * r.uniform(0.97, 1.03), long * r.uniform(0.8, 1.15), bent, kind, throat)
+            if k == 9:
+                x = x * (np.sin(2 * np.pi * 11 * t_(len(x) / SR + 1)[:len(x)]) > -0.55)
+            out.append((x, (whistles if kind == 'whistle' else 0.75) * r.uniform(0.8, 1.1), r.uniform(0, spread)))
+        return out
+
+    clank = [('tin-0', 1.3), ('can-drop', 1.5), ('saucepan-hit', 1.4), ('tin-1', 1.1), ('hit-metal', 1.7), ('tick-metal', 0.8), ('tin-2', 1.2), ('saucepan-hit', 1.9)]
+    sound('crowd-aww', -17, *[stack(*all_of(((0, 0.94), (0.22, 1.12), (0.5, 1.0), (1, 0.7)), ((0, 780, 1250), (0.45, 720, 1100), (1, 330, 720)), 1.35, 0.3)) for _ in range(2)], out=0.15)
+    stamps = [(even(free(name, 0.25, None, 0.7 * rate)), 0.5, 0.25 + 0.42 * j + r.uniform(0, 0.05)) for j in range(4) for name, rate in clank[:3]]
+    sound('crowd-boo', -15, stack(*all_of(((0, 0.75), (0.15, 0.8), (0.7, 0.74), (1, 0.55)), ((0, 300, 720), (1, 290, 640)), 1.7, 0.22, whistles=0.14), *stamps), out=0.15)
+    run = [(even(free('tick-metal', 0.05, None, r.uniform(0.9, 1.7))), 0.5 * (1 - 0.8 * a / 1.6), 1.0 + a) for a in np.sort(r.uniform(0, 1.6, 64))]
+    sound('crowd-scream', -13, stack(*all_of(((0, 1.0), (0.12, 2.1), (0.3, 1.8), (0.45, 2.5), (0.62, 2.0), (0.8, 2.7), (1, 1.6)), ((0, 700, 1900), (0.4, 850, 2300), (1, 600, 2000)), 1.25, 0.35, wild=0.16), *run), out=0.2)
+    hands = []
+    for k, (name, rate) in enumerate(clank + clank[1:3]):
+        at, pace = r.uniform(0, 0.25), r.uniform(0.14, 0.2)
+        while at < r.uniform(1.9, 2.7):
+            hands.append((even(free(name, 0.12, None, rate * r.uniform(0.96, 1.04), 0.06)), r.uniform(0.6, 1) * min(1, 0.4 + 2 * at), at))
+            at += pace * r.uniform(0.9, 1.12)
+    glad = machine(r, 1175, 0.55, ((0, 0.9), (0.3, 1.5), (0.6, 1.0), (1, 1.7)), 'whistle', ())
+    sound('crowd-claps', -15, stack(*hands, (glad, 0.8, 0.7), (machine(r, 330, 0.3, ((0, 1), (1, 1.5)), 'buzz', ((0, 700, 1800), (1, 900, 2200))), 0.6, 1.5)), out=0.25)
+
+    # First it hums, then the lid goes, and then there is popcorn everywhere.
+    y = np.zeros(int(2.3 * SR))
+    late = 0.42 + np.sort(r.exponential(0.32, 95))
+    popping(y, late[late < 2.1], r.uniform(0.4, 1, 95))
+    lid = free('pot_lid-set', 1.1, None, 0.85)
+    sound('popcorn-bursts', -12, stack((even(glide(free('kettle-whistle', 1.0, 0.8), 0.45, ((0, 0.8), (0.45, 1.5)))) * np.linspace(0.2, 1, int(0.45 * SR))[:int(0.45 * SR)], 0.4, 0),
+                                       (even(free('impact-slam', 0.7)), 1.1, 0.42), (even(free('hit-metal', 0.8, None, 0.7)), 0.8, 0.42), (even(pot(y)), 0.9, 0), (even(lid), 0.75, 1.05)), out=0.2)
+
+
+def letters():
+    """A bill is torn in two, across all its creases."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    sound('rip', -14, *[stack((even(free('paper-rip', 0.5, 0.1, k)), 1, 0), (even(free('paper-ball', 0.62, a, k)), 0.7, 0.02)) for k, a in ((1, 0.02), (1.12, 0.45), (1.06, 0.25))], out=0.08)
+
+
 def main():
-    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco, leftovers, ruins, rotor, ownguns, found, traffic, town):
+    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco, leftovers, ruins, rotor, ownguns, found, traffic, town, balloons, cinema, letters):
         f()
     OUT.mkdir(parents=True, exist_ok=True)
-    places = write(OUT / 'sounds.ogg', [(v, k in ENDLESS) for k, vs in S.items() for v in vs], '40k')
-    it = iter(places)
-    clips = {k: [next(it) for _ in vs] for k, vs in S.items()}
+    near = {k: vs for k, vs in S.items() if k not in ROUNDS}
+    it = iter(write(OUT / 'sounds.ogg', [(v, k in ENDLESS) for k, vs in near.items() for v in vs], '40k'))
+    clips = {k: [next(it) for _ in vs] for k, vs in near.items()}
+    rounds = {k: S[k][0] for k in ROUNDS}
+    packed = chain(OUT / 'rounds.ogg', [lapped(x) for x in rounds.values()], '40k')
+    rounds = {k: [at, n, round(len(x) / SR, 4)] for (k, x), (at, n, _) in zip(rounds.items(), packed)}
     lines = voice()
     said = dict(zip(lines, chain(OUT / 'voice.ogg', list(lines.values()), '24k')))
-    (OUT / 'sounds.json').write_text(json.dumps({'clips': clips, 'lines': said}, separators=(',', ':')) + '\n')
+    (OUT / 'sounds.json').write_text(json.dumps({'clips': clips, 'rounds': rounds, 'lines': said}, separators=(',', ':')) + '\n')
 
 
 if __name__ == '__main__':
