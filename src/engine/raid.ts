@@ -14,6 +14,7 @@ import { Arsenal } from '../combat/arsenal';
 import { GUNS, suits } from '../combat/ballistics';
 import { Gadgets } from '../combat/gadgets';
 import { Kit } from '../combat/kit';
+import { Knacks } from '../combat/knacks';
 import { Oddities } from '../combat/oddities';
 import { Shots, ShotSpec } from '../combat/shots';
 import { Damage, enemies, firstTarget, HitResult, Target } from '../combat/targets';
@@ -129,6 +130,7 @@ export class Raid implements Arena {
   public readonly kit: Kit;
   public readonly oddities: Oddities;
   public readonly gadgets: Gadgets;
+  public readonly knacks: Knacks;
   private dropped = new Scrap(this);
   private director: Director;
   /** The machine hall in the dam, and its main switch. */
@@ -235,6 +237,14 @@ export class Raid implements Arena {
       blow: (from, dir, far, wide) => this.shots.blow(this.player, from, dir, far, wide)
     });
     this.gadgets = new Gadgets(this, this.arsenal, { loose: (name, light) => this.rack.gadgets(name, light), tell: (text) => this.events.onFeed(text, 'info') });
+    this.knacks = new Knacks(this, {
+      seen: (d, t, r) => this.seenHit(d, t, r),
+      pay: (n) => this.paid(n),
+      tell: (text) => this.events.onFeed(text, 'info'),
+      packed: () => cells(this.bag) / (this.bagSize[0] * this.bagSize[1]),
+      wide: () => this.wide,
+      talks: (t) => this.hud.captions.some((x) => x.who === t)
+    });
     this.chatter = new Chatter(sound, this.hud, this.solids, this.player.pos, {
       known: new Set(setup.known),
       onMeet: (name) => events.onMeet(name),
@@ -498,6 +508,7 @@ export class Raid implements Arena {
       this.sound.play('kill', null, 0.7);
       this.events.onHit('kill');
       this.oddities.killed(who);
+      this.knacks.killed(who);
       if (giant) this.sound.score.triumph();
       this.banter.beat(who);
       this.later(0.3, () => this.banter.cheer(who));
@@ -599,13 +610,18 @@ export class Raid implements Arena {
     p.onFired = (dir, muzzle) => {
       this.arsenal.fired(dir, muzzle);
       this.oddities.fired(dir, muzzle);
+      this.knacks.fired();
       this.banter.fired(dir);
     };
-    p.onSpend = () => this.oddities.forgets();
+    p.onSpend = () => this.oddities.forgets() || this.knacks.free();
     p.onLoading = () => this.oddities.loading();
-    p.onLoaded = (n) => this.oddities.loaded(n);
+    p.onLoaded = (n) => {
+      this.oddities.loaded(n);
+      this.knacks.loaded(n);
+    };
     p.onArm = () => {
       this.oddities.refit();
+      this.knacks.refit();
       this.events.onArm();
     };
     p.onHurt = (d, dealt, shield) => {
@@ -663,6 +679,7 @@ export class Raid implements Arena {
     else {
       this.arsenal.missed(wall && at, dir);
       this.oddities.missed(at);
+      this.knacks.missed(at);
       if (wall) {
         this.fx.impact(v0, n0, kind, st.pellets > 1 ? 0.55 : 1);
         this.sound.impact(v0, kind);
@@ -687,10 +704,12 @@ export class Raid implements Arena {
       zone,
       from: p,
       kind: 'bullet',
+      gun: true,
       pen: st.penPower,
       shield: st.shieldMult,
       armor: st.arcArmorMult
     };
+    this.knacks.aim(dmg, target);
     const r = target.hurt(dmg);
     this.seenHit(dmg, target, r);
     this.arsenal.hit(dmg, target, r, far);
@@ -710,6 +729,7 @@ export class Raid implements Arena {
       if (r.broke.startsWith('pod')) this.metrics.bastionTurretsBroken++;
     }
     if (!mine || t === this.player) return;
+    if (d.gun) this.knacks.hit(d, t, r);
     this.lastHit = { t, age: 0 };
     if (r.killed) return;
     const kind = r.feel === 'weak' ? 'weak' : r.feel === 'shield' ? 'shield' : r.feel === 'plate' ? 'plate' : 'hit';
@@ -912,6 +932,7 @@ export class Raid implements Arena {
     this.kit.update(dt);
     this.oddities.update(dt);
     this.gadgets.update(dt);
+    this.knacks.update(dt);
     this.dropped.update(dt, p.pos, p.alive);
     for (const b of this.boxes) b.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
@@ -1377,8 +1398,8 @@ export class Raid implements Arena {
     h.aim = p.aimK;
     h.scoped = p.scoped;
     h.on = p.assist.on;
-    h.gauge = this.arsenal.gauge ?? this.oddities.gauge;
-    h.signs = [...this.kit.signs, ...this.oddities.signs];
+    h.gauge = this.arsenal.gauge ?? this.oddities.gauge ?? this.knacks.gauge;
+    h.signs = [...this.kit.signs, ...this.oddities.signs, ...this.knacks.signs];
     h.spread = Math.tan(p.spread) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     h.left = this.left;
     h.yaw = p.yaw;
@@ -1511,6 +1532,7 @@ export class Raid implements Arena {
     this.kit.dispose();
     this.oddities.dispose();
     this.gadgets.dispose();
+    this.knacks.dispose();
     this.player.dispose();
     this.chatter.dispose();
     this.portrait.dispose();

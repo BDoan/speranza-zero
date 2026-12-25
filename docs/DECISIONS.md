@@ -490,3 +490,15 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Common things matter for a while, and that is all they have to do. Prizes are small beside what a good raid brings (28,500 tokens for
   all five pages together), so nobody has to care about it. Every new thing in the game needs a place, a hint and a large picture. The hints have to be kept true when
   somebody moves things about in `src/world/loot.ts`.
+
+## ADR-050: Every one of them has one trick, and says so
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons, says "I do like wild!" and loves Borderlands).
+- **Context:** The fifty guns there is only one of had paint, a joke and 15 % more damage. Whoever took a second one had seen everything that a third could
+  bring. In a game on a phone nobody reads a table of numbers in the middle of a fight, so a gun that is special in numbers only is not special.
+- **Decision:** Each gun does one thing that no other does, and it fits its owner: Tove's trips people who never trained their legs, Emil's gives grades,
+  Jin's has a bad connection. The trick is over or beside whoever is hit, written like in a comic and heard, at the moment when it happens. It works
+  only in the hands of the player: rivals stay readable, and a gun begins to live when one takes it. About a quarter stronger than the plain gun is the aim,
+  and some are only funnier. All of them are small pieces of code with the same few hooks, without anything to download.
+- **Consequences:** Which gun one takes from whom is a real question. Words in the world have to share the place over a head with what people say, with
+  the compass and with the buttons, which costs more care than the tricks themselves. Fights can become louder and fuller than before, so a trick may say something
+  only now and then (`may`). Balance is the test bot's opinion until people have played it.
