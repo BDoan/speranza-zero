@@ -353,7 +353,8 @@ function write(g: CanvasRenderingContext2D, lines: string[], ink: Ink, w: number
         g.transform(k, 0, -0.14 * k, k, 0, 0);
         paint(letter);
         g.restore();
-        x += wide;
+        // An I that stands too close to a V reads like an N.
+        x += wide + (letter === 'I' && l[i + 1] === 'V' ? 11 : 0);
       });
     });
   // A shadow, the edge, and then the letters themselves.

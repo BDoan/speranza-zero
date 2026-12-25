@@ -16,20 +16,20 @@ import { personOf } from '../trick';
 /** Last Stop: every so many hits a bus comes. How fast, how hard, how far it throws them, and after how many seconds it is there, as one hears it. */
 const LINE = { every: 15, speed: 22, hurts: 85, push: 14, up: 6, due: 1, over: 2.2 };
 /** Contempt of Court: every so many hits. Seconds the gavel hangs there, falls, lies and goes; how large, how wide, how hard, and for how long they see stars. */
-const COURT = { every: 3, hangs: 0.12, falls: 0.2, lies: 0.36, goes: 0.22, size: 6, r: 2, hurts: 90, daze: 1.2 };
+const COURT = { every: 3, hangs: 0.12, falls: 0.2, lies: 0.5, goes: 0.24, size: 6, r: 2, hurts: 90, daze: 1.2 };
 /** Express Delivery: every so many hits. Seconds it falls, from how high, how large, how wide and how hard, and how far it looks for somebody who is at home. */
-const POST = { every: 3, falls: 0.5, high: 9, size: 2, r: 1.6, hurts: 70, near: 12 };
+const POST = { every: 3, falls: 0.5, high: 9, size: 2.6, r: 1.7, hurts: 70, near: 12 };
 /** Wet Floor: every so many hits, but not all the time. How wide, how long it stays, how fast one has to be to slip, and seconds until the same one slips again. */
 const WET = { every: 10, wait: 1.5, r: 0.98, long: 14, speed: 0.9, again: 5, sign: 2 };
 /** Nobody Here: seconds as a bush, how much of the player one sees in it, how large it is, and how hard the first shot out of it hits. */
 const BUSH = { long: 5, screen: 0.1, size: 4.2, force: 1.5, r: 60 };
 /** The Whole Squad: how many at first and at the most, how large, seconds they go on shooting at whatever the player has hit, seconds between two shots of one, how hard, and how far. */
 const SQUAD = { first: 3, most: 7, size: 1.6, aim: 3, every: [0.45, 0.8], hurts: 9, far: 48 } as const;
-/** Where each of them marches: metres to the right of the player, and behind. */
-const RANKS: readonly (readonly [number, number])[] = [[-0.8, 0.35], [0.8, 0.35], [-1.2, 0.95], [1.2, 0.95], [-0.45, 1.05], [0.45, 1.05], [0, 1.65]];
+/** Where each of them marches: metres to the right of the player, and ahead. They spread like geese, so that one sees all of them. */
+const RANKS: readonly (readonly [number, number])[] = [[-0.95, 1.3], [1.05, 1.3], [1.7, 0.6], [-1.6, 0.6], [-2.2, -0.1], [2.3, -0.1], [0.05, 2.3]];
 const HATS = ['#ff4a3a', '#3f8cff', '#4fd05a', '#ffc933', '#b45cff', '#ff8a2a', '#28d0c0'].map((x) => new THREE.Color(x));
 /** Five More Minutes: seconds of sleep, how much of that a giant needs, metres within which it is catching, how hard it is to be woken, seconds awake after that, and seconds from one sheep to the next. */
-const SLEEP = { long: 4.2, giant: 0.4, r: 4.5, force: 1.6, awake: 5, sheep: 0.85, size: 2.3 };
+const SLEEP = { long: 4.2, giant: 0.4, r: 4.5, force: 1.6, awake: 5, sheep: 0.85, size: 3.5 };
 
 const UP = new THREE.Vector3(0, 1, 0);
 const RIGHT = new THREE.Vector3(1, 0, 0);
@@ -107,7 +107,7 @@ export const FREIGHT: Record<string, Make> = {
     const { hangs, falls, lies, goes, size } = COURT;
     const strike = (x: (typeof blows)[number]): void => {
       const { fx } = K.arena;
-      fx.slam(x.at, COURT.r * 1.15, 0.7);
+      fx.slam(x.at, COURT.r * 1.15, 0.25);
       fx.star(v.copy(x.at).setY(x.at.y + 0.5), 2.2, '#ffe0a0', 0.25);
       fx.shake += 0.45;
       K.play('gavel', 1, 1, x.at);
@@ -375,7 +375,8 @@ export const FREIGHT: Record<string, Make> = {
         for (const side of [1, -1]) {
           // One board before, one behind, a little askew.
           turn.setFromAxisAngle(UP, p.yaw + (side > 0 ? Math.PI : 0)).multiply(lean.setFromAxisAngle(RIGHT, 0.09)).multiply(lean.setFromAxisAngle(w.set(0, 0, 1), 0.035 * Math.sin(age * 9 + side)));
-          at.set(p.pos.x - Math.sin(p.yaw) * 0.46 * side, p.pos.y + hop, p.pos.z - Math.cos(p.yaw) * 0.46 * side);
+          const off = side > 0 ? 0.5 : -0.7;
+          at.set(p.pos.x - Math.sin(p.yaw) * off, p.pos.y + hop, p.pos.z - Math.cos(p.yaw) * off);
           K.props.add('bush', at, turn, size);
         }
         if (fast > 1 && K.may('rustle', 0.45)) K.play('on-leaves', 0.3, rnd(1, 1.3));
@@ -395,10 +396,10 @@ export const FREIGHT: Record<string, Make> = {
     let since = 99;
     const place = (i: number, out: THREE.Vector3): THREE.Vector3 => {
       const p = K.me;
-      const [side, back] = RANKS[i];
+      const [side, ahead] = RANKS[i];
       const s = Math.sin(p.yaw);
       const c = Math.cos(p.yaw);
-      return out.set(p.pos.x + side * c + back * s, p.pos.y, p.pos.z - side * s + back * c);
+      return out.set(p.pos.x + side * c - ahead * s, p.pos.y, p.pos.z - side * s - ahead * c);
     };
     const shoot = (g: Gnome, t: Target): void => {
       const { fx, solids } = K.arena;
@@ -582,7 +583,7 @@ export const FREIGHT: Record<string, Make> = {
           const f = s.over;
           const person = personOf(f);
           const high = person ? 0.75 : f.spec.tall * 0.9 + 0.35;
-          const wide = 1.15 + f.reach * 0.35;
+          const wide = 1.5 + f.reach * 0.35;
           const k = s.age * 2 - 1;
           if (person) person.bone('pelvis', at);
           else at.copy(f.pos);
@@ -594,7 +595,9 @@ export const FREIGHT: Record<string, Make> = {
           K.props.add('sheep', at, turn, SLEEP.size * Math.min(1, s.age * 7, (1 - s.age) * 7));
           if (was < 0.5 && s.age >= 0.5) {
             fx.put(at, null, { life: 0.3, size: 0.2, grow: 0.8, color: '#e8f0ff', bright: 1.6, light: 1, tile: 9 });
-            if (beds.get(f)?.first) K.comic.pop(COUNT[Math.min(s.n, COUNT.length - 1)], v.copy(at).setY(at.y + 0.55), 0.036, 0.75);
+            if (beds.get(f)?.first) K.comic.pop(COUNT[Math.min(s.n, COUNT.length - 1)], v.copy(at).setY(at.y + 0.85), 0.036, 0.75);
+            // It is a night shift, and it says so.
+            if (s.n % 3 === 1 && K.may('baa', 1.5)) K.play('baa', 0.4, rnd(0.9, 1.15), at);
           }
         }
       }

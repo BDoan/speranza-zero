@@ -40,11 +40,11 @@ const FRAGMENT = /* glsl */ `
     vec3 v = normalize( vW - cameraPosition );
     float f = .05 + .95 * pow( 1.0 - max( 0.0, dot( -v, n ) ), 4.0 );
     vec3 s = reflect( v, n );
-    vec3 sky = mix( vec3( .62, .78, .88 ), vec3( .16, .38, .72 ), smoothstep( .05, .75, s.y ) );
-    vec3 c = sky * vT * ( f * 1.25 + .05 ) + vec3( 1.0, .93, .8 ) * 26.0 * vS.z * pow( max( 0.0, dot( s, uSun ) ), 420.0 );
+    vec3 sky = mix( vec3( .36, .50, .56 ), vec3( .10, .30, .60 ), smoothstep( .04, .6, s.y ) );
+    vec3 c = sky * vT * ( f * .85 + .07 ) + vec3( 1.0, .93, .8 ) * 26.0 * vS.z * pow( max( 0.0, dot( s, uSun ) ), 420.0 );
     // A light line where it ends.
-    c += vT * .22 * ( 1.0 - deep ) * smoothstep( 0.0, .035, d );
-    float dark = .52 * smoothstep( 0.0, .05, d );
+    c += vT * .16 * ( 1.0 - deep ) * smoothstep( 0.0, .035, d );
+    float dark = .62 * smoothstep( 0.0, .05, d );
     gl_FragColor = vec4( c * smoothstep( 0.0, .03, d ), dark );
   }`;
 
