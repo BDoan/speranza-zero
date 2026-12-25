@@ -5,12 +5,14 @@
 A single-player extraction shooter that runs in the browser, made for one phone: the Samsung Galaxy Z Fold 7. It also
 plays with a gamepad or with keyboard and mouse.
 
-![A Mauler gets ready to leap under the broken bridge](docs/pictures/fight.jpg)
+![The title screen: a cabin rides down the rope into the valley](docs/pictures/title.jpg)
 
 | | | |
 | :---: | :---: | :---: |
-| ![Home](docs/pictures/home.jpg) | ![The ride down](docs/pictures/ride.jpg) | ![A fight in the storm](docs/pictures/storm.jpg) |
-| Home, with the gear you picked | The lift down | A fight in the storm |
+| ![Home](docs/pictures/home.jpg) | ![The armory](docs/pictures/armory.jpg) | ![Odile in the town](docs/pictures/town.jpg) |
+| Where to, and in what | The armory | People in town |
+| ![The ride down](docs/pictures/ride.jpg) | ![A Mauler gets ready to leap under the broken bridge](docs/pictures/fight.jpg) | ![A fight in the storm](docs/pictures/storm.jpg) |
+| The lift down | A Mauler gets ready to leap | A fight in the storm |
 
 All pictures are taken in the game.
 
