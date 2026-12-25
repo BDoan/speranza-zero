@@ -875,7 +875,7 @@ export class Player implements Target {
     this.breath = 0.5;
     this.stopTask();
     this.person.act_('roll', v.secs + 0.1);
-    A.sound.play('roll', null, 0.5);
+    A.sound.play('dive', null, 0.5);
     A.noise(this.pos, 7, this, 'steps');
     buzz(10);
     return true;
