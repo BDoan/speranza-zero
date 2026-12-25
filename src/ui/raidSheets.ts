@@ -190,7 +190,7 @@ export class RaidSheets {
         : o.kind === 'bag'
           ? this.bagSheet(r)
           : o.kind === 'map'
-            ? this.mapSheet()
+            ? this.mapSheet(r)
             : o.kind === 'pause'
               ? this.pauseSheet(r)
               : o.kind === 'keys'
@@ -345,13 +345,14 @@ export class RaidSheets {
 
   // ------------------------------------------------------------------ the map
 
-  private mapSheet(): HTMLElement {
+  private mapSheet(r: Raid): HTMLElement {
+    const tip = r.setup.weather === 'cold_snap' ? 'A fire keeps you warm, and so does a roof.' : `${press(true)} the map to set a mark. ${press(true)} the mark to remove it.`;
     return el(
       'section.panel.atlas',
       {},
       el('header', {}, el('i.mk'), el('h2', {}, GAME.map.toUpperCase()), el('span.until', {}, el('small', {}, 'LAST LIFT'), this.left.e)),
       this.chart.root,
-      el('p.tip', {}, `${press(true)} the map to set a mark. ${press(true)} the mark to remove it.`),
+      el('p.tip', {}, tip),
       button('', () => this.close(), '.x', 'x')
     );
   }

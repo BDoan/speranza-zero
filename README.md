@@ -15,6 +15,8 @@ plays on a computer, with keyboard and mouse or with a gamepad.
 | The lift down | A fight with a Mauler | The same place in the storm |
 | ![A case, and beside it the bag](docs/pictures/case.jpg) | ![Running to the lift while it comes](docs/pictures/lift.jpg) | ![Moving the buttons](docs/pictures/buttons.jpg) |
 | A case and your bag | The lift is coming | Every button can be moved |
+| ![The map of the valley with the way so far, both lifts and a mark](docs/pictures/map.jpg) | ![The map in the hotel: floor 1 with rooms, stairs and cases](docs/pictures/map-hotel.jpg) | ![The map in frost, with the fires on it](docs/pictures/map-frost.jpg) |
+| The map | Every floor of the hotel | In frost, the way from fire to fire |
 | ![A helmet with a bird cage on it](docs/pictures/gear.jpg) | ![A telephone as a backpack](docs/pictures/pack.jpg) | ![Leaping over the road on steam](docs/pictures/leap.jpg) |
 | Helmets | Backpacks | A leap with the Kettle |
 | ![The Grand Hotel seen from the road, one corner torn open](docs/pictures/hotel.jpg) | ![The hall of the hotel: pillars, a red carpet, a machine on the grand stairs](docs/pictures/hall.jpg) | ![Two lifters sit at a table under a lamp](docs/pictures/camp.jpg) |
@@ -70,6 +72,7 @@ gone, but a free kit always waits at the station.
 | Over a wall, a fence, a sofa | Sprint against it, or roll: the button turns light and shows an arrow over a block when that will take you over |
 | Search a case | LOOK INSIDE, then tap what you want, or TAKE ALL. Your left thumb still walks; a tap beside the sheet shuts it |
 | Bag | Top right: tap a medicine to use it, tap a thing to drop it or to put it into the inner pocket, which always comes home |
+| Map | Beside the bag: push it with a finger, zoom with two, tap it to set a mark. The letters beside it are the floors of the hotel |
 
 Every button can be moved and resized (pause, MOVE BUTTONS), separately for the inner and the cover screen. TUNE in the
 same menu puts every number behind the feel of the game on sliders, and COPY gives the changed ones as text.
@@ -85,6 +88,7 @@ same menu puts every number behind the feel of the game on sliders, and COPY giv
 | Open a case, take all of it, call a lift, get in | E |
 | Medicine | Q for what helps most, 1 to 5 for one of them |
 | Bag | Tab |
+| Map | M; the wheel zooms, a click sets a mark |
 | Throw something | G, held for as long as you want to aim |
 | Wave to a rival | T |
 | Pause | Esc or P |
@@ -111,7 +115,7 @@ npm run build:page   # dist-page/: runs from any folder, without the cloud save
 | `src/combat` | Guns, bullets, what gets hit, aim help |
 | `src/world` | The valley, the hotel with its furniture, all surfaces, plants, weather, lifts, loot |
 | `src/entities` | People, robots and guns as models that move |
-| `src/ui`, `src/controls` | Title, menus (`src/ui/pages`), raid screen, thumbs, gamepad, keyboard |
+| `src/ui`, `src/controls` | Title, menus (`src/ui/pages`), raid screen, map (`src/ui/map`), thumbs, gamepad, keyboard |
 | `src/audio` | The band that follows the raid, the wisecracks, every sound |
 | `src/fx` | Fire, smoke, sparks, lightning, fireworks |
 | `src/systems`, `src/cloud` | Gear, stash, jobs, saving on the device and in the cloud |

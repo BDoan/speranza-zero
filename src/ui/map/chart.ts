@@ -3,14 +3,14 @@ import type { Raid } from '../../engine/raid';
 import { el, Live } from '../dom';
 import { icon, stamp } from '../icons';
 import { markColor, markIcon } from '../raid/compass';
-import { AMBER, CREAM, DIM, floorArrow, write } from '../raid/ink';
+import { AMBER, CREAM, DIM, floorArrow, ORANGE, write } from '../raid/ink';
 import { placeOf, ui } from '../scale';
 import './map.css';
 import { House, Land, Storey, storeyAt } from './land';
 import { cream, G, paint, Sign, View } from './paint';
 
 /** Pixels at the edge that stay free, and those that the buttons for the floors take. */
-const EDGE = 6;
+const EDGE = 10;
 const BAR = 58;
 /** Pixels for a metre at most. */
 const CLOSEST = 26;
@@ -169,6 +169,12 @@ export class Chart {
     return [(x - view.x) * view.k + this.w / 2, (z - view.z) * view.k + this.h / 2];
   }
 
+  /** Whether something is outside, or on the floor of a house that is shown. */
+  private sees(p: { x: number; y: number; z: number }): boolean {
+    const h = this.land!.houses.find((q) => inside(q, p.x, p.z));
+    return !h || storeyAt(h, p.y) === this.shown.get(h);
+  }
+
   // ------------------------------------------------------------------ fingers and the mouse
 
   private at(e: MouseEvent): { x: number; y: number } {
@@ -226,7 +232,7 @@ export class Chart {
       r.mark = null;
       return;
     }
-    const signs = [...r.lifts.map((l) => l.center), ...this.cases(r).map((c) => c.at)].sort((a, b) => off(a) - off(b));
+    const signs = [...r.lifts.map((l) => l.center), ...[...r.found].map((b) => b.pos).filter((q) => this.sees(q))].sort((a, b) => off(a) - off(b));
     if (signs[0] && off(signs[0]) < NEAR) {
       r.mark = signs[0].clone();
       return;
@@ -265,18 +271,6 @@ export class Chart {
     this.levels.replaceChildren(...[...this.buttons.values()].map((b) => b.e).reverse());
   }
 
-  /** Cases that the player knows of, with their floor if they are in a house. */
-  private cases(r: Raid): { at: Raid['boxes'][number]['pos']; box: Raid['boxes'][number]; house: House | null; storey: Storey | null }[] {
-    const all = [];
-    for (const box of r.boxes) {
-      if (!r.found.has(box)) continue;
-      const house = this.land!.houses.find((q) => inside(q, box.pos.x, box.pos.z)) ?? null;
-      const storey = house && storeyAt(house, box.pos.y);
-      all.push({ at: box.pos, box, house, storey });
-    }
-    return all;
-  }
-
   // ------------------------------------------------------------------ every frame
 
   public update(): void {
@@ -302,6 +296,7 @@ export class Chart {
     const signs: Sign[] = [
       ...r.lifts.map((l) => ({ at: l.center, over: 14, under: 42 })),
       ...r.boxes.filter((b) => b.kind === 'pod' && r.found.has(b)).map((b) => ({ at: b.pos, over: 14, under: 28 })),
+      ...this.fires(r).map((at) => ({ at, over: 10, under: 10 })),
       ...(r.mark ? [{ at: r.mark, over: 28, under: 18 }] : [])
     ];
     if (this.stale || signs.length !== this.signs) {
@@ -321,29 +316,29 @@ export class Chart {
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
     this.trail(g, r);
-    const cases = this.cases(r);
+    const { near } = this;
+    const shut = near ? [...r.found].filter((b) => !b.opened && inside(near, b.pos.x, b.pos.z)).map((b) => storeyAt(near, b.pos.y)) : [];
     for (const [s, b] of this.buttons) {
-      b.cls('on', this.shown.get(this.near!) === s);
+      b.cls('on', this.shown.get(near!) === s);
       b.cls('here', this.floor === s);
-      b.cls('left', cases.some((c) => c.storey === s && !c.box.opened));
+      b.cls('left', shut.includes(s));
     }
-    for (const c of cases) if (!c.house || this.shown.get(c.house) === c.storey) this.box(g, c.box, ...this.on(c.at.x, c.at.z));
+    for (const f of this.fires(r)) this.fire(g, ...this.on(f.x, f.z));
+    for (const b of r.found) if (this.sees(b.pos)) this.box(g, b, ...this.on(b.pos.x, b.pos.z));
     // The one that matters now lies on top.
     const rank = (m: Marker): number => (m.kind === 'liftgone' ? 0 : m.kind === 'lift' ? 1 : 2);
     for (const m of [...h.markers].sort((a, b) => rank(a) - rank(b))) this.sign(g, m);
     this.player(g, r, hall ? Math.sign(this.floor!.y - this.shown.get(hall)!.y) : 0);
     const [x, y] = this.on(p.x, p.z);
-    this.me.cls('away', x < 20 || y < 20 || x > this.w - 20 || y > this.h - 20);
+    this.me.cls('away', x < 0 || y < 0 || x > this.w || y > this.h);
   }
 
   /** The way so far. In a house only what was walked on the floor that is shown. */
   private trail(g: G, r: Raid): void {
-    const { houses } = this.land!;
     g.beginPath();
     let on = false;
     for (const q of [...r.trail, r.player.pos]) {
-      const h = houses.find((o) => inside(o, q.x, q.z));
-      const see = !h || storeyAt(h, q.y) === this.shown.get(h);
+      const see = this.sees(q);
       if (see && on) g.lineTo(...this.on(q.x, q.z));
       else if (see) g.moveTo(...this.on(q.x, q.z));
       on = see;
@@ -354,6 +349,16 @@ export class Chart {
     g.strokeStyle = cream(0.5);
     g.stroke();
     g.setLineDash([]);
+  }
+
+  /** In the cold one looks for a fire. */
+  private fires(r: Raid): Raid['player']['pos'][] {
+    return r.setup.weather === 'cold_snap' ? r.fires.map((f) => f.p).filter((p) => this.sees(p)) : [];
+  }
+
+  private fire(g: G, x: number, y: number): void {
+    disc(g, x, y, 9, ORANGE, 'rgba(8,14,17,.7)');
+    stamp(g, 'fire', x, y - 0.5, 14, '#0a0f12');
   }
 
   private box(g: G, b: Raid['boxes'][number], x: number, y: number): void {
@@ -381,9 +386,8 @@ export class Chart {
       g.stroke();
       g.globalAlpha = 1;
     }
-    const h = this.land!.houses.find((q) => inside(q, at.x, at.z));
-    // Something on another floor than the one that is shown.
-    g.globalAlpha = h && storeyAt(h, at.y) !== this.shown.get(h) ? 0.45 : 1;
+    // Pale: it is on another floor than the one that is shown.
+    g.globalAlpha = this.sees(at) ? 1 : 0.45;
     if (m.kind === 'mark') {
       pin(g, x, y, color);
     } else {

@@ -153,7 +153,7 @@ export class Raid implements Arena {
   private shelterWait = 0;
   private wind: Loop;
   private rain: Loop | null = null;
-  private fires: { p: THREE.Vector3; size: number }[] = [];
+  public readonly fires: { p: THREE.Vector3; size: number }[] = [];
   /** The two fires that can be heard: the closest ones. */
   private crackle: Loop[] = [];
   private river: Loop;

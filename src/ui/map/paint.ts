@@ -127,14 +127,18 @@ interface Room {
 function label(wide: number, high: number, thing: Room, free: Room, taken: Room[]): [number, number] | null {
   const half = wide / 2 + 3;
   const x = Math.max(free.x0 + half, Math.min(free.x1 - half, (thing.x0 + thing.x1) / 2));
-  const at = (dx: number, y: number): Room => ({ x0: x + dx - half, x1: x + dx + half, y0: y - high, y1: y + 3 });
+  const at = (dx: number, y: number): Room => ({ x0: x + dx - half, x1: x + dx + half, y0: y - high + 1, y1: y + 2 });
   const over = thing.y0 - 7;
   const under = thing.y1 + high + 6;
-  const tries = [0, 12, 24, 36, 48].flatMap((d) => [at(-d, over), at(d, over), at(-d, under), at(d, under)]).filter((r) => r.x0 >= free.x0 && r.x1 <= free.x1 && r.y0 >= free.y0 && r.y1 <= free.y1);
+  const near = [0, -14, 14, -28, 28];
+  const far = [-44, 44];
+  const tries = [...near.map((d) => at(d, over)), ...near.map((d) => at(d, under)), ...far.map((d) => at(d, over)), ...far.map((d) => at(d, under))].filter(
+    (r) => r.x0 >= free.x0 && r.x1 <= free.x1 && r.y0 >= free.y0 && r.y1 <= free.y1
+  );
   const r = tries.find((q) => taken.every((t) => q.x1 < t.x0 || q.x0 > t.x1 || q.y1 < t.y0 || q.y0 > t.y1)) ?? tries[0];
   if (!r) return null;
   taken.push(r);
-  return [(r.x0 + r.x1) / 2, r.y0 + high];
+  return [(r.x0 + r.x1) / 2, r.y1 - 2];
 }
 
 /** The higher, the paler. The steps grow smaller, so that the highest mountains do not end in white. */
