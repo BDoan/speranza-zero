@@ -5,7 +5,14 @@
 A single-player extraction shooter that runs in the browser, made for one phone: the Samsung Galaxy Z Fold 7. It also
 plays with a gamepad or with keyboard and mouse.
 
-![The valley from the lift](docs/pictures/valley.jpg)
+![A Mauler gets ready to leap under the broken bridge](docs/pictures/fight.jpg)
+
+| | | |
+| :---: | :---: | :---: |
+| ![Home](docs/pictures/home.jpg) | ![The ride down](docs/pictures/ride.jpg) | ![A fight in the storm](docs/pictures/storm.jpg) |
+| Home, with the gear you picked | The lift down | A fight in the storm |
+
+All pictures are taken in the game.
 
 - **Play:** https://speranza-zero-152217429270.us-east1.run.app (the version on `main`)
 - The repository, the address and the save data keep the project's first name, "Speranza Zero", so that nothing breaks.

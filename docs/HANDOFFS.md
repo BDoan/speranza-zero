@@ -25,6 +25,9 @@ the first version, "Speranza Zero", oldest first.
   `game.step(1 / 60, false)` moves it on without drawing: a whole raid takes a few seconds that way.
 - Without a graphics card a picture takes about a second. Look at single pictures, do not play in real time.
 
+- `npm run build:page` makes a copy for a private test page (`dist-page/`). It works without a server of its own: no
+  sign-in, no cloud save, relative addresses, and models as text files, because such pages do not serve model files.
+
 ### Checked for this checkpoint
 - Types, production build, the web server with the build (packed files, 404 for missing ones).
 - About 500 raids played by the bot. With the free kit it came home in 25 of 26 raids at level 1, 53 of 73 at level 2,
