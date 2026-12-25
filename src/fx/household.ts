@@ -82,7 +82,7 @@ export class Many {
 /** What is left in the air behind a bolt that makes no noise. */
 export function ribbon(fx: Effects, tail: THREE.Vector3, at: THREE.Vector3, color: THREE.ColorRepresentation): void {
   fx.line(tail, at, color, 0.035, 1.5, 0.4, 0.14);
-  fx.furniture?.shot(tail, at, 1);
+  fx.shot(tail, at, 1);
 }
 
 /** Pop: a little umbrella has opened. */
@@ -143,7 +143,7 @@ export function torch(fx: Effects, at: THREE.Vector3, dir: THREE.Vector3, far: n
   fx.line(at, a0.copy(at).addScaledVector(dir, 0.42), hot ? '#ff9ad0' : '#6fb4ff', 0.1, 4.5, 0.8, 0.09);
   if (Math.random() < 0.7) fx.sparks(a0.copy(at).addScaledVector(dir, 0.5), dir, 1, 9, 19, 0.22, '#ffb050', 10, 0.022, 0.8);
   fx.blink(a0.copy(at).addScaledVector(dir, Math.min(3, far * 0.6)), '#ff8a3a', 9, 0.16);
-  if (Math.random() < 0.3) fx.furniture?.shot(at, a0.copy(at).addScaledVector(dir, far), 1);
+  if (Math.random() < 0.3) fx.shot(at, a0.copy(at).addScaledVector(dir, far), 1);
 }
 
 /** …and how it splashes at a wall. */
@@ -197,7 +197,7 @@ export function beam(fx: Effects, from: THREE.Vector3, to: THREE.Vector3, bad = 
   const d = from.distanceTo(to);
   if (d < 0.1) return;
   // It goes through whole rooms, and everything in them answers.
-  fx.furniture?.shot(from, to, 8);
+  fx.shot(from, to, 8);
   const dir = c0.subVectors(to, from).divideScalar(d).clone();
   const [warm, glow] = bad ? ['#ff9a6a', '#ff3a1a'] : ['#fff0c0', '#ffae42'];
   fx.line(from, to, '#fffdf4', 0.36, 9, 1, 0.2);

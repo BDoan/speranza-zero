@@ -400,6 +400,9 @@ export const MOMENTS = {
   safe: { lines: ['safe'], weight: 3, rest: 60 },
   library: { lines: ['library'], weight: 4, rest: 120 },
   idle: { lines: ['lostsandwich', 'horoscope', 'lost', 'hide', 'snacks', 'stove', 'twosandwiches', 'curtains', 'echo'], weight: 0, rest: 0 },
+  // In a storm one flies by (`fx/gale.ts`). He misses it, and there it goes.
+  peckish: { lines: ['lostsandwich', 'smell'], weight: 1, rest: 200, others: 14 },
+  farewell: { lines: ['loved', 'mysandwich'], weight: 3, rest: 200, others: 14 },
   // Other people.
   ask: { lines: ['easy', 'allergic'], weight: 5, rest: 0 },
   together: { lines: ['close', 'friends'], weight: 5, rest: 0 },
