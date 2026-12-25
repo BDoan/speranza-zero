@@ -100,12 +100,12 @@ export const GUNS: Record<WeaponPlatformId, GunSpec> = {
     holds: { mag20: 18, mag30: 24, drum45: 36 }, spare: 5, caseless: true, noise: 60, foe: { hit: 7, burst: [4, 6], rest: 1.6, like: 14 }
   },
   stoker: {
-    rpm: 600, pellets: 1, damage: 40, spread: 0.02, recoil: 0.05, handling: 50, reload: 2.8, reach: 10, takes: ['mag'], fires: 'flame', auto: 9.5,
+    rpm: 600, pellets: 1, damage: 40, spread: 0.02, recoil: 0.05, handling: 50, reload: 2.8, reach: 12, takes: ['mag'], fires: 'flame', auto: 11.5,
     holds: { mag20: 70, mag30: 100, drum45: 150 }, spare: 3, walk: 0.86, noise: 40, foe: { hit: 3, burst: [8, 14], rest: 1.6, like: 6 }
   },
   breakwater: {
     rpm: 60, pellets: 1, damage: 460, spread: 0, recoil: 3, handling: 36, reload: 3.4, reach: 120, takes: ['optic'], odd: ['optic'], fires: 'beam', auto: 60,
-    holds: 4, spare: 3, spinUp: 1.2, walk: 0.6, kickback: 4, noise: 100, pen: 70, shield: 1, shell: 1.2, foe: { hit: 45, burst: [1, 1], rest: 3.4, like: 24 }
+    holds: 4, spare: 3, spinUp: 1.05, walk: 0.7, kickback: 4, noise: 100, pen: 70, shield: 1, shell: 1.2, foe: { hit: 45, burst: [1, 1], rest: 3.4, like: 24 }
   }
 };
 

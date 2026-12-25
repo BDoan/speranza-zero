@@ -131,9 +131,9 @@ export function torch(fx: Effects, at: THREE.Vector3, dir: THREE.Vector3, far: n
   const drag = 1.2;
   square(dir);
   for (let i = 0; i < n; i++) {
-    const v = rnd(17, 22);
+    const v = rnd(20, 26);
     // It ends where the wall is.
-    const long = Math.min(0.66, -Math.log(1 - Math.min(0.96, (Math.max(0.7, far) * drag) / v)) / drag) * rnd(0.86, 1);
+    const long = Math.min(0.7, -Math.log(1 - Math.min(0.96, (Math.max(0.7, far) * drag) / v)) / drag) * rnd(0.86, 1);
     a0.copy(at).addScaledVector(dir, rnd(0, 0.5));
     b0.copy(dir).multiplyScalar(v).addScaledVector(side, rnd(-1.5, 1.5)).addScaledVector(up, rnd(-0.9, 1.3));
     fx.put(a0, b0, { life: long, wait: (0.1 * i) / n, size: 0.24, grow: 0.5 + 2.1 * long, color: hot ? '#ffe0b0' : '#ffbe55', bright: hot ? 10 : 7.5, alpha: 0.75, film: Film.Boom, from: 0.03, till: rnd(0.55, 0.78), drag, gravity: -1.8 });

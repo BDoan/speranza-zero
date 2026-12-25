@@ -7,6 +7,7 @@ import { WORN, WornId, wornOf } from '../entities/worn';
 import { freeKit, put } from '../systems/armory';
 import { WeaponBuild, WeaponPlatformId } from '../types/game';
 import { newEntityLight } from '../world/materials';
+import { isShade } from './detail';
 import { FILM, Stage } from './stage';
 
 /** The size of a gun's picture, and of one of a single piece. */
@@ -136,7 +137,12 @@ export class Pictures {
       if (m.isMesh) m.visible = (m.material as THREE.Material).name === 'person';
     });
     who.light.uAmb.value.copy(this.light.uAmb.value);
-    // A vest is shown without the pads for the knees that come with it.
+    // A vest is shown without what comes with it for the wrist and the knees.
+    const wrist = slot === 'vest' && who.root.getObjectByName('lowerarm_l');
+    if (wrist) {
+      wrist.position.setScalar(0);
+      wrist.scale.setScalar(1e-3);
+    }
     const shot = this.piece(who.root, FROM[slot]!, slot === 'vest' ? 0.9 : 0);
     who.dispose();
     this.seen.set(id, shot);
@@ -193,7 +199,8 @@ export class Pictures {
   /** Takes the picture of this thing alone with the camera as it stands. */
   private expose(g: THREE.Object3D, w: number, h: number): string {
     const r = this.stage.renderer;
-    g.traverse((o) => o.layers.set(LAYER));
+    // Without the rough white shapes that throw the shadows.
+    g.traverse((o) => void (isShade(o) || o.layers.set(LAYER)));
     this.root.traverse((o) => {
       if ((o as THREE.Light).isLight) o.layers.enable(LAYER);
     });

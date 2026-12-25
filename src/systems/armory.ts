@@ -35,7 +35,7 @@ export const GEAR: Gear[] = [
   g('gun', 'millrace', GUN_NAMES.millrace, 8900, 'A hundred and twenty rounds, once the barrels turn.', 'The first hundred are warning shots.'),
   g('gun', 'hush', GUN_NAMES.hush, 3400, 'Silent bolts with little umbrellas. Pick them up again.', 'Everybody gets a little umbrella. Some get carried away.'),
   g('gun', 'riveter', GUN_NAMES.riveter, 5400, 'Rivets stay in. When the alarm goes off, so do they, all at once.', 'Every rivet is a complaint. They are all processed together.'),
-  g('gun', 'stoker', GUN_NAMES.stoker, 6600, 'Flames over everybody up close. Let go while the marshmallow is golden.', 'Kiss the cook. From a distance.'),
+  g('gun', 'stoker', GUN_NAMES.stoker, 6600, 'Whoever burns runs in circles. Let go while the marshmallow is golden.', 'Kiss the cook. From a distance.'),
   g('gun', 'breakwater', GUN_NAMES.breakwater, 12500, 'Hold until the lamp is bright. The light goes through walls and everybody.', 'It warned ships for ninety years. It is done warning.'),
   g('optic', 'iron', 'Iron sights', 0, 'Light, nothing in the way.', 'Two bits of metal and a lot of hope.'),
   g('optic', 'holo', 'Red dot', 1200, 'Clear aim, a little closer.', 'Put the dot on the problem.'),

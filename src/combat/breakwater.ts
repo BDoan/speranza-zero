@@ -19,6 +19,10 @@ const soft = (zone: string): number => SOFT.findIndex((x) => zone.startsWith(x))
 const REELS = { seconds: 0.9, push: 7, up: 4 };
 /** A rival's lamp: seconds until it goes off, and how long before that it stops following. */
 const THEIRS = { charge: 1.35, locked: 0.4 };
+/** Nobody aims well while they look into the lamp: how bright it has to be, how far that works, and how close to its middle. */
+const DAZZLES = { from: 0.55, reach: 45, cone: Math.cos(0.45) };
+/** So long the sound of the lamp takes to run up, in seconds. It ends with the shot. */
+const LAMP = 1.85;
 
 /** A rival who is about to fire. */
 interface Aim {
@@ -139,7 +143,7 @@ export class Breakwater implements Trick {
   public rival(who: Target, _muzzle: THREE.Vector3, _at: THREE.Vector3, _dir: THREE.Vector3, target: Target): void {
     if (this.aims.some((a) => a.who === who)) return;
     this.aims.push({ who, target, at: target.center(new THREE.Vector3()), t: 0 });
-    this.A.arena.sound.play('lamp', who.pos, 0.9, 1.2);
+    this.A.arena.sound.play('lamp', who.pos, 0.9, LAMP / THEIRS.charge);
   }
 
   /** True when it is over. */
@@ -180,6 +184,19 @@ export class Breakwater implements Trick {
     this.hum = null;
   }
 
+  /** Whoever sees the player in this light has to find their aim anew. */
+  private dazzle(): void {
+    const A = this.A;
+    for (const t of A.arena.targets) {
+      const track = t instanceof Foe && t.alive ? t.senses.tracks.get(A.me.id) : undefined;
+      if (!track?.visible) continue;
+      const d = t.center(c).sub(from).length();
+      if (d > DAZZLES.reach || c.dot(dir) < d * DAZZLES.cone) continue;
+      track.watched = 0;
+      if (enemies(t.team, A.me.team)) A.once('dazzled', 'Whoever looks into the lamp shoots wide');
+    }
+  }
+
   public update(dt: number): void {
     const A = this.A;
     const { fx, sound } = A.arena;
@@ -191,7 +208,7 @@ export class Breakwater implements Trick {
     // The hum runs up with the lamp as long as the trigger is held, and breaks off when it is let go.
     const rising = k > this.was && p.quiet < 0.06;
     if (rising && !this.hum) {
-      this.hum = sound.begin('lamp', 0.75, k * GUNS.breakwater.spinUp!);
+      this.hum = sound.begin('lamp', 0.75, LAMP - (1 - k) * GUNS.breakwater.spinUp!);
       if (k < 0.3) A.word('surge', 0.2);
     } else if (this.hum && !rising && k < 1) this.quiet();
     this.was = k;
@@ -202,6 +219,7 @@ export class Breakwater implements Trick {
     p.person.muzzle(from);
     p.aimRay(e, dir);
     sweep(fx, from, dir, k, this.turn, dt);
+    if (k > DAZZLES.from) this.dazzle();
   }
 
   public dispose(): void {

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { rnd } from '../ai/foe';
+import { Foe, rnd } from '../ai/foe';
 import { T } from '../config/tuning';
 import { ablaze, splash, torch, yum } from '../fx/household';
 import { smoulder } from '../fx/oddities';
 import type { Arsenal, Gauge } from './arsenal';
 import { GUNS } from './ballistics';
 import { Damage, enemies, missAngle, Target } from './targets';
-import { Trick } from './trick';
+import { personOf, Trick } from './trick';
 
 const RAD = Math.PI / 180;
 /** Half the width of the flames, and what is left of them at their end. */
@@ -14,6 +14,8 @@ const CONE = 13 * RAD;
 const END = 0.55;
 /** Whoever has been in the flames burns on: damage a second, seconds. */
 const BURNS = { damage: 14, long: 3.5 };
+/** Nobody shoots on while their trousers are on fire. They run round in circles instead: seconds, metres a second, turns. */
+const PANIC = { long: 1.5, speed: 6, turn: 4.6 };
 /** Fire that stays on the ground: metres, damage a second, seconds, how many at most, metres between two. */
 const PATCH = { r: 1.15, damage: 16, long: 3.6, most: 14, apart: 1 };
 /** Fire bites this often, in seconds. */
@@ -51,6 +53,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 export class Stoker implements Trick {
   private victims = new Map<number, Victim>();
   private patches: Patch[] = [];
+  /** Who runs in circles, for how many more seconds, and which way round. */
+  private runners = new Map<Foe, { left: number; turn: number }>();
   /** Seconds since the player's last flames, and until the next roar. */
   private since = 9;
   private roar = 0;
@@ -153,8 +157,33 @@ export class Stoker implements Trick {
 
   private light(from: Target, t: Target): void {
     const v = this.victims.get(t.id);
-    if (v) v.left = BURNS.long;
-    else this.victims.set(t.id, { t, from, left: BURNS.long, wait: BITE });
+    if (v) {
+      v.left = BURNS.long;
+      return;
+    }
+    this.victims.set(t.id, { t, from, left: BURNS.long, wait: BITE });
+    const person = personOf(t);
+    if (!person || !(t instanceof Foe)) return;
+    this.A.daze(t, PANIC.long);
+    person.stowed = true;
+    this.runners.set(t, { left: PANIC.long, turn: Math.random() < 0.5 ? PANIC.turn : -PANIC.turn });
+  }
+
+  /** The gun goes on the back, and round they go. */
+  private panic(dt: number): void {
+    this.runners.forEach((r, foe) => {
+      r.left -= dt;
+      if (r.left <= 0 || !foe.alive) {
+        this.runners.delete(foe);
+        personOf(foe)!.stowed = false;
+        return;
+      }
+      foe.yaw += r.turn * dt;
+      way.set(Math.sin(foe.yaw), 0, Math.cos(foe.yaw));
+      foe.vel.x = way.x * PANIC.speed;
+      foe.vel.z = way.z * PANIC.speed;
+      this.A.arena.fx.fire(c.copy(foe.pos).addScaledVector(way, -0.24).setY(foe.pos.y + 0.85), 0.6, 0.3, dt);
+    });
   }
 
   public update(dt: number): void {
@@ -168,6 +197,7 @@ export class Stoker implements Trick {
       A.arena.sound.shot('stoker', false);
     }
     this.marshmallow(dt);
+    this.panic(dt);
     // ---- who burns, and what burns
     way.copy(UP);
     this.victims.forEach((v, id) => {
@@ -233,6 +263,7 @@ export class Stoker implements Trick {
 
   public dispose(): void {
     this.victims.clear();
+    this.runners.clear();
     this.patches.length = 0;
   }
 }

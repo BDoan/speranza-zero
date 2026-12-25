@@ -198,7 +198,8 @@ happen. Bram sells them, cases and machines hold them now and then, and three ri
 
 **Unusual guns** change what a fight is about instead of being a better carbine. Each one takes only some parts; the others
 stay at home and are not lost with it. Rivals carry them too, two kinds in each raid, and drop them. Bram sells them, the
-workbench makes them cheaper out of what is found in the valley.
+workbench makes them cheaper out of what is found in the valley. The last four in the table are put together from things out of the
+household, like the odd attachments.
 
 | Gun | Price | At the workbench | What is special | Parts |
 | :--- | ---: | :--- | :--- | :--- |
@@ -208,7 +209,13 @@ workbench makes them cheaper out of what is found in the valley.
 | Cloudburst | 6,900 | 3,600 and a Cinder fuel cell | Lobs canisters, over walls when it must. Aiming shows where they land. Rounds decide how they burst: soft wide, hard narrow, spark stops machines | Sight, rounds |
 | Live Wire | 8,200 | 4,600 and 2 ion packs | Lightning up to 20 m that finds its way and jumps to three more. Eats shields, makes people twitch | Magazine |
 | Millrace | 8,900 | 3,400 and a Mauler heart | 120 rounds from turning barrels: they need a moment to start, and you walk slowly while they turn | Rounds |
+| Hush | 3,400 | 1,900 and a bathrobe from the hotel | A coat hanger that shoots cocktail umbrellas, without a sound. Whoever suspects nothing takes two and a half times as much, and whoever dies of one leaves by air. Umbrellas can be picked up and used again | Sight (odd ones too) |
+| Riveter | 5,400 | 3,300 and 3 gun parts | A stapler with an alarm clock. The rivets stay where they hit. When the shooting stops the clock rings, and all of them go off in a row, each one in the same body harder than the last | Magazine |
+| Stoker | 6,600 | 3,900 and a Cinder fuel cell | A barbecue. Flames up to 12 m over everybody at once, and fire that stays on the ground. People who catch fire run round in circles instead of shooting. A marshmallow roasts on it: let go while it is golden and it heals 15, let it burn and the flames are hotter | Magazine |
+| Breakwater | 12,500 | 7,200 and 2 optic prisms | A lighthouse. Hold until the lamp is bright, then one beam goes through walls and everybody behind them. Whoever looks into the lamp shoots wide | Sight (odd ones too) |
 
+- **Against rivals with one of these:** a bright line means that a Breakwater is about to fire, step out of it. A roll shakes off
+  rivets. A barbecue reaches 11 m and not one more. An umbrella flies slowly enough to step aside.
 - Gear found in the valley is yours once it is home.
 - **Insurance** costs 30 % of the kit and brings it back once. **Same kit again** buys the last one in one tap.
 - The **inner pocket** (2×2, with a Rainy Day 4×2) always comes home.
