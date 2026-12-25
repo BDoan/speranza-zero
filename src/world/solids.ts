@@ -157,6 +157,17 @@ export class Solids {
     if (s) s.y0 = s.y1 = y;
   }
 
+  /** The upright cylinder of this radius at a place, or -1. */
+  public cylinder(x: number, z: number, r: number): number {
+    return this.cyls.findIndex((c) => Math.hypot(c.x - x, c.z - z) < 0.05 && Math.abs(c.r - r) < 0.05);
+  }
+
+  /** Lifts or lowers a cylinder: something heavy on a crane. */
+  public moveCylinder(index: number, y: number): void {
+    const c = this.cyls[index];
+    if (c) c.y = y;
+  }
+
   private cover(x0: number, x1: number, z0: number, z1: number, put: (cell: number) => void): void {
     const a = Math.max(0, Math.floor((x0 + EDGE) / CELL));
     const b = Math.min(CELLS - 1, Math.floor((x1 + EDGE) / CELL));

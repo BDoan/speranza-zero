@@ -12,6 +12,7 @@ import type { House } from './house';
 import type { Lift } from './lift';
 import type { LootBox } from './loot';
 import { weatherUniforms } from './materials';
+import { Rotor } from './rotor';
 import { lakeUniforms } from './surfaces';
 import type { Valley } from './valley';
 
@@ -74,6 +75,7 @@ export class Works {
   public hat = false;
   private readonly house: House;
   private readonly crew: NightShift;
+  private readonly rotor: Rotor;
   /** The lamps in the order in which they go on, and how many burn. */
   private readonly order: number[];
   private lit = 0;
@@ -111,6 +113,7 @@ export class Works {
     this.order = [...LAMPS].sort((a, b) => Math.abs(a - this.switch.x) - Math.abs(b - this.switch.x));
     this.mains(-99, 1);
     this.crew = new NightShift(raid, h.bounds, rank);
+    this.rotor = new Rotor(raid, h, this);
     lakeUniforms.uSwim.value.z = 0;
   }
 
@@ -251,12 +254,20 @@ export class Works {
     this.crew.wake(Infinity, box.pos);
   }
 
+  /** Forty tons of copper have come down from the crane. The lamps flicker, some machines wonder what that was, and The Foreman has seen it before. */
+  public fallen(at: THREE.Vector3): void {
+    this.dip = 2.4;
+    this.crew.wake(3, at);
+    this.raid.later(2.4, () => this.foreman.calm && this.foreman.say('idle1'));
+  }
+
   // ------------------------------------------------------------------ every frame
 
   /** Call before the player moves: the platform carries whoever stands on it. */
   public update(dt: number): void {
     this.hoist.update(dt);
     this.crew.update(dt);
+    this.rotor.update(dt);
     const { raid } = this;
     const p = raid.player.pos;
     const inside = this.house.bounds.containsPoint(p) && this.house.place(p) !== null;
@@ -311,7 +322,7 @@ export class Works {
     const m = weatherUniforms.uMains.value;
     const far = m.x < 0 ? 0 : m.x;
     this.dip = Math.max(0, this.dip - dt * 3.2);
-    this.mains(this.lit ? Math.min(this.front, far + 70 * dt) : -99, 1 - 0.45 * this.dip * (0.4 + 0.6 * Math.random()));
+    this.mains(this.lit ? Math.min(this.front, far + 70 * dt) : -99, Math.max(0.06, 1 - 0.45 * this.dip * (0.4 + 0.6 * Math.random())));
   }
 
   /** Turbines and generators, drops of water, and whatever it is that lives in the lake. */

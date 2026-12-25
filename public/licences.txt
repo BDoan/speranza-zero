@@ -87,14 +87,19 @@ Copyright (c) 2026 Leon Lin, https://github.com/Leonxlnx/earshot
 MIT License, the same text as above.
 
 ==============================================================================
-LETTERS: BARLOW, BARLOW CONDENSED AND ARCHIVO
+LETTERS: BARLOW, BARLOW CONDENSED, ARCHIVO, CINZEL, JOSEFIN SANS AND LIMELIGHT
 ==============================================================================
 
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+Copyright 2010 The Josefin Sans Project Authors (https://github.com/ThomasJockin/JosefinSansFont-master),
+with Reserved Font Name "Josefin Sans"
+Copyright (c) 2010 by Sorkin Type Co with Reserved Font Name Limelight
 
 "Archivo Wide" in this game is Archivo at its widest and at weight 800, cut down to
-the letters the game needs.
+the letters the game needs. Cinzel, Josefin Sans and Limelight are only in the pictures of
+the signs on the walls.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

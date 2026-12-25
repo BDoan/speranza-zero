@@ -42,6 +42,8 @@ gone, but a free kit always waits at the station.
 
 - **The Grand Hotel**: seven floors to walk through, from the ballroom to a garden on the roof, with one corner torn open. Lifters play
   cards on floor 1, floor 2 still burns, machines sleep on floor 3, and in the suites somebody still takes his job very seriously.
+- **The machine hall**: inside the dam, under the lake, dark until somebody pulls the switch that says DO NOT PULL. Then the lamps go on, the
+  strong room opens, a fourth lift runs, and everything in there wakes up. The Foreman is a giant, and peaceful as long as you wear a hat.
 - **Six Wardens** that see, hear, warn and then attack, each in its own way: Skitter, Shrike, Cinder, Wrecker, Mauler
   and Bulwark. Rotors, legs, pods and tanks can be shot off.
 - **Rival lifters**, run by the computer: they search, take cover, flank, throw grenades, patch themselves up and fight
@@ -72,7 +74,7 @@ gone, but a free kit always waits at the station.
 | Over a wall, a fence, a sofa | Sprint against it, or roll: the button turns light and shows an arrow over a block when that will take you over |
 | Search a case | LOOK INSIDE, then tap what you want, or TAKE ALL. Your left thumb still walks; a tap beside the sheet shuts it |
 | Bag | Top right: tap a medicine to use it, tap a thing to drop it or to put it into the inner pocket, which always comes home |
-| Map | Beside the bag: push it with a finger, zoom with two, tap it to set a mark. The letters beside it are the floors of the hotel |
+| Map | Beside the bag: push it with a finger, zoom with two, tap it to set a mark. The letters beside it are the floors of the hotel or the machine hall |
 
 Every button can be moved and resized (pause, MOVE BUTTONS), separately for the inner and the cover screen. TUNE in the
 same menu puts every number behind the feel of the game on sliders, and COPY gives the changed ones as text.
@@ -111,9 +113,9 @@ npm run build:page   # dist-page/: runs from any folder, without the cloud save
 | Folder | What is in it |
 | :--- | :--- |
 | `src/engine` | The raid from start to finish, the player, the camera, picture and quality, home scene |
-| `src/ai` | Senses, ways through the valley and up the stairs, the six Wardens, rivals, who appears when, who lives in the hotel |
+| `src/ai` | Senses, ways through the valley and up the stairs, the six Wardens, rivals, who appears when, who lives in the hotel and in the machine hall |
 | `src/combat` | Guns, bullets, what gets hit, aim help |
-| `src/world` | The valley, the hotel with its furniture, all surfaces, plants, weather, lifts, loot |
+| `src/world` | The valley, the hotel and the machine hall with their furniture, all surfaces, plants, weather, lifts, loot |
 | `src/entities` | People, robots and guns as models that move |
 | `src/ui`, `src/controls` | Title, menus (`src/ui/pages`), raid screen, map (`src/ui/map`), thumbs, gamepad, keyboard |
 | `src/audio` | The band that follows the raid, the wisecracks, every sound |

@@ -18,6 +18,7 @@ and the lift came ten seconds too late. Three rules follow from that.
 - **Stillwater Dam**: the valley. The dam, a broken road bridge, the turbine hall, the relay house, a hamlet, a container
   yard, solar panels, pines and three lift stations.
 - **The Grand Hotel Acquaferma**: seven floors on the west side of the valley, all of them open. See below.
+- **The machine hall**: inside the dam, behind the two orange gates, with the lake over its ceiling. See below.
 - **Lifters**: people who ride down for a living. You are one. So are your rivals.
 - **Wardens**: machines that once guarded the dam and still do. White shells over dark joints, orange where they are
   dangerous. They speak in tones: a rising one means "I saw something".
@@ -47,6 +48,34 @@ climb in over the rubble. Every floor has its own light, its own story and its o
 - Those who live there come in one after the other while the player walks towards the house, always out of sight.
 - The fire stairs outside and the rubble at the fallen corner are other ways in, and faster ways out.
 
+**The machine hall** has been dark since the crew left. Four generators as large as houses, one of them in pieces, a crane, red lamps, round
+windows in the ceiling with the lake behind them, and something large that swims by now and then. In the control room, over a desk with far
+too many buttons, hangs the main switch, and a sign that says not to pull it. Whoever pulls it anyway:
+
+| Seconds later | What happens |
+| ---: | :--- |
+| 1 to 5 | The lamps under the ceiling go on one after the other, from the control room to the far end |
+| 3 | The three generators start to turn |
+| 5 | The horn calls to work |
+| 7 | The Foreman sees that somebody has finally paid the bill. He is a friend for the rest of the shift |
+| 9 | The strong room opens. The freight lift runs, and so does **lift 4**, up on the road on the dam |
+| 11 | The first machine drops out of its cradle, and then one every second or so |
+
+- **Before the switch** it is a place for careful people: Skitters asleep in the scrap, two lifters round a fire at the east gate, and things to
+  find in the crew's rooms. Big machines stand in the dark behind the generators, and do nothing. Yet.
+- **The Foreman**, 4,600 health, walks up and down between the generators. He looks at heads: whoever wears a helmet, any helmet, is part of the
+  crew. A bare head gets 11 seconds. Hard hats hang on three racks, for nothing: the control room, the west gate, the east gate. He forgives a
+  few stray shots, but not a robbery: open anything in the strong room, and the bell rings.
+- **When he falls**, the clock over the hall, which has shown six all these years, moves on to seven. Lights out, the horn, and they come back: the
+  shift is over. What he leaves is his whistle.
+- **Generator three** hangs on the crane in pieces, over the hole in the floor where it belongs: 40 tons of copper on an old hook. Five bullets or
+  any blast at the hook, and it lurches, holds for a second and comes down through the hall into the turbine. Whoever is in the cellar
+  underneath does not get up again. The lamps flicker, three machines wake up, and The Foreman has seen it before.
+- **The strong room**: three safes and the last bulb of the good kind. Six things are only found in the hall, from a lunch box to a photo of the
+  crew.
+- **Ways up**: the stair tower goes from the hall to the road in ten flights, and the freight lift takes 12 seconds, with music. Ways out: both gates, a
+  door in the face of the dam with stairs down to the valley, and lift 4.
+
 All names the player reads are in `src/config/names.ts`. Names from other games are not used. Ids inside the code and in
 saves (`leaper_gyro_core`, `shani`, `arcKills`) are from the first version and stay, so that old saves load.
 
@@ -56,12 +85,12 @@ saves (`leaper_gyro_core`, `shani`, `arcKills`) are from the first version and s
 2. **Search**: cases, supply pods and what falls out of machines. Pods are marked and hold the best things.
 3. **Trouble**: some groups are there from the start, others are sent. After a fight the director waits about 22 seconds
    before it sends the next one, and never while the player already has more than three enemies close by.
-4. **The lift**: two of the three stations take you home. Pull the lever and the cabin needs 19 seconds. The siren tells
-   everybody. It stays for 42 seconds, and its doors need 3.5 seconds to close.
+4. **The lift**: two of the three stations in the valley take you home, and a fourth on top of the dam once the main switch is on. Pull
+   the lever and the cabin needs 19 seconds. The siren tells everybody. It stays for 42 seconds, and its doors need 3.5 seconds to close.
 5. **Up**: 6.5 seconds after the cabin leaves the ground the raid is won. The view turns to the valley, and Cresta lets off
    fireworks over it.
 
-A raid lasts 12 minutes at most. With 75 seconds left both lifts come down one last time. Who is not on one stays.
+A raid lasts 12 minutes at most. With 75 seconds left all lifts that have power come down one last time. Who is not on one stays.
 
 **Between raids.** No menu is a page of its own: each one is a place in the valley that the camera goes to, with the words
 beside it.
