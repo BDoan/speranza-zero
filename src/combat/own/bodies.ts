@@ -7,7 +7,7 @@ import { faceOf } from '../../entities/brush';
 import { Cut, INK } from '../../fx/comic';
 import { dizzy } from '../../fx/gadgets';
 import { surprise } from '../../fx/oddities';
-import { Snaps } from '../../fx/snaps';
+import { Snaps, TALL, WIDE } from '../../fx/snaps';
 import { chilled, deflated, powdered, shrunk, wool, wound } from '../../fx/tricks';
 import type { Make } from '../knack';
 import type { Knacks } from '../knacks';
@@ -42,8 +42,9 @@ const w = new THREE.Vector3();
 const eye = new THREE.Vector3();
 const look = new THREE.Vector3();
 const tone = new THREE.Color();
-const ROSE = new THREE.Color(2.3, 0.62, 1.5);
-const FROST = new THREE.Color(0.75, 1.25, 1.9);
+/** What a colour does to somebody: what it makes of their own colours, and what lies on top of those. */
+const ROSE = { paint: new THREE.Color(1.5, 0.42, 1), shine: new THREE.Color(0.95, 0.08, 0.44) };
+const FROST = { paint: new THREE.Color(0.75, 1.25, 1.9), shine: new THREE.Color(0.08, 0.14, 0.2) };
 
 /** Everybody who has seen the light: in front of the gun with nothing in between, or right in the beam. */
 function dazzled(K: Knacks, beam: Set<Target>): Foe[] {
@@ -61,17 +62,17 @@ function dazzled(K: Knacks, beam: Set<Target>): Foe[] {
 /** What somebody was painted with before. */
 const before = new WeakMap<THREE.Material, THREE.Color>();
 
-/** Paints over somebody, gun and all: `k` 0..1 of a colour, and a shine of it on top. */
-function dye(f: Foe, color: THREE.Color, k: number): void {
+/** Paints over somebody, gun and all: `k` 0..1 of a colour. */
+function dye(f: Foe, { paint, shine }: typeof ROSE, k: number): void {
   f.body.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
     if (!m?.isMeshStandardMaterial || isShade(o)) return;
     let was = before.get(m);
     if (!was) before.set(m, (was = m.color.clone()));
-    m.color.copy(was).lerp(tone.copy(was).multiply(color), k);
+    m.color.copy(was).lerp(tone.copy(was).multiply(paint), k);
   });
   const light = personOf(f)?.light ?? (f instanceof Warden ? f.machine.light : null);
-  light?.uFlash.value.copy(color).multiplyScalar(0.1 * k);
+  light?.uFlash.value.copy(shine).multiplyScalar(k);
 }
 
 /** A hand-painted sign that points at whoever stands below it. */
@@ -368,10 +369,14 @@ export const BODIES: Record<string, Make> = {
       if (wall) far = Math.max(0.6, wall.dist - 0.25);
       // Lit from the front, as in every bad photograph.
       const light = person?.light ?? (t instanceof Warden ? t.machine.light : null);
-      const was = light?.uFlash.value.clone();
-      light?.uFlash.value.setScalar(0.55);
-      snaps.take(v.copy(at).addScaledVector(w, far), at, rnd(-0.16, 0.16), words[n++ % words.length], 1.15, (o) => K.head(t, o));
-      if (was) light!.uFlash.value.copy(was);
+      const was = light && [light.uAmb.value.clone(), light.uFlash.value.clone()];
+      light?.uAmb.value.multiplyScalar(3);
+      light?.uFlash.value.setScalar(0.045);
+      snaps.take(v.copy(at).addScaledVector(w, far), at, rnd(-0.16, 0.16), words[n++ % words.length], 1.15, (o) => K.hang(t, TALL, WIDE, o));
+      if (light && was) {
+        light.uAmb.value.copy(was[0]);
+        light.uFlash.value.copy(was[1]);
+      }
       K.me.person.muzzle(v);
       fx.star(v, 1.4, '#ffffff', 0.16);
       fx.blink(v, '#ffffff', 22, 0.16);
@@ -480,7 +485,7 @@ export const BODIES: Record<string, Make> = {
     const told = new Map<Foe, { left: number; age: number; name: string; tilt: number }>();
     const LIES = ['DAVE DID IT!', "IT WASN'T|ME!", 'BEHIND THE|CRATE!', 'ASK THEM!'];
     return {
-      cuts: [...LIES.map((x): Cut => [x, INK.milk]), ['I WORK|ALONE!', INK.milk], pointer('him', 'HIM!', 224), pointer('him-too', 'HIM TOO!', 356)],
+      cuts: [...LIES.map((x): Cut => [x, INK.milk]), ['I WORK|ALONE!', INK.milk], pointer('this', 'THIS ONE!', 372), pointer('also', 'ALSO HERE!', 412)],
       aim: (d, t) => void (told.has(t as Foe) && (d.amount *= 1 + TALK.force)),
       hit({ t, killed }) {
         const all = K.near(t.pos, TALK.r, t);
@@ -497,7 +502,7 @@ export const BODIES: Record<string, Make> = {
             const x = told.get(f);
             if (x) x.left = TALK.long;
             else if (f.alive) {
-              told.set(f, { left: TALK.long, age: 0, name: i ? 'him-too' : 'him', tilt: rnd(-0.1, 0.1) });
+              told.set(f, { left: TALK.long, age: 0, name: i ? 'also' : 'this', tilt: rnd(-0.1, 0.1) });
               if (i < 5) K.play('stamp', 0.3, 1.1 + 0.1 * i);
             }
           })

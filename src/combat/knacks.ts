@@ -120,11 +120,9 @@ export class Knacks {
     this.told.add(id);
   }
 
-  /** The trick of another gun, for one that cannot make up its mind. */
+  /** The trick of another gun, for one that cannot make up its mind. It has to see to the words itself. */
   public borrow(id: string): Knack {
-    const k = KNACKS[id](this);
-    this.comic.learn(k.cuts ?? []);
-    return k;
+    return KNACKS[id](this);
   }
 
   // ------------------------------------------------------------------ a shot
@@ -259,9 +257,22 @@ export class Knacks {
 
   /** Something that stays over somebody's head: in every picture. */
   public badge(t: Target, name: string, size = 0.04, tilt = 0): void {
-    this.head(t, c);
-    if (this.lent.talks(t)) c.y += (this.span(c) * (SAID + 16)) / ui.h;
-    this.comic.mark(name, c, size, tilt);
+    this.comic.mark(name, this.above(t, c), size, tilt);
+  }
+
+  /** Over somebody's head, and over what they are saying. */
+  private above(t: Target, out: THREE.Vector3): THREE.Vector3 {
+    this.head(t, out);
+    if (this.lent.talks(t)) out.y += (this.span(out) * (SAID + 16)) / ui.h;
+    return out;
+  }
+
+  /** The lower edge of something that hangs at somebody's head: over it, or next to it if the picture ends there. `tall`, `wide`: 1 is the height of the picture. */
+  public hang(t: Target, tall: number, wide: number, out: THREE.Vector3): THREE.Vector3 {
+    const all = this.span(this.above(t, out));
+    if (this.comic.fits(e.copy(out).setY(out.y + (all * tall) / 2), tall)) return out;
+    this.aside(this.head(t, out), all * (wide / 2 + 0.07)).y -= all * tall * 0.7;
+    return out;
   }
 
   /** What is over somebody's head makes room. */

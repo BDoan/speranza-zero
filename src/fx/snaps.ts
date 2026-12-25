@@ -10,7 +10,8 @@ const FILM = 208;
 const MOST = 3;
 /** Seconds: until one sees what is on it, until it has had enough, and until it is gone. How high it is, as a share of the picture. */
 const TIME = { comes: 0.18, shows: 0.75, stays: 2.3, falls: 0.7 };
-const TALL = 0.25;
+export const TALL = 0.25;
+export const WIDE = (TALL * PAPER.w) / PAPER.h;
 
 const VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }';
 const FRAGMENT = /* glsl */ `
@@ -19,14 +20,16 @@ const FRAGMENT = /* glsl */ `
     vec4 p = texture2D( uPaper, vUv );
     vec3 c = p.rgb * 1.35;
     vec2 w = ( vUv - uWindow.xy ) / uWindow.zw;
-    if ( w.x > 0.0 && w.x < 1.0 && w.y > 0.0 && w.y < 1.0 ) {
+    vec2 e = fwidth( w );
+    vec2 q = smoothstep( vec2( 0.0 ), e, w ) * smoothstep( vec2( 0.0 ), e, 1.0 - w );
+    if ( q.x * q.y > 0.0 ) {
       // A cheap lens: the corners stay dark, and the colours are a little too warm.
       vec3 f = texture2D( uFilm, w ).rgb * uLight;
       f = f / ( 1.0 + .35 * f );
       f *= vec3( 1.08, 1.0, .88 ) * ( 1.0 - .55 * pow( length( w - .5 ) * 1.35, 3.0 ) );
       f += vec3( .035, .024, .02 );
       // First it is grey, then there is somebody.
-      c = mix( vec3( .34, .33, .28 ), f, smoothstep( 0.0, 1.0, uShows * 1.3 - .3 * ( 1.0 - w.y ) ) );
+      c = mix( c, mix( vec3( .34, .33, .28 ), f, smoothstep( 0.0, 1.0, uShows * 1.3 - .3 * ( 1.0 - w.y ) ) ), q.x * q.y );
     }
     gl_FragColor = vec4( c, p.a );
     if ( p.a < .5 ) discard;
@@ -40,13 +43,13 @@ interface Snap {
   at: THREE.Vector3;
   age: number;
   tilt: number;
-  aside: number;
 }
 
 const back = new THREE.Quaternion();
 const lean = new THREE.Quaternion();
 const turn = new THREE.Euler(0, 0, 0, 'YXZ');
 const p0 = new THREE.Vector3();
+const p1 = new THREE.Vector3();
 const AHEAD = new THREE.Vector3(0, 0, 1);
 
 /** The empty paper with something written under the picture. */
@@ -117,7 +120,7 @@ export class Snaps {
     mesh.frustumCulled = false;
     mesh.visible = false;
     this.scene.add(mesh);
-    return { film, mesh, over: (o) => o, at: new THREE.Vector3(), age: 0, tilt: 0, aside: 0 };
+    return { film, mesh, over: (o) => o, at: new THREE.Vector3(), age: 0, tilt: 0 };
   }
 
   /** Click: from `from`, of what is at `look`. It hangs above `over` from now on. `light`: how much brighter than it is there. */
@@ -136,7 +139,7 @@ export class Snaps {
     this.all.forEach((x, i) => (x.mesh.visible = shown[i]));
     s.mesh.material.uniforms.uPaper.value = this.papers.get(words) ?? this.papers.values().next().value ?? null;
     s.mesh.material.uniforms.uLight.value = light;
-    Object.assign(s, { over, age: 0, tilt: -tilt * 0.6, aside: 0 });
+    Object.assign(s, { over, age: 0, tilt: -tilt * 0.6 });
     over(s.at);
     this.all.push(s);
   }
@@ -155,7 +158,8 @@ export class Snaps {
         this.free.push(...this.all.splice(i, 1));
         continue;
       }
-      if (!off) s.over(s.at);
+      // It moves out of the way of what somebody says, but not at once.
+      if (!off) s.at.lerp(s.over(p1), 1 - Math.exp(-14 * dt));
       const all = 2 * Math.max(1.2, eye.distanceTo(s.at)) * wide;
       const k = Math.min(1, s.age / comes);
       const pops = 1 + 2.9 * (k - 1) ** 3 + 1.9 * (k - 1) ** 2;

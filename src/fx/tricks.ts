@@ -87,7 +87,7 @@ export function wool(fx: Effects, a: THREE.Vector3, b: THREE.Vector3, long: numb
     const k = i / N;
     next.lerpVectors(a, b, k);
     next.y += -4 * sag * k * (1 - k) + tug * 0.09 * Math.sin(k * 21 + time * 60);
-    strand(fx, last, next, WOOL[i % 2], 0.055);
+    strand(fx, last, next, WOOL[i % 2], 0.1);
     last.copy(next);
   }
 }
@@ -100,7 +100,7 @@ export function wound(fx: Effects, at: THREE.Vector3, r: number, time: number): 
     for (let i = 0; i <= N; i++) {
       const w = (i / N) * 6.283 + l;
       next.set(at.x + Math.cos(w) * r, y + 0.09 * r * Math.sin(w * 2 + l * 2 + time), at.z + Math.sin(w) * r);
-      if (i) strand(fx, last, next, WOOL[(i + l) % 2], 0.05);
+      if (i) strand(fx, last, next, WOOL[(i + l) % 2], 0.085);
       last.copy(next);
     }
   }

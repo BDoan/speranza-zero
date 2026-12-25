@@ -82,20 +82,17 @@ const playing = (s: Suit, rank: string, says: string): Cut => ({
     g.fillStyle = ink;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    for (const turned of [0, Math.PI]) {
-      g.save();
-      g.rotate(turned);
-      g.font = faceOf('comic').replace('100px', '46px');
-      g.fillText(rank, -58, -90);
-      if (s !== 'joker') {
-        g.translate(-58, -54);
-        g.scale(0.27, 0.27);
-        suit(g, s);
-      }
-      g.restore();
-    }
     g.save();
-    g.translate(0, -14);
+    g.font = faceOf('comic').replace('100px', '46px');
+    g.fillText(rank, -58, -90);
+    if (s !== 'joker') {
+      g.translate(-58, -54);
+      g.scale(0.27, 0.27);
+      suit(g, s);
+    }
+    g.restore();
+    g.save();
+    g.translate(0, -8);
     if (s !== 'joker') {
       g.scale(0.98, 0.98);
       suit(g, s);
@@ -121,11 +118,11 @@ const playing = (s: Suit, rank: string, says: string): Cut => ({
     // A ribbon with what it means.
     g.fillStyle = ink;
     g.beginPath();
-    g.roundRect(-88, 48, 176, 42, 8);
+    g.roundRect(-88, 58, 176, 42, 8);
     g.fill();
     g.fillStyle = '#fffaf0';
     g.font = faceOf('comic').replace('100px', '40px');
-    g.fillText(says, 0, 71, 164);
+    g.fillText(says, 0, 81, 164);
   }
 });
 
@@ -374,16 +371,20 @@ export const PARTIES: Record<string, Make> = {
       const mid = [...name].map((c, i) => (c === ' ' ? i : -1)).filter((i) => i > 0).sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2))[0];
       return mid && name.length > 9 ? `${name.slice(0, mid)}|${name.slice(mid + 1)}` : name;
     };
+    const cuts: Cut[] = [['MMMF|MMMF!', INK.gold], ['MMMF?', INK.milk], ...BAG.map((x): Cut => [title(x), INK.label])];
     let id = '';
     const turn = (): Knack => {
       if (id) all.get(id)?.rest?.();
       id = K.pick(BAG.filter((x) => x !== id));
       if (!all.has(id)) all.set(id, K.borrow(id));
-      return all.get(id)!;
+      const k = all.get(id)!;
+      // The sheet of words does not hold them all: his own are asked for again each time.
+      K.comic.learn([...cuts, ...(k.cuts ?? [])]);
+      return k;
     };
     let now = turn();
     return {
-      cuts: [['MMMF|MMMF!', INK.gold], ['MMMF?', INK.milk], ...BAG.map((x): Cut => [title(x), INK.label])],
+      cuts,
       get gauge() {
         return now.gauge ?? null;
       },
@@ -399,7 +400,7 @@ export const PARTIES: Record<string, Make> = {
         now.loaded?.(n);
         now = turn();
         // He says what it does. It is of no use to anybody.
-        K.gun('MMMF|MMMF!', 0.042, 0.9);
+        K.gun(K.pick(['MMMF|MMMF!', 'MMMF?', 'MMMF|MMMF!']), 0.042, 0.9);
         K.play('shush', 0.4, 0.6);
         K.after(0.95, () => K.gun(title(id), 0.034, 1.5));
       },
