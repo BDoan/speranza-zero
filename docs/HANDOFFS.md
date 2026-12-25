@@ -5,6 +5,45 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #034: Everybody has a gun of their own
+- **Date:** 25 December 2026
+- **What it is:** each of the 48 rivals, The Concierge and Bellhop carry a gun nobody else has, painted in the colours they wear, with its
+  name on it. Looks only, so far. The owner loves Borderlands and wild things, and asked for more unique weapons. Why the game paints
+  them itself: ADR-044.
+- **What comes next:** taking such a gun off its owner and keeping it, a page in the armory for all fifty, and a trick for each.
+
+### Where things are
+- `src/config/ownguns.ts`: whose gun is which, and what it is called. `ownGun('Mara')`. In a `WeaponBuild` the owner stands in `own`;
+  `fitted()` drops it when it does not go with the gun.
+- `src/entities/wraps.ts` (`ART`): the fifty designs, a few lines each. `src/entities/brush.ts` (`Brush`): what they paint with (stripes, plaid, waves, pictures,
+  words, a name), and `PLANS`: where on each of the 14 guns stock, guard, magazine and name lie, and what stays bare.
+- `src/entities/coat.ts` (`coat()`): lays the strip round the gun, in the material. `src/entities/motifs.ts`: 56 small pictures. `src/entities/letters`: 14 kinds of letters.
+- `src/entities/guns.ts` (`GunRack`): `need(['paint'])` fetches all of that as a file of its own, 80 KB. `paint(name)` paints ahead of time, `assemble()`
+  puts the paint on. 18 strips are kept, the oldest leave.
+- `Game.rumors()` looks who comes next, and fetches the unusual guns of the first ones, three kinds with the one of The Concierge.
+  Whoever has another one waits for a later raid (`letPass()` in `names.ts`). `Game.unpack()` paints the guns of the first ten behind the shut
+  doors, `dressAhead()` those of the later ones, long before they turn up.
+
+### How to paint a gun
+- Everything is measured in centimetres from where the grip meets the receiver: x to the muzzle, y down, seen from the right. The left side is painted
+  as a mirror picture, only words are not. A design asks for places by name (`b.on('stock guard', ...)`, `b.at('stock', (x, y, r) => ...)`, `b.name(...)`), so it does not
+  need to know which gun it is on.
+- Guns made of many things (wood, brass, shells, a bowl of ketchup) have `keys`: the colours that take paint. Guns with round parts say
+  `round`, or a picture on the side would show again on top.
+- A new letter in a word needs a new run of `tools/art/letters.py`. Without it the word is partly written in the letters of the menus.
+- Look at it from both sides, with a short barrel, and with the long scope.
+
+### Good to know
+- The magazines of the four common guns were built inside out: one saw their back walls, black. `guns.py` turns them the right way round now.
+- The strip for a rival has 8 pixels for a centimetre (1024 x 512), the one for the player at home 16.
+
+### Checked
+- All fifty from both sides, and seven of them with short and long barrels, scopes, drums and odd parts. In the hands of twelve rivals in the valley.
+- 74 raids by the bot, 48 of them with painted guns: no errors, and no harder than before. The finished build by touch.
+- 1 to 31 ms to paint one, 0.5 seconds for all fifty, on this machine. **Not checked:** the same on the phone.
+
+---
+
 ## Handoff #033: Recordings for everything that exists
 - **Date:** 25 December 2026
 - **What it is:** 25 sounds that the game computed while it loaded are recordings or real instruments now: an empty gun, a shot that a plate stops,

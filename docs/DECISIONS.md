@@ -416,3 +416,14 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Half the steps for a usual way, and 1 of 1,500 random pairs without a way instead of 17 of 600. It costs a third of a second
   while loading. A map of 300 or 400 m will need more: rough ways between buildings first, and fine ones only near by.
 
+## ADR-044: The game paints the guns that belong to somebody
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons, likes them wild, and loves Borderlands).
+- **Context:** Fifty people should each carry a gun nobody else has. A picture for each would be about 10 MB, and painting them outside the game would
+  mean a new export for every idea. Pictures out of an AI service do not know where on a gun the stock ends, and cannot write.
+- **Decision:** A gun's paint is a strip of 1.28 m by 32 cm for each side, painted by the game with a brush of its own out of a few lines of code per
+  design, and laid round the gun in the shader like paper round a parcel. The models stay as they are. Small pictures come from the icon set
+  we have, letters from 14 free fonts that are cut down to what is written.
+- **Consequences:** All fifty together are 80 KB, and each one is sharp from close by. A design costs ten lines and no tools. What is on a gun already
+  (seams, rivets, scratches) shows through the paint, because it only changes colours. Things on the side of a gun look right, things on top
+  are folded in from there: nothing that has to be read belongs on top.
+

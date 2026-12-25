@@ -49,6 +49,8 @@ export interface WeaponBuild {
   barrel: BarrelId;
   mag: MagId;
   ammo: AmmoId;
+  /** One of a kind: whose gun it is, by its id in `src/config/ownguns.ts`. */
+  own?: string;
 }
 
 export interface ComputedWeaponStats {

@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assets } from '../assets/loader';
 import { fits, fitted, isOdd, oddOn, PartKind, plainly } from '../combat/ballistics';
+import { ownGun } from '../config/ownguns';
 import { refine, rough, shade } from '../engine/detail';
 import { GadgetId, OddId, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight, entityShading } from '../world/materials';
+import type { Owned } from './coat';
 import { OddMoves } from './oddParts';
 import { Quirk } from './quirks';
 
@@ -53,15 +55,17 @@ export interface GunSockets {
 export const UNUSUAL: readonly WeaponPlatformId[] = ['twiceshy', 'bellringer', 'sawtooth', 'cloudburst', 'livewire', 'millrace', 'hush', 'riveter', 'stoker', 'breakwater'];
 /** What is shown when that file could not be loaded. */
 const STAND_IN: Partial<Record<WeaponPlatformId, WeaponPlatformId>> = { twiceshy: 'kestrel12', bellringer: 'ferro308' };
-/** A file that is not always there: an unusual gun, all the odd parts together, or everything that is thrown. */
-export type GunFile = WeaponPlatformId | 'oddities' | 'gadgets';
-const SHARED: readonly GunFile[] = ['oddities', 'gadgets'];
+/** What is not always there: an unusual gun, all the odd parts together, everything that is thrown, or what paints the guns that belong to somebody. */
+export type GunFile = WeaponPlatformId | 'oddities' | 'gadgets' | 'paint';
+const SHARED: readonly GunFile[] = ['oddities', 'gadgets', 'paint'];
+/** So many painted guns are kept at the same time. */
+const STRIPS = 18;
 /** The unusual guns among these files. */
 export const gunsAmong = (files: readonly GunFile[]): WeaponPlatformId[] => files.filter((f): f is WeaponPlatformId => !SHARED.includes(f));
 
 /** The files a gun needs besides the common one. */
 export function filesOf(b: WeaponBuild): GunFile[] {
-  return [...(UNUSUAL.includes(b.platform) ? [b.platform] : []), ...(oddOn(b).size ? (['oddities'] as const) : [])];
+  return [...(UNUSUAL.includes(b.platform) ? [b.platform] : []), ...(oddOn(b).size ? (['oddities'] as const) : []), ...(fitted(b).own ? (['paint'] as const) : [])];
 }
 
 /** What stands about the odd parts beside their models: what moves turns about these places, and how long the barrels are. */
@@ -306,6 +310,9 @@ export class GunRack {
   private oddData: OddData = { pivots: {}, lengths: {} };
   private bodies = new Map<string, { geometry: THREE.BufferGeometry; tip: number }>();
   private singles = new Map<string, THREE.BufferGeometry>();
+  private painter: typeof import('./coat') | null = null;
+  /** What guns of somebody's own are painted with, the one used last at the end. */
+  private strips = new Map<string, THREE.Texture>();
   /** What rivals bring to the next raid that is not in the common file. */
   public around: GunFile[] = [];
 
@@ -329,6 +336,12 @@ export class GunRack {
       [...new Set(files)].map(async (f) => {
         if (this.has(f)) return;
         try {
+          if (f === 'paint') {
+            const painter = await import('./coat');
+            await painter.lettering();
+            this.painter = painter;
+            return;
+          }
           const [model, data] = await Promise.all([assets.model(`guns/${f}.glb`), f === 'oddities' ? assets.json<OddData>('guns/oddities.json') : null]);
           if (this.shelves.has(f)) return;
           if (data) this.oddData = data;
@@ -354,7 +367,7 @@ export class GunRack {
 
   /** True when this file is here. The common guns need none. */
   public has(f: GunFile): boolean {
-    return this.shelves.has(f) || (!SHARED.includes(f) && !UNUSUAL.includes(f as WeaponPlatformId));
+    return f === 'paint' ? !!this.painter : this.shelves.has(f) || (!SHARED.includes(f) && !UNUSUAL.includes(f as WeaponPlatformId));
   }
 
   /** True when this gun can be shown as it is. */
@@ -373,6 +386,31 @@ export class GunRack {
     this.singles.forEach((g) => g !== NONE && g.dispose());
     this.bodies.clear();
     this.singles.clear();
+    this.strips.forEach((t) => t.dispose());
+    this.strips.clear();
+  }
+
+  /** The paint of somebody's own gun, for looking at it from close by if `fine`. */
+  private strip(b: Owned, fine = false): THREE.Texture {
+    const key = this.painter!.stripKey(b) + (fine ? '/fine' : '');
+    const t = this.strips.get(key) ?? this.painter!.stripOf(b, fine ? 16 : 8);
+    this.strips.delete(key);
+    this.strips.set(key, t);
+    for (const [k, old] of this.strips) {
+      if (this.strips.size <= STRIPS) break;
+      // Should somebody still carry it, it comes back by itself.
+      old.dispose();
+      this.strips.delete(k);
+    }
+    return t;
+  }
+
+  /** Paints the gun that this one will bring, so that nobody has to wait for that later. Null when it is painted already, or cannot be. */
+  public paint(name: string): THREE.Texture | null {
+    const mine = ownGun(name);
+    if (!this.painter || !mine || !this.has(mine.gun)) return null;
+    const b: Owned = { platform: mine.gun, own: mine.id, barrel: 'standard' };
+    return this.strips.has(this.painter.stripKey(b)) ? null : this.strip(b);
   }
 
   private material(light: EntityLight, base = this.common.base): THREE.MeshStandardMaterial {
@@ -478,7 +516,8 @@ export class GunRack {
     return this.has('oddities') ? fitted(gun) : plainly(gun);
   }
 
-  public assemble(build: WeaponBuild, light: EntityLight): Gun {
+  /** `fine`: it will be looked at from close by. */
+  public assemble(build: WeaponBuild, light: EntityLight, fine = false): Gun {
     const b = this.loaded(build);
     const id = b.platform;
     const s = this.sockets[id];
@@ -526,8 +565,15 @@ export class GunRack {
       extras.push(new THREE.Mesh(extra.geometry, this.material(light)));
     }
     const mat = this.material(light, from.base);
+    // Somebody's own gun is painted, but not every part of it. What turns has its pivot in the middle and has to be told where that is.
+    const P = b.own ? this.painter : null;
+    const strip = P && this.strip(b, fine);
+    const coat = (about?: THREE.Vector3): THREE.MeshStandardMaterial => P!.coat(this.material(light, from.base), strip!, id, about);
+    const skin = P ? coat() : mat;
+    const over = P?.takes(id);
+    const turned = (on: boolean | undefined): THREE.MeshStandardMaterial => (!on ? mat : pivot.lengthSq() ? coat(pivot) : skin);
     const moving = motion === 'break' ? `${id}_barrel_${b.barrel}` : `${id}_bolt`;
-    const bolt = new THREE.Mesh(this.single(from, moving, pivot), mat);
+    const bolt = new THREE.Mesh(this.single(from, moving, pivot), turned(over?.bolt));
     bolt.visible = bolt.geometry !== NONE;
     let quirk: Quirk | null = null;
     if (s.pop && from.parts.has(`${id}_pop`)) {
@@ -559,12 +605,13 @@ export class GunRack {
     }
     // Magazines can be swapped on some guns and are a fixed part of others.
     const load = from.parts.has(`${id}_${b.mag}`) ? `${id}_${b.mag}` : `${id}_mag`;
-    mag ??= new THREE.Mesh(this.single(from, load, motion === 'turn' || motion === 'break' ? pivot : undefined), mat);
+    const swings = motion === 'turn' || motion === 'break';
+    mag ??= new THREE.Mesh(this.single(from, load, swings ? pivot : undefined), swings ? turned(over?.mag) : over?.mag ? skin : mat);
     const sight = vec(s.optic).add(new THREE.Vector3(0, SIGHT[b.optic] ?? 0.034, 0));
     return new Gun(
       { ...build },
       { left: vec(s.left), right: vec(s.right), stock: vec(s.stock), mag: vec(s.mag), eject: vec(s.eject), sight },
-      new THREE.Mesh(body.geometry, mat),
+      new THREE.Mesh(body.geometry, skin),
       bolt,
       mag,
       extras,

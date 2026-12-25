@@ -81,7 +81,7 @@ export class Pictures {
   /** The gun from its side, muzzle to the right, as an address for an <img>. A gun that is not loaded comes later. */
   public gun(build: WeaponBuild): string | Promise<string> {
     const b = fitted(build);
-    const key = `${b.platform}/${b.barrel}/${b.optic}/${b.muzzle}/${b.mag}`;
+    const key = `${b.platform}/${b.barrel}/${b.optic}/${b.muzzle}/${b.mag}/${b.own ?? ''}`;
     const url = this.seen.get(key);
     if (url) return url;
     // Without its file it is a plainer gun: shown, but not kept.
