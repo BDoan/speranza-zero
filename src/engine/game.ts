@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Nav } from '../ai/nav';
 import { assets } from '../assets/loader';
+import type { About } from '../audio/quips';
 import { Sound } from '../audio/sound';
 import { loadOptions, loadTuning, options, saveOptions, tuningText } from '../config/tuning';
 import { Input } from '../controls/input';
@@ -52,6 +53,8 @@ export class Game {
   public mode: Mode = 'loading';
   public raid: Raid | null = null;
   public profile: LifterProfile;
+  /** Tokens at the last tap at home. */
+  private purse = 0;
   /** Test pages step the clock themselves. */
   public manual = false;
   private touched = false;
@@ -149,7 +152,13 @@ export class Game {
   }
 
   private click(kind: string): void {
-    this.sound.play(kind, null, kind === 'ui' || kind === 'back' ? 0.5 : 0.6);
+    this.sound.play(kind === 'poor' ? 'deny' : kind, null, kind === 'ui' || kind === 'back' ? 0.5 : 0.6);
+    if (this.mode !== 'home') return;
+    // The lifter has something to say about what is bought, put on and sold, and about prices.
+    const spent = this.profile.credits < this.purse;
+    this.purse = this.profile.credits;
+    const about: About | null = kind === 'equip' ? (spent ? 'bought' : 'fit') : kind === 'scrap' ? 'sold' : kind === 'rare' ? 'paid' : kind === 'poor' ? 'denied' : null;
+    if (about) this.sound.quips.say(about, 0.25);
   }
 
   // ------------------------------------------------------------------ loading
@@ -387,6 +396,7 @@ export class Game {
       else p.loadout.insured = false;
     }
     this.click('lever');
+    this.sound.quips.say('leave', 0.5);
     this.fullscreen(false);
     void this.stayAwake();
     this.changed();
@@ -422,7 +432,10 @@ export class Game {
     this.mode = 'home';
     this.fade = s.outcome === 'EXTRACTED' ? 0 : 1;
     this.fadeTo = 0;
+    const { level } = this.profile;
     const h = comeHome(this.profile, s);
+    if (this.profile.level > level) this.sound.quips.say('level', 2.2);
+    else if (h.won) this.sound.quips.say('back', 1.1);
     this.changed();
     void this.logRaid(s);
     this.rumors();

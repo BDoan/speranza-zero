@@ -424,6 +424,7 @@ function spriteMaterial(): THREE.ShaderMaterial {
         } else {
           float light = iF.x;
           float tile = mod( iD.w, 16.0 );
+          vLine.x = 1.0;
           a *= mix( min( 1.0, ( 1.0 - u ) * 1.7 ), ( 1.0 - u ) * ( 1.0 + u ), step( .5, light ) );
           a *= smoothstep( .35, 1.3, -c.z );
           vec2 q = position.xy * size;
@@ -458,6 +459,9 @@ function spriteMaterial(): THREE.ShaderMaterial {
             } else {
               c.xy += q;
               pull = light * size * .12;
+              // A big glow stands on the ground. It fades there, instead of being cut off in a line. From above nobody sees that line.
+              float upright = viewMatrix[ 1 ][ 1 ];
+              vLine.x = mix( 1.0, ( p.y + q.y * upright - iD.z ) / size * 7.0 + .3, smoothstep( .35, .8, upright ) );
             }
           }
           vec3 col = iE.rgb;
@@ -490,7 +494,7 @@ function spriteMaterial(): THREE.ShaderMaterial {
           vec3 col = vCol.rgb;
           float a;
           float edge = 1.0 - vLine.x * vLine.x;
-          if ( vLine.z < .5 ) a = texture2D( uMap, vUv ).a;
+          if ( vLine.z < .5 ) a = texture2D( uMap, vUv ).a * smoothstep( 0.0, 1.0, vLine.x );
           else if ( vLine.z < 1.5 ) a = edge * ( .25 + .75 * vLine.y );
           else {
             float core = exp( - 34.0 * vLine.x * vLine.x );

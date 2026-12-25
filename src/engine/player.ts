@@ -813,6 +813,7 @@ export class Player implements Target {
     this.calm = 0;
     this.stopTask();
     this.wound(harm, 'the fall');
+    A.sound.quips.say('fell', 0.4);
   }
   private readonly feet = new Feet();
 
@@ -830,6 +831,7 @@ export class Player implements Target {
     this.steam = 0.4;
     vent(A.fx, this.person.bone('spine_01', nozzle), this.pos);
     A.sound.play('kettle', null, 0.8, rnd(0.95, 1.08));
+    A.sound.quips.say('kettle', 0.3);
     A.noise(this.pos, 16, this, 'steps');
     buzz(30);
   }

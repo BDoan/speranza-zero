@@ -5,6 +5,29 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #013: 137 more jokes, each with its moment
+- **Date:** 25 December 2026
+- **What it is:** the player's lifter has 154 lines instead of 17, in the same voice, and about 80 moments for them. What he is
+  like: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 7. Rules that keep him funny, and all prompts: [SOUND.md](SOUND.md).
+
+### Where things are
+- `src/audio/quips.ts`: `LINES` (words), `MOMENTS` (what fits when, weight, rest, odds), `Quips.say(moment, delay, lines?)`. It gives
+  back how many seconds it takes until he has said it, or 0 when he keeps quiet.
+- `src/audio/banter.ts`: `Banter.update()` compares what the screen knows with a moment ago and finds most of the moments. For a new
+  place add its name to `ROOMS`, for a new find add it to `FINDS`. Both have entries for the hotel, which is not in the valley yet.
+- Ready, but not asked for by anything yet: `pop`, `tada`, `honk`, `crystal`, `cork`, for odd things on guns.
+- `quips.talking` and `quips.hush(seconds)`: for other people who speak. He lets them finish.
+- `Game.click()`: remarks on what is bought, put on, sold, or too dear.
+- `voice.ogg` is 154 small files one behind the other. `sounds.json` has the first byte, the number of bytes and the seconds of each.
+- `src/fx/marks.ts`: big marks lie over the bumps of the ground like a cloth (`drape()`). A sprite with a `floor` fades into it.
+
+### Checked
+- Every line that comes out of the packed file against its recording. All words by a speech recognizer. The voice against the
+  first recording: as alike as that recording is to itself, or nearly.
+- 25 raids of the bot with sound, twelve of them as three evenings of four raids: 5 to 8 lines a minute, he talks for a fifth of the
+  time, only short ones such as "Taxi!" come more than once in an evening. The bot meets somebody all the time; people will hear less.
+- **Not checked:** whether it is funny.
+
 ## Handoff #012: A band, wisecracks and outrageous effects
 - **Date:** 25 December 2026
 - **What it is:** music that follows the raid, a lifter who cracks jokes, 44 recorded sounds, and all effects made new. What

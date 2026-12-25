@@ -26,7 +26,8 @@ const MADE = { ...CLIPS, ...ARSENAL_CLIPS, ...ODD_CLIPS };
 /** Written by tools/audio/mix.py: where each recorded sound begins in its file, and how long it is. Several places: several takes. */
 interface Places {
   clips: Record<string, [number, number][]>;
-  lines: Record<Line, [number, number]>;
+  /** What is said: where its bytes begin in voice.ogg, how many there are, and how many seconds that is. */
+  lines: Record<Line, [number, number, number]>;
 }
 /** The band steps back for these: how far, and for how many seconds. */
 const DUCK: Record<string, [number, number]> = { bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1] };
@@ -102,8 +103,7 @@ export class Sound {
 
   private async voice(): Promise<void> {
     const [places, file] = await Promise.all([assets.json<Places>('audio/sounds.json'), assets.sound('audio/voice.ogg')]);
-    const b = await unpack(file);
-    for (const [id, [at, long]] of Object.entries(places.lines)) this.quips.learn(id as Line, { b, at, long });
+    for (const [id, [at, n, long]] of Object.entries(places.lines)) this.quips.learn(id as Line, long, () => unpack(file.slice(at, at + n)));
   }
 
   /** Clips named `step-0`, `step-1`... are takes of the same sound. */

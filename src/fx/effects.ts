@@ -439,15 +439,16 @@ export class Effects {
 
   /** The scar a blast leaves. It lies on the slope, and its cracks go on glowing. */
   private scar(at: THREE.Vector3, floor: number, size: number): void {
-    const r = size * 0.5;
-    const h = (dx: number, dz: number) => {
-      const g = this.ground(at.x + dx, at.z + dz, at.y);
-      return Math.abs(g - floor) > r * 0.9 ? floor : g;
-    };
-    t0.set(h(-r, 0) - h(r, 0), 2 * r, h(0, -r) - h(0, r)).normalize();
-    t1.set(at.x, (h(-r, 0) + h(r, 0) + h(0, -r) + h(0, r) + 2 * floor) / 6, at.z);
-    this.hole(t1, t0, 5.2 * size, Tile.Scorch, 0.7, 2.6);
-    this.hole(t1, t0, 3.6 * size, Tile.Crack, 1.15, 6);
+    this.drape(at, floor, 5.2 * size, Tile.Scorch, 0.7, 2.6);
+    this.drape(at, floor, 3.6 * size, Tile.Crack, 1.15, 6);
+  }
+
+  /** A mark that follows the slope and the bumps of the ground. It does not climb walls, and does not hang over edges. */
+  private drape(at: THREE.Vector3, floor: number, size: number, tile: Tile, heat: number, cool: number): void {
+    this.marks.drape(t1.set(at.x, floor, at.z), size, tile, heat, cool, (x, z) => {
+      const g = this.ground(x, z, at.y);
+      return Math.abs(g - floor) > 0.6 * Math.hypot(x - at.x, z - at.z) + 0.1 ? floor : g;
+    });
   }
 
   /**
@@ -469,25 +470,28 @@ export class Effects {
     const z = at.z;
     const from = t5.set(x, y, z).clone();
     const away = this.eye.distanceTo(at);
+    // From inside, a ball of fire is nothing but a white picture. Right in front of the lens it bursts open, so that one sees what is going on.
+    const inside = 1 - THREE.MathUtils.smoothstep(away, 3.5, 10);
 
     // The flash: light on everything round it, a star, a streak through the lens.
     this.blink(t2.set(x, y + 0.6 * size, z), '#ff9a50', 19 * S, 0.5);
     const close = THREE.MathUtils.clamp(1 - away / (16 * S + 4), 0, 1);
-    this.flash = Math.max(this.flash, close * Math.min(1, 0.55 * S + 0.1));
+    this.flash = Math.max(this.flash, close * Math.min(1, 0.55 * S + 0.1) * (1 - 0.45 * inside));
     this.punch = Math.max(this.punch, close * Math.min(1, 0.9 * S));
     this.wave(from, 7 * size + 3, Math.min(1.4, 0.55 + 0.5 * S), 0.34 + 0.14 * S);
-    this.add(x, y, z, 0, 0, 0, { life: 0.1, size: 4.2 * size + 0.6, grow: 2.4 * size, color: '#ffdca8', bright: 13, light: 1, tile: Tile.Burst });
-    this.add(x, y, z, 0, 0, 0, { life: 0.34, size: 8.5 * size + 1, color: '#ff8a3a', bright: 1.7, light: 1, tile: Tile.Dot });
+    this.add(x, y, z, 0, 0, 0, { life: 0.1, size: 4.2 * size + 0.6, grow: 2.4 * size, color: '#ffdca8', bright: 13 * (1 - 0.7 * inside), light: 1, tile: Tile.Burst, floor });
+    this.add(x, y, z, 0, 0, 0, { life: 0.34, size: 8.5 * size + 1, color: '#ff8a3a', bright: 1.7 * (1 - 0.6 * inside), light: 1, tile: Tile.Dot, floor });
     if (size > 0.45) this.add(x, y, z, 0, 0, 0, { life: 0.17, size: 15 * size, grow: 5 * size, color: '#ffb070', bright: 3, light: 1, tile: Tile.Flare, turn: 0 });
 
     // The fireball: one big one that turns to smoke, smaller ones bursting out of it.
     const long = 1.55 * size ** 0.3;
-    this.add(x, y, z, 0, 0.9 * S, 0, { life: long, size: 6.6 * size + 0.5, color, bright: 9, film: Film.Boom, from: 0.03, drag: 1.4, floor });
+    this.add(x, y, z, 0, 0.9 * S, 0, { life: long * (1 - 0.4 * inside), size: 6.6 * size + 0.5, color, bright: 9 * (1 - 0.55 * inside), alpha: 1 - 0.6 * inside, film: Film.Boom, from: 0.03, drag: 1.4, floor });
     const more = Math.round(3.4 * share);
     for (let i = 0; i < more; i++) {
       const a = rnd(0, 6.283);
-      const r = rnd(0.5, 1.15) * size;
-      this.add(x + Math.cos(a) * r, y + rnd(-0.1, 0.9) * size, z + Math.sin(a) * r, Math.cos(a) * 2.4 * S, rnd(0.4, 2) * S, Math.sin(a) * 2.4 * S, { life: long * rnd(0.55, 0.85), wait: rnd(0.02, 0.13) * S, size: rnd(3, 4.6) * size, color, bright: 9, film: Film.Boom, from: 0.03, drag: 2.4, floor });
+      const r = rnd(0.5, 1.15) * size * (1 + inside);
+      const v = 2.4 * S * (1 + 1.6 * inside);
+      this.add(x + Math.cos(a) * r, y + rnd(-0.1, 0.9) * size, z + Math.sin(a) * r, Math.cos(a) * v, rnd(0.4, 2) * S, Math.sin(a) * v, { life: long * rnd(0.55, 0.85), wait: rnd(0.02, 0.13) * S, size: rnd(3, 4.6) * size, color, bright: 9 * (1 - 0.4 * inside), alpha: 1 - 0.3 * inside, film: Film.Boom, from: 0.03, drag: 2.4, floor });
     }
 
     // Dust pressed out along the ground.
@@ -657,7 +661,7 @@ export class Effects {
       const r = rnd(0.3, 0.8) * radius;
       this.chip(t2.set(at.x + Math.cos(a) * r, g + 0.05, at.z + Math.sin(a) * r), t1.set(Math.cos(a) * rnd(0.5, 3), rnd(3, 8), Math.sin(a) * rnd(0.5, 3)), rnd(0.05, 0.2), rnd(0.04, 0.12), rnd(0.05, 0.2), pick(['#9a8c74', '#7d7466', '#b8ad98']), 2.6);
     }
-    this.hole(t2.set(at.x, g, at.z), up, radius * 0.9, Tile.Crack, 0.55, 2.5);
+    this.drape(at, g, radius * 0.9, Tile.Crack, 0.55, 2.5);
   }
 
   /** A rocket for the fun of it, high up: arms of coloured smoke, which is what one sees by day, with a glowing tip on each. */

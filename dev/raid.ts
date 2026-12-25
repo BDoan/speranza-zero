@@ -129,6 +129,7 @@ const test = {
           test.raid.dispose();
           test.raid = null;
         }
+        await sound.quips.opening;
         sound.update(step);
         await each?.(i * step);
         void c.resume();

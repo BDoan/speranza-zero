@@ -114,7 +114,7 @@ export function gearPicture(a: HomeActions, key: string, gun: WeaponPlatformId):
 
 /** Not enough tokens. */
 export function poor(d: Desk, price: number): void {
-  d.a.click('deny');
+  d.a.click('poor');
   d.toast(`You need ${money(price - d.a.profile().credits)} more tokens`, 'bad');
 }
 

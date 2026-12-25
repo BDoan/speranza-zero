@@ -4,7 +4,9 @@ import { Director } from '../ai/director';
 import { Foe, rnd } from '../ai/foe';
 import { Nav } from '../ai/nav';
 import { dressAhead, Rival, Squad } from '../ai/rival';
-import { makeWarden, Warden } from '../ai/wardens';
+import { isGiant, makeWarden, Warden } from '../ai/wardens';
+import { Banter } from '../audio/banter';
+import { LINES } from '../audio/quips';
 import { Loop, Sound } from '../audio/sound';
 import { Arsenal } from '../combat/arsenal';
 import { GUNS, suits } from '../combat/ballistics';
@@ -66,7 +68,6 @@ const blowing = new THREE.Vector2();
 /** The light over what is worth a walk. */
 const GLEAM: Partial<Record<LootRarity, string>> = { epic: '#c07cff', mythic: '#ffb13d' };
 const finest = (items: LootItem[]): LootRarity => (['mythic', 'epic', 'rare'] as const).find((r) => items.some((i) => i.rarity === r)) ?? 'common';
-const isGiant = (t: Target): boolean => t instanceof Warden && (t.kind === 'mauler' || t.kind === 'bulwark');
 
 /** One trip into the valley, from the lift down to the lift up. */
 export class Raid implements Arena {
@@ -128,8 +129,7 @@ export class Raid implements Arena {
   private last = false;
   private pending: { at: number; fn: () => void }[] = [];
   private closing = 0;
-  /** Machines beaten one right after the other, when the last one was, and how many of them have been counted out loud. */
-  private streak = { n: 0, at: -99, told: 0 };
+  private banter: Banter;
   /** The giants who have seen the player, and until when the circus plays for the last one. */
   private met = new Set<Foe>();
   private circus = 0;
@@ -169,9 +169,13 @@ export class Raid implements Arena {
       blow: (from, dir, far, wide) => this.shots.blow(this.player, from, dir, far, wide)
     });
     this.wirePlayer();
-    sound.quips.onSay = (text) => this.hud.caption(this.player, text);
+    this.banter = new Banter(this);
+    sound.quips.onSay = (text, long) => this.hud.caption(this.player, text, long);
     this.shots.onBurst = (s, at) => this.arsenal.burst(s, at);
-    this.shots.onWhizz = (p) => sound.play('whizz', p, 0.8, rnd(0.85, 1.2));
+    this.shots.onWhizz = (p) => {
+      sound.play('whizz', p, 0.8, rnd(0.85, 1.2));
+      sound.quips.say('missed', 0.3);
+    };
     this.shots.onHit = (d, t, r) => this.seenHit(d, t, r);
     this.dropped.onTake = (kind, p) => this.takeScrap(kind, p);
 
@@ -242,7 +246,6 @@ export class Raid implements Arena {
     this.ride = null;
     this.began = true;
     this.events.onFeed('Take what you can. Call a lift to get home.', 'info');
-    this.sound.quips.say(this.setup.weather === 'hurricane' ? 'storm' : 'start', 0.3);
     // The cabin goes back up without you.
     this.later(26, () => l.state === 'open' && !l.inside(p.pos) && l.leave(false));
   }
@@ -323,6 +326,7 @@ export class Raid implements Arena {
     const pd = this.player.pos.distanceTo(p);
     this.fx.shake += Math.max(0, 1.1 - pd / (radius * 3.2));
     if (pd < radius * 1.1 && this.player.alive) this.sound.stun(0.9);
+    if (from === this.player && radius > 4 && pd < 30) this.sound.quips.say('subtle', 1.4);
     for (const t of [...this.targets]) {
       if (!t.alive) continue;
       const own = t === from;
@@ -394,22 +398,10 @@ export class Raid implements Arena {
       this.sound.play('kill', null, 0.7);
       this.events.onHit('kill');
       this.oddities.killed(who);
-      this.streak.n = this.time - this.streak.at < 5 ? this.streak.n + 1 : 1;
-      this.streak.at = this.time;
-      if (this.streak.n === 1) this.streak.told = 1;
-      if (giant) {
-        this.sound.score.triumph();
-        this.sound.quips.say('felled', 0.9);
-      } else this.later(0.3, () => this.cheer());
+      if (giant) this.sound.score.triumph();
+      this.banter.beat(who);
+      this.later(0.3, () => this.banter.cheer(who));
     }
-  }
-
-  /** Counts out loud how many went down in a row, a moment later, because the next one may already be falling. */
-  private cheer(): void {
-    const { n, told } = this.streak;
-    if (n === told || !this.player.alive) return;
-    this.streak.told = n;
-    this.sound.quips.say(n === 2 ? 'two' : n === 3 ? 'three' : n === 4 ? 'four' : 'many');
   }
 
   private earn(n: number, text: string): void {
@@ -482,6 +474,7 @@ export class Raid implements Arena {
     p.onFired = (dir, muzzle) => {
       this.arsenal.fired(dir, muzzle);
       this.oddities.fired(dir, muzzle);
+      this.banter.fired();
     };
     p.onSpend = () => this.oddities.forgets();
     p.onLoading = () => this.oddities.loading();
@@ -496,11 +489,13 @@ export class Raid implements Arena {
       this.sound.play('fallen', null, 0.7);
       this.sound.play('backspin', null, 0.7);
       this.later(0.4, () => this.sound.play('lose', null, 0.8));
-      this.sound.quips.say('dead', 3.6);
       this.events.onFeed(by ? `Taken down by ${by.name}` : `Lost to ${how}`, 'bad');
       this.hud.closeAll = true;
     };
-    p.onEmpty = () => this.events.onFeed('No ammunition left. Scrap from machines has some.', 'bad');
+    p.onEmpty = () => {
+      this.events.onFeed('No ammunition left. Scrap from machines has some.', 'bad');
+      this.sound.quips.say('dry', 0.2);
+    };
   }
 
   /** One bullet of the player: who does it meet first? */
@@ -622,9 +617,8 @@ export class Raid implements Arena {
     if (!b || i < 0) return false;
     if (!this.stow(b.items[i], toPouch)) return false;
     const [item] = b.items.splice(i, 1);
-    const rare = item.rarity === 'epic' || item.rarity === 'mythic';
     this.sound.play('take', null, 0.6);
-    if (rare) this.sound.quips.say(item.rarity === 'mythic' ? 'jackpot' : 'rare', 0.35);
+    this.banter.took(item);
     this.xp += 6;
     this.hud.tell({ kind: 'item', item });
     return true;
@@ -635,6 +629,7 @@ export class Raid implements Arena {
     const full = toPouch ? pack([...this.pouch, item], ...this.pocketSize) : pack([...this.bag, item], ...this.bagSize);
     if (!full) {
       this.sound.play('deny', null, 0.6);
+      this.sound.quips.say('full', 0.2);
       return false;
     }
     if (toPouch) this.pouch = full;
@@ -691,8 +686,12 @@ export class Raid implements Arena {
       }
     }
     if (!best) return;
-    this.hud.caption(p, best.squad.truce ? 'Stay close. We go together.' : 'Easy! I am not here to fight!');
     const b = best;
+    const words = this.sound.quips.say(b.squad.truce ? 'together' : 'ask');
+    // Without the voice the words are at least on the screen.
+    if (!words) this.hud.caption(p, b.squad.truce ? LINES.close : LINES.easy);
+    // They make up their minds at once, but they let the player finish.
+    const answer = (text: string): void => this.later(Math.max(0, words - 0.8), () => b.alive && this.say(b, text));
     this.later(0.9, () => {
       const q = b.squad;
       if (!b.alive || q.truce) return;
@@ -700,16 +699,16 @@ export class Raid implements Arena {
         q.truce = true;
         this.metrics.trucesFormed++;
         this.earn(90, 'Truce');
-        this.say(b, 'All right. We watch your back.');
+        answer('All right. We watch your back.');
         this.events.onFeed('TRUCE: they fight beside you', 'good');
       } else if (!q.betrayed && Math.random() < (b.hp < b.maxHp * 0.6 ? 0.6 : 0.34)) {
         q.turn('neutral');
         q.truce = true;
         this.metrics.trucesFormed++;
         this.earn(90, 'Truce');
-        this.say(b, 'Fine. Not worth dying for.');
+        answer('Fine. Not worth dying for.');
         this.events.onFeed('TRUCE: they let you go', 'good');
-      } else this.say(b, ['Not today!', 'Nice try.', 'Drop your pack, then we talk.'][Math.floor(Math.random() * 3)]);
+      } else answer(['Not today!', 'Nice try.', 'Drop your pack, then we talk.'][Math.floor(Math.random() * 3)]);
       q.betrayed = q.betrayed || q.team === 'hostile';
     });
   }
@@ -771,6 +770,7 @@ export class Raid implements Arena {
     this.sound.listener(camera.position, camera.getWorldDirection(v0));
     this.music();
     this.report(real, camera);
+    this.banter.update(dt);
   }
 
   private effects(dt: number, camera: THREE.PerspectiveCamera): void {
@@ -816,7 +816,7 @@ export class Raid implements Arena {
     this.circus = this.time + 8;
     if (this.met.has(f)) return;
     this.met.add(f);
-    this.sound.quips.say('giant', 1.6);
+    this.sound.quips.say(isGiant(f) && f.kind === 'bulwark' ? 'bulwark' : 'giant', 1.6);
   }
 
   private enemies(dt: number): void {
@@ -891,7 +891,6 @@ export class Raid implements Arena {
         inCar.time = 0;
         this.closing = LIFT_SHUT;
         this.sound.play('beep', null, 0.7);
-        this.sound.quips.say('up');
       }
       const before = Math.ceil(this.closing);
       this.closing -= dt;
@@ -907,7 +906,6 @@ export class Raid implements Arena {
         p.car = inCar.car;
         p.stopTask();
         this.sound.play('win', null, 0.8);
-        this.sound.quips.say('home', 0.15);
         this.shots.clear();
         return;
       }
@@ -1049,7 +1047,6 @@ export class Raid implements Arena {
       if (!this.last && this.left < 75) {
         this.last = true;
         this.events.onFeed('LAST CALL: both lifts come down one more time', 'bad');
-        this.sound.quips.say('hurry');
         for (const l of this.lifts) {
           if (l.state === 'away' || l.state === 'leaving') {
             l.state = 'away';
@@ -1081,6 +1078,7 @@ export class Raid implements Arena {
       this.fx.explosion(to, 0.7, '#a8ccff');
       this.fx.shake += 0.4;
       this.thunder = 0.08;
+      this.sound.quips.say('bolt', 0.9);
     } else {
       this.fx.skyBolt(from, to);
       this.thunder = rnd(0.4, 1.4);
