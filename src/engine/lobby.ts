@@ -37,6 +37,9 @@ export class Lobby {
   private box = new Prop('case');
   private gun: Gun | null = null;
   private gunLight = newEntityLight();
+  /** The middle of the gun, seen from its grip, and its length. */
+  private gunMid = new THREE.Vector3();
+  private gunLong = 1;
   private view: LobbyView = 'person';
   private pos = new THREE.Vector3();
   private rot = new THREE.Quaternion();
@@ -80,6 +83,9 @@ export class Lobby {
     this.person.hold(this.rack.assemble(l.weapon, this.person.light));
     this.gun?.group.removeFromParent();
     this.gun = this.rack.assemble(l.weapon, this.gunLight);
+    const size = new THREE.Box3().setFromObject(this.gun.group);
+    size.getCenter(this.gunMid).setX(0);
+    this.gunLong = size.max.z - size.min.z;
     this.group.add(this.gun.group);
   }
 
@@ -119,8 +125,10 @@ export class Lobby {
     if (this.gun) {
       this.drop = Math.max(0, this.drop - dt * 3.4);
       const k = this.drop * this.drop;
-      this.gun.group.position.set(CASE.x + 0.08, this.box.root.position.y + 0.655 + k * 0.5, CASE.z - 0.02);
-      this.gun.group.rotation.set(0, 1.42 + (this.view === 'gun' ? this.spin * 0.35 : 0), Math.PI / 2 - k * 0.5, 'YXZ');
+      const g = this.gun.group;
+      g.rotation.set(0, 4.5 + (this.view === 'gun' ? this.spin * 0.35 : 0), Math.PI / 2 - k * 0.5, 'YXZ');
+      v0.copy(this.gunMid).applyEuler(g.rotation);
+      g.position.set(CASE.x - v0.x, this.box.root.position.y + 0.655 + k * 0.5, CASE.z - v0.z);
     }
     // Where the camera wants to be.
     const W = window.innerWidth;
@@ -131,8 +139,8 @@ export class Lobby {
     if (this.view === 'gun') {
       this.pos.set(CASE.x - 0.02 + sway * 0.4, g + 1.72, CASE.z + 0.78);
       v0.set(CASE.x, g + 0.62, CASE.z);
-      // The case fills the width of the free area.
-      const wide = 1.2;
+      // The case, or a longer gun, fills the width of the free area.
+      const wide = Math.max(1.2, this.gunLong * 1.18);
       const d = this.pos.distanceTo(v0);
       fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max((wide * H) / free.w, (0.8 * H) / free.h) / 2 / d));
     } else {

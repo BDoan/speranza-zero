@@ -338,9 +338,10 @@ export class RaidHud {
     if (this.hints.length) {
       this.hintAge += dt;
       const k = Math.floor((this.hintAge - 1.2) / 3.6);
-      if (k >= this.hints.length) this.hints = [];
-      this.hint.text(k >= 0 ? (this.hints[k] ?? '') : '');
+      // The last words stay in place while they fade.
+      if (k >= 0 && k < this.hints.length) this.hint.text(this.hints[k]);
       this.hint.cls('show', k >= 0 && k < this.hints.length && (this.hintAge - 1.2) % 3.6 < 3.3);
+      if (k >= this.hints.length) this.hints = [];
     } else this.hint.cls('show', false);
     this.gain.cls('show', h.gainAge < 1.5);
     if (h.gainAge < 1.5) this.gain.text(`+${money(h.gained)}`);
@@ -629,13 +630,18 @@ export class RaidHud {
 
   private captions(h: HudState): void {
     let low = this.h * 0.74;
+    const said: { x: number; y: number; half: number }[] = [];
     for (const c of h.captions) {
       const g = this.g;
       g.globalAlpha = Math.min(1, c.left * 2.5);
       const color = TEAM[c.team] ?? CREAM;
       if (c.screen && c.screen.x > 0.04 && c.screen.x < 0.96 && c.screen.y > 0.1) {
         const x = Math.max(70, Math.min(this.w - 70, c.screen.x * this.w));
-        const y = c.screen.y * this.h - 6;
+        let y = c.screen.y * this.h - 6;
+        // Two people side by side: one line goes above the other.
+        const half = c.text.length * 3.8 + 8;
+        for (const o of said) if (Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < 35) y = o.y - 36;
+        said.push({ x, y, half });
         this.text(c.name.toUpperCase(), x, y - 16, 11, color, 'center', 700);
         this.text(c.text, x, y, 15, CREAM);
       } else {

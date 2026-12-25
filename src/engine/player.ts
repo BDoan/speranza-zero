@@ -434,7 +434,9 @@ export class Player implements Target {
     this.bloom = Math.min(1.6, this.bloom + 0.2 * Math.sqrt(k));
     this.flash = 1;
     this.person.recoil(0.6 + 0.4 * k);
-    A.fx.muzzle(v2, fwd, st.suppressed ? 0.6 : 0.85 + st.recoilKick * 0.2, st.suppressed);
+    const power = st.suppressed ? 0.6 : 0.85 + st.recoilKick * 0.2;
+    // Over the sights the flash is close to the eye: smaller, so that it does not hide the target.
+    A.fx.muzzle(v2, fwd, power, st.suppressed, power * (1 - 0.45 * this.aimK));
     A.fx.shell(this.person.ejector(v0), v1.set(Math.cos(this.yaw) * rnd(1.8, 2.6) + this.vel.x, rnd(1.4, 2.2), -Math.sin(this.yaw) * rnd(1.8, 2.6) + this.vel.z), st.pellets > 1);
     A.sound.shot(this.loadout.weapon.platform, st.suppressed);
     A.noise(this.pos, st.noiseRadius, this, st.suppressed ? 'quiet' : 'shot');

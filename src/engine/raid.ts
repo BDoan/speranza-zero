@@ -59,6 +59,7 @@ const v0 = new THREE.Vector3();
 const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
 const n0 = new THREE.Vector3();
+const blowing = new THREE.Vector2();
 
 /** One trip into the valley, from the lift down to the lift up. */
 export class Raid implements Arena {
@@ -101,6 +102,8 @@ export class Raid implements Arena {
   private frost = 0;
   private gust = 0;
   private gustGoal = 0;
+  private lookUp = 0;
+  private covered = true;
   private storm = 9;
   private thunder = -1;
   private shelter: string | null = null;
@@ -323,7 +326,8 @@ export class Raid implements Arena {
 
   public say(who: Target, text: string): void {
     const d = who.pos.distanceTo(this.player.pos);
-    if (d > 38) return;
+    // Too far away, or a mate is saying just that.
+    if (d > 38 || this.hud.captions.some((c) => c.who !== who && c.text === text)) return;
     this.sound.play('radio', who.pos, 0.6, rnd(0.85, 1.15));
     this.hud.caption(who, text);
   }
@@ -877,7 +881,16 @@ export class Raid implements Arena {
         if (Math.random() < 0.07) this.fx.smoke(v0.setY(f.p.y + 0.9), 0.6, 0.3, 0.14);
       }
     }
-    if (w !== 'clear') this.fx.weather(w === 'hurricane' ? 'rain' : 'snow', camera.position, new THREE.Vector2(0.3 + this.gust * 0.9, 0.2 + this.gust * 0.5), dt);
+    if (w !== 'clear') {
+      this.lookUp -= dt;
+      if (this.lookUp <= 0) {
+        // Roofs, the bridge and the cabin keep the weather off.
+        this.lookUp = 0.12;
+        const at = camera.position;
+        this.covered = !!this.ride || !!p.car || !!this.shelter || !!this.solids.ray(at.x, at.y, at.z, 0, 1, 0, 14, undefined, false);
+      }
+      this.fx.weather(w === 'hurricane' ? 'rain' : 'snow', camera.position, blowing.set(0.13 + this.gust * 0.4, 0.09 + this.gust * 0.22), dt, this.covered);
+    }
     this.valley.update(dt, p.pos, camera, w === 'hurricane' ? 0.5 + this.gust : w === 'cold_snap' ? 0.3 : this.gust * 0.12);
 
     // The last lift.

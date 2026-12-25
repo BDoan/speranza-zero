@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { weatherUniforms } from '../world/materials';
 import { Surface } from '../world/solids';
+import { Rain } from './rain';
 
 const enum Tile {
   Dot = 0,
@@ -13,8 +14,7 @@ const enum Tile {
   Hole = 7,
   Scorch = 8,
   Star = 9,
-  Drop = 10,
-  Beam = 11
+  Beam = 10
 }
 
 const MAX = 900;
@@ -158,18 +158,6 @@ function atlas(): THREE.CanvasTexture {
       g.restore();
     }
     blob(0, 0, 22, 1);
-  });
-  at(Tile.Drop, () => {
-    g.scale(0.06, 1);
-    blob(0, 0, 60, 0.9, 0.4);
-  });
-  at(Tile.Beam, () => {
-    const q = g.createLinearGradient(-20, 0, 20, 0);
-    q.addColorStop(0, 'rgba(255,255,255,0)');
-    q.addColorStop(0.5, 'rgba(255,255,255,1)');
-    q.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = q;
-    g.fillRect(-20, -64, 40, 128);
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.NoColorSpace;
@@ -328,27 +316,39 @@ export class Effects {
       blendDst: THREE.OneMinusSrcAlphaFactor,
       blendSrcAlpha: THREE.OneFactor,
       blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { uMap: { value: map } },
+      uniforms: { uMap: { value: map }, uTall: { value: 700 } },
       vertexShader: /* glsl */ `
         attribute vec4 iPos, iVel, iBox, iCol;
-        varying vec2 vUv; varying vec4 vCol; varying float vLight;
+        uniform float uTall;
+        varying vec2 vUv; varying vec4 vCol; varying float vLight; varying vec3 vLine;
         void main() {
           vec4 c = viewMatrix * vec4( iPos.xyz, 1.0 );
           vec2 q = position.xy * iBox.xy;
-          if ( iVel.w > .5 ) {
-            // Long sparks lie along their flight.
-            vec3 d = ( viewMatrix * vec4( iVel.xyz, 0.0 ) ).xyz;
-            vec2 along = d.xy - c.xy / min( c.z, -.1 ) * d.z;
-            float l = length( along );
-            along = l > 1e-4 ? along / l : vec2( 0.0, 1.0 );
-            q = vec2( -along.y, along.x ) * -q.x + along * q.y;
-          } else {
-            float s = sin( iPos.w ), k = cos( iPos.w );
-            q = vec2( q.x * k - q.y * s, q.x * s + q.y * k );
-          }
-          c.xy += q;
           // Smoke right in front of the lens would fill the picture.
           float near = smoothstep( .35, 1.3, -c.z );
+          vLine = vec3( 0.0 );
+          if ( iVel.w > .5 ) {
+            // Long sparks and lines lie along their flight, in depth too. Seen from behind they keep the size of a dot.
+            vec3 d = ( viewMatrix * vec4( iVel.xyz, 0.0 ) ).xyz;
+            d = dot( d, d ) > 1e-12 ? normalize( d ) : vec3( 0.0, 1.0, 0.0 );
+            vec3 across = cross( normalize( c.xyz ), d );
+            float l = length( across );
+            across = l > 1e-3 ? across / l : vec3( 1.0, 0.0, 0.0 );
+            vec2 along = d.xy - c.xy / min( c.z, -.1 ) * d.z;
+            float m = length( along );
+            c.xyz += d * q.y;
+            float wide = iBox.x;
+            if ( iBox.z > 9.5 ) {
+              // Lines of light are drawn, not taken from the picture, and never get thinner than a pixel or so.
+              vLine = vec3( position.x * 2.0, position.y + .5, 1.0 );
+              wide = max( wide, 2.6 * max( -c.z, .3 ) / ( projectionMatrix[1][1] * uTall ) );
+            }
+            c.xyz += across * position.x * wide;
+            c.xy += ( m > 1e-3 ? along / m : vec2( -across.y, across.x ) ) * position.y * iBox.x;
+          } else {
+            float s = sin( iPos.w ), k = cos( iPos.w );
+            c.xy += vec2( q.x * k - q.y * s, q.x * s + q.y * k );
+          }
           gl_Position = projectionMatrix * c;
           vec2 t = vec2( mod( iBox.z, 4.0 ), floor( iBox.z / 4.0 ) );
           vUv = ( t + vec2( position.x + .5, .5 - position.y ) * .97 + .015 ) * .25;
@@ -356,9 +356,11 @@ export class Effects {
           vLight = iBox.w;
         }`,
       fragmentShader: /* glsl */ `
-        varying vec2 vUv; varying vec4 vCol; varying float vLight; uniform sampler2D uMap;
+        varying vec2 vUv; varying vec4 vCol; varying float vLight; varying vec3 vLine; uniform sampler2D uMap;
         void main() {
-          float a = texture2D( uMap, vUv ).a * vCol.a;
+          float a = vLine.z < .5 ? texture2D( uMap, vUv ).a
+            : ( 1.0 - vLine.x * vLine.x ) * ( .25 + .75 * vLine.y );
+          a *= vCol.a;
           gl_FragColor = vec4( vCol.rgb * a, a * ( 1.0 - vLight ) );
         }`
     });
@@ -475,6 +477,7 @@ export class Effects {
       C[i * 4 + 3] = look[i * 4] * born * (look[i * 4 + 1] > 0.5 ? k * (2 - k) : Math.min(1, k * 1.7));
     }
     this.sprites.geometry.instanceCount = this.n;
+    this.sprites.material.uniforms.uTall.value = window.innerHeight;
     this.sprites.visible = this.n > 0;
     for (const a of [this.aPos, this.aVel, this.aBox, this.aCol]) {
       a.clearUpdateRanges();
@@ -593,24 +596,28 @@ export class Effects {
     for (let i = 0; i < 5; i++) this.add(at.x, at.y, at.z, dir.x * rnd(0.4, 2) + rnd(-0.8, 0.8), rnd(-0.2, 1.2), dir.z * rnd(0.4, 2) + rnd(-0.8, 0.8), { life: rnd(0.25, 0.6), size: rnd(0.08, 0.16), grow: 0.35, color: i < 3 ? '#5e1410' : '#9a8c78', bright: 0.8, alpha: 0.55, tile: Tile.Puff, drag: 4, gravity: 2 });
   }
 
-  public muzzle(at: THREE.Vector3, dir: THREE.Vector3, power: number, quiet: boolean): void {
+  public muzzle(at: THREE.Vector3, dir: THREE.Vector3, power: number, quiet: boolean, size = power): void {
     if (!quiet) {
       this.blink(at, '#ffa860', 4.2 * power, 0.07);
-      this.add(at.x + dir.x * 0.1, at.y + dir.y * 0.1, at.z + dir.z * 0.1, 0, 0, 0, { life: 0.05, size: 0.42 * power, color: '#ffcf86', bright: 5, light: 1, tile: Tile.Flash });
-      this.add(at.x + dir.x * 0.24, at.y + dir.y * 0.24, at.z + dir.z * 0.24, dir.x * 3, dir.y * 3, dir.z * 3, { life: 0.045, size: 0.13 * power, color: '#ffb35c', bright: 7, light: 1, tile: Tile.Flame, stretch: 3.4 });
+      this.add(at.x + dir.x * 0.1, at.y + dir.y * 0.1, at.z + dir.z * 0.1, 0, 0, 0, { life: 0.05, size: 0.42 * size, color: '#ffcf86', bright: 5, light: 1, tile: Tile.Flash });
+      this.add(at.x + dir.x * 0.24, at.y + dir.y * 0.24, at.z + dir.z * 0.24, dir.x * 3, dir.y * 3, dir.z * 3, { life: 0.045, size: 0.13 * size, color: '#ffb35c', bright: 7, light: 1, tile: Tile.Flame, stretch: 3.4 });
       for (let i = 0; i < 3; i++) this.add(at.x, at.y, at.z, dir.x * rnd(5, 12) + rnd(-1.4, 1.4), dir.y * 8 + rnd(-1.4, 1.4), dir.z * rnd(5, 12) + rnd(-1.4, 1.4), { life: rnd(0.05, 0.13), size: 0.014, color: '#ffc070', bright: 6, light: 1, tile: Tile.Streak, stretch: 8 });
     }
     this.add(at.x + dir.x * 0.15, at.y + dir.y * 0.15, at.z + dir.z * 0.15, dir.x * 1.6 + rnd(-0.2, 0.2), dir.y * 1.6 + 0.35, dir.z * 1.6 + rnd(-0.2, 0.2), { life: rnd(0.3, 0.6), size: 0.07, grow: 0.4, color: '#c9c2b6', bright: 0.7, alpha: quiet ? 0.12 : 0.2, tile: Tile.Puff, drag: 3 });
   }
 
-  /** A line of light that races from the gun to where the bullet lands. */
+  /** A line of light that races from the gun to where the bullet lands, and the thin trail it leaves for a blink. */
   public tracer(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation, bright = 5): void {
     t0.subVectors(to, from);
     const d = t0.length();
     if (d < 2) return;
+    t0.multiplyScalar(1 / d);
+    // Its tail leaves the gun, its tip ends where the bullet does.
+    const long = Math.min(4.8, d * 0.4);
     const speed = Math.max(170, d / 0.12);
-    t0.multiplyScalar(speed / d);
-    this.add(from.x, from.y, from.z, t0.x, t0.y, t0.z, { life: d / speed, size: 0.032, color, bright, light: 1, tile: Tile.Beam, stretch: Math.min(150, (d * 0.4) / 0.032), alpha: 0.8 });
+    this.add(from.x + t0.x * long * 0.5, from.y + t0.y * long * 0.5, from.z + t0.z * long * 0.5, t0.x * speed, t0.y * speed, t0.z * speed, { life: (d - long) / speed, size: 0.024, color, bright, light: 1, tile: Tile.Beam, stretch: long / 0.024, alpha: 0.9 });
+    const mid = d * 0.5 + 0.2;
+    this.add(from.x + t0.x * mid, from.y + t0.y * mid, from.z + t0.z * mid, t0.x * 1e-3, t0.y * 1e-3, t0.z * 1e-3, { life: 0.09, size: 0.007, color, bright: bright * 0.7, light: 1, tile: Tile.Beam, stretch: (d - 0.4) / 0.007, alpha: 0.6 });
   }
 
   /** A thin beam for one frame: a sight laser, a locked-on eye. */
@@ -618,7 +625,7 @@ export class Effects {
     t0.subVectors(to, from);
     const d = t0.length();
     if (d < 0.1) return;
-    this.add((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2, t0.x * 1e-4, t0.y * 1e-4, t0.z * 1e-4, { life: 0.02, size: width, color, bright, light: 1, tile: Tile.Beam, stretch: (d * 1.04) / width, alpha });
+    this.add((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2, t0.x * 1e-4, t0.y * 1e-4, t0.z * 1e-4, { life: 0.02, size: width * 0.5, color, bright, light: 1, tile: Tile.Beam, stretch: (d * 1.04) / (width * 0.5), alpha });
   }
 
   public shell(at: THREE.Vector3, vel: THREE.Vector3, big: boolean): void {
@@ -647,7 +654,7 @@ export class Effects {
 
   /** A shot that can be seen coming: drawn anew every frame while it flies. */
   public bolt(at: THREE.Vector3, vel: THREE.Vector3, color: THREE.ColorRepresentation, size: number): void {
-    this.add(at.x, at.y, at.z, vel.x, vel.y, vel.z, { life: 0.034, size, color, bright: 6, light: 1, tile: Tile.Streak, stretch: 9 });
+    this.add(at.x, at.y, at.z, vel.x, vel.y, vel.z, { life: 0.034, size: size * 0.45, color, bright: 6, light: 1, tile: Tile.Beam, stretch: 30 });
     this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.034, size: size * 4, color, bright: 0.9, light: 1, tile: Tile.Dot });
   }
 
@@ -684,20 +691,37 @@ export class Effects {
     if (at.y - g < 1.8 * size) this.hole(t1.set(at.x, g, at.z).clone(), new THREE.Vector3(0, 1, 0), 3.2 * size, Tile.Scorch);
   }
 
-  /** Rain or snow around the camera; call it every frame. */
-  public weather(kind: 'rain' | 'snow' | 'none', camera: THREE.Vector3, wind: THREE.Vector2, dt: number): void {
+  /** Rain or snow around the camera; call it every frame. `wind`: metres to the side for each metre a drop falls. */
+  public weather(kind: 'rain' | 'snow' | 'none', camera: THREE.Vector3, wind: THREE.Vector2, dt: number, covered = false): void {
     if (kind === 'none') return;
-    const n = Math.min(14, (kind === 'rain' ? 420 : 150) * dt);
+    if (kind === 'rain') {
+      if (!this.rain) this.group.add((this.rain = new Rain()).group);
+      this.rain.update(dt, camera, wind, covered);
+      if (covered) return;
+      // Drops burst on the ground.
+      const n = Math.min(8, 300 * dt);
+      for (let i = 0; i < n; i++) {
+        const a = rnd(0, 6.283);
+        const d = 1.5 + 11 * Math.sqrt(Math.random());
+        const x = camera.x + Math.cos(a) * d;
+        const z = camera.z + Math.sin(a) * d;
+        this.add(x, this.ground(x, z) + 0.02, z, rnd(-0.3, 0.3), rnd(0.5, 1.1), rnd(-0.3, 0.3), { life: rnd(0.08, 0.16), size: 0.014, grow: 0.03, color: '#b9cad6', bright: 0.8, alpha: 0.5, light: 0.4, tile: Tile.Dot, gravity: 9 });
+      }
+      return;
+    }
+    if (covered) return;
+    const n = Math.min(14, 150 * dt);
     for (let i = 0; i < n; i++) {
       const x = camera.x + rnd(-13, 13);
       const z = camera.z + rnd(-13, 13);
       const y = camera.y + rnd(1, 7);
-      if (kind === 'rain') this.add(x, y, z, wind.x * 9, -21, wind.y * 9, { life: 0.42, size: 0.03, color: '#a8bccb', bright: 0.7, alpha: 0.36, light: 0.4, tile: Tile.Drop, stretch: 22 });
-      else this.add(x, y, z, wind.x * 5 + rnd(-0.5, 0.5), rnd(-2.2, -1.1), wind.y * 5 + rnd(-0.5, 0.5), { life: 3, size: rnd(0.02, 0.05), color: '#ffffff', bright: 1, alpha: 0.85, tile: Tile.Dot });
+      this.add(x, y, z, wind.x * 11 + rnd(-0.5, 0.5), rnd(-2.2, -1.1), wind.y * 11 + rnd(-0.5, 0.5), { life: 3, size: rnd(0.02, 0.05), color: '#ffffff', bright: 1, alpha: 0.85, tile: Tile.Dot });
     }
   }
+  private rain: Rain | null = null;
 
   public dispose(): void {
+    this.rain?.dispose();
     this.group.removeFromParent();
     this.sprites.geometry.dispose();
     this.sprites.material.dispose();
