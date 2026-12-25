@@ -25,15 +25,15 @@ TILE = {'concrete': 3.0, 'plate': 2.0, 'corrugated': 2.4, 'steel': 2.0, 'stone':
 INDOOR = {'marble': 2.0, 'carpet': 1.0, 'paper': 2.0, 'panel': 2.0, 'glaze': 1.5, 'parquet': 1.6}
 TILE.update(INDOOR)
 # Glass that shines when the mains are on, and panes with a lake behind them.
-TILE.update(mains=1.0, water=1.0)
+TILE.update(mains=1.0, water=1.0, brick=1.2)
 CONCRETE, METAL, WOOD, STONE = 0, 1, 2, 3
 KIND = {'concrete': 0, 'asphalt': 0, 'plaster': 3, 'plate': 1, 'corrugated': 1, 'steel': 1, 'stone': 3, 'tiles': 3,
-        'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1, 'iron': 1, 'fittings': 2, 'furniture': 2, 'marble': 3, 'carpet': 2, 'paper': 3, 'panel': 2, 'glaze': 3, 'parquet': 2, 'mains': 1, 'water': 1}
+        'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1, 'iron': 1, 'fittings': 2, 'furniture': 2, 'marble': 3, 'carpet': 2, 'paper': 3, 'panel': 2, 'glaze': 3, 'parquet': 2, 'mains': 1, 'water': 1, 'brick': 3}
 # The order in which the game stacks the surfaces (KINDS in src/world/surfaces.ts). Every corner of a building carries its number.
 KINDS = ['concrete', 'plate', 'corrugated', 'steel', 'stone', 'tiles', 'planks', 'plaster', 'cliff', 'asphalt',
-         'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass', 'mains']
+         'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass', 'mains', 'brick']
 # Surfaces whose paint colour goes over everything; on the others it follows the red channel of the data picture.
-PAINTED = ('stone', 'tiles', 'planks', 'cliff', 'marble', 'panel', 'parquet')
+PAINTED = ('stone', 'tiles', 'planks', 'cliff', 'marble', 'panel', 'parquet', 'brick')
 
 
 def rgb(h):

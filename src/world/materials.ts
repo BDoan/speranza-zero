@@ -30,6 +30,9 @@ export const weatherUniforms = {
   uBlinkCol: { value: new THREE.Color(0, 0, 0) }
 };
 
+/** South of here lies the town, at the foot of a wall (EDGE in tools/art/ground.py). */
+const TOWN_FROM = 78;
+
 /** Do the lamps of the mains burn here? 0 to 1. The same as `mainsAt` in SHARED. */
 export function mainsAt(x: number): number {
   const m = weatherUniforms.uMains.value;
@@ -190,7 +193,7 @@ export interface Stack {
 
 const STACK = 'uniform mediump sampler2DArray uColorA, uNormalA;';
 
-/** The close ground: five photographed surfaces (soil, grass, gravel, asphalt, cliff) mixed by a painted map and by how steep it is. */
+/** The close ground: surfaces (soil, grass, gravel, asphalt, cliff, and cobbles in place of the soil in the town) mixed by a painted map and by how steep it is. */
 export function groundMaterial(stack: Stack, layers: number[], splat: THREE.Texture, baked: { light: THREE.Texture; sun: THREE.Texture }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
     name: 'ground',
@@ -227,13 +230,15 @@ export function groundMaterial(stack: Stack, layers: number[], splat: THREE.Text
         vec3 sp = texture2D( uSplat, vLightMapUv ).rgb;
         float slope = 1.0 - normalize( vWNormal ).y;
         float rock = smoothstep( .20, .30, slope + ( mid - .5 ) * .09 );
-        float w[5];
+        float w[6];
         w[3] = sp.b;
         w[2] = sp.g * ( 1.0 - sp.b );
         w[1] = sp.r;
         w[4] = rock * ( 1.0 - sp.b );
         w[1] *= 1.0 - rock; w[2] *= 1.0 - rock;
         w[0] = max( 0.0, 1.0 - w[1] - w[2] - w[3] - w[4] );
+        w[5] = vWPos.z > ${TOWN_FROM.toFixed(1)} ? w[0] : 0.0;
+        w[0] -= w[5];
         vec3 acc = vec3( 0.0 ); vec2 nAcc = vec2( 0.0 ); float sum = 0.0;
         #define LAYER( I, L, S, K ) if ( w[I] > .015 ) { vec3 q = vec3( gp * S, L ); vec3 c = textureGrad( uColorA, q, gx * S, gy * S ).rgb; float k = w[I] * ( .12 + dot( c, vec3( .6, .9, .5 ) ) * K ); k *= k; acc += c * k; nAcc += ( textureGrad( uNormalA, q, gx * S, gy * S ).xy * 2.0 - 1.0 ) * k; sum += k; }
         LAYER( 0, ${layers[0].toFixed(1)}, .29, 1.0 )
@@ -241,6 +246,7 @@ export function groundMaterial(stack: Stack, layers: number[], splat: THREE.Text
         LAYER( 2, ${layers[2].toFixed(1)}, .33, 1.1 )
         LAYER( 3, ${layers[3].toFixed(1)}, .20, 1.5 )
         LAYER( 4, ${layers[4].toFixed(1)}, .15, 1.0 )
+        LAYER( 5, ${layers[5].toFixed(1)}, .3125, 1.0 )
         acc /= sum; nAcc /= sum;
         float far = clamp( length( vFogRay ) / 60.0, 0.0, 1.0 );
         acc *= mix( 1.0, .80 + .42 * big, .85 ) * mix( .90 + .2 * mid, 1.0, far );

@@ -121,7 +121,7 @@ export class Valley {
     v.solids.setBox(v.gates.vault, 0);
     v.outdoors.add(house.group);
     v.group.add(works.group);
-    v.addGround(groundMaterial(stack, (['soil', 'grass', 'gravel', 'asphalt', 'cliff'] as const).map(layerOf), splat, { light: groundLight, sun: groundSun }));
+    v.addGround(groundMaterial(stack, (['soil', 'grass', 'gravel', 'asphalt', 'cliff', 'cobble'] as const).map(layerOf), splat, { light: groundLight, sun: groundSun }));
     v.addBackdrop(far, backdropMaterial(stack, layerOf('grass'), layerOf('cliff')));
     v.addWater(stack);
     const reach = v.solids.limit;

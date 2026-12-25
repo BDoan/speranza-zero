@@ -9,13 +9,16 @@ import { HAND_LIGHT, LIGHT_TOP, SHARED, WEATHER, weatherUniforms } from './mater
  */
 export const KINDS = [
   'concrete', 'plate', 'corrugated', 'steel', 'stone', 'tiles', 'planks', 'plaster', 'cliff', 'asphalt',
-  'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass', 'mains'
+  'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass', 'mains',
+  'brick'
 ] as const;
 type Kind = (typeof KINDS)[number];
 
-/** Pictures only the ground uses. They lie on top of the others. */
-const EARTH = ['soil', 'grass', 'gravel'] as const;
+/** Pictures only the ground uses. */
+const EARTH = ['soil', 'grass', 'gravel', 'cobble'] as const;
 type Earth = (typeof EARTH)[number];
+/** Without a picture of their own: these share a white one. All but the first let light through. */
+const BARE: readonly Kind[] = ['plain', 'lamp', 'glass', 'mains'];
 
 /**
  * paint: how the corner colour is used. 0 follows the red channel of the data picture (paint worn off to rust), 1 colours everything.
@@ -40,11 +43,11 @@ const LOOK: Partial<Record<Kind, { paint: 0 | 1; avg: number }>> = {
   parquet: { paint: 1, avg: 0 },
   fittings: { paint: 0, avg: 0 },
   furniture0: { paint: 0, avg: 0 },
-  furniture1: { paint: 0, avg: 0 }
+  furniture1: { paint: 0, avg: 0 },
+  brick: { paint: 1, avg: 0.15 }
 };
-/** Things without a picture share a white one. */
-const WHITE = KINDS.indexOf('plain');
-const LAYERS = WHITE + 1 + EARTH.length;
+/** The pictures of the stack from the bottom up. */
+const PILE: readonly (Kind | Earth)[] = [...KINDS.filter((k) => k === 'plain' || !BARE.includes(k)), ...EARTH];
 const SIZE = 1024;
 const FINE = 512;
 
@@ -55,11 +58,11 @@ const SHEET_FROM = KINDS.indexOf('fittings');
 const TILE_STEP = 1 / 512;
 const SHEET_STEP = 1 / 16384;
 
-export const OUTDOORS: readonly (Kind | Earth)[] = [...KINDS.slice(0, 10), ...EARTH];
-export const INDOORS: readonly (Kind | Earth)[] = KINDS.slice(10, WHITE);
+export const OUTDOORS: readonly (Kind | Earth)[] = [...KINDS.slice(0, KINDS.indexOf('marble')), 'brick', ...EARTH];
+export const INDOORS: readonly (Kind | Earth)[] = KINDS.slice(KINDS.indexOf('marble'), KINDS.indexOf('plain'));
 
 /** Where a surface lies in the stack. */
-export const layerOf = (k: Kind | Earth): number => (KINDS.includes(k as Kind) ? Math.min(KINDS.indexOf(k as Kind), WHITE) : WHITE + 1 + EARTH.indexOf(k as Earth));
+export const layerOf = (k: Kind | Earth): number => PILE.indexOf(BARE.includes(k as Kind) ? 'plain' : k);
 
 /** The stack: colour, normal (two channels) and data (paint mask, roughness, metal) of every surface. */
 export class SurfaceStack {
@@ -83,9 +86,10 @@ export class SurfaceStack {
       return new THREE.Vector4(layerOf(k), l?.avg ?? 0, l?.paint ?? 1, special);
     });
     this.uniforms = { uColorA: { value: this.color }, uNormalA: { value: this.normal }, uDataA: { value: this.data }, uKind: { value: kind } };
-    this.put(this.color, WHITE, flat(SIZE, 255, 255, 255));
-    this.put(this.normal, WHITE, flat(SIZE, 128, 128, 255));
-    this.put(this.data, WHITE, flat(FINE, 255, 217, 0));
+    const white = layerOf('plain');
+    this.put(this.color, white, flat(SIZE, 255, 255, 255));
+    this.put(this.normal, white, flat(SIZE, 128, 128, 255));
+    this.put(this.data, white, flat(FINE, 255, 217, 0));
   }
 
   /** Loads surfaces into their layers. */
@@ -120,7 +124,7 @@ export class SurfaceStack {
 
 /** Room for a stack of pictures that arrive one by one. */
 function empty(size: number, format: THREE.PixelFormat, srgb: boolean, aniso: number): THREE.DataArrayTexture {
-  const t = new THREE.DataArrayTexture(null, size, size, LAYERS);
+  const t = new THREE.DataArrayTexture(null, size, size, PILE.length);
   t.format = format;
   t.type = THREE.UnsignedByteType;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -415,4 +419,4 @@ export function lakeMaterial(): THREE.ShaderMaterial {
 }
 
 /** Water, glass and lamps throw no shadow: which corners belong to them. */
-export const seeThrough = (g: THREE.BufferGeometry, corner: number): boolean => g.getAttribute('color').getW(corner) * 255 > WHITE + 0.5;
+export const seeThrough = (g: THREE.BufferGeometry, corner: number): boolean => BARE.indexOf(KINDS[Math.round(g.getAttribute('color').getW(corner) * 255)]) > 0;
