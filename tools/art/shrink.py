@@ -10,11 +10,12 @@ from PIL import Image
 
 OUTDOORS = ('concrete', 'plate', 'corrugated', 'steel', 'stone', 'tiles', 'planks', 'plaster', 'cliff', 'asphalt', 'soil', 'grass', 'gravel')
 INDOORS = ('marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture')
-MOST = 230 * 1024       # a normal picture larger than this gets saved again
+MOST = 230 * 1024       # bumps, and colours of natural ground, larger than this get saved again
+ROUGH = ('soil', 'grass', 'gravel', 'cliff')       # nobody can tell a pebble from the next
 
 
 def light(path, out, size=None):
-    """Bumps may be blurrier than colours: fewer dots or a stronger squeeze."""
+    """Fewer dots or a stronger squeeze. Bumps may be blurrier than colours."""
     im = Image.open(path).convert('RGB')
     if size:
         im = im.resize((im.width * size // im.height, size), Image.LANCZOS)
@@ -33,15 +34,17 @@ def main(tex, game):
             a, b = f'{tex}/{name}_{e}.webp', f'{game}/tex/{name}_{e}.webp'
             if e == 'd' and name in ('soil', 'grass', 'gravel'):
                 continue
-            if e != 'n' or os.path.getsize(a) < 60 * 1024:
+            if e == 'c' and name in ROUGH:
+                light(a, b)
+            elif e != 'n' or os.path.getsize(a) < 60 * 1024:
                 shutil.copyfile(a, b)
             elif name in INDOORS and name not in ('furniture', 'fittings'):
                 light(a, b, 512)
             else:
                 light(a, b)
             total += os.path.getsize(b)
-            if e == 'n':
-                print(f'{name:12} {os.path.getsize(a) // 1024:4} -> {os.path.getsize(b) // 1024:4} KB')
+            if os.path.getsize(b) != os.path.getsize(a):
+                print(f'{name + '_' + e:12} {os.path.getsize(a) // 1024:4} -> {os.path.getsize(b) // 1024:4} KB')
     shutil.copyfile(f'{tex}/hotel_c.webp', f'{game}/hotel/signs.webp')
     print('all surfaces', total // 1024, 'KB')
 
