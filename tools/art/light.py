@@ -27,16 +27,19 @@ import powerhouse_plan
 import terrain
 
 TOP = 2.2          # brightest light the pictures hold
-SIZES = {'level': 2048, 'ground': (1024, 2048), 'probe': (160, 320), 'hotel': 2048, 'power': 2048, 'town': 2048}
+SIZES = {'level': 2048, 'ground': (1024, 2048), 'probe': (160, 320), 'hotel': 2048, 'power': 2048, 'town': 2048, 'base': 1536}
 UNLIT = ('lamp', 'glass', 'mains', 'water')
 # The big buildings, and where light is measured in them for people: least x and y, squares along x and y, floors,
 # height of the lowest, from floor to floor, how wide the squares are. The town lies in the open air: there the light
 # near the ground (`probe`) counts, and its lamps shine into the picture of the sky's light.
-HOUSES = {'hotel': [dict(x0=-72, y0=10, nx=23, ny=39, z0=.45, step=3.4, levels=7, wide=1)], 'power': powerhouse_plan.PEOPLE, 'town': []}
+HOUSES = {'hotel': [dict(x0=-72, y0=10, nx=23, ny=39, z0=.45, step=3.4, levels=7, wide=1)], 'power': powerhouse_plan.PEOPLE, 'town': [],
+          'base': [dict(x0=-134, y0=-44, nx=26, ny=30, z0=68, step=3, levels=2, wide=1)]}
 OPEN = ('town',)
+# These stand apart from the valley, high above it: nobody comes there in a raid, and their solids are their own.
+APART = ('base',)
 LISTS = ('trees', 'stations', 'shelters', 'lifts', 'landmarks')      # these go into the lists of the valley
 # What stands round a place while its light is worked out. One sees nothing of the others from there.
-ROUND = {'hotel': ('level', 'power'), 'power': ('level',), 'town': ('level',)}
+ROUND = {'hotel': ('level', 'power'), 'power': ('level',), 'town': ('level',), 'base': ()}
 
 
 def log(*a):
@@ -530,6 +533,8 @@ def dressed(work, house, out, white):
     if HOUSES[house]:
         around(work, house, d, len(kinds), out)
     out_ = {k: d[k] for k in ('pieces', 'rows', 'lamps', 'fires', 'cases', 'places', 'tops', 'rooms', 'loose', 'swaps', 'shut', 'parts', 'ways') if k in d}
+    if house in APART:
+        out_.update({k: d[k] for k in ('stages', 'spots')}, alone={k: d[k] for k in ('floor', 'area', 'limit', 'boxes', 'cyls', 'floors')})
     json.dump({**out_, **({'open': True} if house in OPEN else {}), 'boxes': d['boxes_of'], 'main': main, 'people': [[g['x0'], -g['y0'] - g['ny'] * g['wide'], g['nx'], g['ny'], g['levels'], g['z0'], g['step'], g['wide']] for g in HOUSES[house]]},
               open(f'{out}/house.json', 'w'), separators=(',', ':'))
     log('furniture', house, n, 'dark points', int(dark.sum()))
@@ -577,7 +582,7 @@ def openness(p):
 def solids(work, level):
     """What one cannot walk through in all places together, and the light on each plant."""
     d = json.load(open(f'{work}/level.json'))
-    for name in HOUSES:
+    for name in (h for h in HOUSES if h not in APART):
         house = json.load(open(f'{work}/{name}.json'))
         for k in ('boxes', 'cyls', 'floors', *(LISTS if name in OPEN else ())):
             d[k] = d.get(k, []) + house.get(k, [])

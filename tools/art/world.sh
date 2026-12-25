@@ -26,8 +26,8 @@ shift 3
 [ $# -gt 0 ] || set -- shapes rough put
 
 # Every place with the script that builds it. The valley comes first: light on the houses comes from there.
-places=(level hotel power town)
-declare -A script=([level]=level.py [hotel]=hotel.py [power]=powerhouse.py [town]=town.py)
+places=(level hotel power town base)
+declare -A script=([level]=level.py [hotel]=hotel.py [power]=powerhouse.py [town]=town.py [base]=base.py)
 
 py() { "${PYTHON:-python3}" -I -W ignore "$here/$1" "${@:2}" | { grep -v '^Fra:\|^ *$\|blend  \| INFO: \|^Warning: No mesh' || true; }; }
 

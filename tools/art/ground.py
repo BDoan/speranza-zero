@@ -3,6 +3,10 @@
 Map axes everywhere in the world tools: x = east, y = north (towards the dam), z = up, in metres.
 The game's axes are x = east, y = up, z = south.
 """
+import hashlib
+import os
+import tempfile
+
 import numpy as np
 
 import town_plan as town
@@ -175,6 +179,19 @@ def place(x, y):
 
 
 def layers(n=1024):
+    """What `cover` works out in a minute, kept for the next script that asks, for as long as this file and the plan of the town stay the same."""
+    key = hashlib.sha1(b''.join(open(f, 'rb').read() for f in (__file__, town.__file__))).hexdigest()[:12]
+    kept = os.path.join(tempfile.gettempdir(), f'ground-cover-{key}-{n}.npy')
+    if os.path.exists(kept):
+        return np.load(kept)
+    w = cover(n)
+    new = f'{kept}.{os.getpid()}.npy'
+    np.save(new, w)
+    os.replace(new, kept)
+    return w
+
+
+def cover(n):
     """What covers the close ground: grass, gravel, asphalt, rock (the rest is soil, in the town cobbles). (rows, n, 4), row 0 north."""
     x, y = spots(n)
     ax = np.abs(x)
