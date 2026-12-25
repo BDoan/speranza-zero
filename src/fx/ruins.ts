@@ -102,6 +102,8 @@ export interface Host {
   /** The solid boxes of the place, and a way to take one out or put it back. */
   boxes: readonly number[][];
   solid(box: number, on: boolean): void;
+  /** This one is broken for good. */
+  broke(p: Piece): void;
   /** Hurts everybody near a place. `bare`: without fire and thunder of its own. `note`: what the player reads when that was somebody's end. */
   hurt(at: THREE.Vector3, radius: number, damage: number, mine: boolean, bare: boolean, note: string): void;
   /** Light of the sky and of lamps. */
@@ -283,6 +285,7 @@ export class Ruins {
     const w = this.take(p);
     if (!w) return;
     p.over = true;
+    this.host.broke(p);
     const { mid } = p;
     const top = p.at.y + p.max.y * p.size;
     // What it was full of, all at once.
@@ -373,6 +376,7 @@ export class Ruins {
       const w = this.take(o);
       if (!w) continue;
       o.over = true;
+      this.host.broke(o);
       this.unblock(o);
       const end = ENDS.get(o.kind);
       const b = w.rest;

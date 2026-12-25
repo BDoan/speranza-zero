@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import type { Charge } from '../types/game';
 import { House } from '../world/house';
+import { Bill } from './bill';
 import { Junk } from './debris';
 import { Effects } from './effects';
 import { bubbles } from './gadgets';
@@ -89,6 +91,8 @@ const HEARD: Partial<Record<Answer, [string, number, number]>> = {
 const REST = 0.2;
 /** From farther away nobody sees what flies out. */
 const FAR = 46;
+/** So far around the player everything that breaks goes on the bill, whoever it was. */
+const BLAMED = 30;
 
 export interface Piece {
   house: House;
@@ -157,6 +161,8 @@ export interface Room {
   solid(box: number, on: boolean): void;
   /** Hurts everybody near a place. `mine`: it was the player's doing; `bare`: without fire and thunder of its own. */
   hurt(at: THREE.Vector3, radius: number, damage: number, mine: boolean, bare: boolean, note: string): void;
+  /** Something to read for the player. */
+  note(text: string): void;
 }
 
 /** Furniture that answers: what it is full of flies out, and in the end it breaks (`Ruins`). */
@@ -169,6 +175,7 @@ export class Furniture {
   private now = 0;
   private said = new Map<string, number>();
   private boxes: THREE.Box3[] = [];
+  private readonly charges = new Bill();
   /** How much larger than life everything is drawn, so that one still sees across a hall that it was a sock. */
   private big = 1;
 
@@ -185,8 +192,20 @@ export class Furniture {
     this.ruins = new Ruins(fx, {
       ...room, pieces: this.pieces, stuff: this.stuff,
       burst: (p, at, out, hard) => p.parts.forEach((part) => this.answer(p, part, at, out, null, hard)),
-      say: (id, at, volume, rate, rest) => this.say(id, at, volume, rate, rest)
+      say: (id, at, volume, rate, rest) => this.say(id, at, volume, rate, rest),
+      broke: (p) => this.charge(p)
     });
+  }
+
+  /** What has gone to pieces around the player in this raid, and what the house wants for it. */
+  public get bill(): Charge[] {
+    return this.charges.list();
+  }
+
+  private charge(p: Piece): void {
+    if (this.fx.eye.distanceTo(p.mid) > BLAMED) return;
+    const note = this.charges.add(p.house.name, p.kind, this.now);
+    if (note) this.room.note(note);
   }
 
   private fill(house: House): void {
@@ -239,6 +258,7 @@ export class Furniture {
     this.ruins.clear();
     this.stuff.clear();
     this.said.clear();
+    this.charges.clear();
     for (const p of this.pieces) {
       p.ready = 0;
       for (const b of p.parts) b.hits = 0;

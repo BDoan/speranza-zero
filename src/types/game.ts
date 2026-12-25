@@ -186,6 +186,16 @@ export interface RaidEventMetrics {
   weather: WeatherCondition;
 }
 
+/** One line of the bill for furniture. */
+export interface Charge {
+  /** The house it stood in: its folder in the game's files. */
+  house: string;
+  what: string;
+  n: number;
+  /** What one of them costs. */
+  price: number;
+}
+
 export interface RaidResultSummary {
   outcome: 'EXTRACTED' | 'KIA';
   mapId: string;
@@ -210,6 +220,8 @@ export interface RaidResultSummary {
   freeKit?: boolean;
   /** Medicine that was not used. */
   medsLeft?: MedPouch;
+  /** All furniture that went to pieces around the player, the dearest first. It costs nothing. */
+  bill?: Charge[];
 }
 
 export const LOOT_TEMPLATES: Omit<LootItem, 'id'>[] = [

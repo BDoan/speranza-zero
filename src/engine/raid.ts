@@ -205,7 +205,8 @@ export class Raid implements Arena {
         const had = this.kills.arc + this.kills.rival;
         this.blast(at, radius, damage, mine ? this.player : null, 5, false, bare);
         if (this.kills.arc + this.kills.rival > had) this.earn(50, note);
-      }
+      },
+      note: (text) => this.earn(10, text)
     };
     const play = (id: string, at: THREE.Vector3, volume: number, rate: number): void => sound.play(id, at, volume, rate);
     this.fx.furniture = new Furniture(this.fx, valley.houses, room, play);
@@ -353,7 +354,8 @@ export class Raid implements Arena {
       scrap: won ? this.scrap : 0,
       found: won && this.works.hat ? ['helmet:hard'] : undefined,
       freeKit: this.setup.free,
-      medsLeft: { ...this.player.meds }
+      medsLeft: { ...this.player.meds },
+      bill: this.fx.furniture?.bill
     });
   }
 
