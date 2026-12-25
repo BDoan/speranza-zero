@@ -508,6 +508,10 @@ def facade(w, b, sides, rng):
             window_fire(w, side, o, blind)
             continue
         window(w, side, o, kind, blind, rng, k == 2)
+        if o.sill - o.walk > .3 and not blind:
+            # Shots fly out of a window. The camera behind somebody in the room does not.
+            with side.at(w, o.at, o.sill):
+                w.solid((o.width, .1, o.height), (0, .25, o.height / 2), 0, WOOD, 4)
         if kind == 'french' and not (side is E_ and k == 2 and 12 < o.at < 24):
             inside.balcony(w, side, o.at, S * k, 2.1, .95, solid=not blind)
     inside.balcony(w, E_, 18.0, S * 2, 12.4, 1.5, small=False)

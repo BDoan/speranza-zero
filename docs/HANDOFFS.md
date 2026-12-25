@@ -5,6 +5,62 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #032: The machine hall inside the dam
+- **Date:** 25 December 2026
+- **What it is:** the second huge building, behind the two orange gates in the dam: a hall 72 m long and 16 m high under the lake, a
+  cellar with the turbines, a control room, the crew's rooms, a strong room, and a stair tower and a freight lift up to the road on top,
+  24 m above the valley, with a lift station of its own (L4). It is dark, and most of what is in there sleeps, until somebody pulls the main
+  switch. What happens then: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 2. Why like this: ADR-041 to ADR-043.
+
+### Where things are
+- `src/world/works.ts` (`Works`): the story of the main switch. Lamps, generators, the horn, the strong room, lift 4, the clock, the thing
+  in the lake, and what hands can do in there (`offers()`). All its times are at the top of the file.
+- `src/ai/foreman.ts` (`Foreman`): a `Bulwark` who fights for nobody (team `works` in `targets.ts`) until he has a reason. The hard hat hangs on
+  his turret (`Machine.hang()`), and leaves on its own when he falls.
+- `src/ai/nightShift.ts` (`NightShift`): who is in there. Machines can be `off`: they hang in their cradles, hear and see nothing, and `rouse()`
+  wakes them. `src/ai/company.ts` holds what the hall and the hotel (`Tenants`) have in common.
+- `src/world/hoist.ts` (`Hoist`): the freight lift. Its platform is a floor that moves (`Solids.moveStorey()`), and carries whoever and
+  whatever is on it.
+- `src/world/rotor.ts` (`Rotor`): the inside of generator three on the crane. It is one of the `watchers` in `src/fx/effects.ts`: things of a
+  raid that are told about every shot and every blast. What it stands on and what stands in its way moves with it (`Solids.moveCylinder()`).
+- `src/world/sight.ts` (`Sight`): the hall is cut into nine parts with openings between them. A part is drawn when one can look into it,
+  through as many openings as it takes. An opening can be shut by name, as the strong room is.
+- `src/world/house.ts` (`House`): the same class as for the hotel. New: `turn()` swaps a piece for its other state (`swaps`), `loose` holds pieces
+  that move by themselves, `shut` the solids of gates.
+- `Lift.dead`: a station without power. `Valley.rest()` and `Game.fetchRest()`: the hall is fetched after the title (ADR-042).
+- `src/ai/nav.ts`: a search for a way knows twelve far corners of the valley (ADR-043). `close()` keeps everybody from choosing a place
+  behind a shut door.
+- `tools/art/dam.py` (the dam with gates, road and lake), `powerhouse.py` (the rooms), `powerhouse_rooms.py` (what stands in them),
+  `powerhouse_things.py` (the machines), `powerhouse_plan.py` (lists for the game: parts, openings, names), `power_signs.py` (its signs).
+
+### Good to know
+- **Two kinds of lamps.** The red ones always burn (`lamp.webp`). What the mains light has a picture of its own (`main.webp`), and
+  `weatherUniforms.uMains` says how many metres from the switch it reaches by now. Surfaces and people ask the same number, so the light
+  runs through the hall with the lamps.
+- Openings are boxes as deep as the wall they are in. Flat ones made the edges of doors vanish for whoever stood close beside them.
+- Everything that hangs over the road on top of the dam has to end above the hall: the ceiling is at 17 m, the road at 24.35 m.
+- Changed only names, loot, solids or openings? `world.sh … shapes:power put` keeps no light. Write the list with `powerhouse.py` into a
+  folder of its own, copy only `power.json` over the old one, and run `put`: that takes two minutes instead of two hours.
+- `Company`, `Works` and `Hoist` see the raid as a `Yard`, a short list of what they may use. Tests can hand them something smaller.
+- The Foreman says 14 lines (`WORKS_VOICES`). The one for a stray shot has no recording yet, so it is only written on the screen.
+- In raids with a bot the bot never runs away from The Foreman. A person should.
+- Test tools: `dev/raid.html`, then `test.raid.works`, `test.valley().works`, and `test.load(false)` to try a raid before the hall has arrived.
+
+### Checked
+- 114 raids by the bot in the hall, on ranks 1, 2 and 4, and 18 in the hotel: no errors, nobody falls out of the world.
+  In calm raids it comes home, on the highest rank it mostly does not. 28,000 climbs over furniture and railings, nobody trapped.
+- The story of the switch from start to end: hat, warning, fight, robbery, clock from six to seven, lamps out and on again, lift 4 dead, called,
+  ridden home with, and dead again in the next raid. The freight lift with everybody on it, up and down: nobody falls off. The
+  rotor falls with and without light, kills what stands below, can be walked on, and hangs again in the next raid.
+- 270 random views from inside, each drawn whole and as the game draws it: what is left out cannot be seen. All rooms looked at with the
+  final light.
+- 1,500 ways between random places, up and down through all floors: one is given up (17 of 600 before ADR-043).
+- 18 to 160 draw calls and 65,000 to 570,000 triangles in the hall with 59 enemies awake, up to 176 and 770,000 in the control room, which
+  sees the valley and the hall. Measured without a graphics card, so nothing about speed.
+- Download of the real build: 22.2 MB up to the title, 33.9 MB in a raid; the hall is 1.7 MB of that, plus its share of surfaces.
+- A raid that starts before the hall has arrived: it appears when it is there.
+- **Not checked:** real speed, heat and brightness on the phone.
+
 ## Handoff #031: Things to throw sound real, and a band for the disco
 - **Date:** 25 December 2026
 - **What it is:** recordings in place of the twelve computed sounds of #029: a slide whistle under the peel, a duck that quacks, ducklings,

@@ -14,8 +14,8 @@ export function makeItem(templateId: string): LootItem {
   return { ...t, id: `raid_${Date.now().toString(36)}_${serial++}` };
 }
 
-/** What holds things. The last four are furniture that belongs to a house. */
-export type BoxKind = 'case' | 'pod' | 'bag' | 'safe' | 'wardrobe' | 'fridge' | 'locker';
+/** What holds things. The last five are furniture that belongs to a house. */
+export type BoxKind = 'case' | 'pod' | 'bag' | 'safe' | 'wardrobe' | 'fridge' | 'locker' | 'light_bulb';
 
 interface Table {
   odds: Record<LootRarity, number>;
@@ -37,25 +37,29 @@ const TABLES: Record<BoxKind, Table> = {
     gear: 0,
     least: 2,
     more: 2,
-    only: ['silver_set', 'survey_map', 'gold_bar', 'gold_chronograph', 'gate_plans', 'line_drawings', 'orbital_blackbox']
+    only: ['silver_set', 'survey_map', 'copper_bar', 'gold_bar', 'gold_chronograph', 'gate_plans', 'line_drawings', 'orbital_blackbox']
   },
   wardrobe: { odds: { common: 0.56, rare: 0.34, epic: 0.1, mythic: 0 }, gear: 0.3, least: 1, more: 2, only: ['bathrobe', 'guest_soap', 'polymer_plates', 'silver_set', 'gold_chronograph'] },
-  fridge: { odds: { common: 0.5, rare: 0.38, epic: 0.12, mythic: 0 }, gear: 0, least: 1, more: 3, only: ['seed_tin', 'field_dressing', 'antibiotics', 'champagne', 'isotope_vial'] },
+  fridge: { odds: { common: 0.5, rare: 0.38, epic: 0.12, mythic: 0 }, gear: 0, least: 1, more: 3, only: ['seed_tin', 'field_dressing', 'antibiotics', 'champagne', 'lunch_box', 'isotope_vial'] },
   locker: {
     odds: { common: 0.5, rare: 0.38, epic: 0.12, mythic: 0 },
     gear: 0.34,
     least: 1,
     more: 2.4,
-    only: ['cable_clamp', 'radio_valve', 'polymer_plates', 'suppressor_baffle', 'ion_battery', 'optic_prism']
-  }
+    only: ['cable_clamp', 'radio_valve', 'polymer_plates', 'suppressor_baffle', 'ion_battery', 'optic_prism', 'lunch_box', 'safety_memo', 'foreman_whistle', 'crew_photo']
+  },
+  light_bulb: { odds: { common: 0, rare: 0, epic: 0, mythic: 1 }, gear: 0, least: 1, more: 0, only: ['last_bulb'] }
 };
 
-/** Only lie in the hotel. */
-const HOTEL = ['guest_soap', 'room_key', 'bathrobe', 'hotel_bell', 'guest_book', 'champagne', 'gold_bar'];
-/** Machine hearts only come out of machines, and the ledger never leaves the Concierge. */
-const NOT_IN_BOXES = ['leaper_gyro_core', 'bastion_reactor', 'firefly_fuel_cell', 'warden_eye', 'ledger'];
+/** Things that lie in these houses and nowhere else, by the folder of the house. */
+const AT_HOME: Record<string, string[]> = {
+  hotel: ['guest_soap', 'room_key', 'bathrobe', 'hotel_bell', 'guest_book', 'champagne', 'gold_bar'],
+  power: ['lunch_box', 'safety_memo', 'foreman_whistle', 'crew_photo', 'copper_bar', 'gold_bar', 'last_bulb']
+};
+/** Machine hearts only come out of machines, the ledger never leaves the Concierge, and the last bulb is in its socket. */
+const NOT_IN_BOXES = ['leaper_gyro_core', 'bastion_reactor', 'firefly_fuel_cell', 'warden_eye', 'ledger', 'last_bulb'];
 
-function draw(kind: BoxKind, indoors: boolean): LootItem {
+function draw(kind: BoxKind, house: string): LootItem {
   const table = TABLES[kind];
   if (Math.random() < table.gear) return findGear();
   let r = Math.random();
@@ -66,7 +70,8 @@ function draw(kind: BoxKind, indoors: boolean): LootItem {
     r -= table.odds[k];
     if (r <= 0) break;
   }
-  const fits = (id: string): boolean => (table.only ? table.only.includes(id) : !NOT_IN_BOXES.includes(id) && (indoors || !HOTEL.includes(id)));
+  const lives = Object.values(AT_HOME).flat();
+  const fits = (id: string): boolean => (table.only ? table.only.includes(id) : !NOT_IN_BOXES.includes(id)) && (!lives.includes(id) || !!AT_HOME[house]?.includes(id));
   const pool = LOOT_TEMPLATES.filter((t) => t.rarity === rarity && fits(t.templateId));
   return makeItem(pool[Math.floor(Math.random() * pool.length)].templateId);
 }
@@ -100,7 +105,7 @@ export class LootBox {
     private arena: Arena,
     rich: number,
     private readonly furniture: Furniture | null = null,
-    indoors = false
+    house = ''
   ) {
     this.pos.copy(p);
     if (furniture) this.sign.copy(furniture.front);
@@ -112,8 +117,8 @@ export class LootBox {
       arena.scene.add(this.prop.root);
     }
     const { least, more } = TABLES[kind];
-    const n = least + Math.floor(Math.random() * more) + Math.floor(Math.max(0, rich - 1) + Math.random());
-    for (let i = 0; i < n; i++) this.items.push(draw(kind, indoors || !!furniture));
+    const n = least + (more && Math.floor(Math.random() * more) + Math.floor(Math.max(0, rich - 1) + Math.random()));
+    for (let i = 0; i < n; i++) this.items.push(draw(kind, house));
   }
 
   public get opened(): boolean {
@@ -127,6 +132,13 @@ export class LootBox {
 
   public get empty(): boolean {
     return this.opened && this.items.length === 0;
+  }
+
+  /** Lies on something that goes up or down. */
+  public rise(by: number): void {
+    this.pos.y += by;
+    this.sign.y += by;
+    if (this.prop) this.prop.root.position.y += by;
   }
 
   /** Somebody was here first. */
@@ -168,9 +180,14 @@ export class LootBox {
   }
 }
 
-const NAMES: Partial<Record<BoxKind, string>> = { safe: 'SAFE', wardrobe: 'WARDROBE', fridge: 'FRIDGE', locker: 'LOCKERS' };
-/** The higher up, the more is left. From the lobby to the roof garden. */
-const HIGHER = [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2];
+const NAMES: Partial<Record<BoxKind, string>> = { safe: 'SAFE', wardrobe: 'WARDROBE', fridge: 'FRIDGE', locker: 'LOCKERS', light_bulb: 'THE LAST BULB' };
+/** What the loose cases of a house are. */
+const CASES: Record<string, string[]> = {
+  hotel: ['SUITCASE', 'HAT BOX', 'TRAVEL CASE', "PORTER'S CASE"],
+  power: ['TOOL BOX', 'SPARE PARTS', 'FIRST AID BOX', "PLUMBER'S CASE"]
+};
+/** The harder it is to get to a floor, the more is left there: in the hotel from the lobby to the roof garden, in the dam from the cellar to the gallery. */
+const RICHER: Record<string, number[]> = { hotel: [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2], power: [1.5, 1.15, 1.3] };
 
 /** Everything in a house that can be searched. Somebody has been at some of it before. */
 export function searchable(house: House, arena: Arena, rich: number): LootBox[] {
@@ -178,10 +195,10 @@ export function searchable(house: House, arena: Arena, rich: number): LootBox[] 
   return house.data.cases.map(([x, y, z, turn, kind], i) => {
     const k = kind as BoxKind;
     const loose = k === 'case';
-    const label = NAMES[k] ?? ['SUITCASE', 'HAT BOX', 'TRAVEL CASE', "PORTER'S CASE"][i % 4];
+    const label = NAMES[k] ?? CASES[house.name][i % 4];
     const furniture = loose ? null : { front: house.front(i), open: () => house.open(i) };
-    const box = new LootBox(k, label, v.set(x, y, z), turn, arena, rich * HIGHER[house.floor(y)], furniture, true);
-    if (k !== 'safe' && Math.random() < 0.22) box.loot();
+    const box = new LootBox(k, label, v.set(x, y, z), turn, arena, rich * RICHER[house.name][house.floor(y)], furniture, house.name);
+    if (k !== 'safe' && k !== 'light_bulb' && Math.random() < 0.22) box.loot();
     return box;
   });
 }

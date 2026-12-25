@@ -33,6 +33,13 @@ const GROUPS: Record<string, Group> = {
   rivals: { cost: 5, from: 1, make: (d, at) => d.stage.addSquad('hostile', 2, at) }
 };
 
+/** North of this lies the dam. Those who live in it turn up by themselves. */
+const DAM = -72;
+/** From here on up one is on the road on top of the dam. */
+const ROAD = 10;
+/** Where they come from up there: the last landing in the stair tower, out of sight from the road. */
+const LANDING = new THREE.Vector3(-43, 21.96, -81);
+
 const v0 = new THREE.Vector3();
 
 /**
@@ -105,7 +112,7 @@ export class Director {
       const x = near.x + Math.sin(a) * d;
       const z = near.z + Math.cos(a) * d;
       const L = S.solids.limit;
-      if (x < L.minX + 3 || x > L.maxX - 3 || z < L.minZ + 3 || z > L.maxZ - 8) continue;
+      if (x < L.minX + 3 || x > L.maxX - 3 || z < DAM || z > L.maxZ - 8) continue;
       const q = this.floor(x, z);
       if (q.distanceTo(p) < 27) continue;
       if (S.solids.clear(p.x, p.y + 1.6, p.z, q.x, q.y + 1.5, q.z)) {
@@ -165,13 +172,16 @@ export class Director {
 
   private wave(lift: Lift, n: number): void {
     const S = this.stage;
-    const at = this.hiddenPlace(lift.center, 22, 40);
+    const near = this.hiddenPlace(lift.center, 22, 40);
+    // What flies comes up over the railing.
+    const at = lift.dock.y > ROAD ? LANDING : near;
     if (!at) return;
+    const come = (...kinds: MachineKind[]): Foe[] => kinds.map((k) => this.warden(k, k === 'shrike' ? (near ?? at) : at)).filter((f): f is Foe => !!f);
     const extra = this.rank >= 2 || S.time > 420;
     let list: Foe[];
-    if (n === 0) list = wardens('skitter', 'skitter', ...(extra ? (['skitter', 'shrike'] as const) : (['skitter'] as const)))(this, at);
+    if (n === 0) list = come('skitter', 'skitter', 'skitter', ...(extra ? (['shrike'] as const) : []));
     else if (Math.random() < 0.5) list = S.addSquad('hostile', 2, at);
-    else list = wardens(Math.random() < 0.5 ? 'wrecker' : 'shrike', 'skitter')(this, at);
+    else list = come(Math.random() < 0.5 ? 'wrecker' : 'shrike', 'skitter');
     for (const f of list) {
       f.home.copy(lift.center);
       f.senses.hear(lift.center, 200, S.player);

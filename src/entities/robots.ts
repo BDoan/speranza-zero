@@ -288,6 +288,11 @@ export class Machine {
     this.flick = Math.min(1, this.flick + 0.4 * strength);
   }
 
+  /** Fastens something to one of its parts. */
+  public hang(part: string, thing: THREE.Object3D): void {
+    this.bones.get(part)!.add(thing);
+  }
+
   /** A part flies off or goes dark. Returns where it was. */
   public breakPart(name: string, out: THREE.Vector3): THREE.Vector3 {
     const b = this.bones.get(name);

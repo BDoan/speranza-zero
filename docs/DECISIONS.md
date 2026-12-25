@@ -379,3 +379,40 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   cases only after they have been seen, and enemies never. It does not stop the raid.
 - **Consequences:** Whatever is built in the valley is on the map the next day without anybody drawing it. A second house with floors needs
   one line (`Land.build()`). A thing that is drawn but not solid is missing on the map. Looking at it costs time in a raid, on purpose.
+
+## ADR-041: A building can have a story, and the player starts it
+- **Status:** Accepted (25 December 2026; the owner wants huge buildings, and humor like in Duke Nukem and Borderlands).
+- **Context:** The hotel tells a story on every floor, but nothing changes in it. A second building full of rooms with loot and enemies would
+  have been more of the same. And whoever knows a place needs a reason to come back.
+- **Decision:** The machine hall has one switch. Before it, the hall is dark and nearly peaceful: the machines hang in their cradles, the strong
+  room is shut, the freight lift and the lift on top of the dam are dead. After it, everything is lit and open, and everything is awake.
+  The player decides when, or whether at all. Over all this walks a giant who is no enemy: The Foreman minds the rules, not the player.
+  Wear a hard hat, and he will wish you a good shift. Every rule can be broken, and he says so before he acts: 11 seconds for a bare head, and a
+  few stray shots are forgiven. Only the strong room has no second chance.
+- **Consequences:** Enemies can be switched off, a giant can be nobody's enemy, lifts can be without power, and lamps have a switch. All of that is
+  there for the next building. A peaceful giant needs care everywhere: aim help, auto-fire, rivals and other machines all had to learn to
+  leave him alone.
+
+## ADR-042: What the title does not need comes later, and a house is seen through its doors
+- **Status:** Accepted (25 December 2026).
+- **Context:** The hall brings 2.6 MB. Every building before the title makes everybody wait, also those who will not go there. And in a hall
+  72 m long the way the hotel does it (draw what is near) draws far too much: the cellar, the strong room and the crew's rooms are all near, and
+  none of them can be seen.
+- **Decision:** The game starts without the hall. It comes while one looks around at home, and the cabin doors stay shut on the way down
+  until it is there, for 20 seconds at most; after that the raid starts, and the hall appears when it has arrived. Its walls, solids and
+  ways are part of the valley from the start, so nobody can fall into something that is not there yet. Inside, the hall is cut into nine
+  parts. What is drawn is found by looking from the eye through one opening into the next part, and through its openings further on.
+- **Consequences:** The next building costs nothing before the title. In the great hall with 32 enemies around it takes 160 draw calls and
+  420,000 triangles, less than the open valley. Whoever adds a door has to add its opening, or the room behind it stays empty.
+
+## ADR-043: A search for a way knows the far corners
+- **Status:** Accepted (25 December 2026).
+- **Context:** The way from the arrival into the cellar of the hall is 150 m long and first leads away from it. A search that only knows the
+  distance as the crow flies looks at nearly the whole valley, and gave up: enemies and bots stood at the dam's wall, right above where they
+  wanted to be.
+- **Decision:** While the game loads, the real distances from twelve places at the edges of the valley to everywhere are measured once. The
+  difference between two of these numbers is a much better guess for the distance between two places, also through walls and floors. The
+  guess counts 15 percent more than it says, so that the search runs ahead instead of looking everywhere; ways get 1.5 percent longer by it.
+- **Consequences:** Half the steps for a usual way, and 1 of 1,500 random pairs without a way instead of 17 of 600. It costs a third of a second
+  while loading. A map of 300 or 400 m will need more: rough ways between buildings first, and fine ones only near by.
+

@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { assets } from '../assets/loader';
 import { detailReady, draw, refine } from '../engine/detail';
-import { LIGHT_TOP } from './materials';
-import { Baked, buildingMaterial, decalMaterial, ironMaterial, pieceMaterial, SurfaceStack } from './surfaces';
+import { LIGHT_TOP, mainsAt } from './materials';
+import { OPEN_AIR, Part, Sight, Way } from './sight';
+import { Baked, buildingMaterial, decalMaterial, ironMaterial, lakeMaterial, pieceMaterial, SurfaceStack } from './surfaces';
 
-/** The hotel's lists, written by tools/art/light.py (`dressed`). Numbers are metres in the game's axes. */
-interface HouseData {
+/** A grid of places where light was measured: least x and z, squares along x and z, floors, height of the lowest, from floor to floor, how wide a square is. */
+type Grid = [number, number, number, number, number, number, number, number];
+
+/** The lists of a house, written by tools/art/light.py (`dressed`). Numbers are metres in the game's axes. */
+export interface HouseData {
   /** What each kind of furniture is called. */
   pieces: string[];
   /** The box round each kind of furniture: least and greatest x, y, z. */
@@ -17,12 +21,25 @@ interface HouseData {
   fires: [number, number, number, number][];
   /** Things to search: x, height, z, turn, kind; for furniture also its row, and the row of the same piece standing open. */
   cases: [number, number, number, number, string, number?, number?][];
-  /** Rooms with a name, the special ones first: least and greatest x and z, height of the floor, name. */
-  places: [number, number, number, number, number, string][];
+  /** Rooms with a name, the special ones first: least and greatest x and z, height of the floor, name, how high it is. */
+  places: [number, number, number, number, number, string, number?][];
+  /** What one can walk on over its rooms, written like a room: the map has a floor for it. */
+  tops?: HouseData['places'];
   /** The rooms beside the open hall, the same on every floor: least and greatest x and z. */
   rooms: [number, number, number, number][];
-  /** Light round people: least x and z, squares along x and z, floors, height of the lowest, height of a storey. */
-  people: [number, number, number, number, number, number, number];
+  /** Light round people. The last grid that holds a place counts: finer ones lie inside the first. */
+  people: Grid[];
+  /** It has lamps that only burn when the mains are on. */
+  main: boolean;
+  /** Pieces that move, by name: their rows. */
+  loose?: Record<string, number>;
+  /** Pieces that take turns, by name: the row that stands there at first, and the other. */
+  swaps?: Record<string, [number, number]>;
+  /** What stops people and shots while a gate is shut, by name: a box for Solids. */
+  shut?: Record<string, number[]>;
+  /** A house that is cut into parts, because one never sees more than a few of them, and the openings between them. */
+  parts?: Part[];
+  ways?: Way[];
 }
 
 /** One kind of furniture, taken apart into plain numbers. */
@@ -37,7 +54,7 @@ interface Kit {
   parts: [number, number, number, number][];
 }
 
-/** Parts of the hotel (tools/art/hotel.py): outside, the open hall, then those with rooms, and the torn corner. */
+/** Zones of the hotel (tools/art/hotel.py): outside, the open hall, then those with rooms, and the torn corner. */
 const OUT = 0;
 const HALL = 1;
 const TORN = 7;
@@ -56,20 +73,30 @@ const ROOMS: Range = { front: [36, 8.8], inside: [21, 1.3] };
 /** What stands in the corridors shows across the open hall, from other floors too. */
 const CORRIDORS: Range = { front: [36, 8.8], inside: [36, 5.2] };
 
+/** In a house of parts it depends on the openings. This far one sees furniture through them, from outside and from inside. */
+const PARTED: Range = { front: [48, 99], inside: [90, 99] };
+/** The furniture of a large part is drawn in pieces of so many metres. */
+const PIECE = 18;
+
 /** From here on (metres) furniture is drawn with fewer triangles. */
 const SIMPLE = [9, 20];
+
+/** The zone of the machine hall (tools/art/powerhouse.py) that is made of small rooms. */
+const CREW = 3;
 
 /** Furniture that is drawn in one go: a room, or a corner of the hall on one floor. */
 interface Cell extends Range {
   mesh: THREE.Mesh;
   box: THREE.Box3;
+  zone: number;
 }
 
-/** A piece that can be there or not: its corners in the mesh it belongs to, and where they are when it is there. */
-interface Swap {
+/** The corners of a piece in the mesh it belongs to and, once it has been moved, where they are when it is there. */
+interface Spot {
   corners: THREE.BufferAttribute;
   first: number;
-  at: Float32Array;
+  count: number;
+  home?: Float32Array;
 }
 
 /** A house full of furniture: walls with their own light pictures, rooms that are only drawn when somebody is near. */
@@ -77,72 +104,117 @@ export class House {
   public readonly group = new THREE.Group();
   /** From the hall to the air over the roof garden. */
   public readonly bounds = new THREE.Box3();
+  /** Pieces that move, by name. */
+  public readonly loose = new Map<string, THREE.Mesh>();
+  /** What shows through its doors, where the house is made of parts. */
+  public readonly sight: Sight | null = null;
   private cells: Cell[] = [];
-  /** Furniture that opens, by row. */
-  private swaps = new Map<number, Swap>();
+  private walls: { mesh: THREE.Mesh; zone: number }[] = [];
+  /** Where to find each piece of furniture, by row. */
+  private spots = new Map<number, Spot>();
+  /** Those that somebody has broken: back in their places with the next raid. */
+  private broken = new Set<number>();
+  /** Pieces that came or went before the furniture was there. */
+  private early = new Map<number, boolean>();
 
-  private constructor(public readonly data: HouseData, private people: { sky: Float32Array; lamp: Float32Array }) {
+  private constructor(public readonly name: string, public readonly data: HouseData, private light: Lamplight[]) {
     this.group.name = 'house';
-    for (const [x0, z0, x1, z1, y] of data.places) this.bounds.union(new THREE.Box3(new THREE.Vector3(x0, y - 1, z0), new THREE.Vector3(x1, y + 4, z1)));
+    for (const [x0, z0, x1, z1, y, , tall = 5] of data.places) this.bounds.union(new THREE.Box3(new THREE.Vector3(x0, y - 1, z0), new THREE.Vector3(x1, y + tall - 1, z1)));
+    if (data.parts && data.ways) this.sight = new Sight(data.parts, data.ways);
   }
 
-  public static async load(path: string, stack: SurfaceStack, aniso: number): Promise<House> {
-    const [data, shell, kit, light, sun, lamp, signs, pieces, people] = await Promise.all([
-      assets.json<HouseData>(`${path}/hotel.json`),
-      assets.model(`${path}/shell.glb`),
-      assets.model(`${path}/kit.glb`),
-      assets.texture(`${path}/light.webp`, { srgb: true, channel: 1 }),
-      assets.texture(`${path}/sun.webp`, { red: true, channel: 1 }),
-      assets.texture(`${path}/lamp.webp`, { srgb: true, channel: 1 }),
-      assets.texture(`${path}/signs.webp`, { srgb: true, aniso }),
-      assets.pixels(`${path}/pieces.png`),
-      assets.pixels(`${path}/people.png`)
+  /** Its lists, and the light round people in it: enough to walk, search and fight there. `name`: its folder in the game's files. */
+  public static async load(name: string): Promise<House> {
+    const [data, people] = await Promise.all([assets.json<HouseData>(`${name}/house.json`), assets.pixels(`${name}/people.png`)]);
+    return new House(name, data, readPeople(people, data));
+  }
+
+  /** Fetches its walls and its furniture and puts them up. That may come later: the house works without being seen. */
+  public async build(stack: SurfaceStack, aniso: number): Promise<this> {
+    const { name, data } = this;
+    const [shell, kit, light, sun, lamp, main, signs, pieces] = await Promise.all([
+      assets.model(`${name}/shell.glb`),
+      assets.model(`${name}/kit.glb`),
+      assets.texture(`${name}/light.webp`, { srgb: true, channel: 1 }),
+      assets.texture(`${name}/sun.webp`, { red: true, channel: 1 }),
+      assets.texture(`${name}/lamp.webp`, { srgb: true, channel: 1 }),
+      data.main ? assets.texture(`${name}/main.webp`, { srgb: true, channel: 1 }) : undefined,
+      assets.texture(`${name}/signs.webp`, { srgb: true, aniso }),
+      assets.pixels(`${name}/pieces.png`)
     ]);
-    const h = new House(data, readPeople(people, data.people));
-    const baked: Baked = { light, sun, lamp };
+    const baked: Baked = { light, sun, lamp, main };
     const wall = buildingMaterial(stack, baked);
-    const looks: Record<string, THREE.Material> = { decal: decalMaterial(signs, baked), iron: ironMaterial(signs, baked) };
+    const looks: Record<string, THREE.Material> = { decal: decalMaterial(signs, baked), iron: ironMaterial(signs, baked), water: lakeMaterial() };
     for (const m of standing(shell.scene)) {
-      const kind = m.name.split('_')[0];
+      const [kind, zone] = m.name.split('_');
       m.material = looks[kind] ?? wall;
       m.receiveShadow = true;
       if (kind === 'decal') m.renderOrder = 1;
-      h.group.add(m);
+      this.walls.push({ mesh: m, zone: Number(zone ?? -1) });
+      this.group.add(m);
     }
-    await h.furnish(readKit(kit.scene), pieces, pieceMaterial(stack));
-    return h;
+    await this.furnish(readKit(kit.scene), pieces, pieceMaterial(stack, data.main));
+    return this;
+  }
+
+  /** Is there something to see of it yet? */
+  public get built(): boolean {
+    return this.cells.length > 0;
+  }
+
+  /** Shows all of it at once for as long as `render` takes, so that the graphics chip has seen everything before somebody walks in. */
+  public display(render: () => void): void {
+    const all = this.group.children;
+    for (const m of all) [m.visible, m.frustumCulled] = [true, false];
+    render();
+    for (const m of all) m.frustumCulled = true;
   }
 
   /** Joins the copies of furniture that stand together, a few at a time so that nothing on the screen stops. */
   private async furnish(kit: Kit, light: ImageData, mat: THREE.Material): Promise<void> {
-    const { rows, boxes, people } = this.data;
-    const [x0, z0, nx, nz, , y0, step] = people;
+    const { rows, boxes, people, rooms, loose = {} } = this.data;
+    const [x0, z0, nx, nz, , y0, step] = people[0];
     const n = rows.length;
     const lit = decode(light);
-    for (const c of this.data.cases) for (const row of c.slice(5) as number[]) this.swaps.set(row, { corners: null!, first: 0, at: null! });
     const cells = new Map<string, number[]>();
     await detailReady;
     rows.forEach((r, i) => {
-      const floor = Math.round((r[2] - y0 - 0.6) / step);
-      const room = r[9] > HALL && r[9] !== TORN ? this.data.rooms.findIndex(([a, b, c, d]) => r[1] > a && r[1] < c && r[3] > b && r[3] < d) : -1;
-      const where = room >= 0 ? room : `${r[1] < x0 + nx / 2 ? 'w' : 'e'}${r[3] < z0 + nz / 2 ? 'n' : 's'}`;
-      const key = `${r[9]}|${r[9] === OUT ? Math.min(floor, 5) : floor}|${where}`;
+      if (Object.values(loose).includes(i)) return;
+      const room = rooms.findIndex(([a, b, c, d]) => r[1] > a && r[1] < c && r[3] > b && r[3] < d);
+      let key: string;
+      if (this.sight) key = `${r[9]}|0|${r[9] === CREW ? room : -1}|${r[9] === CREW && room >= 0 ? 0 : Math.floor(r[1] / PIECE)}`;
+      else {
+        const floor = Math.round((r[2] - y0 - 0.6) / step);
+        const where = r[9] > HALL && r[9] !== TORN && room >= 0 ? room : `${r[1] < x0 + nx / 2 ? 'w' : 'e'}${r[3] < z0 + nz / 2 ? 'n' : 's'}`;
+        key = `${r[9]}|${r[9] === OUT ? Math.min(floor, 5) : floor}|${where}`;
+      }
       cells.set(key, [...(cells.get(key) ?? []), i]);
     });
     for (const [key, list] of cells) {
       const [zone, , where] = key.split('|');
       const mesh = new THREE.Mesh(this.join(kit, boxes, list, lit, n), mat);
-      for (const row of list) if (this.swaps.has(row)) this.swaps.get(row)!.corners = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       // While everything that opens still stands there both open and shut.
       while (!refine(mesh.geometry, true));
       mesh.name = `rooms_${key}`;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
-      this.cells.push({ mesh, box: mesh.geometry.boundingBox!, ...(RANGE[Number(zone)] ?? (Number(where) >= 0 ? ROOMS : CORRIDORS)) });
+      const range = this.sight ? PARTED : (RANGE[Number(zone)] ?? (Number(where) >= 0 ? ROOMS : CORRIDORS));
+      this.cells.push({ mesh, box: mesh.geometry.boundingBox!, zone: Number(zone), ...range });
       this.group.add(mesh);
       await new Promise((ok) => setTimeout(ok));
     }
+    for (const [name, row] of Object.entries(loose)) {
+      const [, x, y, z] = rows[row];
+      const mesh = new THREE.Mesh(this.join(kit, boxes, [row], lit, n).translate(-x, -y, -z), mat);
+      mesh.name = name;
+      mesh.position.set(x, y, z);
+      mesh.receiveShadow = true;
+      this.loose.set(name, mesh);
+      this.group.add(mesh);
+    }
+    const early = [...this.early];
     this.shut();
+    for (const [row, on] of early) this.show(row, on);
   }
 
   /** Just before the doors of a piece that opens, as high as hands are: where its sign hangs. */
@@ -161,23 +233,67 @@ export class House {
     this.show(open, true);
   }
 
-  /** Shuts everything again for the next raid. */
+  /** Which of two pieces that take turns stands there: the second or the first. */
+  public turn(name: string, second: boolean): void {
+    const pair = this.data.swaps?.[name];
+    if (!pair) return;
+    this.show(pair[0], !second);
+    this.show(pair[1], second);
+  }
+
+  /** Shuts everything again for the next raid, and puts back what was broken. */
   public shut(): void {
+    this.whole();
     for (const c of this.data.cases) {
       const [shut, open] = c.slice(5) as number[];
       if (open === undefined) continue;
       this.show(open, false);
       this.show(shut, true);
     }
+    for (const name in this.data.swaps) this.turn(name, false);
+  }
+
+  /** A piece of furniture is no more. Only the picture of it: its solid box stays. */
+  public gone(row: number): void {
+    this.broken.add(row);
+    this.show(row, false);
+  }
+
+  /** Lets a piece hang so many metres below its place. */
+  public sink(row: number, metres: number): void {
+    const s = this.spots.get(row);
+    if (!s) return;
+    this.broken.add(row);
+    const home = this.home(s);
+    const all = s.corners.array as Float32Array;
+    for (let i = 1; i < home.length; i += 3) all[s.first * 3 + i] = home[i] - metres;
+    this.moved(s);
+  }
+
+  /** Puts back everything that is gone or has fallen. */
+  public whole(): void {
+    for (const row of this.broken) this.show(row, true);
+    this.broken.clear();
   }
 
   /** A piece that is not there has all its corners in one spot. */
   private show(row: number, on: boolean): void {
-    const { corners, first, at } = this.swaps.get(row)!;
-    const all = corners.array as Float32Array;
-    if (on) all.set(at, first * 3);
-    else for (let i = 0; i < at.length; i++) all[first * 3 + i] = at[i % 3];
-    corners.addUpdateRange(first * 3, at.length);
+    const s = this.spots.get(row);
+    if (!s) this.early.set(row, on);
+    if (!s || (on && !s.home)) return;
+    const home = this.home(s);
+    const all = s.corners.array as Float32Array;
+    if (on) all.set(home, s.first * 3);
+    else for (let i = 0; i < home.length; i++) all[s.first * 3 + i] = home[i % 3];
+    this.moved(s);
+  }
+
+  private home(s: Spot): Float32Array {
+    return (s.home ??= (s.corners.array as Float32Array).slice(s.first * 3, (s.first + s.count) * 3));
+  }
+
+  private moved({ corners, first, count }: Spot): void {
+    corners.addUpdateRange(first * 3, count * 3);
     corners.needsUpdate = true;
   }
 
@@ -195,13 +311,15 @@ export class House {
     const color = new Uint8Array(corners * 4);
     const sky = new Uint8Array(corners * 4);
     const glow = new Uint8Array(corners * 4);
+    const mains = this.data.main ? new Uint8Array(corners * 4) : null;
     const index = new Uint32Array(count);
     const M = new THREE.Matrix4();
     const Q = new THREE.Quaternion();
     const P = new THREE.Vector3();
     const S = new THREE.Vector3();
     const C = new THREE.Color();
-    const sum = new Float32Array(6);
+    const sum = new Float32Array(9);
+    const spots: [number, Omit<Spot, 'corners'>][] = [];
     let v = 0;
     let t = 0;
     for (const i of list) {
@@ -213,7 +331,7 @@ export class House {
       const soot = shade ** (1 / 2.2);
       const sun = lit[(2 * n + i) * 60] > 0.5 ? 255 : 0;
       for (let q = 0; q < ni; q++) index[t + q] = kit.index[i0 + q] - v0 + v;
-      const from = v;
+      spots.push([i, { first: v, count: nv }]);
       for (let q = 0; q < nv; q++, v++) {
         const k = v0 + q;
         const px = kit.at[k * 3];
@@ -254,13 +372,9 @@ export class House {
         for (let s = 0; s < 3; s++) {
           sky[v * 4 + s] = 255 * Math.min(1, sum[s] * open) ** (1 / 2.2);
           glow[v * 4 + s] = 255 * Math.min(1, sum[s + 3] * open) ** (1 / 2.2);
+          if (mains) mains[v * 4 + s] = 255 * Math.min(1, sum[s + 6] * open) ** (1 / 2.2);
         }
         sky[v * 4 + 3] = sun;
-      }
-      const swap = this.swaps.get(i);
-      if (swap) {
-        swap.first = from;
-        swap.at = at.slice(from * 3, v * 3);
       }
       t += ni;
     }
@@ -271,31 +385,42 @@ export class House {
     g.setAttribute('color', new THREE.BufferAttribute(color, 4, true));
     g.setAttribute('sky', new THREE.BufferAttribute(sky, 4, true));
     g.setAttribute('glow', new THREE.BufferAttribute(glow, 4, true));
+    if (mains) g.setAttribute('mains', new THREE.BufferAttribute(mains, 4, true));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     g.computeBoundingBox();
     g.computeBoundingSphere();
+    for (const [row, spot] of spots) this.spots.set(row, { ...spot, corners: g.getAttribute('position') as THREE.BufferAttribute });
     return g;
   }
 
   /** Which floor a height belongs to: 0 = lobby, 6 = roof. */
   public floor(y: number): number {
-    const [, , , , floors, y0, step] = this.data.people;
+    const [, , , , floors, y0, step] = this.data.people[0];
     return Math.max(0, Math.min(floors - 1, Math.floor((y - y0 + 0.9) / step)));
+  }
+
+  /** Is there a roof over somebody at this height? Only the hotel's garden has none. */
+  public roofed(y: number): boolean {
+    return !!this.sight || this.floor(y) < this.data.people[0][4] - 1;
   }
 
   /** The name of the room or floor somebody is in, or null outside. */
   public place(p: { x: number; y: number; z: number }): string | null {
-    for (const [x0, z0, x1, z1, y, name] of this.data.places) if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y > y - 0.9 && p.y < y + 2.5) return name;
+    for (const [x0, z0, x1, z1, y, name, tall = 3.4] of this.data.places) if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y > y - 0.9 && p.y < y + tall - 0.9) return name;
     return null;
   }
 
   /** Hides the rooms nobody can look into. */
-  public update(eye: THREE.Vector3): void {
-    const inside = this.bounds.containsPoint(eye);
+  public update(camera: THREE.Camera): void {
+    const eye = P.setFromMatrixPosition(camera.matrixWorld);
+    const { sight } = this;
+    sight?.look(camera);
+    const inside = sight ? sight.part(eye) !== OPEN_AIR : this.bounds.containsPoint(eye);
+    if (sight) for (const w of this.walls) w.mesh.visible = w.zone > OPEN_AIR ? sight.shows(w.zone) : this.data.parts!.some(([k]) => sight.shows(k));
     for (const c of this.cells) {
       const [far, rise] = inside ? c.inside : c.front;
       const off = c.box.distanceToPoint(eye);
-      c.mesh.visible = Math.max(c.box.min.y - eye.y, eye.y - c.box.max.y) < rise && off < far;
+      c.mesh.visible = Math.max(c.box.min.y - eye.y, eye.y - c.box.max.y) < rise && off < far && (!sight || sight.holds(c.zone, c.box));
       if (c.mesh.visible) draw(c.mesh, SIMPLE.filter((d) => off > d).length);
     }
   }
@@ -305,35 +430,45 @@ export class House {
    * Both in the units of the light pictures.
    */
   public lightAt(at: { x: number; y: number; z: number }, sky: THREE.Color, lamp: THREE.Color): number {
-    const [x0, z0, nx, nz, floors, y0, step] = this.data.people;
-    const edge = Math.min(at.x - x0, x0 + nx - at.x, at.z - z0, z0 + nz - at.z, at.y - y0 + 1.6);
-    if (edge <= 0) return 0;
-    const u = Math.max(0, Math.min(nx - 1.001, at.x - x0 - 0.5));
-    const v = Math.max(0, Math.min(nz - 1.001, z0 + nz - at.z - 0.5));
-    const w = Math.max(0, Math.min(floors - 1.001, (at.y - y0) / step));
-    const i = Math.floor(u);
-    const j = Math.floor(v);
-    const k = Math.floor(w);
-    const a = u - i;
-    const b = v - j;
-    const c = w - k;
-    const get = (p: Float32Array, o: number) => {
-      const plane = (q: number) => {
-        const r = ((q * nz + j) * nx + i) * 3 + o;
-        return (p[r] * (1 - a) + p[r + 3] * a) * (1 - b) + (p[r + nx * 3] * (1 - a) + p[r + nx * 3 + 3] * a) * b;
+    for (let g = this.light.length - 1; g >= 0; g--) {
+      const l = this.light[g];
+      const [x0, z0, nx, nz, floors, y0, step, wide] = l.grid;
+      const edge = Math.min(at.x - x0, x0 + nx * wide - at.x, at.z - z0, z0 + nz * wide - at.z, at.y - y0 + 1.6, y0 + floors * step + 9 - at.y);
+      if (edge <= 0) continue;
+      const u = Math.max(0, Math.min(nx - 1.001, (at.x - x0) / wide - 0.5));
+      const v = Math.max(0, Math.min(nz - 1.001, (z0 + nz * wide - at.z) / wide - 0.5));
+      const w = Math.max(0, Math.min(floors - 1.001, (at.y - y0) / step));
+      const i = Math.floor(u);
+      const j = Math.floor(v);
+      const k = Math.floor(w);
+      const a = u - i;
+      const b = v - j;
+      const c = w - k;
+      const get = (p: Float32Array, o: number) => {
+        const plane = (q: number) => {
+          const r = ((q * nz + j) * nx + i) * 3 + o;
+          return (p[r] * (1 - a) + p[r + 3] * a) * (1 - b) + (p[r + nx * 3] * (1 - a) + p[r + nx * 3 + 3] * a) * b;
+        };
+        return c < 0.02 ? plane(k) : plane(k) * (1 - c) + plane(k + 1) * c;
       };
-      return c < 0.02 ? plane(k) : plane(k) * (1 - c) + plane(k + 1) * c;
-    };
-    sky.setRGB(get(this.people.sky, 0), get(this.people.sky, 1), get(this.people.sky, 2));
-    lamp.setRGB(get(this.people.lamp, 0), get(this.people.lamp, 1), get(this.people.lamp, 2));
-    return Math.min(1, edge);
+      sky.setRGB(get(l.sky, 0), get(l.sky, 1), get(l.sky, 2));
+      lamp.setRGB(get(l.lamp, 0), get(l.lamp, 1), get(l.lamp, 2));
+      const on = l.main ? mainsAt(at.x) : 0;
+      if (on) for (const [o, c] of (['r', 'g', 'b'] as const).entries()) lamp[c] += get(l.main!, o) * on;
+      // Under the dam no daylight mixes in, except behind its doors.
+      const [, z1, , n, , , , w1] = this.light[0].grid;
+      return Math.max(0, Math.min(1, this.sight?.part(at) ? z1 + n * w1 - at.z : edge));
+    }
+    return 0;
   }
 }
+
+const P = new THREE.Vector3();
 
 /** Points were measured a little inside the edges of each side. */
 const between = (s: number): number => Math.max(0, Math.min(1, (s - 0.12) / 0.76)) || 0;
 
-/** Adds what the four points of one side feel at a place between them. */
+/** Adds what the four points of one side feel at a place between them: of the sky, of lamps, and of what hangs on the mains. */
 function side(sum: Float32Array, lit: Float32Array, row: number, n: number, s: number, a: number, b: number, k: number): void {
   const o = (row * 20 + s * 4) * 3;
   const w0 = (1 - a) * (1 - b) * k;
@@ -345,6 +480,8 @@ function side(sum: Float32Array, lit: Float32Array, row: number, n: number, s: n
     sum[c] += lit[q] * w0 + lit[q + 3] * w1 + lit[q + 6] * w2 + lit[q + 9] * w3;
     const r = q + n * 60;
     sum[c + 3] += lit[r] * w0 + lit[r + 3] * w1 + lit[r + 6] * w2 + lit[r + 9] * w3;
+    const m = q + n * 180;
+    if (m < lit.length) sum[c + 6] += lit[m] * w0 + lit[m + 3] * w1 + lit[m + 6] * w2 + lit[m + 9] * w3;
   }
 }
 
@@ -357,18 +494,28 @@ function decode(im: ImageData): Float32Array {
   return out;
 }
 
-/** Left half of the picture: sky, right half: lamps. */
-function readPeople(im: ImageData, [, , nx, nz, floors]: HouseData['people']): { sky: Float32Array; lamp: Float32Array } {
+/** Light round people in one grid of a house. */
+interface Lamplight {
+  grid: Grid;
+  sky: Float32Array;
+  lamp: Float32Array;
+  main: Float32Array | null;
+}
+
+/** The picture holds the light of the sky at every place of all grids, then that of the lamps, then what hangs on the mains. Each begins with a new row. */
+function readPeople(im: ImageData, { people, main }: HouseData): Lamplight[] {
   const all = decode(im);
-  const sky = new Float32Array(nx * nz * floors * 3);
-  const lamp = new Float32Array(nx * nz * floors * 3);
-  for (let r = 0; r < nz * floors; r++) {
-    for (let c = 0; c < nx * 3; c++) {
-      sky[r * nx * 3 + c] = all[r * nx * 6 + c] * LIGHT_TOP;
-      lamp[r * nx * 3 + c] = all[r * nx * 6 + nx * 3 + c] * LIGHT_TOP;
-    }
-  }
-  return { sky, lamp };
+  for (let i = 0; i < all.length; i++) all[i] *= LIGHT_TOP;
+  const sum = people.reduce((a, g) => a + g[2] * g[3] * g[4], 0);
+  const next = Math.ceil(sum / im.width) * im.width;
+  let from = 0;
+  return people.map((grid) => {
+    const n = grid[2] * grid[3] * grid[4];
+    const cut = (k: number): Float32Array => all.subarray((k * next + from) * 3, (k * next + from + n) * 3);
+    const out = { grid, sky: cut(0), lamp: cut(1), main: main ? cut(2) : null };
+    from += n;
+    return out;
+  });
 }
 
 /** The meshes of a file with their places worked out, named after their nodes. */

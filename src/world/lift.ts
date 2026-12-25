@@ -41,6 +41,8 @@ export class Lift {
   /** Seconds until this lift can be called again. */
   public rest = 0;
   public passenger = false;
+  /** The power is off. */
+  public dead = false;
   /** 0 shut, 1 open. */
   public doors = 0;
   private prop = new Prop('cabin');
@@ -147,7 +149,7 @@ export class Lift {
   }
 
   public canCall(): boolean {
-    return this.data.exit && this.state === 'away' && this.rest <= 0;
+    return this.data.exit && !this.dead && this.state === 'away' && this.rest <= 0;
   }
 
   /** `share`: how much of the usual wait it takes. */

@@ -64,6 +64,8 @@ export class AimAssist {
   public bends = 0;
   /** With a mouse: nothing moves the view, and shots are bent by this share. Null for thumbs and gamepads. */
   public mouse: number | null = null;
+  /** Somebody who minds his own business stands between the gun and whoever it points at. */
+  public held = false;
   private onFor = 0;
   private offFor = 9;
 
@@ -102,7 +104,8 @@ export class AimAssist {
     let best: Seen | null = null;
     let top = Infinity;
     for (const t of A.targets) {
-      if (t === A.player || !t.alive || !enemies('player', t.team)) continue;
+      // Nobody shoots at somebody peaceful by accident.
+      if (t === A.player || !t.alive || !enemies('player', t.team) || t.team === 'works') continue;
       let s = this.seen.get(t.id);
       if (!this.picky || !s?.weak || !weakSpot(t, p)) t.aimAt(p);
       o.subVectors(p, eye);
@@ -145,6 +148,7 @@ export class AimAssist {
     if (best?.target !== this.focus && best) best.fresh = true;
     this.focus = best?.target ?? null;
     this.on = !!best && best.edge < Math.max(T.bend.v * Math.max(0.2, this.shots), this.bends) * RAD * 0.6;
+    this.held = !!best && this.crosses(eye, best.dist);
     if (this.on) {
       this.onFor += dt;
       this.offFor = 0;
@@ -152,6 +156,15 @@ export class AimAssist {
       this.offFor += dt;
       this.onFor = 0;
     }
+  }
+
+  private crosses(eye: THREE.Vector3, far: number): boolean {
+    for (const t of this.arena.targets) {
+      if (t.team !== 'works') continue;
+      only[0] = t;
+      if (firstTarget(only, eye, f, far, nobody)) return true;
+    }
+    return false;
   }
 
   /** True when the weak spot of somebody can be hit from here. */
@@ -177,7 +190,7 @@ export class AimAssist {
 
   /** True while the gun should fire by itself. Never with a mouse. */
   public auto(): boolean {
-    return this.mouse === null && (this.onFor > 0.09 || (this.offFor < 0.1 && this.offFor > 0));
+    return this.mouse === null && !this.held && (this.onFor > 0.09 || (this.offFor < 0.1 && this.offFor > 0));
   }
 
   /** The player has just started to aim: turn to whoever is nearest to the middle. */

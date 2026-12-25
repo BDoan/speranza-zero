@@ -73,7 +73,11 @@ PADS = [
     (40, -24, 11, 9, .0, 6),          # container yard
     (0, 62, 34, 5, .0, 5),            # pool
     (-57, 29, 15.5, 20.5, .2, 5),     # hotel and the square before it
+    (31, 65, 4, 6, .0, 4), (-60, 65, 4, 6, .0, 4), (-43, 67.5, 8, 4, .0, 3),    # before the dam: two gates and the steel stairs
 ]
+LAKE = 20.3          # height of the water behind the dam
+# The machine hall lies under the lake: here the ground makes room for it (centre, half size, height).
+PIT = (-8.5, 89.25, 60.5, 17.75, -7.0)
 
 
 def heights(x, y):
@@ -99,8 +103,9 @@ def heights(x, y):
     # Water basin below the dam, and its banks beside it.
     inside = 1 - step(rect(x, y, 0, 65.5, 25.4, 6.4), 0, .8)
     h = h * (1 - inside) - 2.6 * inside
-    # Valley sides.
-    side = np.maximum(ax - 71, 0)
+    # Valley sides. Behind the dam they step back in bays.
+    bays = step(y, 90, 125) * (1 - step(y, 215, 300)) * (15 + 30 * noise(y / 37 + 40, x / 170, 52) + 10 * noise(x / 21, y / 21, 53))
+    side = np.maximum(ax - 71 - np.maximum(bays, 0), 0)
     south = np.maximum(-y - 72, 0)
     big = ridged(x / 420, y / 420, 40)
     mid = ridged(x / 120, y / 120, 60, 4)
@@ -113,8 +118,13 @@ def heights(x, y):
     peak = 560 * np.exp(-((x + 190) ** 2 / 300 ** 2 + (y - 1180) ** 2 / 330 ** 2)) * (.5 + .9 * ridged(x / 300, y / 300, 90, 6))
     peak = peak + 330 * np.exp(-((x - 430) ** 2 / 280 ** 2 + (y - 1000) ** 2 / 260 ** 2)) * (.55 + .8 * ridged(x / 250, y / 250, 93, 6))
     ranges = 150 * step(far, 420, 1100) * big
-    up = 20 * step(y, 78, 96) + np.maximum(y - 90, 0) * .05
-    return h + wall + hill + up + peak + ranges
+    # Behind the dam lies the lake: its bed, the far shore, and the rock that holds the ends of the dam.
+    lake = step(y, 76, 84) * (1 - step(y, 215, 330))
+    shore = (22 + .05 * y) * step(y, 215, 330)
+    ends = 7 * step(ax, 72, 82) * np.exp(-((y - 84) / 12) ** 2) * step(y, 72, 80)
+    out = h * (1 - lake) + 12 * lake + wall + hill + shore + ends + peak + ranges
+    cx, cy, hx, hy, z = PIT
+    return np.where(rect(x, y, cx, cy, hx, hy) > 0, out, z)
 
 
 def close():
@@ -143,14 +153,17 @@ def layers(n=1024):
     corner = np.hypot(np.maximum(8.2 - ax, 0) * (ax > 4), np.maximum(7.6 - np.abs(y - 6), 0) * (np.abs(y - 6) > 3))
     asphalt = 1 - step(road + edge * .55, -.10, .16)
     apron = np.minimum.reduce([rect(x, y, 0, 53, 22, 4.5), rect(x, y, 40, -24, 10.5, 8), rect(x, y, -13.2, 12, 3.0, 7),
-                               rect(x, y, 17, 20, 4, 5), rect(x, y, -45.6, 28, 4.4, 14.5)])
+                               rect(x, y, 17, 20, 4, 5), rect(x, y, -45.6, 28, 4.4, 14.5),
+                               rect(x, y, 31, 67, 3.6, 4), rect(x, y, -60, 67, 3.6, 4)])
     worn = 1 - step(apron + edge * 1.5, .0, .5)
     paths = np.minimum.reduce([np.abs(y - 50 - 1.5 * np.sin(x / 9)) + np.maximum(ax - 48, 0) - 1.6,
                                np.hypot(x - 10, y - 30) - 7.2,
                                np.abs(x - creek(y)) + 60 * step(y, 30, 42) - 3.4,
                                rect(x, y, 28, 20, 9, 8) - .5, rect(x, y, -26, 11, 12, 9) - 1.0,
                                np.maximum(np.abs(y + 14 - (x + 47) * .10) - 1.3, np.maximum(-x - 47, x + 4)),
-                               rect(x, y, -46, 28, 5.5, 18) - .5])
+                               rect(x, y, -46, 28, 5.5, 18) - .5,
+                               np.abs(x - 31 - 1.2 * np.sin(y / 3)) - 1.7 + 60 * step(-y, -51, -49), np.abs(x + 60 + 1.5 * np.sin(y / 4)) - 1.7 + 60 * step(-y, -51, -49),
+                               np.maximum(np.abs(y - 68.8) - 1.3, np.abs(x + 53) - 7)])
     gravel = np.maximum(1 - step(road + edge * 1.3, .5, 2.1), 1 - step(paths + edge * 1.4, .0, 1.4))
     gravel = np.maximum(gravel, worn)
     s = slope(x, y)

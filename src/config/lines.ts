@@ -908,7 +908,7 @@ const PUSH = ['Moving in!', 'I am going in!', 'Getting closer!', 'Now! Go!'];
 const FLANK = ['Going round!', 'I take their side!', 'Round the back!', 'From the side!'];
 export type Signal = 'look' | 'push' | 'flank';
 /** What only those have to say who are at work: see `WorksVoice`. */
-export type Duty = 'hat' | 'bare' | 'count' | 'angry' | 'power' | 'vault';
+export type Duty = 'hat' | 'bare' | 'count' | 'angry' | 'power' | 'vault' | 'stray';
 /** Everything somebody in the valley can say, by the name it is recorded under. */
 export type Line = Exclude<Moment, 'chat'> | 'chat0' | 'chat1' | Signal | Duty | 'idle0' | 'idle1' | 'idle2' | 'idle3';
 
@@ -993,6 +993,7 @@ export const WORKS_VOICES: Record<string, WorksVoice> = {
     angry: 'You are fired! And so is THIS!',
     power: 'Light! Finally, somebody who cannot read. You are hired!',
     vault: 'That is payroll! Nobody gets paid before seven!',
+    stray: 'Watch it! This is my good paint!',
     hurt: 'Stop that! I am company property!',
     last: "Seven o'clock. Finally. Last one out... turns off... the light.",
     won: 'No lying down during working hours!'

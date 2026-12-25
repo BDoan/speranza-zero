@@ -24,12 +24,14 @@ TILE = {'concrete': 3.0, 'plate': 2.0, 'corrugated': 2.4, 'steel': 2.0, 'stone':
 # Surfaces found only inside houses.
 INDOOR = {'marble': 2.0, 'carpet': 1.0, 'paper': 2.0, 'panel': 2.0, 'glaze': 1.5, 'parquet': 1.6}
 TILE.update(INDOOR)
+# Glass that shines when the mains are on, and panes with a lake behind them.
+TILE.update(mains=1.0, water=1.0)
 CONCRETE, METAL, WOOD, STONE = 0, 1, 2, 3
 KIND = {'concrete': 0, 'asphalt': 0, 'plaster': 3, 'plate': 1, 'corrugated': 1, 'steel': 1, 'stone': 3, 'tiles': 3,
-        'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1, 'iron': 1, 'fittings': 2, 'furniture': 2, 'marble': 3, 'carpet': 2, 'paper': 3, 'panel': 2, 'glaze': 3, 'parquet': 2}
+        'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1, 'iron': 1, 'fittings': 2, 'furniture': 2, 'marble': 3, 'carpet': 2, 'paper': 3, 'panel': 2, 'glaze': 3, 'parquet': 2, 'mains': 1, 'water': 1}
 # The order in which the game stacks the surfaces (KINDS in src/world/surfaces.ts). Every corner of a building carries its number.
 KINDS = ['concrete', 'plate', 'corrugated', 'steel', 'stone', 'tiles', 'planks', 'plaster', 'cliff', 'asphalt',
-         'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass']
+         'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass', 'mains']
 # Surfaces whose paint colour goes over everything; on the others it follows the red channel of the data picture.
 PAINTED = ('stone', 'tiles', 'planks', 'cliff', 'marble', 'panel', 'parquet')
 
@@ -82,6 +84,17 @@ class World(Kit):
         p = self.space @ Vector((loc[0], loc[1], 0))
         a = self.space.to_euler('XYZ').z + math.radians(yaw)
         self.floors.append([p.x, p.y, size[0] / 2, size[1] / 2, a, p.z + z0, p.z + (z0 if z1 is None else z1)] + ([] if thick is None else [thick, kind]))
+
+    def crawl(self, a, b, width, kind=METAL, tall=1.8):
+        """Keeps feet out from under the low end of open stairs from a up to b: standing up there would put a head through the steps."""
+        a, b = Vector(a), Vector(b)
+        d, up = b - a, b.z - a.z
+        k = max(3, round(up / .4))
+        for i in range(1, k):
+            high = up * i / k - .12
+            if high < tall:
+                p = a.lerp(b, (i + .5) / k)
+                self.solid((math.hypot(d.x, d.y) / k, width, high), (p.x, p.y, a.z + high / 2), math.degrees(math.atan2(d.y, d.x)), kind, 2)
 
     # ------------------------------------------------------------ meshes
     def add(self, bm, mat=None, node=None, m=None, sharp=38, smooth=True, bone=None, tint=None, uv=None, turn=False, lit=None):
@@ -282,10 +295,10 @@ class World(Kit):
 
     def rail(self, pts, h=1.05, gap=1.7, tint=None, mat='steel', solid=True, r=.024):
         """A handrail along a path."""
-        for a, b in zip(pts, pts[1:]):
+        for k, (a, b) in enumerate(zip(pts, pts[1:])):
             a, b = Vector(a), Vector(b)
             n = max(1, round((b - a).length / gap))
-            for i in range(n + 1):
+            for i in range(min(k, 1), n + 1):      # corners have one post, not two
                 p = a.lerp(b, i / n)
                 self.tube([p, p + Vector((0, 0, h))], r, 4, mat=mat, tint=tint, cap=False)
             for z in (h, h * .52):
@@ -638,9 +651,9 @@ def materials(tex, signs='decals'):
         p = n['Principled BSDF']
         col = n.new('ShaderNodeAttribute')
         col.attribute_name = 'tint'
-        if name in ('plain', 'glass', 'lamp'):
+        if name in ('plain', 'glass', 'lamp', 'mains', 'water'):
             l.new(col.outputs['Color'], p.inputs['Base Color'])
-            p.inputs['Roughness'].default_value = {'plain': .85, 'glass': .12, 'lamp': .5}[name]
+            p.inputs['Roughness'].default_value = {'plain': .85, 'glass': .12, 'lamp': .5, 'mains': .4, 'water': .2}[name]
             if name == 'glass':
                 p.inputs['Base Color'].default_value = (.03, .04, .045, 1)
                 for k in list(p.inputs['Base Color'].links):

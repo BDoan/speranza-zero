@@ -80,6 +80,7 @@ export interface Mark {
   boxes: number;
   cyls: number;
   floors: number;
+  storeys: number;
 }
 
 export interface RayHit {
@@ -93,8 +94,8 @@ export interface RayHit {
 const CELL = 4;
 /** The ground is known this far from the middle. */
 const HALF = 80;
-/** Buildings may reach a little further, into the rock. */
-const EDGE = 100;
+/** Buildings may reach further, into the rock and under the lake. */
+const EDGE = 108;
 const CELLS = (EDGE * 2) / CELL;
 /** Feet find a floor that is at most this much higher than they are. */
 const CLIMB = 0.6;
@@ -116,7 +117,7 @@ export class Solids {
   private stamp = 1;
   public readonly heights: Float32Array;
   /** How far from the middle anyone can walk. */
-  public readonly limit = { minX: -71.5, maxX: 71.5, minZ: -59, maxZ: 71 };
+  public readonly limit = { minX: -71.5, maxX: 71.5, minZ: -104, maxZ: 71 };
 
   constructor(heights: Float32Array, data: SolidData) {
     this.heights = heights;
@@ -148,6 +149,23 @@ export class Solids {
   /** Lays or lifts a raised floor (not a storey). */
   public setFloor(index: number, on: boolean): void {
     if (this.floors[index]) this.floors[index].on = on;
+  }
+
+  /** Lifts or lowers a storey: the platform of a freight lift. */
+  public moveStorey(index: number, y: number): void {
+    const s = this.storeys[index];
+    if (s) s.y0 = s.y1 = y;
+  }
+
+  /** The upright cylinder of this radius at a place, or -1. */
+  public cylinder(x: number, z: number, r: number): number {
+    return this.cyls.findIndex((c) => Math.hypot(c.x - x, c.z - z) < 0.05 && Math.abs(c.r - r) < 0.05);
+  }
+
+  /** Lifts or lowers a cylinder: something heavy on a crane. */
+  public moveCylinder(index: number, y: number): void {
+    const c = this.cyls[index];
+    if (c) c.y = y;
   }
 
   private cover(x0: number, x1: number, z0: number, z1: number, put: (cell: number) => void): void {
@@ -190,17 +208,19 @@ export class Solids {
 
   /** Remembers what is solid now, so that a raid can take its own things away again. */
   public mark(): Mark {
-    return { boxes: this.boxes.length, cyls: this.cyls.length, floors: this.floors.length };
+    return { boxes: this.boxes.length, cyls: this.cyls.length, floors: this.floors.length, storeys: this.storeys.length };
   }
 
   public release(m: Mark): void {
     this.boxes.length = Math.min(this.boxes.length, m.boxes);
     this.cyls.length = Math.min(this.cyls.length, m.cyls);
     this.floors.length = Math.min(this.floors.length, m.floors);
+    this.storeys.length = Math.min(this.storeys.length, m.storeys);
     for (let i = 0; i < this.boxCells.length; i++) {
       this.boxCells[i] = this.boxCells[i].filter((b) => b < m.boxes);
       this.cylCells[i] = this.cylCells[i].filter((b) => b < m.cyls);
       this.floorCells[i] = this.floorCells[i].filter((b) => b < m.floors);
+      this.storeyCells[i] = this.storeyCells[i].filter((b) => b < m.storeys);
     }
   }
 

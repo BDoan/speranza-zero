@@ -98,6 +98,7 @@ const OWN = own({
   barrel: { f: 'M12 116h118v24H12z M138 104h34v48h-34z M180 92h56a8 8 0 0 1 8 8v56a8 8 0 0 1-8 8h-56z' },
   mag: { f: 'M80 28h96v26H80z M80 62h96c-1 60 6 104 24 142a8 8 0 0 1-5 11l-66 18a8 8 0 0 1-10-5C96 177 80 122 80 62z M108 86c1 42 9 82 22 118l18-5c-13-34-19-72-20-113z' },
   vest: { f: 'M86 24a8 8 0 0 0-10-5L46 30a10 10 0 0 0-6 9v64l12 14v107a10 10 0 0 0 10 10h58V84C100 78 88 56 86 24z M170 24a8 8 0 0 1 10-5l30 11a10 10 0 0 1 6 9v64l-12 14v107a10 10 0 0 1-10 10h-58V84c20-6 32-28 34-60z' },
+  bolt: { f: 'M150 18L52 148h62l-18 90 108-138h-66z' },
   helmet: { f: 'M128 34c-56 0-98 40-98 94v30h76v-20a22 22 0 0 1 44 0v20h76v-30c0-54-42-94-98-94z M30 168h80v16a18 18 0 0 0 36 0v-16h80l-8 28a16 16 0 0 1-15 12h-29l-22 22h-48l-22-22H53a16 16 0 0 1-15-12z' },
   token: { f: 'M128 22a106 106 0 1 0 0 212 106 106 0 1 0 0-212z M128 78l50 50-50 50-50-50z' },
   blast: { f: 'M128 16l20 54 50-28-22 52 56 14-52 24 34 44-54-10 2 58-34-46-34 46 2-58-54 10 34-44-52-24 56-14-22-52 50 28z' },
@@ -143,7 +144,13 @@ const LINE = {
   guest_book: 'M4 5.500c3-1 5.500-1 8 .5v13.500c-2.500-1.500-5-1.500-8-.5z M20 5.500c-3-1-5.500-1-8 .5v13.500c2.500-1.500 5-1.500 8-.5z M6.500 9.500h3 M6.500 12.500h3 M14.500 9.500h3 M14.500 12.500h3',
   champagne: 'M10 3h4 M10.300 3v5c0 1.800-2.300 2.600-2.300 5v8h8v-8c0-2.400-2.300-3.200-2.300-5V3 M8 14h8v4H8z',
   gold_bar: 'M3 17.500 6 9.500h9l-2.500 8z M15 9.500l6 2.500-3.500 5.500h-5 M6 9.500 11 7h7.500l2.500 5',
-  ledger: 'M7 3.500h11.500v17H7a2.500 2.500 0 0 1-2.500-2.500V6A2.500 2.500 0 0 1 7 3.500z M8.500 3.500v17 M11 7.500h5v3.500h-5z M11 14.500h5 M11 17h3'
+  ledger: 'M7 3.500h11.500v17H7a2.500 2.500 0 0 1-2.500-2.500V6A2.500 2.500 0 0 1 7 3.500z M8.500 3.500v17 M11 7.500h5v3.500h-5z M11 14.500h5 M11 17h3',
+  lunch_box: 'M3.500 12.500h17v7h-17z M3.500 12.500a8.500 6 0 0 1 17 0 M9.500 6.900V4.500h5v2.400 M8 12.500v2.500 M16 12.500v2.500',
+  safety_memo: 'M5.500 3.500h9.500l3.500 3.500v13.500h-13z M15 3.500V7h3.500 M9.700 10a1.700 2.300 0 1 0 0 4.600 1.700 2.300 0 0 0 0-4.600z M14.300 10a1.700 2.300 0 1 0 0 4.600 1.700 2.300 0 0 0 0-4.600z M8 17.500h8',
+  foreman_whistle: 'M3.500 8.500h12v2.500h2.500a4.500 4.500 0 1 1-8.300 2.500L3.500 12.500z M14.500 13.500a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z M16.500 6l1.500-2.500 M19 7.500 21.500 6',
+  crew_photo: 'M4.500 3.500h15v17h-15z M7 6h10v9H7z M12 8a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z M12 6v2 M12 13v2 M7 10.500h2.500 M14.500 10.500H17 M8.500 18h7',
+  copper_bar: 'M3 17.500 6 9.500h9l-2.500 8z M15 9.500l6 2.500-3.500 5.500h-5 M6 9.500 11 7h7.500l2.500 5 M7 12.500h4 M6.300 14.800h4',
+  last_bulb: 'M12 3a6 6 0 0 0-3.500 10.900c.7.600 1 1.300 1 2.100h5c0-.8.300-1.500 1-2.100A6 6 0 0 0 12 3z M9.500 18.300h5 M10.300 20.700h3.400 M10.300 10.500l1.700-1.800 1.700 1.800'
 } as const;
 
 export type IconName = keyof typeof SOLID | keyof typeof OWN | keyof typeof LINE;
@@ -152,6 +159,10 @@ export type IconName = keyof typeof SOLID | keyof typeof OWN | keyof typeof LINE
 const ALSO: Record<string, IconName> = { bag: 'pack', ammo: 'round', armor: 'vest', head: 'helmet', back: 'pack', gadget: 'bomb' };
 
 const known = (name: string): string => ALSO[name] ?? name;
+
+/** What is within reach of a hand. All others are cases. */
+const REACH: Record<string, IconName> = { lift: 'lift', bag: 'pack', power: 'bolt', hat: 'helmet' };
+export const reachIcon = (kind: string): IconName => REACH[kind] ?? 'case';
 
 /** An icon as SVG text. */
 export function icon(name: IconName | string, cls = ''): string {

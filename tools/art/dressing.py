@@ -40,8 +40,12 @@ class Dressing:
     def __init__(self, w, mats, tex):
         self.w, self.mats = w, mats
         self.rows, self.lamps, self.cases, self.fires = [], [], [], []
+        self.mains = []          # lamps that burn only when somebody has switched the power on
         self.spare = set()       # rows that only show once somebody has opened what stands in their place
+        self.loose = {}          # names of rows that move: they are drawn on their own
+        self.swaps = {}          # names of rows that take turns with a second one, such as a door shut and open
         self.kit, self.boxes, self.default, self.size = {}, {}, {}, {}
+        self.rounds = {}         # solids of large round pieces; those of small ones are boxes
         self.make = {}
         info = json.load(open(f'{tex}/furniture.json'))
         old = set(bpy.data.objects)
@@ -101,7 +105,8 @@ class Dressing:
         ob.data.transform(ob.matrix_world)
         self.kit[name] = ob.data
         self.boxes[name] = [((b[0], b[1], b[2]), (b[3] * 2, b[4] * 2, b[5] * 2), math.degrees(b[6]), b[7], b[8]) for b in k.boxes]
-        self.boxes[name] += [((c[0], c[1], c[2] + c[4] / 2), (c[3] * 1.7, c[3] * 1.7, c[4]), 0, c[5], c[6]) for c in k.cyls]
+        self.boxes[name] += [((c[0], c[1], c[2] + c[4] / 2), (c[3] * 1.7, c[3] * 1.7, c[4]), 0, c[5], c[6]) for c in k.cyls if c[3] <= 1]
+        self.rounds[name] = [c for c in k.cyls if c[3] > 1]
         self.default[name] = None
         bpy.data.objects.remove(ob)
 
@@ -122,6 +127,8 @@ class Dressing:
             if not tilt:
                 for loc, size, a, kind, block in self.boxes[name]:
                     w.solid([s * scale for s in size], [c * scale for c in loc], a, kind, block)
+                for u, v, h, r, high, kind, block in self.rounds.get(name, ()):
+                    w.round(r * scale, high * scale, (u * scale, v * scale, h * scale), kind, block)
             elif solid:
                 w.solid(*solid, 0, WOOD, 2)
 
@@ -134,6 +141,10 @@ class Dressing:
     def lamp(self, x, y, z, color='#ffc98a', power=4.0, reach=7):
         p = self.w.space @ Vector((x, y, z))
         self.lamps.append([round(p.x, 2), round(p.z, 2), round(-p.y, 2), color, power, reach])
+
+    def main(self, x, y, z, color='#ffdcae', power=6.0, reach=9):
+        p = self.w.space @ Vector((x, y, z))
+        self.mains.append([round(p.x, 2), round(p.z, 2), round(-p.y, 2), color, power, reach])
 
     def fire(self, x, y, z=0.0, k=1.0):
         """Embers with flames over them (the flames are the game's) and the light they give."""
@@ -155,11 +166,21 @@ class Dressing:
         near = [((r[1].translation - p).length, i) for i, r in enumerate(self.rows) if r[0] == kind]
         d, i = min(near)
         assert d < .6, (kind, x, y, z, d)
-        name, m, zone, tint, shade = self.rows[i]
-        self._piece(f'{kind}_open')
+        row += self.swap(i, f'{kind}_open')
+
+    def swap(self, i, other):
+        """Another piece that can take the place of row i. Returns both rows."""
+        _, m, zone, tint, shade = self.rows[i]
+        self._piece(other)
         self.spare.add(len(self.rows))
-        row += [i, len(self.rows)]
-        self.rows.append((f'{kind}_open', m, zone, tint, shade))
+        self.rows.append((other, m, zone, tint, shade))
+        return [i, len(self.rows) - 1]
+
+    def search(self, name, side, line, at, z=0.0, **k):
+        """Furniture with its back to a wall that can be opened and searched."""
+        self.wall(name, side, line, at, z, **k)
+        p = self.w.space.inverted() @ self.rows[-1][1].translation
+        self.case(p.x, p.y, p.z, YAW[side], name)
 
     # ------------------------------------------------------------ for pictures and for the game
     def painted(self, name, tint, shade):
