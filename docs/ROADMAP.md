@@ -18,7 +18,7 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 4. Less to draw where the phone needs it: lighter clothes for people far away, fewer triangles in big fights.
 
 ## Then: more art
-- More outfits and faces for rivals, a second look for each Warden, more to find inside the buildings.
+- A second look for each Warden, more to find inside the buildings.
 - Wind in trees and cloth, water in the basin, better snow and rain on surfaces.
 
 ## Then: reasons to go down again
