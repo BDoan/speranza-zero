@@ -349,25 +349,27 @@ def lifts():
     sound('siren', -8.8, echo(stack((blast(int(0.42 * SR)), 1, 0), (fade(stack((horn, 1, 0), (low[:len(horn)], 0.7, 0)), 0.3), 1, 0.6)), (0.31, 0.34), (0.67, 0.26), (1.1, 0.16), dark=2600), out=0.6)
 
 
+def wah(name, rate, long, wobble=0.0):
+    """A trombone with a plunger in front of it: the note sags as it begins, and the mute opens and closes."""
+    x = free(name, 3.0, 0.02, rate)
+    t = t_(long)
+    x = np.interp(np.cumsum(1 + wobble * np.minimum(1, t / 0.25) * np.sin(2 * np.pi * 5.6 * t) - 0.05 * np.exp(-t / 0.03)), np.arange(len(x)), x)
+    n = 128
+    y = np.empty_like(x)
+    zi = np.zeros(2)
+    for i in range(0, len(x), n):
+        s = i / SR
+        f = 420 + 1500 * np.exp(-((s - 0.13) / 0.11) ** 2) + (700 * (0.5 + 0.5 * np.sin(2 * np.pi * 5.6 * s)) if wobble else 0)
+        b, a = butter(2, f, fs=SR)
+        y[i:i + n], zi = lfilter(b, a, x[i:i + n], zi=zi)
+    return fade(y / np.abs(y).max(), 0.09 if not wobble else 0.4, 0.012)
+
+
 def defeat():
     # The record stops.
     sound('backspin', -11.0, free('backspin', 1.06, 0.05))
     # Wah, wah, wah, waaah.
-    def note(name, rate, long, wobble=0.0):
-        x = free(name, 3.0, 0.02, rate)
-        t = t_(long)
-        x = np.interp(np.cumsum(1 + wobble * np.minimum(1, t / 0.25) * np.sin(2 * np.pi * 5.6 * t) - 0.05 * np.exp(-t / 0.03)), np.arange(len(x)), x)
-        # A plunger mute opens and closes.
-        n = 128
-        y = np.empty_like(x)
-        zi = np.zeros(2)
-        for i in range(0, len(x), n):
-            s = i / SR
-            f = 420 + 1500 * np.exp(-((s - 0.13) / 0.11) ** 2) + (700 * (0.5 + 0.5 * np.sin(2 * np.pi * 5.6 * s)) if wobble else 0)
-            b, a = butter(2, f, fs=SR)
-            y[i:i + n], zi = lfilter(b, a, x[i:i + n], zi=zi)
-        return fade(y / np.abs(y).max(), 0.09 if not wobble else 0.4, 0.012)
-    sad = stack((note('trombone-ds', 293.7 / 310.6, 0.4), 1, 0), (note('trombone-cs', 277.2 / 277.4, 0.4), 1, 0.46), (note('trombone-c', 261.6 / 260.9, 0.4), 1, 0.92), (note('trombone-c', 246.9 / 260.9, 1.7, 0.012), 1, 1.38))
+    sad = stack((wah('trombone-ds', 293.7 / 310.6, 0.4), 1, 0), (wah('trombone-cs', 277.2 / 277.4, 0.4), 1, 0.46), (wah('trombone-c', 261.6 / 260.9, 0.4), 1, 0.92), (wah('trombone-c', 246.9 / 260.9, 1.7, 0.012), 1, 1.38))
     sound('lose', -11.0, echo(sad, (0.11, 0.2), (0.23, 0.13), dark=2200), out=0.3)
 
 
@@ -787,6 +789,81 @@ def disco():
     endless('disco', -13.5, drive(1.4 * y / np.abs(y).max(), 1.5), 0)
 
 
+def leftovers():
+    """What the game made up while it loaded, for want of a recording: shells, plates, a heart, a stream, gear, and two instruments."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    of = lambda name, long=0.8, rate=1.0, start=None, out=0.05: even(free(name, long, start, rate, out))
+
+    # A gun that is empty, a shot that a plate stops, and small hard things that fall.
+    sound('empty', -23.0, stack((of('reload-3', 0.08, 0.8, out=0.03), 1, 0), (of('tock', 0.05, 1.6, out=0.03), 0.5, 0.004)), out=0.02)
+    sound('plate', -20.5, *[stack((of(f'metal-light-{i}', 0.17, k), 1, 0), (of('anvil', 0.17, 0.7 * k, out=0.12), 0.35, 0), (of(f'plate-light-{i}', 0.12), 0.5, 0)) for i, k in ((0, 0.62), (2, 0.58), (4, 0.7))], out=0.08)
+    sound('tink', -17.0, *[stack((of(f'metal-light-{i}', 0.2, k), 1, 0), (of('nail', 0.2, 0.8 * k, out=0.1), 0.6, 0), (of(f'metal-light-{i}', 0.12, 1.1 * k), 0.3, 0.07 + 0.01 * i)) for i, k in ((0, 1.15), (2, 1.05), (4, 1.3))])
+
+    # Little machines on little steel feet: nothing is heard more often.
+    sound('tick', -22.5, *[stack((of(f'metal-light-{i}', 0.055, k, out=0.04), 1, 0), (of(f'step-concrete-{j}', 0.05, 2.1, out=0.04), 0.8, 0.002)) for j, (i, k) in enumerate(((0, 1.5), (2, 1.25), (4, 1.7), (0, 1.2), (2, 1.6)))], out=0.02)
+
+    # An arm as thick as a tree. A machine that falls out of the sky: its blades run down, and somebody has to whistle.
+    sound('swing', -13.0, *[stack((of('whoosh-spin', 0.5, k, a, 0.15) * np.minimum(1, t_(0.5) / 0.06), 1, 0), (of('whoosh-low', 0.5, 1.5 * k, 0.12, 0.2), 0.7, 0)) for k, a in ((0.9, 0.3), (0.8, 0.9))])
+    t = t_(1.2)
+    down = np.exp(np.interp(t, (0, 0.12, 1.2), np.log((1500, 1650, 240))))
+    p = 2 * np.pi * np.cumsum(down) / SR
+    whistle = (np.sin(p) + 0.12 * np.sin(2 * p) + 0.05 * np.sin(3 * p)) * (1 - 0.35 * (0.5 - 0.5 * np.cos(2 * np.pi * np.cumsum(np.interp(t, (0, 1.2), (24, 9))) / SR))) * np.interp(t, (0, 0.03, 1.0, 1.2), (0, 1, 0.8, 0))
+    motor = dense(free('vacuum-cleaner', 2.6, 1.6), 0.5, 0.05)
+    sound('fall', -12.5, stack((even(whistle), 1, 0), (even(band(glide(motor, 1.2, [(0, 1.3), (1, 0.3)]), 200, 5000)) * (0.6 + 0.4 * np.sin(2 * np.pi * np.cumsum(np.interp(t, (0, 1.2), (44, 11))) / SR)), 0.55, 0)), out=0.1)
+
+    # A phone cannot play a heart: it plays the overtones of one.
+    beat = lambda a: free('heart-beat', 0.62, a, 1.05, 0.1)
+    sound('heart', -18.5, *[warm(drive(beat(a), 1.5), 3) for a in (0.92, 1.8, 2.68)], out=0.1)
+    endless('water', -15.2, free('stream', 6, 0), 1.0)
+
+    # Somebody who is well again hears a harp.
+    sound('healed', -15.5, stack(*[(even(played('harp', key, 0.9 - 0.06 * i, 0.4)), 0.7 + 0.1 * i, 0.06 * i) for i, key in enumerate((72, 76, 79, 84))]), out=0.3)
+
+    # Sawtooth: teeth that go through sheet metal, and a blade that stays in the wall and trembles.
+    sound('blade-cut', -10.5, *[stack((band(of('chainsaw', 0.38, k, a, 0.14), 400, None), 1, 0), (of('grinder', 0.3, 1.1 * k, 2.05, 0.12), 0.3, 0.01), (warm(of('soft-heavy-1', 0.2)), 0.35, 0)) for k, a in ((1, 1.62), (1.15, 1.9), (1.3, 1.9))])
+    tremble = lambda f: pluck(f, 0.95, 0.3, 0.35, 0.25, 0.08) * (0.6 + 0.4 * np.cos(2 * np.pi * np.cumsum(17 + 14 * t_(0.95)) / SR))
+    sound('blade-stick', -12.5, *[stack((of('chop-1', 0.25, 0.9 * k), 1, 0), (of('clang', 0.3, 1.5 * k, 0.05, 0.2), 0.4, 0), (even(tremble(210 * k)), 0.8, 0.015), (of('spring-5', 0.7, 0.55 * k), 0.4, 0.02)) for k in (1, 1.1)], out=0.2)
+
+    # Live Wire: a spark that jumps on, and what hums while it waits.
+    sound('zap-jump', -17.5, *[band(take(f'zap-gun-{i}', 0.2, a, k), 350, 9000) for i, a, k in ((1, 0.14, 1.5), (0, 0.05, 1.4), (1, 0.3, 1.45))], out=0.1)
+    crackle = band(dense(take('zap-gun-1', 1.7, 0.1, 0.7), 0.4, 0.02), 1800, None)
+    crackle = np.resize(crackle, 2 * SR) * (uniform_filter1d((np.repeat(rng.random(2 * SR // 960 + 1), 960)[:2 * SR] > 0.6).astype(float), 240))
+    endless('livewire-hum', -15.0, stack((even(band(drive(band(free('fridge-hum', 2, 1, 1.02), 80, 900), 5), 95, 4000, 4)), 1, 0), (even(crackle), 0.35, 0)), 0.4)
+
+    # Millrace: a big electric motor that takes a moment, then turns and turns.
+    flutter = lambda long, f: 0.72 + 0.28 * np.sin(2 * np.pi * np.cumsum(f(t_(long))) / SR)
+    wind_up = lambda t, a, b: np.interp(t, (0, 0.66), (a, b))
+    whine = lambda long, f: even(band(2 * (np.cumsum(f(t_(long))) / SR % 1) - 1, 150, 2600))
+    sound('millrace-up', -10.0, stack((even(band(glide(motor, 1.0, [(0, 0.16), (0.66, 0.9), (1, 0.9)]), 100, 5000)), 1, 0), (whine(1.0, lambda t: wind_up(t, 70, 540)), 0.4, 0), (of('gear', 0.3), 0.25, 0)) * np.interp(t_(1.0), (0, 0.6, 1), (0.3, 1, 1)) * flutter(1.0, lambda t: wind_up(t, 8, 45)), out=0.3)
+    steady = even(band(cut(motor, 1.9, 0, 0.9, 0.001), 100, 5000)) + 0.4 * whine(1.9, lambda t: 540 + 0 * t)
+    endless('millrace-spin', -12.5, steady * flutter(len(steady) / SR, lambda t: 45 + 0 * t), 0.4)
+
+    # Gerald, the canary in the cage on somebody's head. How he sings, and how he leaves.
+    song = lambda name, a, long, k: even(dense(band(free(name, long, a, k, 0.06), 1500, None), 1.7, 0.02))
+    sound('canary', -13.5, stack((song('bird-1', 1.4, 0.45, 1.15), 0.9, 0), (song('bird-1', 2.3, 0.9, 1.45), 1, 0.46)), song('bird-5', 0.5, 0.52, 0.95), song('bird-5', 1.76, 0.6, 1.0), stack((song('bird-1', 1.88, 0.2, 1.3), 1, 0), (song('bird-1', 1.04, 0.2, 1.3), 0.9, 0.17), (song('bird-5', 2.02, 0.34, 1.1), 1, 0.36)))
+    alarm = [(song('bird-5', 1.82, 0.16, 1.2 + 0.06 * (i % 2)), 1 - 0.07 * i, 0.02 + 0.14 * i) for i in range(9)]
+    away = even(band(dense(free('wings-flap', 1.6, 0.1, 1.25, 0.8), 0.5, 0.006), 250, 4500))
+    sound('canary-out', -11.0, stack((of('tinkle', 0.5, 0.8), 0.5, 0), (of('metal-light-2', 0.2, 0.7), 0.4, 0), *alarm, (away * np.linspace(1, 0.4, len(away)), 0.35, 0.1)), out=0.5)
+
+    # The Kettle whistles, and then it goes.
+    puff = free('steam', 1.1, None, 1, 0.8)
+    sound('kettle', -12.0, *[stack((even(glide(free('kettle-whistle', 1.2, 4.6), 0.5, [(0, 0.5 * k), (0.4, 0.75 * k), (1, 0.8 * k)])), 0.7, 0), (even(puff * np.exp(-t_(len(puff) / SR) / 0.4)), 1, 0.2), (warm(of('soft-heavy-4', 0.4, 0.9)), 0.6, 0.2), (of('pot-lid', 0.5, 1.2), 0.35, 0.3)) for k in (1, 1.1)], out=0.3)
+
+    # The Trombone: a short B flat, which the gun plays higher and higher. A miss: three notes and a plunger.
+    stab = glide(free('trombone-c', 1.0, 1.3), 0.4, [(0, 0.8934 * 0.93), (0.13, 0.8934), (1, 0.8934)]) * np.interp(t_(0.4), (0, 0.012, 0.1, 0.24, 0.4), (0, 1, 0.75, 0.7, 0))
+    sound('brass', -10.0, echo(drive(stab / np.abs(stab).max(), 1.8), (0.1, 0.14), dark=2200))
+    sound('brass-sad', -11.0, echo(stack((wah('trombone-c', 207.7 / 260.9, 0.22), 1, 0), (wah('trombone-c', 196 / 260.9, 0.22), 1, 0.24), (wah('trombone-c', 164.8 / 260.9, 0.95, 0.012), 1, 0.48)), (0.12, 0.14), dark=1800), out=0.2)
+
+    # The Corkscrew squeaks. The Jack-in-the-box: one tooth of his comb, and the crank.
+    sound('drill', -13.5, *[band(stack((of('squeak', 0.18, 1.05 * k), 1, 0), (even(glide(free('drill', 1.0, 0.15), 0.2, [(0, 0.4 * k), (1, 1.1 * k)])), 0.5, 0)), 200, 5000) for k in (1, 1.15)])
+    sound('jack-note', -12.0, played('music-box', 72, 1.2, 0.4), out=0.3)
+    sound('jack-wind', -19.0, stack((of('freewheel', 0.72, 0.9, 0.1, 0.05), 1, 0), (of('spring-1', 0.4, 0.8), 0.25, 0.5)))
+
+    # The bell before the first act. And glass that knows what will be.
+    sound('curtain', -15.5, stack((of('tubular-bell', 1.0, 1174.7 / 1046.5, out=0.7), 0.85, 0), (of('tubular-bell', 1.3, 1568 / 1046.5, out=0.9), 1, 0.16)), out=0.4)
+    sound('orb', -18.0, stack(*[(even(played('celesta', key, 0.8, 0.5)), g, at) for key, g, at in ((88, 0.7, 0), (95, 0.8, 0.05), (93, 0.6, 0.1), (100, 1, 0.15))]), out=0.3)
+
+
 # What is said, and where it is in the recordings, in seconds.
 LINES = {
     'voice': {
@@ -967,7 +1044,7 @@ def chain(path, parts, rate):
 
 
 def main():
-    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco):
+    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco, leftovers):
         f()
     OUT.mkdir(parents=True, exist_ok=True)
     places = write(OUT / 'sounds.ogg', [(v, k in ENDLESS) for k, vs in S.items() for v in vs], '40k')

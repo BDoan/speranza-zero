@@ -38,12 +38,13 @@ Sounds
   (all CC0 1.0)
   Many of the hotel's things, of the dam's machines, of what a storm carries and
   of what one can throw: earshot by Leon Lin (MIT License, see below), made from
-  CC0 recordings by BigSoundBank (Joseph Sardin), BlueSiren, Breviceps, coalcon,
-  florianreichelt, freesoundjon01, Joao_Janz, Karoryfer Samples, Kenney,
-  Lightnessko, Mrguff, OZØNA, qubodup, richwise, SoundsExciting, Streety and
-  Versilian Studios.
-  The disco band, the music box and the sleigh bells: Fluid R3 GM by Frank Wen
-  and friends (MIT License, see below).
+  CC0 recordings by AO-SoundPawz, BigSoundBank (Joseph Sardin), BlueSiren,
+  Breviceps, Capashen, coalcon, crharvey12, DJT4NN3R, florianreichelt,
+  freesoundjon01, Joao_Janz, Karoryfer Samples, Kenney, Kinoton, Lightnessko,
+  Mrguff, ohrpilot, OZØNA, qubodup, richwise, Sadiquecat, SoundsExciting,
+  Streety and Versilian Studios.
+  The disco band, the music box, the harp, the celesta and the sleigh bells:
+  Fluid R3 GM by Frank Wen and friends (MIT License, see below).
 
 The machines, guns, buildings, the valley and some of the icons were made for
 this game.
@@ -90,7 +91,7 @@ Copyright (c) 2026 Leon Lin, https://github.com/Leonxlnx/earshot
 MIT License, the same text as above.
 
 ==============================================================================
-FLUID R3 GM (the disco band, the music box and the sleigh bells)
+FLUID R3 GM (the disco band, the music box, harp, celesta, sleigh bells)
 ==============================================================================
 
 Copyright (c) 2000-2002, 2008 Frank Wen
