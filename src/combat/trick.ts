@@ -29,10 +29,15 @@ const s0 = new THREE.Vector3();
 /** The person inside a target, if there is one. */
 export const personOf = (t: Target | null): Person | undefined => (t as { person?: Person } | null)?.person;
 
+/** What of somebody things can stick in. */
+const LIMBS = ['pelvis', 'spine_02', 'spine_03', 'Head', ...['l', 'r'].flatMap((s) => ['upperarm', 'lowerarm', 'thigh', 'calf'].map((n) => `${n}_${s}`))];
+
 /** What sticks in somebody goes along, whatever they do. What sticks in a wall stays. */
 export class Grip {
-  /** The nearest bone. */
-  private to: THREE.Object3D | null = null;
+  /** The nearest part of a machine, or the nearest bone of a person. */
+  private part: THREE.Object3D | null = null;
+  private limb = '';
+  private readonly person?: Person;
   private readonly at = new THREE.Matrix4();
 
   /** Something that flew along `dir` has stopped at `point`. */
@@ -42,20 +47,36 @@ export class Grip {
     dir: THREE.Vector3
   ) {
     this.at.compose(point, q0.setFromUnitVectors(AHEAD, dir), one);
-    const body = personOf(on)?.root ?? (on as { machine?: Machine } | null)?.machine?.root;
+    this.person = personOf(on);
     let near = Infinity;
-    body?.traverse((o) => {
-      if (!(o as THREE.Bone).isBone) return;
-      const d = o.getWorldPosition(p0).distanceToSquared(point);
-      if (d >= near) return;
-      near = d;
-      this.to = o;
-    });
-    if (this.to) this.at.premultiply(world.copy(this.to.matrixWorld).invert());
+    if (this.person)
+      for (const n of LIMBS) {
+        const d = this.person.bone(n, p0).distanceToSquared(point);
+        if (d >= near) continue;
+        near = d;
+        this.limb = n;
+      }
+    else
+      (on as { machine?: Machine } | null)?.machine?.root.traverse((o) => {
+        if (!(o as THREE.Bone).isBone) return;
+        const d = o.getWorldPosition(p0).distanceToSquared(point);
+        if (d >= near) return;
+        near = d;
+        this.part = o;
+      });
+    if (this.held()) this.at.premultiply(world.invert());
+  }
+
+  /** Where that is now. */
+  private held(): boolean {
+    if (this.person) this.person.frame(this.limb, world).premultiply(this.person.root.matrixWorld);
+    else if (this.part) world.copy(this.part.matrixWorld);
+    else return false;
+    return true;
   }
 
   /** Where it is now, and how it is turned. */
   public place(at: THREE.Vector3, turn: THREE.Quaternion): void {
-    (this.to ? world.multiplyMatrices(this.to.matrixWorld, this.at) : world.copy(this.at)).decompose(at, turn, s0);
+    (this.held() ? world.multiply(this.at) : world.copy(this.at)).decompose(at, turn, s0);
   }
 }

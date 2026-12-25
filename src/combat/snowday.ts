@@ -131,9 +131,10 @@ export class Snowday implements Antic {
     return this.g.arena.solids.clear(w.at.x, w.at.y + 1.1, w.at.z, c.x, c.y, c.z);
   }
 
-  private freeze(foe: Foe, by: Target, w: Winter): void {
+  /** From now on he is a snowman, with a winter round him or without. */
+  public freeze(foe: Foe, by: Target, w?: Winter): void {
     if (!foe.alive || this.men.has(foe)) return;
-    w.cold.set(foe, ONCE);
+    w?.cold.set(foe, ONCE);
     const { fx, sound } = this.g.arena;
     const tall = personOf(foe) ? 1.85 : 0.45 + foe.spec.tall * 0.85;
     this.men.set(foe, { by, left: FROST.lasts, health: foe.hp + foe.shield, tall, falls: 0 });

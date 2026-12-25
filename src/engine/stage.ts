@@ -243,6 +243,17 @@ export class Stage {
     this.renderer.render(this.quad, this.flat);
   }
 
+  /** One look at the scene through another camera, onto a film of its own. The shadows stay as they were. */
+  public photograph(scene: THREE.Object3D, camera: THREE.Camera, film: THREE.WebGLRenderTarget): void {
+    const r = this.renderer;
+    const { autoUpdate } = r.shadowMap;
+    r.shadowMap.autoUpdate = false;
+    r.setRenderTarget(film);
+    r.render(scene, camera);
+    r.setRenderTarget(null);
+    r.shadowMap.autoUpdate = autoUpdate;
+  }
+
   public render(scene: THREE.Scene, camera: THREE.Camera, time: number): void {
     const r = this.renderer;
     r.info.reset();

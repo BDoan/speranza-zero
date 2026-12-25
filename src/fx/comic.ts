@@ -197,6 +197,11 @@ export class Comic {
 
   // ------------------------------------------------------------------ in the world
 
+  /** Off while somebody takes a picture. */
+  public set shown(on: boolean) {
+    this.mesh.visible = on && this.mesh.count > 0;
+  }
+
   /** How high it is in the picture, and how wide: 1 is the height of the picture. */
   public tall(name: string, size: number): number {
     return this.fit(size) * (this.cells.get(name)?.h ?? 1);
@@ -348,7 +353,8 @@ function write(g: CanvasRenderingContext2D, lines: string[], ink: Ink, w: number
         g.transform(k, 0, -0.14 * k, k, 0, 0);
         paint(letter);
         g.restore();
-        x += wide;
+        // An I that stands too close to a V reads like an N.
+        x += wide + (letter === 'I' && l[i + 1] === 'V' ? 11 : 0);
       });
     });
   // A shadow, the edge, and then the letters themselves.

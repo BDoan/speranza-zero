@@ -64,8 +64,8 @@ export class Voices {
     return this.files.has(id) ? (this.places?.[id]?.[line]?.[2] ?? 0) : 0;
   }
 
-  /** Speaks a line. `p` is where the speaker is, now and later on; without it they are right beside you. */
-  public say(name: string, line: string, p: THREE.Vector3 | null, volume = 1): Speech {
+  /** Speaks a line. `p` is where the speaker is, now and later on; without it they are right beside you. `pitch`: how high, and how fast. */
+  public say(name: string, line: string, p: THREE.Vector3 | null, volume = 1, pitch = 1): Speech {
     const id = fileOf(name);
     const file = this.files.get(id);
     const place = this.places?.[id]?.[line];
@@ -75,7 +75,7 @@ export class Voices {
       void this.sound
         .unpack(file.slice(place[0], place[0] + place[1]))
         .then((b) => {
-          if (!over) speech = this.sound.speak(b, p, volume);
+          if (!over) speech = this.sound.speak(b, p, volume, pitch);
         })
         .catch((e: unknown) => console.warn(`${name}: ${line}`, e));
     }

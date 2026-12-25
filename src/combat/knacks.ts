@@ -1,25 +1,36 @@
 import * as THREE from 'three';
 import { Foe, rnd } from '../ai/foe';
+import { Rival } from '../ai/rival';
 import type { About } from '../audio/quips';
-import { OWN_GUNS } from '../config/ownguns';
+import { OWN_GUNS, PROPPED } from '../config/ownguns';
 import { T } from '../config/tuning';
 import type { Player } from '../engine/player';
+import type { Loose } from '../entities/guns';
+import type { MachineKind } from '../entities/robots';
 import { Comic, Pop } from '../fx/comic';
+import { Cast } from '../fx/gadgets';
+import { Ghost } from '../fx/ghost';
 import { Bits } from '../fx/oddities';
+import { Puddles } from '../fx/puddles';
+import { Snaps } from '../fx/snaps';
 import { ui } from '../ui/scale';
+import type { EntityLight } from '../world/materials';
 import type { Gauge } from './arsenal';
 import { GUNS } from './ballistics';
 import type { Ground, Sign } from './kit';
 import type { Knack, Make, Strike } from './knack';
 import { BILLS } from './own/bills';
+import { BODIES } from './own/bodies';
+import { FREIGHT } from './own/freight';
 import { GRUDGES } from './own/grudges';
 import { MOODS } from './own/moods';
+import { PARTIES } from './own/parties';
 import { SCORES } from './own/scores';
 import { Damage, enemies, HitResult, Target } from './targets';
 import { personOf } from './trick';
 
 /** Whose gun can do what. */
-const KNACKS: Record<string, Make> = { ...SCORES, ...BILLS, ...MOODS, ...GRUDGES };
+const KNACKS: Record<string, Make> = { ...SCORES, ...BILLS, ...MOODS, ...GRUDGES, ...FREIGHT, ...BODIES, ...PARTIES };
 
 /** What the raid lends to them. */
 export interface Lent {
@@ -34,6 +45,15 @@ export interface Lent {
   wide(): number;
   /** Something they say is written over their head. */
   talks(t: Target): boolean;
+  /** What a trick brings along, as soon as its file is here, and what gets that file. */
+  loose(name: string, light: EntityLight): Loose | null;
+  fetch(): void;
+  /** What this camera sees now goes onto the film. */
+  photo(camera: THREE.Camera, film: THREE.WebGLRenderTarget): void;
+  /** The way to the sun. */
+  sun(): THREE.Vector3;
+  /** One more machine, wherever it can stand near this place. */
+  helper(kind: MachineKind, at: THREE.Vector3): Foe | null;
 }
 
 /** How high that is: pixels of the interface. */
@@ -52,6 +72,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 export class Knacks {
   public readonly comic: Comic;
   public readonly bits: Bits;
+  /** Gnomes, parcels, sheep: for every picture anew. */
+  public readonly props: Cast;
   private all = new Map<string, Knack>();
   private id = '';
   private now: Knack | null = null;
@@ -64,13 +86,16 @@ export class Knacks {
   /** Words over the same head do not lie on top of each other: when the last one came, how high they are by now, and whether they stand above something that is being said. */
   private piles = new Map<Target, { at: number; high: number; said: boolean; pops: Pop[] }>();
   private told = new Set<string>();
+  /** What the graphics card is shown behind the loading picture. */
+  private show: { sample(at: THREE.Vector3): void; dispose(): void }[] = [];
 
   constructor(
     public readonly arena: Ground,
-    private lent: Lent
+    public readonly lent: Lent
   ) {
     this.comic = new Comic(arena.scene);
     this.bits = new Bits(arena.scene);
+    this.props = new Cast(arena.scene, arena.fx.eye, (name, light) => lent.loose(name, light), (p, light) => void arena.light(p, light));
     this.refit();
   }
 
@@ -90,8 +115,14 @@ export class Knacks {
     this.now = this.all.get(id) ?? null;
     if (!this.now) return;
     this.comic.learn(this.now.cuts ?? []);
+    if (PROPPED.has(id)) this.lent.fetch();
     if (!this.told.has(id)) this.lent.tell(OWN_GUNS[id].line);
     this.told.add(id);
+  }
+
+  /** The trick of another gun, for one that cannot make up its mind. It has to see to the words itself. */
+  public borrow(id: string): Knack {
+    return KNACKS[id](this);
   }
 
   // ------------------------------------------------------------------ a shot
@@ -194,7 +225,7 @@ export class Knacks {
     const person = personOf(t);
     if (person) {
       person.head(out);
-      out.y += 0.3;
+      out.y += 0.1 + 0.2 * person.swell * person.root.scale.y;
       return out;
     }
     t.center(out);
@@ -226,9 +257,22 @@ export class Knacks {
 
   /** Something that stays over somebody's head: in every picture. */
   public badge(t: Target, name: string, size = 0.04, tilt = 0): void {
-    this.head(t, c);
-    if (this.lent.talks(t)) c.y += (this.span(c) * (SAID + 16)) / ui.h;
-    this.comic.mark(name, c, size, tilt);
+    this.comic.mark(name, this.above(t, c), size, tilt);
+  }
+
+  /** Over somebody's head, and over what they are saying. */
+  private above(t: Target, out: THREE.Vector3): THREE.Vector3 {
+    this.head(t, out);
+    if (this.lent.talks(t)) out.y += (this.span(out) * (SAID + 16)) / ui.h;
+    return out;
+  }
+
+  /** The lower edge of something that hangs at somebody's head: over it, or next to it if the picture ends there. `tall`, `wide`: 1 is the height of the picture. */
+  public hang(t: Target, tall: number, wide: number, out: THREE.Vector3): THREE.Vector3 {
+    const all = this.span(this.above(t, out));
+    if (this.comic.fits(e.copy(out).setY(out.y + (all * tall) / 2), tall)) return out;
+    this.aside(this.head(t, out), all * (wide / 2 + 0.07)).y -= all * tall * 0.7;
+    return out;
   }
 
   /** What is over somebody's head makes room. */
@@ -315,6 +359,12 @@ export class Knacks {
     if (t instanceof Foe) this.arena.gadgets.trip(t, way.copy(dir));
   }
 
+  /** For so many seconds they walk there, whatever they were doing, and forget what it was. */
+  public send(t: Target, to: THREE.Vector3, seconds: number, hurry = 1): void {
+    if (t instanceof Rival) t.getUp();
+    if (t instanceof Foe) t.send(to, seconds, hurry);
+  }
+
   public pay(n: number, at: THREE.Vector3): void {
     this.lent.pay(n);
     this.bits.coins(at, Math.min(12, 2 + Math.round(n / 8)));
@@ -347,12 +397,16 @@ export class Knacks {
     this.comic.sample();
     this.bits.hearts(at, 1);
     this.bits.coins(at, 1);
+    this.show = [new Ghost(this.arena.scene, null), new Puddles(this.arena.scene), new Snaps(this.arena.scene, this.lent.photo)];
+    for (const x of this.show) x.sample(at);
   }
 
   public update(dt: number): void {
     const p = this.me;
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].left -= dt) <= 0) this.timers.splice(i, 1)[0].fn();
+    this.props.begin();
     for (const k of this.all.values()) k.update?.(dt, k === this.now && p.alive && !p.car);
+    this.props.end(dt);
     this.makeWay();
     this.bits.update(dt, p.yaw, p.pitch);
     this.comic.update(dt, this.arena.fx.eye, p.yaw, p.pitch, this.lent.wide());
@@ -361,7 +415,10 @@ export class Knacks {
   public dispose(): void {
     this.now?.rest?.();
     this.timers.length = 0;
+    for (const k of this.all.values()) k.dispose?.();
+    for (const x of this.show) x.dispose();
     this.comic.dispose();
     this.bits.dispose();
+    this.props.dispose();
   }
 }

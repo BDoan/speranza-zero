@@ -72,6 +72,11 @@ export abstract class Foe implements Target {
   public stunned = 0;
   /** Something else moves it now, after its end. */
   public carried = false;
+  /** Its speed, and how hard it hits the player: 1 = as it was made. */
+  public slow = 1;
+  public might = 1;
+  /** It has somewhere else to be, for so many seconds. */
+  private errand: { to: THREE.Vector3; left: number; hurry: number } | null = null;
   /** While this lasts it slides on, and its own feet do little. */
   private thrown = 0;
   /** Set for flyers. */
@@ -159,6 +164,7 @@ export abstract class Foe implements Target {
     }
     this.senses.update(dt, this.mode === 'fight');
     this.think(dt);
+    this.want.multiplyScalar(this.slow);
     if (this.stunned > 0) {
       this.stunned -= dt;
       this.want.multiplyScalar(0);
@@ -187,6 +193,10 @@ export abstract class Foe implements Target {
       this.senses.keen = this.sulk > 0 ? 0.25 : 1;
     } else if (this.mode === 'fight') this.senses.keen = 1;
     this.want.set(0, 0, 0);
+    if (this.errand) {
+      this.run(this.errand, dt);
+      return;
+    }
     const t = (this.track = this.senses.best());
     if (this.stunned > 0) return;
     if (!t || t.level < 0.3) {
@@ -213,6 +223,28 @@ export abstract class Foe implements Target {
     if (this.mode !== 'look') this.setMode('look');
     this.yaw = turnTo(this.yaw, Math.atan2(t.last.x - this.pos.x, t.last.z - this.pos.z), 2.6 * dt);
     if (this.modeTime > 1.3) this.search(dt, t, 0.6);
+  }
+
+  /** For so many seconds it goes there and thinks of nothing else, however hard one shoots at it. */
+  public send(to: THREE.Vector3, seconds: number, hurry = 1): void {
+    if (!this.alive) return;
+    this.errand = { to: to.clone(), left: seconds, hurry };
+    this.stop();
+    this.repath = 0;
+  }
+
+  /** It is on its way somewhere, because somebody has told it to. */
+  public get sent(): boolean {
+    return !!this.errand;
+  }
+
+  private run(e: { to: THREE.Vector3; left: number; hurry: number }, dt: number): void {
+    // Whatever it was after is forgotten.
+    this.senses.tracks.clear();
+    this.track = null;
+    if (this.mode !== 'patrol') this.setMode('patrol');
+    if ((e.left -= dt) <= 0 || (this.stunned <= 0 && this.walkTo(dt, e.to, this.pace() * e.hurry, true))) this.errand = null;
+    if (!this.errand) this.stop();
   }
 
   /** What does not fit through the door gives up after a while and waits farther off. */

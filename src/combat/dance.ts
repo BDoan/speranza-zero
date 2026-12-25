@@ -77,6 +77,8 @@ export interface Party {
   beat: number;
   look: number;
   fall: number;
+  /** Only those dance who were there when it began. */
+  bare?: boolean;
   music: Loop;
 }
 
@@ -121,6 +123,14 @@ export class Dance implements Antic {
     return this.begin({ who, r, long, far: r, ball: false, song, p: at.clone(), start: at.y, top: at.y, floor });
   }
 
+  /** Music for these here: they have to dance for so many seconds, and nobody else. */
+  public throw(at: THREE.Vector3, guests: Foe[], seconds: number): void {
+    const floor = this.g.arena.solids.height(at.x, at.z, at.y);
+    const p = at.clone().setY(floor + 1.6);
+    const x = this.begin({ who: this.g.me, r: BALL.r, long: seconds, far: 0, ball: false, bare: true, song: 'disco', p, start: p.y, top: p.y, floor });
+    for (const t of guests) if (t.alive && !this.dancers.has(t)) this.start(t, x);
+  }
+
   private begin(x: Omit<Party, 't' | 'beat' | 'look' | 'fall' | 'music'>): Party {
     const party = { ...x, t: 0, beat: -1, look: 0, fall: 0, music: this.g.arena.sound.loop(x.song, 0) };
     this.parties.push(party);
@@ -140,6 +150,13 @@ export class Dance implements Antic {
     x.t += dt;
     const beats = x.t * TEMPO;
     const over = x.t > x.long;
+    if (x.bare) {
+      // Whatever has set them off is still to be heard. Then the band takes over.
+      x.music.set(x.p, over ? 0 : THREE.MathUtils.smoothstep(x.t, 0.9, 1.5));
+      if (over) x.music.stop();
+      else if (Math.floor(beats) > x.beat) this.beat(x, Math.floor(beats));
+      return over;
+    }
     if (!over) {
       const k = Math.min(1, x.t / BALL.rises);
       x.p.y = x.start + (x.top - x.start) * k * (2 - k);

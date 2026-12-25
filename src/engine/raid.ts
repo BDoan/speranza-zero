@@ -255,7 +255,12 @@ export class Raid implements Arena {
       tell: (text) => this.events.onFeed(text, 'info'),
       packed: () => cells(this.bag) / (this.bagSize[0] * this.bagSize[1]),
       wide: () => this.wide,
-      talks: (t) => this.hud.captions.some((x) => x.who === t)
+      talks: (t) => this.hud.captions.some((x) => x.who === t),
+      loose: (name, light) => this.rack.tricks(name, light),
+      fetch: () => void this.rack.bring('tricks', stage.renderer),
+      photo: (camera, film) => stage.photograph(root, camera, film),
+      sun: () => v0.subVectors(valley.sun.position, valley.sun.target.position).normalize(),
+      helper: (kind, at) => this.addWarden(kind, at)
     });
     this.chatter = new Chatter(sound, this.hud, this.solids, this.player.pos, {
       known: new Set(setup.known),
@@ -680,7 +685,8 @@ export class Raid implements Arena {
     let far = wall ? wall.dist : max;
     let kind = wall ? wall.kind : Surface.Ground;
     if (wall) n0.set(wall.nx, wall.ny, wall.nz);
-    let hit = firstTarget(this.targets, from, dir, far, (t) => t === p, 0.035);
+    // What is on the player's side ducks.
+    let hit = firstTarget(this.targets, from, dir, far, (t) => t.team === 'player', 0.035);
     v0.copy(from).addScaledVector(dir, hit ? hit.dist : far);
     // Something right in front of the barrel stops the bullet, although the eye sees past it.
     v1.subVectors(v0, muzzle);
