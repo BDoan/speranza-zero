@@ -216,7 +216,7 @@ export class Person {
   /** A place on the belt, at the left side. What hangs there goes along. */
   public readonly hip = new THREE.Object3D();
   /** How far the head turns to the left and up, on top of everything else. */
-  public readonly gaze = { left: 0, up: 0 };
+  public readonly gaze = { left: 0, up: 0, side: 0 };
   /** Beats since the music began, for those who dance. Without music they dance as they like. */
   public beat: number | null = null;
 
@@ -756,10 +756,10 @@ export class Person {
       this.set(nk, bent(0.6).multiply(neck.slerp(neckGoal, 0.8 * body * (1 - this.ease))));
       this.place(hd);
       this.set(hd, bent(0.25).multiply(head.slerp(headGoal, 0.85 * body * (1 - 0.6 * this.ease))));
-      const { left, up } = this.gaze;
-      if (left || up) {
+      const { left, up, side } = this.gaze;
+      if (left || up || side) {
         // The neck does a part of it.
-        const half = Q().setFromEuler(new THREE.Euler(-up * 0.5, left * 0.5, 0, 'YXZ'));
+        const half = Q().setFromEuler(new THREE.Euler(-up * 0.5, left * 0.5, side * 0.5, 'ZYX'));
         this.set(nk, half.clone().multiply(this.wq[nk]));
         this.place(hd);
         this.set(hd, half.multiply(half).multiply(this.wq[hd]));

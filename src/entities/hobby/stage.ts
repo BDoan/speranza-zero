@@ -231,7 +231,7 @@ export const STAGE: Record<string, Idea> = {
     ]);
     // The cat has heard better ones.
     const white = '#f7f4ee';
-    h.put([
+    const cat = h.put([
       ball(white, [0.02, 0.76, 0.02], 0.13, { size: [1.75, 0.95, 1] }),
       ball(white, [0.19, 0.72, 0.09], 0.055),
       ball(white, [0.24, 0.72, -0.02], 0.055),
@@ -247,6 +247,7 @@ export const STAGE: Record<string, Idea> = {
       ball('#ee8a9a', [0.09, -0.012, 0], 0.01)
     ]);
     const tail = h.put([hose(white, [[0, 0, 0], [-0.1, 0.04, 0.03], [-0.17, 0.14, 0.05], [-0.16, 0.25, 0.04]], 0.024)]);
+    h.lap([0.05, -0.14, -0.36], cat, head, tail);
     h.habit('sit');
     h.heights.eye = 1.35;
     h.heights.middle = 0.95;
