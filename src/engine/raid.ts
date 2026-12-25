@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Arena, NoiseKind, Tokens } from '../ai/arena';
-import { Chatter } from '../ai/chatter';
+import { Chatter, Talker, talks } from '../ai/chatter';
 import { Director } from '../ai/director';
 import { Foe, rnd } from '../ai/foe';
 import { Nav } from '../ai/nav';
@@ -414,7 +414,7 @@ export class Raid implements Arena {
     }
   }
 
-  public say(who: Rival, line: Line): void {
+  public say(who: Talker, line: Line): void {
     this.chatter.say(who, line);
   }
 
@@ -551,7 +551,7 @@ export class Raid implements Arena {
       this.sound.play('fallen', null, 0.7);
       this.sound.play('backspin', null, 0.7);
       this.later(0.4, () => this.sound.play('lose', null, 0.8));
-      if (by instanceof Rival && by.alive) this.later(0.2, () => this.say(by, 'won'));
+      if (talks(by) && by.alive) this.later(0.2, () => this.say(by, 'won'));
       this.events.onFeed(by ? `Taken down by ${by.name}` : `Lost to ${how}`, 'bad');
       this.hud.closeAll = true;
     };
@@ -834,7 +834,7 @@ export class Raid implements Arena {
     this.stage.frost = Math.min(1, this.frost / 90);
     this.stage.eyes = p.eyes;
     this.sound.listener(camera.position, camera.getWorldDirection(v0));
-    this.chatter.update(Math.min(0.25, real), this.squads, camera, this.began && p.alive && !this.ride);
+    this.chatter.update(Math.min(0.25, real), this.foes, this.squads, camera, this.began && p.alive && !this.ride);
     this.stage.inset = this.portrait.show(p.alive && !this.ride ? this.hud.meeting : null) ? this.portrait : null;
     this.music();
     this.report(real, camera);

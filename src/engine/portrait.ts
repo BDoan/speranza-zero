@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import type { Rival } from '../ai/rival';
+import type { Foe } from '../ai/foe';
+import { Rival } from '../ai/rival';
+import type { Warden } from '../ai/wardens';
+import type { EntityLight } from '../world/materials';
+import { isShade } from './detail';
 import type { Meeting } from './hud';
 import { FILM, Inset } from './stage';
 
@@ -9,7 +13,22 @@ const LAYER = 6;
 const FOV = 25;
 const TALL = 0.39;
 const CHIN = -0.14;
-const COLORS = { hostile: ['#e8481c', '#ffb23e'], neutral: ['#0f8f7c', '#8fe07c'] };
+/** Of a machine it shows this much, round a face that is so far in front of its middle, with room for a hat. */
+const GIANT = 1.8;
+const SNOUT = 0.35;
+const HAT = 0.12;
+/** By team: behind the head, and the rays. */
+const COLORS: Record<string, [string, string]> = { hostile: ['#e8481c', '#ffb23e'], neutral: ['#0f8f7c', '#8fe07c'], works: ['#1c4a78', '#5fa3d0'] };
+
+/** Whoever sits for the picture. */
+interface Sitter {
+  root: THREE.Object3D;
+  light: EntityLight;
+  /** All of them that gets into the picture. */
+  parts: THREE.Object3D[];
+  /** Puts the middle of the picture into `out`. Returns how many metres it shows, how far the camera goes down for it, and which way the face looks. */
+  pose(out: THREE.Vector3): { tall: number; low: number; yaw: number };
+}
 
 const spot = new THREE.Vector3();
 const to = new THREE.Vector3();
@@ -18,6 +37,47 @@ const head = new THREE.Matrix4();
 const box = new THREE.Vector4();
 
 const headOf = (s: THREE.Skeleton): number => s.bones.findIndex((b) => b.name === 'Head');
+
+function person({ person: { root, mesh, gear, light } }: Rival): Sitter {
+  const { geometry, skeleton } = mesh;
+  const i = headOf(skeleton);
+  // The joint of the head as it was modelled, and from where to where the picture reaches, seen from there.
+  const joint = new THREE.Vector3().setFromMatrixPosition(head.copy(skeleton.boneInverses[i]).invert());
+  let top = 0;
+  const p = geometry.attributes.position;
+  for (let k = 0; k < p.count; k++) if (Math.abs(p.getX(k)) < 0.12 && Math.abs(p.getZ(k) - joint.z) < 0.15) top = Math.max(top, p.getY(k) - joint.y + 0.035);
+  const low = Math.min(CHIN, top - TALL);
+  return {
+    root,
+    light,
+    parts: [mesh, gear],
+    pose: (out) => {
+      head.multiplyMatrices(skeleton.bones[i].matrixWorld, skeleton.boneInverses[i]);
+      out.set(0, (low + top) / 2, 0).add(joint).applyMatrix4(head);
+      face.set(0, 0, 1).transformDirection(head);
+      // Whoever looks down is seen from below, or there would be nothing but a hat.
+      return { tall: (top - low) * head.getMaxScaleOnAxis(), low: THREE.MathUtils.clamp(face.y * -0.8, 0, 0.45) + 0.02, yaw: root.rotation.y };
+    }
+  };
+}
+
+function machine(m: Warden): Sitter {
+  const parts: THREE.Object3D[] = [];
+  const neck = m.body.getObjectByName('turret') ?? m.body;
+  m.body.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && !isShade(o)) parts.push(o);
+  });
+  return {
+    root: m.body,
+    light: m.machine.light,
+    parts,
+    pose: (out) => {
+      face.set(0, 0, 1).transformDirection(neck.matrixWorld);
+      m.eye(out).addScaledVector(face, SNOUT).y += HAT;
+      return { tall: GIANT, low: 0.14, yaw: Math.atan2(face.x, face.z) };
+    }
+  };
+}
 
 /**
  * The face on the card of somebody new, as it is at this moment: cut out like a sticker, in a light of its own, on
@@ -29,13 +89,10 @@ export class Portrait implements Inset {
   private quad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private now: Meeting | null = null;
+  private who: Sitter | null = null;
   private at = new THREE.Vector3();
   private yaw = 0;
   private age = 0;
-  /** The joint of the head as it was modelled, and from where to where the picture reaches, seen from there. */
-  private joint = new THREE.Vector3();
-  private low = 0;
-  private top = 0;
 
   constructor(private sun: THREE.DirectionalLight) {
     this.cam.layers.set(LAYER);
@@ -84,17 +141,11 @@ export class Portrait implements Inset {
   /** Whose card is on the screen. Returns whether there is a picture to draw. */
   public show(m: Meeting | null): boolean {
     if (m && m !== this.now) {
-      const [back, ray] = COLORS[m.who.team === 'neutral' ? 'neutral' : 'hostile'];
+      const [back, ray] = COLORS[m.who.team] ?? COLORS.hostile;
       this.quad.material.uniforms.uBack.value.set(back).convertLinearToSRGB();
       this.quad.material.uniforms.uRay.value.set(ray).convertLinearToSRGB();
       this.at.set(NaN, 0, 0);
-      const { geometry, skeleton } = (m.who as Rival).person.mesh;
-      const { joint } = this;
-      joint.setFromMatrixPosition(head.copy(skeleton.boneInverses[headOf(skeleton)]).invert());
-      this.top = 0;
-      const p = geometry.attributes.position;
-      for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.12 && Math.abs(p.getZ(i) - joint.z) < 0.15) this.top = Math.max(this.top, p.getY(i) - joint.y + 0.035);
-      this.low = Math.min(CHIN, this.top - TALL);
+      this.who = m.who instanceof Rival ? person(m.who) : machine(m.who as Warden);
     }
     this.now = m;
     return !!m?.room;
@@ -102,24 +153,19 @@ export class Portrait implements Inset {
 
   /** Takes the picture. The card may have left the screen since `show`: the screen is brought up to date after the raid. */
   public take(r: THREE.WebGLRenderer, scene: THREE.Scene, wide: number, tall: number): void {
-    const m = this.now;
+    const { now: m, who } = this;
     const room = m?.room;
-    if (!m || !room) return;
+    if (!m || !room || !who) return;
     const w = Math.max(8, Math.round(room.w * wide));
     const h = Math.max(8, Math.round(room.h * tall));
     if (this.shot.width !== w || this.shot.height !== h) this.shot.setSize(w, h);
-    const { person } = m.who as Rival;
+    const { root, light, parts } = who;
     // They may have gone behind a wall, or far away, since the card came up.
-    const shown = person.root.visible;
-    person.root.visible = true;
-    person.detail(0);
-    person.root.updateMatrixWorld(true);
-    const { skeleton } = person.mesh;
-    const i = headOf(skeleton);
-    head.multiplyMatrices(skeleton.bones[i].matrixWorld, skeleton.boneInverses[i]);
-    spot.set(0, (this.low + this.top) / 2, 0).add(this.joint).applyMatrix4(head);
-    face.set(0, 0, 1).transformDirection(head);
-    const yaw = person.root.rotation.y;
+    const shown = root.visible;
+    root.visible = true;
+    (m.who as Foe).detail(0, false);
+    root.updateMatrixWorld(true);
+    const { tall: high, low, yaw } = who.pose(spot);
     if (Number.isNaN(this.at.x)) {
       this.at.copy(spot);
       this.yaw = yaw;
@@ -131,18 +177,19 @@ export class Portrait implements Inset {
     this.at.lerp(spot, 1 - Math.exp(-22 * dt));
     this.yaw += Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * (1 - Math.exp(-8 * dt));
     const side = this.yaw + 0.42;
-    // Whoever looks down is seen from below, or there would be nothing but a hat.
-    to.set(Math.sin(side), THREE.MathUtils.clamp(face.y * 0.8, -0.45, 0) - 0.02, Math.cos(side)).normalize();
-    const far = ((this.top - this.low) * head.getMaxScaleOnAxis()) / 2 / Math.tan((FOV * Math.PI) / 360);
+    to.set(Math.sin(side), -low, Math.cos(side)).normalize();
+    const far = high / 2 / Math.tan((FOV * Math.PI) / 360);
     this.cam.position.copy(this.at).addScaledVector(to, far);
     this.cam.lookAt(this.at);
+    this.cam.near = far * 0.34;
+    this.cam.far = far * 3.4;
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
     this.cam.updateMatrixWorld();
 
     // A light of its own: from above, over the camera's left shoulder, and no shadow of a tree across the face.
     const { sun } = this;
-    const { uAmb, uSunHere, uFlash } = person.light;
+    const { uAmb, uSunHere, uFlash } = light;
     const old = { at: sun.position.clone(), color: sun.color.clone(), strong: sun.intensity, dark: sun.shadow.intensity, amb: uAmb.value.clone(), here: uSunHere.value, flash: uFlash.value.clone() };
     const key = side + 0.75;
     sun.position.copy(sun.target.position).add(to.set(Math.sin(key), 0.75, Math.cos(key)).multiplyScalar(60));
@@ -152,11 +199,7 @@ export class Portrait implements Inset {
     uAmb.value.setRGB(1.15, 1.2, 1.3);
     uSunHere.value = 1;
     uFlash.value.setRGB(0, 0, 0);
-    const gun = person.gun?.group;
-    const gunSeen = gun?.visible ?? false;
-    if (gun) gun.visible = false;
-    person.mesh.layers.enable(LAYER);
-    person.gear.layers.enable(LAYER);
+    for (const p of parts) p.layers.enable(LAYER);
     sun.layers.enable(LAYER);
 
     const shadows = r.shadowMap.autoUpdate;
@@ -169,10 +212,8 @@ export class Portrait implements Inset {
     r.shadowMap.autoUpdate = shadows;
     r.setClearColor(clear, alpha);
 
-    person.mesh.layers.disable(LAYER);
-    person.gear.layers.disable(LAYER);
-    person.root.visible = shown;
-    if (gun) gun.visible = gunSeen;
+    for (const p of parts) p.layers.disable(LAYER);
+    root.visible = shown;
     sun.position.copy(old.at);
     sun.color.copy(old.color);
     sun.intensity = old.strong;

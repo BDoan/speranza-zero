@@ -907,8 +907,10 @@ const LOOK = ['What was that?', 'Did you hear that?', 'Hold on. Listen.', 'Someb
 const PUSH = ['Moving in!', 'I am going in!', 'Getting closer!', 'Now! Go!'];
 const FLANK = ['Going round!', 'I take their side!', 'Round the back!', 'From the side!'];
 export type Signal = 'look' | 'push' | 'flank';
+/** What only those have to say who are at work: see `WorksVoice`. */
+export type Duty = 'hat' | 'bare' | 'count' | 'angry' | 'power' | 'vault';
 /** Everything somebody in the valley can say, by the name it is recorded under. */
-export type Line = Exclude<Moment, 'chat'> | 'chat0' | 'chat1' | Signal;
+export type Line = Exclude<Moment, 'chat'> | 'chat0' | 'chat1' | Signal | Duty | 'idle0' | 'idle1' | 'idle2' | 'idle3';
 
 /** Those who never left the grand hotel. They come with the house, so they are not counted among the new faces. */
 export interface StaffVoice extends Voice, Record<Signal, string> {
@@ -962,8 +964,43 @@ export const STAFF_VOICES: Record<string, StaffVoice> = {
   }
 };
 
-/** What a rival has to say, whether they belong to the valley or to the hotel. */
-export const voiceOf = (name: string): Voice | undefined => VOICES[name] ?? STAFF_VOICES[name];
+/** A machine with a job. It is no rival: it wants no loot, it wants order. */
+export interface WorksVoice extends Record<Duty | 'hurt' | 'last' | 'won', string> {
+  job: string;
+  tag: string;
+  /** To nobody, on the way round. */
+  idle: [string, string, string, string];
+}
+
+/**
+ * Runs the machine hall in the dam (`src/ai/foreman.ts`). The clock on its wall stopped at six, and he works until seven.
+ * `hat`: he sees a lifter with a helmet, `bare`: one without, `count`: still without, `angry`: that was enough. `power`:
+ * somebody has pulled the main switch, although a sign says not to, and he is glad. `vault`: somebody is at the safes.
+ */
+export const WORKS_VOICES: Record<string, WorksVoice> = {
+  'The Foreman': {
+    job: '12 TONS OF MANAGEMENT',
+    tag: 'His shift ends at seven. The clock stopped at six.',
+    idle: [
+      "Six o'clock. Only one more hour. I can do this.",
+      'Generator three. In pieces. Again. We have talked about this.',
+      'Employee of the month. Me again! I did not prepare a speech.',
+      'I had to let the others go. They kept breathing on the machines.'
+    ],
+    hat: 'A hat! Good. You must be the new one. Carry on.',
+    bare: 'No hat? They hang at the gate! I made posters!',
+    count: 'This is your written warning. The next one is a rocket.',
+    angry: 'You are fired! And so is THIS!',
+    power: 'Light! Finally, somebody who cannot read. You are hired!',
+    vault: 'That is payroll! Nobody gets paid before seven!',
+    hurt: 'Stop that! I am company property!',
+    last: "Seven o'clock. Finally. Last one out... turns off... the light.",
+    won: 'No lying down during working hours!'
+  }
+};
+
+/** What is on somebody's card. Only those who belong to a place have a job. */
+export const cardOf = (name: string): { tag: string; job?: string } | undefined => VOICES[name] ?? STAFF_VOICES[name] ?? WORKS_VOICES[name];
 
 export function signal(name: string, what: Signal): string {
   if (name === 'Goran') return { look: 'Mmf? (He heard something.)', push: 'Mmf mmf! (He is coming.)', flank: 'Mmmf! (He is going round.)' }[what];
@@ -1159,7 +1196,7 @@ export const WELCOMES: Record<'alive' | 'lost' | 'mourn', Said[][]> = {
 /** Every line somebody has, by the name it is recorded under. */
 export function script(name: string): Record<string, string> {
   const out: Record<string, string> = {};
-  const all: object = VOICES[name] ? { ...VOICES[name], look: signal(name, 'look'), push: signal(name, 'push'), flank: signal(name, 'flank') } : STAFF_VOICES[name] ?? TOWN_VOICES[name] ?? TROUPE_VOICES[name] ?? {};
+  const all: object = VOICES[name] ? { ...VOICES[name], look: signal(name, 'look'), push: signal(name, 'push'), flank: signal(name, 'flank') } : STAFF_VOICES[name] ?? WORKS_VOICES[name] ?? TOWN_VOICES[name] ?? TROUPE_VOICES[name] ?? {};
   for (const [id, text] of Object.entries(all)) {
     if (id === 'tag' || id === 'job') continue;
     if (typeof text === 'string') out[id] = text;

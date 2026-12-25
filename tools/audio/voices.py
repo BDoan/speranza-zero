@@ -13,14 +13,14 @@ Run: WORK/venv/bin/python -I tools/audio/voices.py WORK public/assets/voices [na
 import hashlib, json, re, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
-from scipy.signal import butter, resample, sosfilt
+from scipy.signal import butter, iirpeak, lfilter, resample, sosfilt
 
 REPO = Path(__file__).resolve().parents[2]
 RATE = 24000
 
 # Who sounds like what: a mix of voices, speed, pitch, and what else there is about them.
 # age: a tremble. mask: speaks through something. radio: speaks into a headset. rough: hoarse. soft: never loud. full: a mouth with a sandwich in it.
-# crack: a boy's voice that still jumps up now and then.
+# crack: a boy's voice that still jumps up now and then. horn: comes out of a loudspeaker the size of a soup plate that takes itself for a big one.
 WHO = {
     'Mara': ('af_sky*.5+af_kore*.5', 0.98, 0.95, {}),
     'Ilse': ('bf_emma', 0.94, 1.0, {'age': 0.016}),
@@ -72,6 +72,7 @@ WHO = {
     'Femi': ('am_michael*.5+am_onyx*.5', 1.02, 0.97, {}),
     'The Concierge': ('bm_george*.7+bm_daniel*.3', 0.95, 1.07, {}),
     'Bellhop': ('bm_fable*.6+am_liam*.4', 1.1, 1.2, {'crack': 0.34}),
+    'The Foreman': ('bm_george*.6+am_onyx*.4', 0.93, 0.7, {'horn': 1}),
     'Odile': ('bf_emma*.5+af_river*.5', 1.02, 0.97, {}),
     'Bram': ('bm_lewis*.6+am_santa*.4', 0.98, 0.86, {'age': 0.012}),
     'Dr. Seva': ('af_sarah*.5+bf_isabella*.5', 1.0, 0.93, {}),
@@ -89,6 +90,7 @@ HOW = {
     **{k: SHOUT for k in ('fight', 'robot', 'hurt', 'load', 'boom', 'cross', 'mate', 'push', 'flank')},
     'lost': (1.0, 1.03, 1.15), 'meet': (0.98, 1.0, 1.1), 'last': (0.84, 0.94, 0.7), 'won': (0.94, 0.98, 1.0), 'chat': (0.97, 0.98, 0.85), 'back': (0.97, 0.98, 0.85), 'look': (1.0, 1.0, 0.8),
     **{f'{n}.alive': SHOUT for n in CIRCUS}, **{f'{n}.lost': (1.0, 1.0, 1.0) for n in CIRCUS}, 'Lupe.idle': (0.98, 1.04, 1.25), 'Kit.idle': (1.0, 1.04, 1.2), 'Henk.turn': (1.06, 1.06, 1.05),
+    'The Foreman.idle': (0.97, 0.97, 0.9), 'hat': (0.96, 1.0, 1.05), 'bare': (1.02, 1.04, 1.35), 'count': (0.9, 0.96, 1.2), 'angry': (1.04, 1.08, 1.5), 'power': (1.02, 1.05, 1.25), 'vault': SHOUT, 'The Foreman.last': (0.92, 0.96, 1.0),
 }
 
 # What the mask of Goran swallows: the sentence behind the mumbling.
@@ -98,14 +100,14 @@ BEHIND = {
     'cross': 'You rotten, lousy, two faced turnip!', 'mate': 'Good night, sweet friend. You owed me nothing.', 'last': 'It is under... the third...', 'won': 'Better luck next time.', 'look': 'Who is there?', 'push': 'Here I come!', 'flank': 'Round we go!',
 }
 # Where the model needs help with a word.
-SPELL = {'purl': 'pearl', 'Mwah ha ha': 'Mwah, ha, ha', 'MWAH ha ha': 'Mwah, ha, ha', 'Mwah ha HA': 'Mwah, ha, haaa', 'Ssssh': 'Shhh', 'Hiii': 'Hiiii', 'ouuut': 'out', 'Boooring': 'Boring', 'Surpriiise': 'Surprise', 'Wooo': 'Woo', 'Mm-hm': 'Mm hmm', 'Co-op': 'Coe op', 'I AM the manager': 'I, am the manager'}
+SPELL = {'purl': 'pearl', 'Mwah ha ha': 'Mwah, ha, ha', 'MWAH ha ha': 'Mwah, ha, ha', 'Mwah ha HA': 'Mwah, ha, haaa', 'Ssssh': 'Shhh', 'Hiii': 'Hiiii', 'ouuut': 'out', 'Boooring': 'Boring', 'Surpriiise': 'Surprise', 'Wooo': 'Woo', 'Mm-hm': 'Mm hmm', 'Co-op': 'Coe op', 'I AM the manager': 'I, am the manager', 'payroll': 'pay roll'}
 
 
 def lines(names):
     """The words of these people, out of the game's own file."""
     with tempfile.TemporaryDirectory() as d:
         subprocess.run(['npx', 'esbuild', 'src/config/lines.ts', '--bundle', '--format=esm', f'--outfile={d}/lines.mjs', '--log-level=error'], cwd=REPO, check=True)
-        code = f"import('{d}/lines.mjs').then((m) => console.log(JSON.stringify(Object.fromEntries([...Object.keys(m.VOICES), ...Object.keys(m.STAFF_VOICES), ...Object.keys(m.TOWN_VOICES), ...Object.keys(m.TROUPE_VOICES)].map((n) => [n, m.script(n)])))))"
+        code = f"import('{d}/lines.mjs').then((m) => console.log(JSON.stringify(Object.fromEntries([...Object.keys(m.VOICES), ...Object.keys(m.STAFF_VOICES), ...Object.keys(m.WORKS_VOICES), ...Object.keys(m.TOWN_VOICES), ...Object.keys(m.TROUPE_VOICES)].map((n) => [n, m.script(n)])))))"
         all_ = json.loads(subprocess.run(['node', '-e', code], capture_output=True, text=True, check=True).stdout)
     return {n: s for n, s in all_.items() if not names or n in names}
 
@@ -215,11 +217,53 @@ def take(net, name, moment, text):
     if what.get('full'):
         a = 0.36 * a + 0.9 * band(a, 'lowpass', 1250)
     a = trim(a)
+    if what.get('horn'):
+        if kind == 'last':
+            # The power goes: slower and slower.
+            rate = np.interp(np.arange(len(a) * 2) / len(a), [0, 0.45, 1.5], [1, 1, 0.55])
+            at = np.cumsum(rate)
+            a = np.interp(at[at < len(a) - 1], np.arange(len(a)), a)
+        a = horn(a)
     a = level(a, loud * what.get('soft', 1))
+    if what.get('horn') and kind in ('idle', 'angry'):
+        a = after(gong(), a, 0.62) if kind == 'idle' else after(squeal(), a, 0.2)
     fade = min(len(a) // 3, int(RATE * (0.35 if kind == 'last' else 0.05)))
     a[-fade:] *= np.linspace(1, 0, fade)
     a[:120] *= np.linspace(0, 1, 120)
     return a
+
+
+def horn(a):
+    x = np.tanh(band(a / (np.abs(a).max() + 1e-9), 'bandpass', [240, 4300]) * 2.8)
+    out = 0.55 * x + 0.5 * band(a / (np.abs(a).max() + 1e-9), 'lowpass', 260)
+    # The sheet metal has notes of its own.
+    for f, q, much in ((610, 4, 0.5), (1280, 5, 0.4), (2650, 6, 0.4)):
+        out += much * lfilter(*iirpeak(f, q, fs=RATE), x)
+    return out
+
+
+def gong():
+    """An announcement: ding, dong."""
+    out = np.zeros(int(RATE * 1.5))
+    for at, f in ((0, 659.3), (0.26, 523.3)):
+        t = np.arange(len(out) - int(RATE * at)) / RATE
+        out[len(out) - len(t):] += sum(k * np.sin(2 * np.pi * f * n * t) * np.exp(-t * (3.6 + 2 * n)) for n, k in ((1, 1), (2, 0.35), (3, 0.2), (4.2, 0.08))) * np.minimum(1, t * 400)
+    return horn(out) * 0.085
+
+
+def squeal():
+    """Too close to its own microphone."""
+    t = np.arange(int(RATE * 0.42)) / RATE
+    f = 2150 + 520 * np.minimum(1, t / 0.25)
+    return 0.075 * np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.minimum(1, t / 0.12) * np.minimum(1, (0.42 - t) / 0.1)
+
+
+def after(first, a, wait):
+    """`a` begins so many seconds after `first`."""
+    out = np.zeros(max(len(first), int(RATE * wait) + len(a)))
+    out[:len(first)] += first
+    out[int(RATE * wait):int(RATE * wait) + len(a)] += a
+    return out
 
 
 def level(a, loud):
