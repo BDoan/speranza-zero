@@ -1,9 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { entityShading, newEntityLight } from '../world/materials';
-
-/** Household things that fly about: what furniture is full of. */
-export type Thing = 'feather' | 'sheet' | 'shard' | 'ball' | 'sock' | 'shorts' | 'duck' | 'roll' | 'pan' | 'key' | 'book' | 'box' | 'note';
+import { Household, SHAPES, Thing } from './shapes';
 
 /** How a thing comes down. */
 interface Fall {
@@ -40,175 +37,23 @@ const FALL: Record<Thing, Fall> = {
   key: { most: 22, gravity: 13, drag: 0.3, hops: 0.3, lies: 0.01, stays: 8 },
   book: { most: 22, gravity: 10, drag: 0.7, hops: 0.12, stands: true, lies: 0.02, stays: 8 },
   box: { most: 60, gravity: 12, drag: 0.4, hops: 0.32, lies: 0.012, stays: 6 },
-  note: { most: 30, gravity: -0.5, drag: 1.3, faces: true, lies: 0, stays: 0 }
+  note: { most: 30, gravity: -0.5, drag: 1.3, faces: true, lies: 0, stays: 0 },
+  umbrella: { most: 3, gravity: 3.4, drag: 1.1, hops: 0.4, lies: 0.42, stays: 9 },
+  balloon: { most: 14, gravity: -1.6, drag: 1.4, lies: 0.2, stays: 6 },
+  string: { most: 34, gravity: 4, drag: 2.4, sails: 0.5, lies: 0.01, stays: 5 },
+  beachball: { most: 3, gravity: 6, drag: 0.4, hops: 0.74, rolls: true, lies: 0.27, stays: 12 },
+  chair: { most: 3, gravity: 11, drag: 0.6, hops: 0.35, lies: 0.34, stays: 9 },
+  shirt: { most: 6, gravity: 5, drag: 2, sails: 0.5, lies: 0.02, stays: 12 },
+  unicycle: { most: 2, gravity: 11, drag: 0.3, hops: 0.3, lies: 0.1, stays: 9 },
+  wheel: { most: 2, gravity: 11, drag: 0.2, hops: 0.4, rolls: true, lies: 0.25, stays: 9 },
+  shoe: { most: 4, gravity: 12, drag: 0.3, hops: 0.36, stands: true, lies: 0.01, stays: 14 },
+  glove: { most: 4, gravity: 9, drag: 0.8, hops: 0.3, lies: 0.03, stays: 12 },
+  hat: { most: 2, gravity: 7, drag: 1, hops: 0.4, stands: true, lies: 0.01, stays: 14 },
+  sandwich: { most: 1, gravity: 9, drag: 0.4, hops: 0.2, stands: true, lies: 0.06, stays: 9 },
+  tent: { most: 1, gravity: 1, drag: 0.2, lies: 0, stays: 0 }
 };
-const KINDS = Object.keys(FALL) as Thing[];
-
-// ---------------------------------------------------------------- shapes
-
-type Points = [number, number][];
-
-/** Gives a shape its colour. `dye`: the colour of the single thing covers this part. */
-function paint(g: THREE.BufferGeometry, color: string, dye = false): THREE.BufferGeometry {
-  const out = g.index ? g.toNonIndexed() : g;
-  out.deleteAttribute('uv');
-  const c = new THREE.Color(color);
-  const n = out.getAttribute('position').count;
-  const color3 = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) c.toArray(color3, i * 3);
-  out.setAttribute('color', new THREE.BufferAttribute(color3, 3));
-  out.setAttribute('aDye', new THREE.BufferAttribute(new Float32Array(n).fill(dye ? 1 : 0), 1));
-  return out;
-}
-
-const join = (...parts: THREE.BufferGeometry[]): THREE.BufferGeometry => mergeGeometries(parts)!;
-
-/** A flat piece that lies on the floor, seen from above. */
-const flat = (points: Points, y = 0): THREE.BufferGeometry => new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, z)))).rotateX(-Math.PI / 2).translate(0, y, 0);
-
-/** The same pattern on both sides of something flat. */
-const sides = (points: Points, color: string, dye = false): THREE.BufferGeometry[] => [paint(flat(points, 0.004), color, dye), paint(flat(points, -0.004), color, dye)];
-
-/** Cloth and paper are never quite flat. */
-function crease(g: THREE.BufferGeometry, deep: number, long: number): THREE.BufferGeometry {
-  const p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + deep * Math.sin(p.getX(i) / long + p.getZ(i) / (long * 1.7)));
-  g.computeVertexNormals();
-  return g;
-}
-
-const SHAPES: Record<Thing, () => THREE.BufferGeometry> = {
-  /** Also a leaf, if it is green. */
-  feather: () => {
-    const n = 5;
-    const at: number[] = [];
-    const color: number[] = [];
-    const point = (i: number, side: number): void => {
-      const t = i / n;
-      const wide = 0.026 * Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.9)) ** 0.6;
-      at.push((t - 0.5) * 0.16, 0.03 * Math.cos((t - 0.35) * 2.6) - 0.02 + Math.abs(side) * wide * 0.45, side * wide);
-      const c = side ? 1 : 0.7;
-      color.push(c, c, c);
-    };
-    for (let i = 0; i < n; i++) {
-      for (const s of [-1, 1]) {
-        point(i, 0);
-        point(i + 1, 0);
-        point(i + 1, s);
-        point(i, 0);
-        point(i + 1, s);
-        point(i, s);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
-    g.setAttribute('aDye', new THREE.Float32BufferAttribute(new Array(at.length / 3).fill(1), 1));
-    g.computeVertexNormals();
-    return g;
-  },
-  /** A letter. Nobody will ever know what it said. */
-  sheet: () => {
-    const lines = [0.1, 0.055, 0.03, 0.005, -0.02, -0.045].map((z, i) => paint(new THREE.PlaneGeometry(i ? 0.14 - (i % 3) * 0.03 : 0.08, 0.009).rotateX(-Math.PI / 2).translate(i ? -((i % 3) * 0.015) : 0, 0.003, -z), i ? '#6d6a70' : '#a8323a'));
-    return crease(join(paint(new THREE.PlaneGeometry(0.21, 0.29, 3, 3).rotateX(-Math.PI / 2), '#ffffff', true), ...lines), 0.016, 0.045);
-  },
-  shard: () => paint(crease(flat([[-0.036, -0.022], [0.02, -0.03], [0.05, 0.012], [-0.014, 0.032]]), 0.006, 0.02).toNonIndexed(), '#ffffff', true),
-  /** For billiards; in red and green they are apples. */
-  ball: () => {
-    const g = paint(new THREE.IcosahedronGeometry(0.045, 1), '#ffffff', true);
-    const p = g.getAttribute('position');
-    const dye = g.getAttribute('aDye');
-    for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) > 0.041) dye.setX(i, 0);
-    return g;
-  },
-  sock: () => {
-    const leg = (y: number): Points => [[-0.038, y], [0.038, y], [0.038, y + 0.014], [-0.038, y + 0.014]];
-    return crease(
-      join(
-        paint(flat([[-0.036, 0.13], [0.036, 0.13], [0.04, 0.0], [0.1, -0.035], [0.118, -0.066], [0.1, -0.094], [0.0, -0.094], [-0.04, -0.055]]), '#f4efe4'),
-        ...sides(leg(0.107), '#ffffff', true),
-        ...sides(leg(0.082), '#ffffff', true),
-        ...sides([[0.082, -0.024], [0.1, -0.035], [0.118, -0.066], [0.1, -0.094], [0.074, -0.094]], '#ffffff', true),
-        ...sides([[-0.039, -0.02], [0.002, -0.055], [0.0, -0.094], [-0.04, -0.055]], '#ffffff', true)
-      ),
-      0.012,
-      0.035
-    );
-  },
-  /** With hearts, as worn by every guest who left in a hurry. */
-  shorts: () => {
-    const heart = (x: number, y: number): THREE.BufferGeometry[] => sides(([[0, -0.024], [0.023, 0.004], [0.013, 0.02], [0, 0.009], [-0.013, 0.02], [-0.023, 0.004]] as Points).map(([a, b]) => [a + x, b + y]), '#e0203c');
-    return crease(
-      join(
-        paint(flat([[-0.15, 0.13], [0.15, 0.13], [0.185, -0.12], [0.026, -0.13], [0, -0.02], [-0.026, -0.13], [-0.185, -0.12]]), '#ffffff', true),
-        ...sides([[-0.152, 0.104], [0.152, 0.104], [0.15, 0.13], [-0.15, 0.13]], '#d8324a'),
-        ...heart(-0.095, 0.058), ...heart(0.02, 0.05), ...heart(0.115, 0.03), ...heart(-0.11, -0.05), ...heart(0.1, -0.06)
-      ),
-      0.018,
-      0.05
-    );
-  },
-  duck: () => {
-    const body = new THREE.IcosahedronGeometry(0.066, 1).scale(1.2, 0.84, 0.92);
-    const p = body.getAttribute('position');
-    // The tail turns up.
-    for (let i = 0; i < p.count; i++) if (p.getX(i) < -0.05) p.setY(i, p.getY(i) + 0.035);
-    body.computeVertexNormals();
-    const eye = (z: number): THREE.BufferGeometry => paint(new THREE.OctahedronGeometry(0.0075).translate(0.068, 0.088, z), '#141414');
-    return join(
-      paint(body, '#ffd21e'),
-      paint(new THREE.IcosahedronGeometry(0.043, 1).translate(0.04, 0.076, 0), '#ffd21e'),
-      paint(new THREE.ConeGeometry(0.02, 0.036, 6).scale(1, 1, 0.9).rotateZ(-Math.PI / 2).scale(1, 0.55, 1).translate(0.096, 0.07, 0), '#f07a18'),
-      eye(0.024),
-      eye(-0.024)
-    );
-  },
-  /** Toilet paper, on the run. */
-  roll: () => {
-    const tail = new THREE.PlaneGeometry(0.1, 0.62, 1, 9).rotateX(-Math.PI / 2);
-    const p = tail.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      const t = p.getZ(i) / 0.62 + 0.5;
-      p.setXYZ(i, p.getX(i), 0.055 + 0.045 * Math.sin(t * 11) * t - 0.02 * t, t * 0.62);
-    }
-    tail.computeVertexNormals();
-    const cap = (x: number): THREE.BufferGeometry => paint(new THREE.RingGeometry(0.02, 0.055, 12).rotateY(Math.PI / 2).translate(x, 0, 0), '#e9e6de');
-    return join(
-      paint(new THREE.CylinderGeometry(0.055, 0.055, 0.1, 12, 1, true).rotateZ(Math.PI / 2), '#ffffff'),
-      paint(new THREE.CylinderGeometry(0.02, 0.02, 0.1, 8, 1, true).rotateZ(Math.PI / 2), '#9a7a55'),
-      cap(0.05),
-      cap(-0.05),
-      paint(tail, '#fbfaf6')
-    );
-  },
-  pan: () => join(
-    paint(new THREE.CylinderGeometry(0.14, 0.11, 0.05, 14, 1, true).translate(0, 0.012, 0), '#ffffff', true),
-    paint(new THREE.CircleGeometry(0.11, 14).rotateX(-Math.PI / 2).translate(0, -0.012, 0), '#8a8a8a', true),
-    paint(new THREE.BoxGeometry(0.2, 0.014, 0.028).rotateZ(0.12).translate(0.235, 0.03, 0), '#2a2624')
-  ),
-  /** On a tag with the number of a room that has no door any more. */
-  key: () => join(
-    paint(new THREE.RingGeometry(0.014, 0.026, 10).rotateX(-Math.PI / 2).translate(-0.05, 0, 0), '#e0b04a'),
-    paint(flat([[-0.026, -0.005], [0.06, -0.005], [0.06, -0.022], [0.049, -0.022], [0.049, -0.008], [0.04, -0.008], [0.04, -0.018], [0.03, -0.018], [0.03, 0.005], [-0.026, 0.005]]), '#e0b04a'),
-    paint(flat([[-0.07, 0.0], [-0.09, 0.03], [-0.125, 0.034], [-0.15, 0.0], [-0.125, -0.034], [-0.09, -0.03]], -0.002), '#ffffff', true),
-    ...sides([[-0.1, 0.012], [-0.1, -0.012], [-0.125, -0.012], [-0.125, 0.012]], '#fff2d0')
-  ),
-  /** Open, face up. */
-  book: () => {
-    const half = (s: number): THREE.BufferGeometry[] => [
-      paint(new THREE.BoxGeometry(0.155, 0.008, 0.22).rotateZ(s * 0.24).translate(s * 0.077, 0.014, 0), '#ffffff', true),
-      paint(new THREE.BoxGeometry(0.142, 0.016, 0.2).rotateZ(s * 0.24).translate(s * 0.073, 0.026, 0), '#f3ead2')
-    ];
-    return join(...half(1), ...half(-1));
-  },
-  box: () => paint(new THREE.BoxGeometry(1, 1, 1), '#ffffff', true),
-  note: () => {
-    const head = new THREE.Shape().absellipse(0, 0, 0.21, 0.155, 0, Math.PI * 2, false, 0.35);
-    const stem = new THREE.Shape().moveTo(0.145, 0.03).lineTo(0.2, 0.03).lineTo(0.2, 0.86).lineTo(0.145, 0.86);
-    const flag = new THREE.Shape().moveTo(0.145, 0.86).bezierCurveTo(0.22, 0.66, 0.5, 0.62, 0.38, 0.26).bezierCurveTo(0.42, 0.48, 0.26, 0.52, 0.145, 0.6);
-    return paint(new THREE.ShapeGeometry([head, stem, flag], 7), '#ffffff', true);
-  }
-};
+/** What the hotel is full of. */
+export const HOUSEHOLD: readonly Household[] = ['feather', 'sheet', 'shard', 'ball', 'sock', 'shorts', 'duck', 'roll', 'pan', 'key', 'book', 'box', 'note'];
 
 /** Kept between raids, see sprites.ts. */
 const shapes = new Map<Thing, THREE.BufferGeometry>();
@@ -237,7 +82,7 @@ function material(): THREE.MeshStandardMaterial {
 
 // ---------------------------------------------------------------- flight
 
-interface One {
+export interface One {
   kind: Thing;
   p: THREE.Vector3;
   v: THREE.Vector3;
@@ -256,6 +101,10 @@ interface One {
   /** Where it is in its swing, and how fast it swings. */
   phase: number;
   beat: number;
+  /** A storm takes it along and never lets it lie. */
+  blown: boolean;
+  /** Somebody else moves it. */
+  led: boolean;
 }
 
 interface Pile {
@@ -270,6 +119,8 @@ export interface Toss {
   color?: THREE.ColorRepresentation;
   /** Seconds until it shrinks away, if it does not land. */
   life?: number;
+  /** The storm has got it. */
+  blown?: boolean;
 }
 
 const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -293,11 +144,13 @@ export class Stuff {
   public readonly group = new THREE.Group();
   /** Something hard has touched the floor or a wall, so fast. */
   public onHop: ((kind: Thing, at: THREE.Vector3, speed: number, times: number) => void) | null = null;
+  /** How fast the storm blows, metres a second. Only what was tossed into it feels it. */
+  public readonly wind = new THREE.Vector3();
   private piles = {} as Record<Thing, Pile>;
 
-  constructor(private room: Room) {
+  constructor(private room: Room, private kinds: readonly Thing[]) {
     look ??= material();
-    for (const kind of KINDS) {
+    for (const kind of kinds) {
       const n = FALL[kind].most;
       const g = shape(kind);
       const numbers = (): THREE.InstancedBufferAttribute => new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
@@ -320,10 +173,10 @@ export class Stuff {
     }
   }
 
-  public toss(kind: Thing, at: THREE.Vector3, vel: THREE.Vector3, { size = 1, color = '#ffffff', life = 9 }: Toss = {}): void {
+  public toss(kind: Thing, at: THREE.Vector3, vel: THREE.Vector3, { size = 1, color = '#ffffff', life = 9, blown = false }: Toss = {}): One {
     const { list } = this.piles[kind];
     const f = FALL[kind];
-    const one: One = list.length >= f.most ? list.shift()! : { kind, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), size: new THREE.Vector3(), color: new THREE.Color(), amb: new THREE.Color(), glow: new THREE.Color(), age: 0, end: 0, lies: false, hops: 0, phase: 0, beat: 0 };
+    const one: One = list.length >= f.most ? list.shift()! : { kind, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), size: new THREE.Vector3(), color: new THREE.Color(), amb: new THREE.Color(), glow: new THREE.Color(), age: 0, end: 0, lies: false, hops: 0, phase: 0, beat: 0, blown, led: false };
     one.p.copy(at);
     one.v.copy(vel);
     one.q.setFromEuler(e0.set(rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28)));
@@ -335,17 +188,35 @@ export class Stuff {
     one.color.set(color);
     one.age = one.hops = 0;
     one.end = life;
-    one.lies = false;
+    one.lies = one.led = false;
+    one.blown = blown;
     one.phase = rnd(0, 6.28);
     one.beat = rnd(3.2, 5.2);
     this.lit(one);
     list.push(one);
+    return one;
+  }
+
+  /** One that goes where somebody else puts it, until it is let go. */
+  public lead(kind: Thing, at: THREE.Vector3, how: Toss = {}): One {
+    const one = this.toss(kind, at, v1.set(0, 0, 0), { ...how, life: Infinity });
+    one.led = true;
+    this.lit(one);
+    return one;
+  }
+
+  public letGo(one: One, vel: THREE.Vector3, life = 9): void {
+    one.led = false;
+    one.v.copy(vel);
+    one.end = one.age + life;
   }
 
   private lit(o: One): void {
     this.room.light(o.p, o.amb, o.glow);
     // Glass catches some light everywhere, and music is not from this world.
     if (o.kind === 'shard') o.amb.addScalar(0.3);
+    // A circus is never quite in the dark.
+    else if (o.led || o.blown) o.amb.multiplyScalar(1.35).addScalar(0.09);
     else if (o.kind === 'note') {
       o.amb.setScalar(0.42);
       o.glow.setScalar(0.3);
@@ -353,7 +224,7 @@ export class Stuff {
   }
 
   public update(dt: number, eye: THREE.Vector3): void {
-    for (const kind of KINDS) {
+    for (const kind of this.kinds) {
       const { mesh, amb, glow, list } = this.piles[kind];
       if (!list.length) {
         if (mesh.count) {
@@ -375,8 +246,8 @@ export class Stuff {
       mesh.visible = kind === 'box' || list.length > 0;
       if (!moved) continue;
       list.forEach((o, i) => {
-        // Pops out, and shrinks away in the end.
-        const k = Math.min(1, 0.35 + o.age * 9, (o.end - o.age) / 0.45);
+        // Pops out, shrinks away in the end, and does not fly into anybody's eye.
+        const k = Math.min(1, 0.35 + o.age * 9, (o.end - o.age) / 0.45, (o.p.distanceTo(eye) - 0.4) / 0.5);
         mesh.setMatrixAt(i, m0.compose(o.p, o.q, v0.copy(o.size).multiplyScalar(Math.max(0.001, k))));
         mesh.setColorAt(i, o.color);
         amb.setXYZ(i, o.amb.r, o.amb.g, o.amb.b);
@@ -390,11 +261,14 @@ export class Stuff {
   private move(o: One, dt: number, eye: THREE.Vector3): boolean {
     const f = FALL[o.kind];
     const { p, v, q } = o;
-    v.multiplyScalar(Math.exp(-f.drag * dt));
-    v.y -= f.gravity * dt;
-    if (f.rolls) this.bounce(o, dt);
-    p.addScaledVector(v, dt);
     if (Math.floor(o.age * 3) !== Math.floor((o.age - dt) * 3)) this.lit(o);
+    if (o.led) return true;
+    const slow = Math.exp(-f.drag * dt);
+    if (o.blown) v.sub(this.wind).multiplyScalar(slow).add(this.wind);
+    else v.multiplyScalar(slow);
+    v.y -= f.gravity * dt;
+    if (f.rolls || o.blown) this.bounce(o, dt);
+    p.addScaledVector(v, dt);
     if (f.faces) {
       q.setFromEuler(e0.set(0, Math.atan2(eye.x - p.x, eye.z - p.z), 0.35 * Math.sin(o.phase + o.beat * o.age)));
       return true;
@@ -415,6 +289,13 @@ export class Stuff {
     if (p.y > floor) return true;
     p.y = floor;
     const fast = -v.y;
+    if (o.blown) {
+      if (fast > 0.9) this.onHop?.(o.kind, p, fast, ++o.hops);
+      // The next gust gets under it, and it turns head over heels.
+      v.y = Math.max(fast * (f.hops ?? 0), rnd(0.12, 0.34) * Math.hypot(this.wind.x, this.wind.z));
+      o.w.set(v.z, rnd(-1, 1), -v.x).multiplyScalar(rnd(0.5, 1));
+      return true;
+    }
     if (f.hops && (fast > 0.9 || (f.rolls && !f.stands && Math.hypot(v.x, v.z) > 0.12))) {
       if (fast > 0.9) {
         this.onHop?.(o.kind, p, fast, ++o.hops);
@@ -426,9 +307,9 @@ export class Stuff {
         if (f.stands) q.slerp(this.upright(o, q0), 0.6);
       } else {
         v.y = 0;
-        const slow = Math.exp(-0.9 * dt);
-        v.x *= slow;
-        v.z *= slow;
+        const rubs = Math.exp(-0.9 * dt);
+        v.x *= rubs;
+        v.z *= rubs;
         o.w.set(v.z, 0, -v.x).divideScalar(f.lies);
       }
       return true;
@@ -451,7 +332,7 @@ export class Stuff {
     const fast = Math.hypot(o.v.x, o.v.z);
     if (fast < 0.4) return;
     v1.set(o.v.x / fast, 0, o.v.z / fast);
-    const far = fast * dt + 0.09;
+    const far = fast * dt + Math.max(0.09, FALL[o.kind].lies * o.size.x);
     if (this.room.sight(v0.set(o.p.x, o.p.y + 0.03, o.p.z), v1, far) >= far) return;
     if (fast > 1.2) this.onHop?.(o.kind, o.p, fast, ++o.hops);
     const turn = Math.atan2(o.v.z, o.v.x) + Math.PI + rnd(-0.9, 0.9);
@@ -460,12 +341,12 @@ export class Stuff {
   }
 
   public clear(): void {
-    for (const kind of KINDS) this.piles[kind].list.length = 0;
+    for (const kind of this.kinds) this.piles[kind].list.length = 0;
   }
 
   public dispose(): void {
     this.group.removeFromParent();
-    for (const kind of KINDS) {
+    for (const kind of this.kinds) {
       this.piles[kind].mesh.geometry.dispose();
       this.piles[kind].mesh.dispose();
     }

@@ -24,6 +24,7 @@ import { MachineKind } from '../entities/robots';
 import { Worn } from '../entities/worn';
 import { CHEERS, Effects } from '../fx/effects';
 import { Furniture } from '../fx/furniture';
+import { Gale } from '../fx/gale';
 import { gear, gearItem, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
 import { LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
@@ -185,7 +186,10 @@ export class Raid implements Arena {
     this.fx = new Effects((x, z, y) => this.solids.height(x, z, y));
     this.fx.sight = (p, d, max) => this.solids.ray(p.x, p.y, p.z, d.x, d.y, d.z, max)?.dist ?? max;
     this.scene.add(this.fx.group);
-    this.fx.furniture = new Furniture(this.fx, valley.house, { ground: (x, z, y) => this.solids.height(x, z, y), light: (at, amb, glow) => valley.lightAt(at, amb, glow) }, (id, at, volume, rate) => sound.play(id, at, volume, rate));
+    const room = { ground: (x: number, z: number, y: number) => this.solids.height(x, z, y), light: (at: THREE.Vector3, amb: THREE.Color, glow: THREE.Color) => valley.lightAt(at, amb, glow) };
+    const play = (id: string, at: THREE.Vector3, volume: number, rate: number): void => sound.play(id, at, volume, rate);
+    this.fx.furniture = new Furniture(this.fx, valley.house, room, play);
+    if (setup.weather === 'hurricane') this.fx.gale = new Gale(this.fx, room, play, (about) => sound.quips.say(about), () => void (this.storm = 0));
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
     this.skill = Math.min(1.45, 1 + 0.06 * (setup.rank - 1));
@@ -585,7 +589,7 @@ export class Raid implements Arena {
       }
     }
     const at = v0.clone();
-    this.fx.furniture?.shot(muzzle, at);
+    this.fx.shot(muzzle, at);
     if (hit) this.land(at, dir, hit.target, hit.zone, hit.dist, 1);
     else {
       this.arsenal.missed(wall && at, dir);
@@ -840,6 +844,7 @@ export class Raid implements Arena {
   private effects(dt: number, camera: THREE.PerspectiveCamera): void {
     const { fx, stage } = this;
     fx.eye.copy(camera.position);
+    camera.getWorldDirection(fx.front);
     this.wide = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     this.cone = Math.atan(this.wide * Math.hypot(1, camera.aspect)) + 0.17;
     camera.getWorldDirection(this.look);
@@ -1156,6 +1161,7 @@ export class Raid implements Arena {
         this.covered = !!this.ride || !!p.car || this.dry || !!this.solids.ray(at.x, at.y, at.z, 0, 1, 0, 14, undefined, false);
       }
       this.fx.weather(w === 'hurricane' ? 'rain' : 'snow', camera.position, blowing.set(0.13 + this.gust * 0.4, 0.09 + this.gust * 0.22), dt, this.covered);
+      this.fx.gale?.update(dt, this.gust, this.covered);
     }
     this.valley.update(dt, p.pos, camera, w === 'hurricane' ? 0.5 + this.gust : w === 'cold_snap' ? 0.3 : this.gust * 0.12);
 

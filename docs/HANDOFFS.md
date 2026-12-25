@@ -5,6 +5,37 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #027: Storms carry the circus away
+- **Date:** 25 December 2026
+- **What it is:** in a storm the things of the stranded circus fly through the valley: umbrellas, balloons, a beach ball, a folding chair,
+  letters, the washing on its line, a clown on a unicycle whom nobody has ever seen, the lifter's lost sandwich, and once the whole
+  tent, lit by lightning. They go with the gusts, climb over walls, and can be shot. With seven new sounds. Besides, two for the machine
+  hall: music for its lift, and a shift horn. Why like this: ADR-038.
+
+### Where things are
+- `src/fx/gale.ts` (`Gale`): one method for each act. `OFTEN` comes from a shuffled deck, `SELDOM` between two seconds out in the
+  storm. An act gives back a `Troop`: `step(dt)` until it is over, `shot(from, to, reach)` for bullets (`reach` 0) and explosions.
+  `upwind()` finds a place from where something crosses what the player looks at, `drift()` flies over the ground and up along walls.
+- `src/fx/stuff.ts`: a thing can now be `blown` (the storm has it, it never lies down) or led (`lead()`, `letGo()`: somebody else moves it).
+- `src/fx/shapes.ts`: all small shapes are here now, the furniture's and the storm's.
+- `Effects.shot()` asks the furniture and the storm what a shot goes through. `fx.gale` exists in storms only.
+- `tools/audio/mix.py`: `storm()` and `lounge()`. For the machine hall: `sound.loop('muzak')` and `sound.play('shift-horn', place)`.
+
+### Good to know
+- A new act is a method, a word in `Act` and a place in one of the two lists. Give things that one leads a `gone()` or a `loose()` at the end.
+- Nobody sees anything new while he is under a roof, and none of it is in anybody's way: it goes through people and stops no bullet.
+- To try one: `/dev/raid.html`, `test.start({ weather: 'hurricane' })`, then `test.raid.fx.gale.begin('clown')`.
+- `muzak` is computed from the notes of the song's horns. If the song changes, `tune` in `lounge()` has to change too.
+- Things closer to the lens than half a metre shrink away, or a leaf covers the whole picture.
+
+### Checked
+- Every act in pictures, on its way, shot at, and next to an explosion. In 150 places of the valley each finds room at one of eight looks
+  in 95 cases of 100 or more, and half of the clown's rides last the full 26 seconds.
+- Whole raids of the bot in storms, one in frost, one in clear weather and a fight in the hotel: no errors. Both finished builds played
+  by touch: no errors.
+- 0.03 ms of a picture on average and up to eight draw calls more for one act, 17 for all nine at once.
+- **Not checked:** how it sounds to a person, and whether it is funny.
+
 ## Handoff #026: The circus talks, and throws on the beat
 - **Date:** 25 December 2026
 - **What it is:** Lupe, Arvid, Henk, Kit and Grandma have voices and 69 lines. Tap somebody behind the lifter: they turn to the player and
