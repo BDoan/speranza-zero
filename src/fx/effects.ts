@@ -60,6 +60,8 @@ export class Effects {
   public much = 1;
   /** Where the camera is. What is far away gets by with less. */
   public readonly eye = new THREE.Vector3();
+  /** How far one can see from a place in a direction, up to so many metres. */
+  public sight: (from: THREE.Vector3, dir: THREE.Vector3, max: number) => number = (_from, _dir, max) => max;
   private sprites = new Sprites();
   private marks = new Marks();
   private debris: Debris;
@@ -577,12 +579,24 @@ export class Effects {
     );
   }
 
-  /** Somewhere in the sky behind a place, as seen from the camera. */
-  public beyond(at: THREE.Vector3): THREE.Vector3 {
+  /** Somewhere in the sky behind a place, as seen from the camera, and not behind a wall if that can be helped. `low` and `high`: how steeply one looks up at it. */
+  public beyond(at: THREE.Vector3, low = 0.2, high = 0.42): THREE.Vector3 {
     const { eye } = this;
-    const a = Math.atan2(at.x - eye.x, at.z - eye.z) + rnd(-0.42, 0.42);
+    const a = Math.atan2(at.x - eye.x, at.z - eye.z);
     const r = Math.hypot(at.x - eye.x, at.z - eye.z) + rnd(26, 44);
-    return new THREE.Vector3(eye.x + Math.sin(a) * r, eye.y + r * rnd(0.22, 0.42), eye.z + Math.cos(a) * r);
+    const best = eye.clone();
+    let top = 0;
+    for (let i = 0; i < 5 && top < r; i++) {
+      const b = a + rnd(-0.45, 0.45);
+      const e = rnd(low, high);
+      t0.set(Math.sin(b) * Math.cos(e), Math.sin(e), Math.cos(b) * Math.cos(e));
+      const free = this.sight(eye, t0, r + 10);
+      const far = free > r + 9 ? r : free * 0.7;
+      if (far <= top) continue;
+      top = far;
+      best.copy(eye).addScaledVector(t0, far);
+    }
+    return best;
   }
 
   /** A giant roars: it pushes the air away three times, and the dust with it. */
@@ -648,6 +662,8 @@ export class Effects {
 
   /** A rocket for the fun of it, high up. By day it is the coloured smoke that one sees, in a storm the sparks. */
   public firework(at: THREE.Vector3, color: THREE.ColorRepresentation, size = 1): void {
+    // One that has to go off close by must not swallow the whole picture.
+    size *= THREE.MathUtils.clamp(this.eye.distanceTo(at) / 45, 0.3, 1);
     this.blink(at, color, 30 * size, 0.7);
     this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.16, size: 9 * size, color, bright: 12, light: 1, tile: Tile.Burst });
     this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.8, size: 26 * size, color, bright: 0.5, light: 1, tile: Tile.Dot });

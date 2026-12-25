@@ -129,7 +129,9 @@ export class Raid implements Arena {
   private met = new Set<Foe>();
   private circus = 0;
   private bled = 0;
+  /** Rockets let off on the way home, and where the view turns by itself. */
   private cheers = 0;
+  private turn: { to: number; on: boolean } | null = null;
 
   constructor(
     private valley: Valley,
@@ -144,6 +146,7 @@ export class Raid implements Arena {
     this.solids = valley.solids;
     this.solidMark = this.solids.mark();
     this.fx = new Effects((x, z, y) => this.solids.height(x, z, y));
+    this.fx.sight = (p, d, max) => this.solids.ray(p.x, p.y, p.z, d.x, d.y, d.z, max)?.dist ?? max;
     this.scene.add(this.fx.group);
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
@@ -677,7 +680,7 @@ export class Raid implements Arena {
       const [x] = this.pending.splice(i, 1);
       x.fn();
     }
-    this.rideOn(dt, camera);
+    this.rideOn(dt, c, camera);
     if (this.began && p.alive && !this.ride) this.interact(dt, c);
     if (c.talk && p.alive) this.talk();
 
@@ -786,7 +789,7 @@ export class Raid implements Arena {
     }
   }
 
-  private rideOn(dt: number, camera: THREE.PerspectiveCamera): void {
+  private rideOn(dt: number, c: Controls, camera: THREE.PerspectiveCamera): void {
     const r = this.ride;
     if (!r) return;
     const p = this.player;
@@ -794,17 +797,44 @@ export class Raid implements Arena {
       if (r.lift.state === 'open' && r.lift.doors > 0.55) this.endRideIn();
       return;
     }
-    // Home alive: somebody up there has rockets left.
-    if (r.lift.time > 0.45 + this.cheers * 0.42 && this.cheers < 9) {
-      const at = this.fx.beyond(v0.copy(camera.position).addScaledVector(camera.getWorldDirection(v1), 14));
-      this.fx.firework(at, CHEERS[this.cheers++ % CHEERS.length], rnd(0.8, 1.2));
+    const t = r.lift.time;
+    // Home alive: a last look over the valley, unless the player looks somewhere else, and somebody has rockets left.
+    if (t > 0.9) {
+      this.turn ??= { to: this.widest(camera.position), on: true };
+      if (c.lookX || c.lookY) this.turn.on = false;
+      if (this.turn.on) {
+        const k = 1 - Math.exp(-2.8 * dt);
+        p.yaw += Math.atan2(Math.sin(this.turn.to - p.yaw), Math.cos(this.turn.to - p.yaw)) * k;
+        p.pitch += (-0.06 - p.pitch) * k;
+      }
+    }
+    if (t > 1.5 + this.cheers * 0.36 && this.cheers < 10) {
+      // As high as one can see out of the windows.
+      const at = this.fx.beyond(v0.copy(camera.position).addScaledVector(camera.getWorldDirection(v1), 14), -0.06, 0.12);
+      this.fx.firework(at, CHEERS[this.cheers++ % CHEERS.length], rnd(0.9, 1.3));
       if (this.cheers % 2) this.sound.play('firework', at, 0.9);
     }
-    if (r.lift.time > LIFT_RIDE - 1.2) this.fade = Math.min(1, this.fade + dt * 0.9);
-    if (r.lift.time > LIFT_RIDE) {
+    if (t > LIFT_RIDE - 1.2) this.fade = Math.min(1, this.fade + dt * 0.9);
+    if (t > LIFT_RIDE) {
       p.frozen = true;
       this.finish('EXTRACTED');
     }
+  }
+
+  /** The direction in which one sees the farthest, without turning round for nothing. */
+  private widest(eye: THREE.Vector3): number {
+    const { yaw } = this.player;
+    let best = yaw;
+    let top = -Infinity;
+    for (let i = 0; i < 16; i++) {
+      const a = yaw + (i * Math.PI) / 8;
+      let far = -30 * (1 - Math.cos(a - yaw));
+      for (const s of [-0.36, -0.12, 0.12, 0.36]) far += this.fx.sight(eye, v0.set(-Math.sin(a + s) * 0.98, 0.2, -Math.cos(a + s) * 0.98), 80);
+      if (far <= top) continue;
+      top = far;
+      best = a;
+    }
+    return best;
   }
 
   private interact(dt: number, c: Controls): void {

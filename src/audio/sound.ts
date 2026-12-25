@@ -93,16 +93,15 @@ export class Sound {
     for (const [id, all] of Object.entries(places.clips)) this.bank.set(id, all.map(([at, long]) => ({ b, at, long })));
   }
 
-  /** What may come later: music, and the voice of the announcer. */
+  /** What may come later: the music, and the voice of the announcer. */
   public async fetch(): Promise<void> {
-    try {
-      const [places, file] = await Promise.all([assets.json<Places>('audio/sounds.json'), assets.sound('audio/voice.ogg')]);
-      const b = await unpack(file);
-      for (const [id, [at, long]] of Object.entries(places.lines)) this.announcer.learn(id as Line, { b, at, long });
-    } catch (e) {
-      console.warn('No announcer', e);
-    }
-    await this.score.fetch();
+    await Promise.all([this.score.fetch(), this.voice().catch((e: unknown) => console.warn('No announcer', e))]);
+  }
+
+  private async voice(): Promise<void> {
+    const [places, file] = await Promise.all([assets.json<Places>('audio/sounds.json'), assets.sound('audio/voice.ogg')]);
+    const b = await unpack(file);
+    for (const [id, [at, long]] of Object.entries(places.lines)) this.announcer.learn(id as Line, { b, at, long });
   }
 
   /** Clips named `step-0`, `step-1`... are takes of the same sound. */

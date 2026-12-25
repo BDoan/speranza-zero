@@ -181,15 +181,17 @@ export class Score {
     void this.load();
   }
 
+  /** Works before the first touch too, so that the song can begin with it. */
   private async load(): Promise<void> {
-    if (this.loading || !this.ctx) return;
+    if (this.loading || typeof OfflineAudioContext === 'undefined') return;
     this.loading = true;
     for (;;) {
       const id = this.wanted.find((x) => !this.bank.has(x) && !this.missing.has(x));
       if (!id) break;
       try {
         // Unpacking takes the bytes away, so it gets a copy.
-        const b = await this.ctx.decodeAudioData((await this.file(id)).slice(0));
+        const c = this.ctx ?? new OfflineAudioContext(1, 1, 48000);
+        const b = await c.decodeAudioData((await this.file(id)).slice(0));
         if (this.wanted.includes(id)) this.bank.set(id, b);
       } catch {
         this.missing.add(id);

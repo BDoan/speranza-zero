@@ -190,6 +190,8 @@ export class Game {
     this.lobby.prepare();
     this.faces = this.lobby.portraits();
     this.pictures = new Pictures(this.stage, this.scene, rack, () => [this.profile.loadout.weapon.platform]);
+    // The band and the announcer may come later.
+    void this.sound.fetch();
     tell(1);
   }
 
@@ -291,7 +293,6 @@ export class Game {
       if (this.mode === 'raid' && this.raid) this.raidStep(dt);
       else if (this.mode === 'home') {
         this.lobby.update(Math.min(dt, 0.1), this.camera, this.home.free());
-        this.sound.score.tension = 0;
         this.stage.fade = Math.max(this.fade, this.lobby.dip);
       }
       this.doors.update(dt);
