@@ -243,8 +243,9 @@ def nave_walls(w, b):
     face(w, 'W', X1, Y0, Y1, 0, low, cuts(b, 'y', X1))
     for o in [b.tunnel, b.office, *b.panes, b.corridor, b.store, *b.stairs, b.lift, b.strong]:
         o.reveal(w, floor=o.walk if o.sill - o.walk < .05 else None)
-    for o, mat, tint in ((b.office, 'parquet', rgb('#c9b39c')), (b.stairs[0], 'concrete', SHADE), (b.stairs[1], 'concrete', SHADE), (b.lift, 'plate', IRON), (b.strong, 'plate', IRON)):
-        threshold(w, o, mat, tint)
+    for o, mat, tint, kind in ((b.office, 'parquet', rgb('#c9b39c'), None), (b.stairs[0], 'concrete', SHADE, None), (b.stairs[1], 'concrete', SHADE, CONCRETE), (b.lift, 'plate', IRON, METAL),
+                               (b.strong, 'plate', IRON, METAL)):
+        threshold(w, o, mat, tint, kind)
     # Pillars under the ribs. The gallery goes through those of the south wall, and one stands between two windows of the control room.
     w.room = .7
     for k in range(9):
@@ -432,10 +433,13 @@ def track(w):
     w.room = 1.0
 
 
-def threshold(w, o, mat, tint=None):
-    """The floor inside an opening."""
+def threshold(w, o, mat, tint=None, kind=None):
+    """The floor inside an opening. `kind`: what it sounds like, where no other floor reaches into it."""
     a, b, c, e = o.at - o.width / 2, o.at + o.width / 2, o.c + o.d0, o.c + o.d1
-    flat(w, box(a, c, b, e) if o.axis == 'x' else box(c, a, e, b), o.walk, True, mat, tint)
+    x0, y0, x1, y1 = (a, c, b, e) if o.axis == 'x' else (c, a, e, b)
+    flat(w, box(x0, y0, x1, y1), o.walk, True, mat, tint)
+    if kind is not None:
+        w.floor((x1 - x0 + .1, y1 - y0 + .1), ((x0 + x1) / 2, (y0 + y1) / 2), o.walk, thick=.4, kind=kind)
 
 
 # ------------------------------------------------------------------ the gallery
@@ -721,6 +725,11 @@ def office(w):
             if z - z0 > .05 and hi:
                 w.solid((wide, y0 - f, z - z0), (x, (y0 + f) / 2, (z + z0) / 2), 0, CONCRETE)
         at = x + wide / 2
+    # The camera behind somebody in here stays in the room.
+    for x in WINDOWS:
+        w.solid((1.8, .1, HEAD - SILL), (x, y0 - .1, (SILL + HEAD) / 2), 0, METAL, 4)
+    for o in b.panes:
+        w.solid((o.width, .1, o.height), (o.at, Y0 - .15, o.sill + o.height / 2), 0, METAL, 4)
     b.block(w, 'y', x0, y0, y1, UP, 8.6, -.2, 0, kind=WOOD)
     w.solid((.3, Y0 - y0, 8.6 - UP), (v0 - .15, (y0 + Y0) / 2, (8.6 + UP) / 2), 0, CONCRETE)
     w.solid((x1 - v0, Y0 - f, .3), ((v0 + x1) / 2, (Y0 + f) / 2, 8.55), 0, CONCRETE)

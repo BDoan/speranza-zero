@@ -212,6 +212,15 @@ def road(w):
             if p > TOWER[0] and at < SHAFT[2]:
                 w.solid((p - at, .22, 1.05), ((p + at) / 2, y, CREST + .52), 0, CONCRETE)
             at = q
+    # Nobody climbs over them: it is 24 metres down to the valley, and the lake is cold.
+    def nobody(x0, y0, x1, y1):
+        w.solid((x1 - x0, y1 - y0, 3.4), ((x0 + x1) / 2, (y0 + y1) / 2, CREST + 2.6), 0, CONCRETE, 2)
+    nobody(a, 78.35, b, 78.6)
+    nobody(a, 83.3, STATION - 4.78, 83.55)
+    nobody(STATION + 4.78, 83.3, b, 83.55)
+    for x in (-4.9, 4.65):
+        nobody(STATION + x, 83.3, STATION + x + .25, 97)
+    nobody(STATION - 4.9, 96.8, STATION + 4.9, 97.05)
     # Lamp posts.
     for x in (-68, -50, -34, 34, 50, 68):
         w.tube([(x, 78.7, CREST), (x, 78.7, 28.6), (x, 77.7, 29.3)], .07, 6, mat='steel')
