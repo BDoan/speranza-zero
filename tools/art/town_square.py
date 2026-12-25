@@ -12,6 +12,7 @@ from build import CREAM, DARK, GREEN, METAL, OCHRE, STONE, TEAL, WOOD, YELLOW, r
 from kit import xf
 from rooms import Z, quad, sheet, strip
 from town_houses import CURB, IRON, Face, curbs, floors
+from town_things import MAIN
 from town_works import BED, COPING, RUST, WALLSTONE, steps
 
 RED, MILK, CHEESE, CRUST = map(rgb, ('#b8352b', '#ece3cd', '#e3a92f', '#b9783a'))
@@ -139,7 +140,7 @@ def pot(w, d):
         # On the menu.
         for x, y, z, yaw, k, tilt in ((-1.5, .9, 3.25, 24, 'a', None), (.9, -1.4, 3.30, -38, 'b', (6, -9)), (1.35, 1.35, 3.05, 61, 'c', None)):
             d.put(f'bread_{k}', x, y, z, yaw, tilt=tilt, solid=((1.1, 1.1, 1.1), (0, 0, .55)) if tilt else None)
-        d.case(.2, .4, deck + .02, 30)
+        d.case(.2, .4, deck + .02, 30, name='SECRET RECIPE')
         # Forks for giants: one stands upright, and all the garlands hang from it.
         d.put('fork', 1.62, 1.55, 9.75, 215, '#5f4632', tilt=(0, 86), solid=False)
         d.put('fork', -5.6, -2.6, 5.05, 14, '#9c3f33', tilt=(0, 14), solid=False)
@@ -228,7 +229,7 @@ def stage(w, d):
     w.lathe([(.28, 0), (.20, .05), (.09, .22), (.06, .5), (.055, .8)], 14, m=xf((x - 2.35, y0 + 3.1, H + 1.02), (0, 200, 20)), mat='plate', tint=rgb('#c39a4a'), cap=False)
     w.torus(.23, .055, 16, 6, m=xf((x - 2.2, y0 + 3.1, H + .32), (90, 0, 0)), mat='plate', tint=rgb('#c39a4a'))
     w.room = old
-    d.case(x1 - 1.2, y1 - 1.0, H, 90)
+    d.case(x1 - 1.2, y1 - 1.0, H, 90, name='DRUM CASE')
 
 
 def drums(w, x, y, z):
@@ -325,12 +326,15 @@ def cows(w, d):
     w.tube([(-11.65, -198.96, .38 + .44), (-11.65, -198.96, .38 + .52), (-11.35, -198.84, .38 + .52), (-11.35, -198.84, .38 + .44)], .015, 4, mat='plain', tint=DARK, cap=False)
 
 
-def traffic(w):
+def traffic(w, d):
     """Those who thought they could still get out by car."""
     old, w.room = w.room, .5
-    for x, y, yaw, tint, wheels in ((-2.8, -108.6, 8, TEAL, (1, 1, 0, 1)), (2.9, -115.8, 187, OCHRE, (1, 1, 1, 1)), (2.6, -170.4, 176, RED, (0, 1, 1, 1)), (-3.0, -190.6, 4, MILK, (1, 1, 1, 1)),
-                                    (28.4, -86.2, 82, GREEN, (1, 1, 1, 0)), (46.6, -157.4, 12, rgb('#5f7f94'), (1, 1, 1, 1)), (-52.0, -124.0, 96, YELLOW, (1, 0, 1, 1)), (-64.4, -182.0, 100, rgb('#8a5a86'), (1, 1, 1, 1))):
-        w.car(x, y, yaw, tint, 0, wheels)
+    for name, wheels in (('small_car', (1, 1, 1, 1)), ('small_car_front', (0, 1, 1, 1)), ('small_car_rear', (1, 1, 1, 0))):
+        d.define(name, lambda k, on=wheels: k.car(0, 0, 0, MAIN, 0, on))
+    # The green one in Wall Street is in the way of the cheese rolling (src/world/rolling.ts).
+    for name, x, y, yaw, tint in (('small_car_rear', -2.8, -108.6, 8, TEAL), ('small_car', 2.9, -115.8, 187, OCHRE), ('small_car_front', 2.6, -170.4, 176, RED), ('small_car', -3.0, -190.6, 4, MILK),
+                                  ('small_car_rear', 28.4, -86.2, 82, GREEN), ('small_car', 46.6, -157.4, 12, rgb('#5f7f94')), ('small_car_front', -52.0, -124.0, 96, YELLOW), ('small_car', -64.4, -182.0, 100, rgb('#8a5a86'))):
+        d.put(name, x, y, 0, yaw, tint)
     w.bus(-38.5, -181.6, 86, z=0)
     w.truck(42.6, -219.5, 12, z=0)
     for x, y, a, n in ((-3.4, -125.0, 4, 2), (3.6, -124.4, -10, 1), (3.0, -159.2, 172, 2), (47.0, -100.4, 90, 1), (-64.0, -122.6, 95, 1)):
@@ -381,6 +385,6 @@ def freight(w, d):
 
 def loot(d):
     """Cases in places that ask for a detour."""
-    for x, y, z, yaw in ((14.2, -226.4, .95, 30), (35.4, -217.4, .95, 100), (-65.3, -213.4, 3.3, 172), (-66.2, -108.4, 0, 80), (-43.3, -83.8, 0, 8), (54.6, -128.6, BED, 20), (59.9, -198.0, CURB, 90),
-                         (-53.4, -226.4, 0, 30), (69.6, -161.0, CURB, 60), (40.4, -152.9, 0, 0)):
-        d.case(x, y, z, yaw)
+    for x, y, z, yaw, name in ((14.2, -226.4, .95, 30, 'FRAGILE'), (35.4, -217.4, .95, 100, 'THIS SIDE UP'), (-65.3, -213.4, 3.3, 172, 'LOST AND FOUND'), (-66.2, -108.4, 0, 80, 'SHOPPING'), (-43.3, -83.8, 0, 8, 'RACE DAY KIT'),
+                               (54.6, -128.6, BED, 20, 'MESSAGE IN A BOX'), (59.9, -198.0, CURB, 90, 'PICNIC BASKET'), (-53.4, -226.4, 0, 30, "TOURIST'S CASE"), (69.6, -161.0, CURB, 60, 'SHOPPING'), (40.4, -152.9, 0, 0, 'COLLECTION BOX')):
+        d.case(x, y, z, yaw, name=name)

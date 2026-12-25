@@ -565,6 +565,8 @@ def entrance(w, d, f, s):
         d.put('grand_doors', 0, 0, 0, 0, solid=False)
         for x in (-1.8, 1.8):
             w.decal('sale', .8, (x, -.03, 1.45), (0, -1, 0))
+        # What everybody is waiting for.
+        d.case(1.75, -.55, 0, 4, name='DOORBUSTER')
     # The canopy: iron, glass and lamps.
     old, w.room = w.room, .5
     out, half, z = 2.7, 5.2, 3.98
@@ -804,6 +806,8 @@ def foyer(w, d, f, mouth):
         d.put('big_robot', 0, .25, 0, 0, '#c9713a', solid=False)
         w.solid((2.0, 1.7, 1.1), (0, .1, .55), 0, METAL)
         w.solid((2.0, 1.7, 1.5), (0, .1, 1.9), 0, METAL, 2)
+    with f.at(w, 19.6, CURB, -.75):
+        d.case(0, 0, 0, 84, name='SNACKS')
 
 
 # ------------------------------------------------------------------ the church
@@ -853,7 +857,7 @@ def church(w, d):
     sheet(w, inner, (0, 0, lid), (1, 0, 0), (0, 1, 0), -Z, 'planks', WOODY)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     w.beam('planks', (cx, y0 + .5, 20.3), (cx, y1 - .5, 20.3), .28, tint=WOODY)
-    d.put('bell', cx, cy, 18.65, 0, scale=1.55, solid=False)
+    d.put('bell', cx, cy, 18.6, 0, scale=1.9, solid=False)
     d.loose['bell'] = len(d.rows) - 1
     # The door, its rim and three steps.
     f = side['W']
@@ -1331,8 +1335,8 @@ def platform(w, d):
         d.put(name, x, y, PLATFORM, yaw, tint, solid=False)
     # Whoever has a complaint finds the way to the lever.
     w.decal('ask', 1.5, (plan.STATION[2] + .02, y1 + 1.0, 2.25), (1, 0, 0), lift=.03)
-    d.case(-29.4, -197.8, PLATFORM, 175)
-    d.case(-55.8, -198.2, PLATFORM, 95)
+    d.case(-29.4, -197.8, PLATFORM, 175, name='LOST LUGGAGE')
+    d.case(-55.8, -198.2, PLATFORM, 95, name='LOST LUGGAGE')
 
 
 # ------------------------------------------------------------------ the mill

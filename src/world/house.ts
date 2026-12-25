@@ -19,8 +19,8 @@ export interface HouseData {
   lamps: [number, number, number, string, number, number][];
   /** x, height, z, size. */
   fires: [number, number, number, number][];
-  /** Things to search: x, height, z, turn, kind; for furniture also its row, and the row of the same piece standing open. */
-  cases: [number, number, number, number, string, number?, number?][];
+  /** Things to search: x, height, z, turn, kind; then the name of a loose one, or the rows of furniture with its doors shut and open. */
+  cases: [number, number, number, number, string, (number | string)?, number?][];
   /** Rooms with a name, the special ones first: least and greatest x and z, height of the floor, name, how high it is. */
   places: [number, number, number, number, number, string, number?][];
   /** What one can walk on over its rooms, written like a room: the map has a floor for it. */
@@ -256,18 +256,24 @@ export class House {
 
   /** Just before the doors of a piece that opens, as high as hands are: where its sign hangs. */
   public front(i: number): THREE.Vector3 {
-    const [, , , turn, , shut] = this.data.cases[i];
-    const [piece, x, y, z] = this.data.rows[shut!];
+    const turn = this.data.cases[i][3];
+    const [piece, x, y, z] = this.data.rows[this.doors(i)![0]];
     const [, , , , tall, deep] = this.data.boxes[piece];
     return new THREE.Vector3(x + Math.sin(turn) * (deep + 0.08), y + Math.min(1.05, tall * 0.6), z + Math.cos(turn) * (deep + 0.08));
   }
 
+  /** The rows of a piece that opens: shut, and with its doors open. */
+  private doors(i: number): [number, number] | null {
+    const [shut, open] = this.data.cases[i].slice(5);
+    return open === undefined ? null : [Number(shut), Number(open)];
+  }
+
   /** Opens a wardrobe or a safe: the shut one goes, the same with its doors open takes its place. */
   public open(i: number): void {
-    const [shut, open] = this.data.cases[i].slice(5) as number[];
-    if (open === undefined) return;
-    this.show(shut, false);
-    this.show(open, true);
+    const pair = this.doors(i);
+    if (!pair) return;
+    this.show(pair[0], false);
+    this.show(pair[1], true);
   }
 
   /** Which of two pieces that take turns stands there: the second or the first. */
@@ -281,12 +287,12 @@ export class House {
   /** Shuts everything again for the next raid, and puts back what was broken. */
   public shut(): void {
     this.whole();
-    for (const c of this.data.cases) {
-      const [shut, open] = c.slice(5) as number[];
-      if (open === undefined) continue;
-      this.show(open, false);
-      this.show(shut, true);
-    }
+    this.data.cases.forEach((_, i) => {
+      const pair = this.doors(i);
+      if (!pair) return;
+      this.show(pair[1], false);
+      this.show(pair[0], true);
+    });
     for (const name in this.data.swaps) this.turn(name, false);
   }
 
@@ -304,6 +310,26 @@ export class House {
     const home = this.home(s);
     const all = s.corners.array as Float32Array;
     for (let i = 1; i < home.length; i += 3) all[s.first * 3 + i] = home[i] - metres;
+    this.moved(s);
+  }
+
+  /** Presses a piece flat: this share of its height is left. */
+  public press(row: number, share: number): void {
+    const s = this.spots.get(row);
+    if (!s) return;
+    this.broken.add(row);
+    const home = this.home(s);
+    const [, x, y, z] = this.data.rows[row];
+    const all = s.corners.array as Float32Array;
+    for (let i = 0; i < home.length; i += 3) {
+      const [dx, dy, dz] = [home[i] - x, home[i + 1] - y, home[i + 2] - z];
+      // The higher up, the farther it is squeezed out, and nothing stays even.
+      const out = 1 + (1 - share) * 0.22 * Math.min(1, dy);
+      const dent = 0.09 * (1 - share) * Math.min(1, dy) * Math.sin(home[i] * 7 + home[i + 2] * 5);
+      all[s.first * 3 + i] = x + dx * out;
+      all[s.first * 3 + i + 1] = y + dy * share + dent;
+      all[s.first * 3 + i + 2] = z + dz * out;
+    }
     this.moved(s);
   }
 

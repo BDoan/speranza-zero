@@ -82,7 +82,7 @@ def bakery(w, d, r, ways):
     d.wall('sideboard', 'W', x0, y1 - 1.7, CURB)
     d.put('sandbags_low', x1 - .90, y0 + .40, CURB, 0, '#e6dcc6')
     d.search('fridge', 'W', x0, y0 + 2.6, CURB)
-    d.case(x1 - 1.6, y0 + 1.1, CURB, 12)
+    d.case(x1 - 1.6, y0 + 1.1, CURB, 12, name='YESTERDAY\'S BREAD')
     d.put('table_cafe', x0 + 1.4, y1 - 3.0, CURB, 20)
     d.put('dining_chair', x0 + 1.5, y1 - 2.3, CURB, 172)
     hang(d, x0 + 3.0, y1 - 2.2)
@@ -101,7 +101,7 @@ def shoes(w, d, r, ways):
     d.put('pouf', x0 + 4.7, y1 - 2.0, CURB, 65)
     d.put('rug_flat', x0 + 3.1, (y0 + y1) / 2 - .3, CURB + .005, 90, '#7c3a34', solid=False)
     d.search('locker', 'E', x1, y1 - 1.7, CURB)
-    d.case(x1 - .9, y0 + .75 + 2.6, CURB, 84)
+    d.case(x1 - .9, y0 + .75 + 2.6, CURB, 84, name='LEFT SHOES ONLY')
     hang(d, x0 + 3.0, (y0 + y1) / 2 - .3, '#ffe0b0', 7)
     hang(d, x1 - 1.3, y0 + 3.2, '#ffe0b0', 4)
 
@@ -155,7 +155,7 @@ def cafe(w, d, r, ways):
     d.put('plant_broad', x0 + .8, y1 - .8, CURB, 0)
     for y, k in ((y0 + 3.4, 0), (y0 + 6.2, 1)):
         d.put(f'painting{k}', x1 - .015, y, CURB + 1.95, -90)
-    d.case(x0 + .75, y0 + .8, CURB, 90)
+    d.case(x0 + .75, y0 + .8, CURB, 90, name='LOST UMBRELLAS')
     for y in (2.4, 5.6, 8.8):
         hang(d, x0 + 3.2, y0 + y, '#ffb070', 5)
     # Tables under the arcade.
@@ -178,7 +178,7 @@ def toys(w, d, r, ways):
     railway(w, x0 + 2.5, y0 + 3.9)
     hang(d, x0 + 2.4, y0 + 3.2, '#ffd9a0', 6)
     hang(d, x0 + 5.0, y0 + 3.4, '#ffd9a0', 6)
-    d.case(x1 - .55, y1 - 1.35, CURB, 90)
+    d.case(x1 - .55, y1 - 1.35, CURB, 90, name='TOY CHEST')
     d.search('locker', 'E', x1, y0 + 1.6, CURB)
 
 
@@ -246,8 +246,8 @@ def ruin(w, d):
     d.put('sofa_long', x1 - 2.2, y0 + 5.0, F, 262, '#7c3a34')
     d.put('scrap', x0 + 6.0, y0 + 4.6, CURB, 40)
     d.put('fireplace', x1 - .43, y0 + 3.4, F, -90)
-    d.case(x1 - 1.0, y0 + 1.6, F, 90)
-    d.case(x1 - 1.2, y1 - 1.2, CURB, 20)
+    d.case(x1 - 1.0, y0 + 1.6, F, 90, name='FAMILY SILVER')
+    d.case(x1 - 1.2, y1 - 1.2, CURB, 20, name='OLD CLOCKS')
     w.room = old
 
 
@@ -301,7 +301,7 @@ def courtyard(w, d):
     d.put('tub', 26.0, -102.8, 0, 0)
     d.put('tub', 34.9, -109.6, 0, 50)
     d.put('bicycle', 34.2, -110.85, 0, 180, '#4a6c86', solid=False)
-    d.case(28.2, -110.3, 0, 4)
+    d.case(28.2, -110.3, 0, 4, name='GARDEN TOOLS')
     # A gate to the quay, between two houses.
     x0, x1, y0, y1 = 43.6, 44.0, -109.0, -102.0
     f, g = Face((x1, y0), (x1, y1)), Face((x0, y1), (x0, y0))

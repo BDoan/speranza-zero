@@ -34,7 +34,7 @@ import { Lift, LIFT_SHUT, LIFT_STAY, Ride, Station } from '../world/lift';
 import { heartOf, LootBox, makeItem, Scrap, searchable } from '../world/loot';
 import { EntityLight } from '../world/materials';
 import { Mark, Solids, Surface } from '../world/solids';
-import { NightTrain } from '../world/train';
+import { Town } from '../world/town';
 import { Valley } from '../world/valley';
 import { Works } from '../world/works';
 import { HudState } from './hud';
@@ -135,7 +135,7 @@ export class Raid implements Arena {
   /** The machine hall in the dam, and its main switch. */
   public readonly works: Works;
   /** What runs through the town. */
-  public readonly train: NightTrain;
+  public readonly town: Town;
   private squads: Squad[] = [];
   private readonly chatter: Chatter;
   private readonly portrait: Portrait;
@@ -280,7 +280,7 @@ export class Raid implements Arena {
     sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
 
     this.works = new Works(this, valley, this.lifts.find((l) => l.dock.y > 10)!, setup.rank);
-    this.train = new NightTrain(this, valley.town);
+    this.town = new Town(this, valley.town, setup.rank);
     this.director = new Director(this, valley.house.bounds, setup.rank);
     this.director.begin();
     this.startRide();
@@ -906,12 +906,13 @@ export class Raid implements Arena {
     this.entry.update(dt);
     for (const l of this.lifts) l.update(dt);
     this.works.update(dt);
-    this.train.update(dt);
+    this.town.update(dt);
     p.car?.updateMatrixWorld();
     p.update(dt, c, camera);
     camera.updateMatrixWorld();
     if (p.brink && this.atEdge < 0.5 && (this.atEdge += dt) >= 0.5) this.events.onFeed('That is a long way down. Run or roll to jump.', 'info');
     this.enemies(dt);
+    this.town.after(dt);
     this.shots.update(dt);
     this.arsenal.update(dt);
     this.kit.update(dt);
@@ -974,11 +975,11 @@ export class Raid implements Arena {
       } else if (n > 0.3) x = Math.max(x, 0.5);
       else if (f.mode === 'fight') x = Math.max(x, 0.4);
     }
-    if (this.train.goal || this.lifts.some((l) => l.state !== 'away')) x = Math.max(x, 0.75);
+    if (this.town.train.goal || this.lifts.some((l) => l.state !== 'away')) x = Math.max(x, 0.75);
     m.enter(!p.alive ? 'lost' : !this.ride ? 'raid' : this.ride.up ? 'up' : 'ride');
     m.tension = x;
     m.wild = this.setup.weather === 'hurricane' || this.time < this.circus;
-    const doors = Math.min(this.train.eta, ...this.lifts.map((l) => (l.state === 'coming' ? l.eta() : l.state === 'open' || l.state === 'closing' ? 0 : Infinity)));
+    const doors = Math.min(this.town.train.eta, ...this.lifts.map((l) => (l.state === 'coming' ? l.eta() : l.state === 'open' || l.state === 'closing' ? 0 : Infinity)));
     m.doors = doors < Infinity ? doors : -1;
     m.faint = Math.max(0, 1 - p.hp / 38) * 0.5;
   }
@@ -1163,7 +1164,7 @@ export class Raid implements Arena {
     }
     for (const l of this.lifts) if (l.canCall()) offer(l.lever, 2.2, 'lift', 'CALL THE LIFT', () => this.callLift(l));
     this.works.offers(offer);
-    this.train.offers(offer);
+    this.town.offers(offer);
     const pick = best as { label: string; kind: string; sign: THREE.Vector3; act: () => void } | null;
     if (pick && !p.task) {
       this.hud.prompt = { label: pick.label, kind: pick.kind, at: pick.sign.clone() };
@@ -1193,7 +1194,7 @@ export class Raid implements Arena {
       }
       this.events.onOpen(b);
       this.works.opened(b);
-      this.train.opened(b);
+      this.town.opened(b);
       this.noise(b.pos, 9, p, 'thing');
     }, 1.2);
     p.person.gesture('use', long);
@@ -1440,8 +1441,9 @@ export class Raid implements Arena {
       const text = l.dead ? 'NO POWER' : l.state === 'coming' ? `${Math.ceil(l.eta())} s` : here ? 'HERE' : gone ? 'GONE' : '';
       h.markers.push({ kind: here ? 'liftopen' : l.state === 'coming' ? 'liftcoming' : gone ? 'liftgone' : 'lift', name: l.name, text, dist: d, angle: this.toward(l.center), up: l.center.y - p.pos.y, at: v2.copy(l.center).setY(l.center.y + 3.4).clone() });
     }
-    const { sign } = this.train;
-    if (sign) h.markers.push({ kind: sign.open ? 'liftopen' : 'liftcoming', name: this.train.name, text: sign.text, dist: sign.at.distanceTo(p.pos), angle: this.toward(sign.at), up: sign.at.y - p.pos.y, at: sign.at.clone().setY(sign.at.y + 3.4) });
+    const { train } = this.town;
+    const { sign } = train;
+    if (sign) h.markers.push({ kind: sign.open ? 'liftopen' : 'liftcoming', name: train.name, text: sign.text, dist: sign.at.distanceTo(p.pos), angle: this.toward(sign.at), up: sign.at.y - p.pos.y, at: sign.at.clone().setY(sign.at.y + 3.4) });
     const pod = this.boxes.find((b) => b.kind === 'pod' && !b.empty);
     if (pod && pod.pos.distanceTo(p.pos) < 60) {
       h.markers.push({ kind: 'pod', name: 'POD', text: '', dist: pod.pos.distanceTo(p.pos), angle: this.toward(pod.pos), up: pod.pos.y - p.pos.y, at: v2.copy(pod.pos).setY(pod.pos.y + 1.3).clone() });
@@ -1468,7 +1470,7 @@ export class Raid implements Arena {
         busy = l;
       }
     }
-    h.goal = busy ? this.due(busy) : this.ride ? null : this.train.goal;
+    h.goal = busy ? this.due(busy) : this.ride ? null : this.town.train.goal;
     h.lead = !this.setup.first || this.ride || h.goal ? null : this.bag.length ? 'lift' : 'case';
     if (h.lead === 'case') this.wayToCase();
     h.project(camera, this.player);
@@ -1524,7 +1526,7 @@ export class Raid implements Arena {
     this.lifts.forEach((l) => l.dispose());
     this.entry.dispose();
     this.works.dispose();
-    this.train.dispose();
+    this.town.dispose();
     this.dropped.dispose();
     this.shots.dispose();
     this.arsenal.dispose();

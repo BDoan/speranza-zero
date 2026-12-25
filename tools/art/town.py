@@ -101,7 +101,7 @@ def build(tex, mats):
         square.garlands(w)
         square.street(w, d)
         square.cows(w, d)
-        square.traffic(w)
+        square.traffic(w, d)
         square.notices(w)
         square.loot(d)
         w.zone = RAILS

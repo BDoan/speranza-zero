@@ -88,10 +88,11 @@ def glazing(w, W, H, cols, rows, look, seed=1, y=.15):
 def shutter(w, W, H, tint=MAIN):
     """One leaf with louvres, its lower left corner at the origin, front to -y."""
     bx(w, 'plain', (W, .035, H), (W / 2, 0, H / 2), tint, 0)
-    old, w.tile = w.tile, .34
     for z0, z1 in ((.08, H * .47), (H * .53, H - .08)):
-        rooms.quad(w, (.06, -.021, z0), (W - .06, -.021, z0), (W - .06, -.021, z1), (.06, -.021, z1), 'corrugated', tint, turn=True)
-    w.tile = old
+        n = max(1, round((z1 - z0) / .36))
+        h = (z1 - z0) / n
+        for i in range(n):
+            f.picture(w, 'louvre', (W - .12, h), T(W / 2, -.021, z0 + h * (i + .5)), (.1, 0, (W - .12) / 1.6, 1), tint=tint)
 
 
 def window(w, W=1.05, H=1.65, look='curtain', leaves='open', seed=1, sill=True):

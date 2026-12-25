@@ -426,14 +426,14 @@ def grey(v, path, q):
     Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=q, method=5)
 
 
-SHADE = .62
+SHADE = .4
 
 
 def lift(c, white, where=1.0):
     """What the screen can show between sun and shade is less than what eyes can see. Streets between high walls would be too
     dark to play in: their shade gets light back, the deeper the more, and stays as uneven as it was."""
     k = np.clip(c.mean(-1, keepdims=True) / white.mean(), 1e-3, 1) ** (SHADE - 1)
-    return c * (1 + (np.minimum(k, 3.5) - 1) * where)
+    return c * (1 + (np.minimum(k, 5.5) - 1) * where)
 
 
 def town_part(a):

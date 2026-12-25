@@ -248,6 +248,11 @@ export class Solids {
     }
   }
 
+  /** The boxes whose middles lie this close to a place. */
+  public boxesAt(x: number, z: number, r: number): number[] {
+    return this.boxes.flatMap((b, i) => (Math.hypot(b.x - x, b.z - z) < r ? [i] : []));
+  }
+
   /** Opens or closes a box: a door, a cabin that arrives. */
   public setBox(index: number, block: number): void {
     const b = this.boxes[index];

@@ -4,8 +4,8 @@ import { Rival } from '../ai/rival';
 import { Loop } from '../audio/sound';
 import type { Target } from '../combat/targets';
 import type { HudState } from '../engine/hud';
-import { Junk } from '../fx/debris';
 import { Film } from '../fx/sheet';
+import { Crush, Epitaphs } from './crush';
 import type { House } from './house';
 import type { Ride, Station } from './lift';
 import { LootBox } from './loot';
@@ -63,8 +63,10 @@ const EYE = new THREE.Vector3(0.62, 2.05, 1.0);
 /** The lamps of the crossing. */
 const LAMPS = [[-7.4, 198.5], [7.4, 211.1]] as const;
 
-const ROBOT = ['Right on time. For once.', 'Robots don’t believe in trains. This one did, briefly.', 'Please stand behind the yellow line.', 'Ticket inspection complete.', 'The night train did not even wake up.'];
-const PERSON = ['{} took the 7:15.', '{}: delayed. Forever.', '{} missed the train. It did not miss back.', 'Please collect {} at lost property.'];
+const SAYS: Epitaphs = {
+  robot: ['Right on time. For once.', 'Robots don’t believe in trains. This one did, briefly.', 'Please stand behind the yellow line.', 'Ticket inspection complete.', 'The night train did not even wake up.'],
+  person: ['{} took the 7:15.', '{}: delayed. Forever.', '{} missed the train. It did not miss back.', 'Please collect {} at lost property.']
+};
 
 const v0 = new THREE.Vector3();
 const v1 = new THREE.Vector3();
@@ -103,8 +105,7 @@ export class NightTrain implements Ride {
   private readonly walls: [number, number][] = [];
   private readonly door: number;
   private readonly boards: number[] = [];
-  /** Whom it has hit, or who has jumped aside, and until when it leaves them alone. */
-  private readonly met = new Map<Target, number>();
+  private readonly crush: Crush;
   /** Holes in the tank, seen from its middle. */
   private readonly holes: THREE.Vector3[] = [];
   private spilt = false;
@@ -115,8 +116,6 @@ export class NightTrain implements Ride {
   private snore = 1;
   private puff = 0;
   private spark = 0;
-  /** What it looks like to somebody who gets hit by it. */
-  private readonly self: Target;
 
   constructor(
     private raid: Railway,
@@ -124,7 +123,7 @@ export class NightTrain implements Ride {
   ) {
     const S = raid.solids;
     const { rows, loose = {} } = town.data;
-    for (const name in loose) {
+    for (const name of [...Object.keys(PARTS), 'door0', 'door1']) {
       const [, x, y, z] = rows[loose[name]];
       this.home.set(name, new THREE.Vector3(x, y, z));
     }
@@ -155,16 +154,7 @@ export class NightTrain implements Ride {
     const y = RAILS + FLOOR;
     this.boards.push(S.addFloor([at.x, TRACK - 0.1, ROOM, 1.44, 0, y, y]), S.addFloor([at.x, TRACK - 1.8, DOOR, 0.3, 0, y, y]));
     this.solid(false);
-
-    const pos = new THREE.Vector3();
-    const vel = new THREE.Vector3();
-    this.self = {
-      id: -7, team: 'neutral', name: 'the night train', alive: true, pos, vel, reach: 3,
-      center: (out) => out.copy(pos).setY(RAILS + 2),
-      aimAt: (out) => out.copy(pos).setY(RAILS + 2),
-      shapes: () => [],
-      hurt: () => ({ dealt: 0, feel: 'metal', killed: false })
-    };
+    this.crush = new Crush(raid, -7, 'the night train', SAYS);
     raid.fx.watchers.push(this);
     this.pose();
   }
@@ -284,7 +274,7 @@ export class NightTrain implements Ride {
   public update(dt: number): void {
     const { raid } = this;
     const { player } = raid;
-    for (const [who, until] of this.met) if (until < raid.time) this.met.delete(who);
+    this.crush.update();
     switch (this.stage) {
       case 'away':
         // Not while the player is still on the rope.
@@ -329,7 +319,7 @@ export class NightTrain implements Ride {
     const n = this.stops ? 1 : 2;
     for (let i = 0; i < n; i++) {
       const at = this.place('sleeper').clone().add(v0.set((i ? 1 : -1) * 3.35 + this.dx, FLOOR, -0.8));
-      const box = new LootBox('case', 'LOST LUGGAGE', at, (i ? -0.35 : 0.3) * Math.PI, this.raid, this.stops ? 1.1 : 1.7, null, 'town');
+      const box = new LootBox('case', 'SLEEPER LUGGAGE', at, (i ? -0.35 : 0.3) * Math.PI, this.raid, this.stops ? 1.1 : 1.7, null, 'town');
       this.luggage.push(box);
       this.raid.boxes.push(box);
     }
@@ -340,8 +330,8 @@ export class NightTrain implements Ride {
     const by = Math.max(-this.speed * dt, this.stopping ? -this.dx : -Infinity);
     this.dx += by;
     for (const b of this.luggage) b.slide(by);
-    this.self.pos.set(this.nose, STREET, TRACK);
-    this.self.vel.set(-this.speed, 0, 0);
+    this.crush.self.pos.set(this.nose, STREET, TRACK);
+    this.crush.self.vel.set(-this.speed, 0, 0);
     this.cover(true);
     this.meet(from);
     if (this.stopping && this.dx < LAST && this.dx > 1) this.screech(dt);
@@ -470,18 +460,19 @@ export class NightTrain implements Ride {
   // ------------------------------------------------------------------ who is on the track
 
   private meet(from: number): void {
-    const { raid } = this;
+    const { raid, crush } = this;
     const { player } = raid;
     const to = this.nose;
     const end = this.tail;
+    const k = this.speed / SPEED;
     for (const f of raid.foes) {
       const off = f.pos.z - TRACK;
-      if (Math.abs(off) > WIDE + 0.5 || f.pos.y > RAILS + HIGH || f.pos.x < to - 24 || f.pos.x > end + 1 || this.met.has(f)) continue;
+      if (Math.abs(off) > WIDE + 0.5 || f.pos.y > RAILS + HIGH || f.pos.x < to - 24 || f.pos.x > end + 1 || crush.spares(f)) continue;
       const r = f.spec.radius * 0.6;
-      if (f.pos.x + r >= to && f.pos.x - r < from + 0.5) this.hit(f, off);
+      if (f.pos.x + r >= to && f.pos.x - r < from + 0.5) this.hit(f, off, k);
       else if (!f.alive) continue;
       else if (f.pos.x > to) this.shove(f, off, f.spec.radius);
-      else if (f instanceof Rival && f.pos.x > to - 21 && this.speed > 6) this.aside(f, off);
+      else if (f instanceof Rival && f.pos.x > to - 21 && this.speed > 6) crush.aside(f, Math.sign(off), 0.75);
     }
     if (!player.alive || player.car || player.pos.y > RAILS + HIGH) return;
     const off = player.pos.z - TRACK;
@@ -489,69 +480,25 @@ export class NightTrain implements Ride {
     if (!this.warned && this.speed > 6 && Math.abs(off) < 3 && ahead > 0 && ahead < 55) {
       this.warned = true;
       raid.tell('MIND THE TRAIN.', 'bad');
-      raid.sound.play('shift-horn', this.self.pos, 0.8, 1.6);
+      raid.sound.play('shift-horn', crush.self.pos, 0.8, 1.6);
     }
-    if (Math.abs(off) > WIDE + 0.24 || this.met.has(player)) return;
-    if (-ahead + 0.3 >= 0 && player.pos.x - 0.3 < from + 0.5) this.strike(off);
-    else if (player.pos.x > to && player.pos.x < end) this.shove(player, off, 0.34);
+    if (Math.abs(off) > WIDE + 0.24 || crush.spares(player)) return;
+    if (-ahead + 0.3 >= 0 && player.pos.x - 0.3 < from + 0.5) {
+      crush.strike(Math.sign(off), k, 150);
+      if (player.alive && k > 0.5) raid.later(1, () => player.alive && raid.tell('Next time: the yellow line.', 'info'));
+    } else if (player.pos.x > to && player.pos.x < end) this.shove(player, off, 0.34);
   }
 
-  /** Most people hear it coming. */
-  private aside(f: Rival, off: number): void {
-    this.met.set(f, this.raid.time + (Math.random() < 0.75 ? 4 : 0.2));
-    if (this.met.get(f)! - this.raid.time < 1) return;
-    f.toss(v0.set(0, 0, off < 0 ? -1 : 1), 11, 4);
-  }
-
-  private hit(f: Foe, off: number): void {
+  private hit(f: Foe, off: number, k: number): void {
     const { raid } = this;
-    const { fx, sound, player } = raid;
-    const k = this.speed / SPEED;
-    const side = Math.sign(off) || (Math.random() < 0.5 ? 1 : -1);
-    this.met.set(f, raid.time + 1.2);
-    const was = f.alive;
     // Whoever was after the player has been lured here.
-    const lured = f.mode === 'fight' && f.track?.target === player;
-    f.center(v0);
-    if (was && k > 0.06)
-      f.hurt({ amount: 24000 * k * k, dir: v1.set(-0.9, 0.15, side * 0.4).normalize().clone(), point: v0.clone(), zone: 'body', from: lured ? player : null, kind: 'blast', pen: 100, shield: 1, armor: 1 });
-    f.toss(v1.set(-1, 0, side * 0.62), 34 * k, 15 * k);
-    if (!was && k < 0.5) return;
-    const near = Math.max(0, 1 - player.pos.distanceTo(v0) / 70);
-    fx.shake += 0.7 * near * k;
-    sound.play(f instanceof Rival ? 'slam' : 'crash', v0, k, rnd(0.9, 1.1));
-    if (f instanceof Rival) fx.dust(v0, 1.4, 6);
-    else {
-      fx.sparks(v0, v1.set(-0.8, 0.5, side * 0.5), 46, 5, 19, 0.8, '#ffc060', 11, 0.035, 1);
-      fx.blink(v0.clone(), '#ffb060', 9, 0.2);
-      for (let i = 0; i < 9; i++) fx.spill(v0, v1.set(rnd(-15, -4), rnd(3, 9), side * rnd(0, 7)), rnd(0.07, 0.2), Math.floor(rnd(0, 4)) as Junk, i % 2 ? '#8f8a80' : '#b8653a', rnd(5, 9));
-    }
-    if (!was || f.alive) return;
-    if (lured) raid.earn(150, f.maxHp > 1500 ? 'A very big one, on the night train' : 'Lured onto the track');
-    if (near > 0) raid.tell(f instanceof Rival ? PERSON[Math.floor(rnd(0, PERSON.length))].replace('{}', f.name) : ROBOT[Math.floor(rnd(0, ROBOT.length))], 'good');
+    const lured = f.mode === 'fight' && f.track?.target === raid.player;
+    if (this.crush.hit(f, Math.sign(off), k, 24000, lured ? raid.player : null) && lured) raid.earn(150, f.maxHp > 1500 ? 'A very big one, on the night train' : 'Lured onto the track');
   }
 
-  private strike(off: number): void {
-    const { raid } = this;
-    const p = raid.player;
-    const k = this.speed / SPEED;
+  private shove(who: Target, off: number, r: number): void {
     const side = Math.sign(off) || 1;
-    this.met.set(p, raid.time + 0.9);
-    p.hurt({ amount: 150 * k ** 1.2, dir: v1.set(-0.85, 0, side * 0.5).normalize().clone(), point: p.pos.clone().setY(p.pos.y + 1), zone: 'body', from: this.self, kind: 'blast', pen: 45, shield: 1, armor: 1 });
-    p.vel.set(-13 * k, p.vel.y, side * 9.5 * k);
-    p.toss(8 * k);
-    raid.fx.shake += 1.1 * k;
-    raid.sound.play('slam', null, k);
-    if (p.alive && k > 0.5) raid.later(1, () => p.alive && raid.tell('Next time: the yellow line.', 'info'));
-  }
-
-  /** Beside a train that moves there is no room. */
-  private shove(who: Foe | Target, off: number, r: number): void {
-    const side = Math.sign(off) || 1;
-    who.pos.z = TRACK + side * (WIDE + r + 0.02);
-    if (this.speed < 2) return;
-    who.vel.z = side * 3;
-    who.vel.x -= 2;
+    this.crush.shove(who, side, TRACK + side * (WIDE + r + 0.02), this.speed < 2);
   }
 
   // ------------------------------------------------------------------ what one hears and sees of it
@@ -614,11 +561,11 @@ export class NightTrain implements Ride {
     const far = Math.abs(x - player.pos.x) + Math.abs(TRACK - player.pos.z);
     if (far < 16) fx.shake = Math.max(fx.shake, 0.32 * k * (1 - far / 16));
     // It snores.
-    const loco = v1.set(this.place('loco').x + this.dx, RAILS + 2.4, TRACK);
     if ((this.snore -= dt) < 0) {
-      this.snore = 2.9;
-      sound.play('growl', loco, 0.9, 0.5);
+      this.snore = 3.4;
+      sound.play('snore', v0, 1, 0.62);
     }
+    const loco = v1.set(this.place('loco').x + this.dx, RAILS + 2.4, TRACK);
     if (loco.x > DARK || loco.x < -DARK || far > 120) return;
     if ((this.puff -= dt) < 0) {
       this.puff = k > 0.2 ? 0.09 : 0.55;
@@ -630,7 +577,7 @@ export class NightTrain implements Ride {
   /** Red-hot brakes. */
   private screech(dt: number): void {
     const { fx, sound } = this.raid;
-    if (this.dx > LAST - this.speed * dt * 1.5) sound.play('groan', this.self.pos, 1, 1.75);
+    if (this.dx > LAST - this.speed * dt * 1.5) sound.play('groan', this.crush.self.pos, 1, 1.75);
     if ((this.spark -= dt) > 0) return;
     this.spark = 0.07;
     for (const s of [-1, 1]) {
