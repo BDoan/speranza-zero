@@ -3,11 +3,11 @@ import type { Effects } from './effects';
 import { Thing } from './shapes';
 import { One, Room, Stuff } from './stuff';
 
-/** What comes again and again, and what comes once in a storm. */
+/** What comes again and again. */
 type Act = 'umbrella' | 'ball' | 'chair' | 'post' | 'balloons' | 'washing' | 'clown' | 'tent' | 'lunch';
 const OFTEN: readonly Act[] = ['umbrella', 'ball', 'balloons', 'chair', 'post'];
-/** And from which second of the storm on. */
-const ONCE: readonly [Act, number, number][] = [['washing', 8, 40], ['clown', 20, 70], ['lunch', 35, 80], ['tent', 45, 110]];
+/** What is worth waiting for, and between which seconds out in the storm it comes for the first time. */
+const SELDOM: readonly [Act, number, number][] = [['washing', 8, 40], ['clown', 20, 70], ['lunch', 35, 80], ['tent', 45, 110]];
 
 /** One thing or several that fly, ride or hang together. */
 interface Troop {
@@ -58,7 +58,7 @@ export class Gale {
   private stuff: Stuff;
   private troops: Troop[] = [];
   private deck: Act[] = [];
-  private once = ONCE.map(([act, from, to]) => ({ act, at: rnd(from, to) }));
+  private seldom = SELDOM.map(([act, from, to]) => ({ act, at: rnd(from, to) }));
   private clock = 0;
   /** Seconds that the player has spent out in it. */
   private out = 0;
@@ -89,17 +89,16 @@ export class Gale {
     if (!covered) {
       this.out += dt;
       this.wait -= dt * (0.5 + gust);
-      // Where there is no room for something, it waits for a better place.
-      const due = this.once.findIndex((x) => this.out > x.at);
-      if (due >= 0) {
-        if (this.begin(this.once[due].act)) this.once.splice(due, 1);
-        else this.once[due].at = this.out + 3;
-      } else if (this.wait <= 0 && this.troops.length < 4) {
+      // Where there is no room for something, it waits for a better place. The sandwich comes only once: he would not get over it twice.
+      const due = this.seldom.find((x) => this.out > x.at);
+      if (due) due.at = !this.begin(due.act) ? this.out + 3 : due.act === 'lunch' ? Infinity : this.out + rnd(160, 260);
+      else if (this.wait <= 0 && this.troops.length < 4) {
         if (!this.deck.length) this.deck = [...OFTEN].sort(() => Math.random() - 0.5);
         const act = this.deck.shift()!;
         const room = this.begin(act);
         if (!room) this.deck.push(act);
-        this.wait = room ? rnd(5, 9) : 1.5;
+        // After two minutes everybody knows what a storm is like.
+        this.wait = room ? rnd(5, 9) * (this.out < 120 ? 1 : 2) : 1.5;
       }
       if (Math.random() < dt * (1 + 7 * gust * gust)) this.leaf();
     }
@@ -403,7 +402,7 @@ export class Gale {
 
   /** Nobody rides by on a unicycle: a hat, a nose, two gloves and two shoes. */
   private clown(): Troop | null {
-    const p = this.upwind(5, 9, 0.1, 2.8);
+    const p = this.upwind(5, 9, 0.1, 1.7);
     if (!p) return null;
     const s = this.stuff;
     const unit = s.lead('unicycle', p);
@@ -415,6 +414,8 @@ export class Gale {
     const all = [unit, wheel, ...shoes, ...gloves, hat, nose];
     let t = 0;
     let far = 0;
+    let heading = HEADING;
+    let turns = 0;
     let greets = -1;
     let rides = true;
     const fall = (push: number): void => {
@@ -424,15 +425,23 @@ export class Gale {
       this.tell('toot', p, 1, 1.1);
     };
     const spot = (out: THREE.Vector3, x: number, y: number, z: number): THREE.Vector3 => out.set(x, y, z).applyQuaternion(q1).add(p);
+    const clear = (turn: number, max: number): number => this.fx.sight(a1.copy(p).setY(p.y + 0.55), a0.set(Math.sin(heading + turn), 0, Math.cos(heading + turn)), max);
     return {
       step: (dt) => {
         if (!rides) return false;
         t += dt;
         const v = Math.min(6.5, 2.4 + this.speed * 0.32);
-        const heading = HEADING + 0.32 * Math.sin(t * 0.9);
-        a0.set(Math.sin(heading), 0, Math.cos(heading));
+        // With the wind, and round whatever is in the way.
+        if (clear(0, 3.5) >= 3.5) {
+          turns = 0;
+          heading += (HEADING + 0.32 * Math.sin(t * 0.9) - heading) * (1 - Math.exp(-1.6 * dt));
+        } else {
+          turns ||= clear(0.7, 6) > clear(-0.7, 6) ? 1 : -1;
+          heading += turns * 3.2 * dt;
+        }
+        const ahead = clear(0, 0.6);
         const floor = this.room.ground(p.x + a0.x * v * dt, p.z + a0.z * v * dt, p.y + 0.3);
-        if (t > 26 || floor < p.y - 1.4 || this.fx.sight(a1.copy(p).setY(p.y + 0.55), a0, 0.6) < 0.6) {
+        if (t > 26 || floor < p.y - 1.4 || ahead < 0.6) {
           fall(t > 26 ? 1 : 2.5);
           return false;
         }
@@ -562,7 +571,10 @@ export class Gale {
         p.addScaledVector(AWAY, (6 + this.speed * 0.5) * dt);
         one.p.copy(p);
         one.p.y += 2.6 * Math.sin(t * 0.9) + 0.5 * t;
-        one.q.setFromEuler(e0.set(0.45 * Math.sin(t * 0.8 + 0.5), t * 0.55, 0.4 * Math.sin(t * 1.15)));
+        // It leans over to whoever looks up at it, or it would be nothing but a round piece of cloth from below.
+        a1.copy(eye).sub(p).setY(0).normalize();
+        one.q.setFromAxisAngle(a2.crossVectors(UP, a1).normalize(), 0.75 + 0.3 * Math.sin(t * 1.15));
+        one.q.premultiply(q0.setFromAxisAngle(a1, 0.4 * Math.sin(t * 0.8 + 0.5))).multiply(q0.setFromAxisAngle(UP, t * 0.55));
         const puff = Math.sin(t * 7);
         one.size.set(1.3 - 0.07 * puff, 1.3 + 0.2 * puff, 1.3 - 0.07 * puff);
         if (!lit && t > 1.1) {

@@ -343,3 +343,16 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   game and nothing has to be confirmed.
 - **Consequences:** It cannot go out of date on its own, because it only reads what the raid knows anyway. It teaches the way home and
   not how to fight: that remains to be found out. It returns after every death until somebody has come home once.
+
+## ADR-038: The storm brings jokes, not dangers
+- **Status:** Accepted (25 December 2026; the owner asked for outrageous effects, picked the circus beat with a laugh, and laughs about the
+  lost sandwich).
+- **Context:** Storms had rain, lightning and the circus beat, but nothing one would tell somebody about. A stranded circus lives round
+  the station. Similar games use a storm to make everything harder: ours already takes shields away in the gusts.
+- **Decision:** What the wind carries is there to be looked at and to be shot at. It hurts nobody, blocks nothing and gives no loot, so
+  that it can come at any moment, even in the middle of a fight. Everything starts upwind of what the player looks at and crosses the
+  picture: no phone screen is large enough to look for it. The common things come every few seconds at first and half as often after two
+  minutes, the great ones every three or four minutes. The sandwich comes once.
+- **Consequences:** It costs next to nothing, because every kind of thing is one draw call and lives on the same small engine as the
+  furniture's feathers. The other two kinds of weather have nothing like it yet: birds and snowballs would fit into the same place.
+
