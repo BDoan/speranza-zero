@@ -20,19 +20,22 @@ const fileOf = (name: string): string => name.toLowerCase().replace(/^(dr\.|the)
 export class Voices {
   private places: Places | null = null;
   private files = new Map<string, ArrayBuffer>();
-  private wanted = new Set<string>();
+  private wanted = new Map<string, Promise<void>>();
 
   constructor(private sound: Sound) {}
 
-  /** Gets somebody's lines while there is time. */
-  public fetch(name: string): void {
+  /** Gets somebody's lines while there is time. Done when they are here, or cannot be had. */
+  public fetch(name: string): Promise<void> {
     const id = fileOf(name);
-    if (this.wanted.has(id)) return;
-    this.wanted.add(id);
-    void this.get(id).catch((e: unknown) => {
-      this.wanted.delete(id);
-      console.warn(`No voice for ${name}`, e);
-    });
+    let way = this.wanted.get(id);
+    if (!way) {
+      way = this.get(id).catch((e: unknown) => {
+        this.wanted.delete(id);
+        console.warn(`No voice for ${name}`, e);
+      });
+      this.wanted.set(id, way);
+    }
+    return way;
   }
 
   private async get(id: string): Promise<void> {

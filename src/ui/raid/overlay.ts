@@ -8,6 +8,8 @@ import { AMBER, CREAM, floorArrow, line, ORANGE, RED, STOREY, write } from './in
 
 export type HitKind = 'hit' | 'weak' | 'shield' | 'plate' | 'kill';
 
+/** Behind words, because white letters are lost on snow. */
+const PLATE = 'rgba(8,14,17,.62)';
 const MARK: Record<HitKind, string> = { hit: '#ffffff', weak: AMBER, shield: '#8fd8ff', plate: '#b9b6ad', kill: RED };
 export const TEAM: Record<Team, string> = { wardens: '#ffb59b', hostile: '#ff9c86', neutral: '#ffe2a0', player: CREAM };
 
@@ -385,8 +387,7 @@ export class Overlay {
         for (const o of said) if (Math.abs(o.x - x) < (o.w + wide) / 2 + 20 && y > o.y - o.h - 24 && y - tall < o.y + 6) y = o.y - o.h - 26;
         y = Math.max(y, tall + 30);
         said.push({ x, y, w: wide, h: tall });
-        // A plate, because white letters are lost on snow.
-        g.fillStyle = 'rgba(8,14,17,.62)';
+        g.fillStyle = PLATE;
         g.beginPath();
         g.roundRect(x - wide / 2 - 9, y - tall - 3, wide + 18, tall + 8, 5);
         g.moveTo(x - 6, y + 5);
@@ -396,8 +397,12 @@ export class Overlay {
         write(g, c.name.toUpperCase(), x, y - tall - 8, 10, color, { wide: true });
         lines.forEach((l, i) => write(g, l, x, y - tall + 13 + i * 17, 16, CREAM));
       } else {
+        g.fillStyle = PLATE;
+        g.beginPath();
+        g.roundRect(this.w / 2 - wide / 2 - 10, low - lines.length * 18 + 2, wide + 20, lines.length * 18 + 5, 5);
+        g.fill();
         lines.reverse().forEach((l, i) => write(g, l, this.w / 2, low - i * 18, 16, mine ? CREAM : color));
-        low -= lines.length * 18 + 3;
+        low -= lines.length * 18 + 9;
       }
       g.globalAlpha = 1;
     }

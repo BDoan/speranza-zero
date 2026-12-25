@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TOWNSFOLK } from '../config/lines';
 import { lookOf, yourLook } from '../entities/look';
 import { Habit, Person } from '../entities/people';
 import { filesOf, Gun, GunRack } from '../entities/guns';
@@ -34,10 +35,10 @@ const CASE = new THREE.Vector3(0.82, 0, 56.0);
 const FLAT = 0.045;
 
 /** Who stands there, what they do all day, and what they do when somebody comes home alive. Their looks: `src/entities/look.ts`. */
-const FOLK: Record<TraderId, { name: string; habit: Habit; cheer: Habit }> = {
-  shani: { name: 'Odile', habit: 'phone', cheer: 'dance' },
-  vittore: { name: 'Bram', habit: 'arms', cheer: 'call' },
-  dottore: { name: 'Dr. Seva', habit: 'talk', cheer: 'dance' }
+const FOLK: Record<TraderId, { habit: Habit; cheer: Habit }> = {
+  shani: { habit: 'phone', cheer: 'dance' },
+  vittore: { habit: 'arms', cheer: 'call' },
+  dottore: { habit: 'talk', cheer: 'dance' }
 };
 
 /** Where they stand under the station roof, and which way they look (0 = away from the valley). */
@@ -186,7 +187,7 @@ export class Lobby {
   private who(id: TraderId): Person {
     let p = this.folk.get(id);
     if (!p) {
-      p = new Person(lookOf(FOLK[id].name), true);
+      p = new Person(lookOf(TOWNSFOLK[id]), true);
       this.stand(p, PLACE[id]);
       p.habit(FOLK[id].habit);
       this.group.add(p.root);
@@ -260,8 +261,9 @@ export class Lobby {
     this.group.add(this.gun.group);
   }
 
-  public show(view: LobbyView): void {
-    if (view === this.view) return;
+  /** Turns to something else. Says whether it is something new. */
+  public show(view: LobbyView): boolean {
+    if (view === this.view) return false;
     // The lifter turns to where the thing in question is.
     if (closeUp(view) || closeUp(this.view)) this.spin = closeUp(view)?.[3] ?? 0;
     this.view = view;
@@ -275,6 +277,12 @@ export class Lobby {
       this.ride = RIDE.from;
       this.fresh = true;
     } else if (!this.flight) this.hang(0);
+    return true;
+  }
+
+  /** Somebody in town talks for so many seconds. */
+  public talk(who: TraderId, seconds: number): void {
+    this.folk.get(who)?.talk(seconds);
   }
 
   public enter(w: WeatherCondition): void {
@@ -555,7 +563,9 @@ export class Lobby {
 
   /** Small pictures of the people in town, taken with the game's own camera. */
   public portraits(size = 200): Record<TraderId, string> {
-    const cam = new THREE.PerspectiveCamera(13.5, window.innerWidth / window.innerHeight, 0.05, 900);
+    // The shorter side of the screen shows 46 cm, whatever its shape.
+    const wide = window.innerWidth / window.innerHeight;
+    const cam = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan((0.23 / 2.62) * Math.max(1, 1 / wide))), wide, 0.05, 900);
     const out = {} as Record<TraderId, string>;
     this.group.visible = false;
     const g = document.createElement('canvas');
@@ -564,7 +574,7 @@ export class Lobby {
     const src = this.stage.renderer.domElement;
     let i = 0;
     for (const id of Object.keys(FOLK) as TraderId[]) {
-      const who = new Person(lookOf(FOLK[id].name), true);
+      const who = new Person(lookOf(TOWNSFOLK[id]), true);
       const at = v0.set(STAND.x + i * 0.4, this.ground, STAND.z).clone();
       who.root.position.copy(at);
       who.root.rotation.y = 0.45 - i * 0.32;
@@ -573,8 +583,10 @@ export class Lobby {
       this.root.add(who.root);
       for (let n = 0; n < 12; n++) who.update(1 / 20);
       who.root.updateMatrixWorld(true);
-      cam.position.set(at.x + 0.35, this.ground + 1.62, at.z + 2.6);
-      cam.lookAt(at.x, this.ground + 1.56, at.z);
+      // Tall or small: the face is in the middle.
+      who.bone('Head', v1);
+      cam.position.set(v1.x + 0.35, v1.y + 0.11, v1.z + 2.6);
+      cam.lookAt(v1.x, v1.y + 0.05, v1.z);
       cam.updateMatrixWorld();
       this.valley.update(0, at, cam, 0);
       this.stage.render(this.root, cam, 1);

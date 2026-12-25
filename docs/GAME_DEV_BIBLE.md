@@ -20,7 +20,8 @@ and the lift came ten seconds too late. Three rules follow from that.
 - **Lifters**: people who ride down for a living. You are one. So are your rivals.
 - **Wardens**: machines that once guarded the dam and still do. White shells over dark joints, orange where they are
   dangerous. They speak in tones: a rising one means "I saw something".
-- **People at home**: Odile (radio and maps), Bram (guns and vests), Dr. Seva (medicine).
+- **People at home**: Odile (radio and maps), Bram (guns and vests), Dr. Seva (medicine). They have a voice and an opinion: about you, about
+  your pay, and about how the raid went.
 - **Money**: lift tokens.
 
 The look: late afternoon sun, concrete and rust, teal and orange paint on everything that belongs to the lift, so that

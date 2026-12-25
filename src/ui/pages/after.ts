@@ -8,6 +8,7 @@ import { icon } from '../icons';
 import { count } from '../motion';
 import { button, progress, row } from '../parts';
 import { Desk, Page, Tab } from './desk';
+import { Talk } from './talk';
 
 const FATES: Record<string, string> = {
   'giving up': 'You gave up.',
@@ -25,16 +26,20 @@ export class AfterPage implements Page {
   public home: Homecoming | null = null;
   /** The numbers have run up once. */
   private told = false;
+  private talk: Talk;
 
   constructor(
     private d: Desk,
     private leave: (tab: Tab) => void,
     private again: () => void
-  ) {}
+  ) {
+    this.talk = new Talk(d);
+  }
 
   public open(h: Homecoming): void {
     this.home = h;
     this.told = false;
+    this.talk.welcome(h);
   }
 
   public view(): LobbyView {
@@ -102,6 +107,7 @@ export class AfterPage implements Page {
       )
     );
     this.told = true;
+    box.append(this.talk.stage());
     return box;
   }
 
