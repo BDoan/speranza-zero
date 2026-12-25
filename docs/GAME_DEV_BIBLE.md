@@ -119,6 +119,10 @@ tells the same joke twice in a raid (`src/ai/chatter.ts`).
 he is hit on the head. For him the hotel never closed, and everybody with a gun is a guest who has not paid. His Bellhop carries
 somebody's suitcase, is paid in mints and would rather be elsewhere. They are always hostile, and always together.
 
+**The Foreman has one hour to go.** His shift in the machine hall ends at seven, and the clock on its wall stopped at six. He is a
+Bulwark under a hard hat that is far too small, he let the others go because they kept breathing on the machines, and he has been
+employee of the month ever since. Whoever wears a hat must be the new one. Whoever does not gets a written warning first.
+
 **A circus lives round the station.** It missed the last lift and has been there ever since. Henk eats the sandwich the lifter has
 been looking for, and hides it behind his back as soon as the lifter turns round (turn him with a finger). Lupe, the ringmaster,
 dances on a road barrier. Arvid carries a crate back and forth, because nobody has told him where to put it. Kit repairs a toaster
@@ -315,6 +319,9 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 - **The hotel is no quiet place for a fight.** Feathers fly out of beds, books and letters out of shelves and desks, boxer shorts out of
   wardrobes, fruit out of the fridge. Bathtubs and toilets become fountains, chandeliers rain crystals, the bell on the desk rings, and
   whoever hits the radio hears our own song.
+- **A storm carries the circus away.** Umbrellas, balloons, a beach ball and somebody's washing cross the picture with the gusts, a clown
+  rides by who is nothing but a hat, a nose, gloves and shoes, the lifter's lost sandwich floats past his nose, and once the whole
+  tent flies over the valley in a flash of lightning. Nothing of it hurts, and all of it can be shot.
 - **They never hide the player for long.** A blast right in front of the lens bursts open to the sides instead of filling the
   screen, and what glows on the ground stays on the ground, below everybody's knees.
 - Goals for the Fold 7: 60 pictures a second, up to 200 draw calls, up to about 900,000 triangles in the biggest fight.

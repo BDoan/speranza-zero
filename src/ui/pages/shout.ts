@@ -211,7 +211,7 @@ export class Shout {
       // What should stay in sight, and how badly.
       const keep: [Box, number][] = [];
       if (you) keep.push([this.lane!, 5], [{ x: you.x - you.tall * 0.14, y: you.y, w: you.tall * 0.28, h: you.tall * 0.5 }, 0.5]);
-      for (const [who, g] of this.all) if (who !== this.who) keep.push([around(g, headOf(g)), 2.5]);
+      for (const [who, g] of this.all) if (who !== this.who) keep.push([around(g, headOf(g)), 4]);
       for (const e of this.touch.parentElement!.querySelectorAll('.page:not(.out) > :is(.me, .first)')) keep.push([placeOf(e), 8]);
       const old = { ...goal };
       let least = Infinity;

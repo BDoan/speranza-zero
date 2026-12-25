@@ -21,8 +21,9 @@ const REACH: Record<string, number> = {
   boom: 170, bigboom: 300, crash: 130, bigdie: 130, roar: 160, firework: 240, slam: 90, siren: 210, thunder: 400, rocket: 90, pop: 80, gatling: 120, alert: 62, growl: 60, powerdown: 46,
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
   dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20,
-  'main-switch': 130, 'lamps-on': 70, vault: 70, wake: 50, generator: 26, turbine: 44, drip: 14, groan: 90,
-  'on-piano': 60, 'on-toilet': 40, 'on-radio': 40, 'on-safe': 50, 'on-crystal': 46, 'on-ammo': 60, 'on-paper': 18, 'on-clothes': 18, 'on-leaves': 18, 'on-keys': 22
+  'main-switch': 130, 'lamps-on': 70, vault: 70, wake: 50, generator: 26, turbine: 44, drip: 14, groan: 90, 'shift-horn': 400, muzak: 16,
+  'on-piano': 60, 'on-toilet': 40, 'on-radio': 40, 'on-safe': 50, 'on-crystal': 46, 'on-ammo': 60, 'on-paper': 18, 'on-clothes': 18, 'on-leaves': 18, 'on-keys': 22,
+  'gale-tent': 130, 'gale-pop': 60, 'gale-bell': 50, 'gale-leak': 46, 'gale-ball': 40
 };
 /** Through walls and ceilings these are dull, although they do not carry far. */
 const DULLED = new Set(['step', 'stone', 'steel', 'wood', 'snow', 'hover', 'rumble', 'reload', 'heal', 'throw']);
@@ -43,7 +44,7 @@ interface Places {
   lines: Record<Line, [number, number, number]>;
 }
 /** The band steps back for these: how far, and for how many seconds. */
-const DUCK: Record<string, [number, number]> = { bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1], scratch: [0.05, 5.4] };
+const DUCK: Record<string, [number, number]> = { bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1], 'shift-horn': [0.45, 1.8], scratch: [0.05, 5.4] };
 
 export interface Loop {
   /** Moves it and sets how loud and how fast it runs. No place: it is everywhere. */

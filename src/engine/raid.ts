@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Arena, NoiseKind, Tokens } from '../ai/arena';
-import { Chatter } from '../ai/chatter';
+import { Chatter, Talker, talks } from '../ai/chatter';
 import { Director } from '../ai/director';
 import { Foe, rnd } from '../ai/foe';
 import { Nav } from '../ai/nav';
@@ -25,6 +25,7 @@ import { MachineKind } from '../entities/robots';
 import { Worn } from '../entities/worn';
 import { CHEERS, Effects } from '../fx/effects';
 import { Furniture } from '../fx/furniture';
+import { Gale } from '../fx/gale';
 import { gear, gearItem, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
 import { GadgetId, LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
@@ -187,7 +188,10 @@ export class Raid implements Arena {
     this.fx = new Effects((x, z, y) => this.solids.height(x, z, y));
     this.fx.sight = (p, d, max) => this.solids.ray(p.x, p.y, p.z, d.x, d.y, d.z, max)?.dist ?? max;
     this.scene.add(this.fx.group);
-    this.fx.furniture = new Furniture(this.fx, valley.house, { ground: (x, z, y) => this.solids.height(x, z, y), light: (at, amb, glow) => valley.lightAt(at, amb, glow) }, (id, at, volume, rate) => sound.play(id, at, volume, rate));
+    const room = { ground: (x: number, z: number, y: number) => this.solids.height(x, z, y), light: (at: THREE.Vector3, amb: THREE.Color, glow: THREE.Color) => valley.lightAt(at, amb, glow) };
+    const play = (id: string, at: THREE.Vector3, volume: number, rate: number): void => sound.play(id, at, volume, rate);
+    this.fx.furniture = new Furniture(this.fx, valley.house, room, play);
+    if (setup.weather === 'hurricane') this.fx.gale = new Gale(this.fx, room, play, (about) => sound.quips.say(about), () => void (this.storm = 0));
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
     this.skill = Math.min(1.45, 1 + 0.06 * (setup.rank - 1));
@@ -414,7 +418,7 @@ export class Raid implements Arena {
     }
   }
 
-  public say(who: Rival, line: Line): void {
+  public say(who: Talker, line: Line): void {
     this.chatter.say(who, line);
   }
 
@@ -552,7 +556,7 @@ export class Raid implements Arena {
       this.sound.play('fallen', null, 0.7);
       this.sound.play('backspin', null, 0.7);
       this.later(0.4, () => this.sound.play('lose', null, 0.8));
-      if (by instanceof Rival && by.alive) this.later(0.2, () => this.say(by, 'won'));
+      if (talks(by) && by.alive) this.later(0.2, () => this.say(by, 'won'));
       this.events.onFeed(by ? `Taken down by ${by.name}` : `Lost to ${how}`, 'bad');
       this.hud.closeAll = true;
     };
@@ -590,7 +594,7 @@ export class Raid implements Arena {
       }
     }
     const at = v0.clone();
-    this.fx.furniture?.shot(muzzle, at);
+    this.fx.shot(muzzle, at);
     this.gadgets.shot(muzzle, at);
     if (hit) this.land(at, dir, hit.target, hit.zone, hit.dist, 1);
     else {
@@ -839,7 +843,7 @@ export class Raid implements Arena {
     this.stage.frost = Math.min(1, this.frost / 90);
     this.stage.eyes = p.eyes;
     this.sound.listener(camera.position, camera.getWorldDirection(v0));
-    this.chatter.update(Math.min(0.25, real), this.squads, camera, this.began && p.alive && !this.ride);
+    this.chatter.update(Math.min(0.25, real), this.foes, this.squads, camera, this.began && p.alive && !this.ride);
     this.stage.inset = this.portrait.show(p.alive && !this.ride ? this.hud.meeting : null) ? this.portrait : null;
     this.music();
     this.report(real, camera);
@@ -849,6 +853,7 @@ export class Raid implements Arena {
   private effects(dt: number, camera: THREE.PerspectiveCamera): void {
     const { fx, stage } = this;
     fx.eye.copy(camera.position);
+    camera.getWorldDirection(fx.front);
     this.wide = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     this.cone = Math.atan(this.wide * Math.hypot(1, camera.aspect)) + 0.17;
     camera.getWorldDirection(this.look);
@@ -1166,6 +1171,7 @@ export class Raid implements Arena {
         this.covered = !!this.ride || !!p.car || this.dry || !!this.solids.ray(at.x, at.y, at.z, 0, 1, 0, 14, undefined, false);
       }
       this.fx.weather(w === 'hurricane' ? 'rain' : 'snow', camera.position, blowing.set(0.13 + this.gust * 0.4, 0.09 + this.gust * 0.22), dt, this.covered);
+      this.fx.gale?.update(dt, this.gust, this.covered);
     }
     this.valley.update(dt, p.pos, camera, w === 'hurricane' ? 0.5 + this.gust : w === 'cold_snap' ? 0.3 : this.gust * 0.12);
 

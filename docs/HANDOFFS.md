@@ -5,6 +5,61 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #028: The Foreman gets a voice
+- **Date:** 25 December 2026
+- **What it is:** 13 recorded lines, a deep voice out of a small loudspeaker, and a card for the machine that runs the hall in the dam. His
+  running joke is the clock on the wall of the hall: it stopped at six, and his shift ends at seven. So far nobody but a rival could
+  say anything in a raid. Now anybody can who has a name for it. Not in the game yet: he himself comes with the machine hall.
+
+### Where things are
+- `src/config/lines.ts`: `WORKS_VOICES`. Whoever is at work has moments of their own (`Duty`): `hat`, `bare`, `count`, `angry`, `power`,
+  `vault`, and `idle0` to `idle3` for the way round. `cardOf()` finds what is on somebody's card.
+- `src/ai/chatter.ts`, `Talker`: what `arena.say(who, line)` needs: `call` (the name of the lines), `eye()`, and if there is something like a
+  mouth, `talk(seconds)`. A line with `everywhere` in `RULES` is heard all over the place: farther than 30 m away it comes out of the ceiling.
+- `src/engine/portrait.ts`, `Sitter`: who sits for the picture on a card. `person()` is a rival, `machine()` a Warden with a `turret`.
+- `tools/audio/voices.py`: `horn()` is the loudspeaker, `gong()` the ding-dong before he talks to himself, `squeal()` comes before `angry`.
+
+### Good to know
+- To give another machine a voice: an entry in `WORKS_VOICES`, one in `WHO`, `call` in its class, and `this.arena.say(this, 'bare')`.
+  Voice, words over its head, card and turns come by themselves, as soon as it is one of `raid.foes`.
+- Two lines cannot cut each other off unless the later one weighs more: his threats weigh 6.5, his warnings 6, his last words 7.
+
+### Checked
+- With a private merge of this and the machine hall: without a hat, with one, at the main switch, at the safe, shot, and the player shot.
+- A speech recogniser understands all 13 lines. One raid of the bot in the valley and one in the hotel, and both builds.
+- **Not checked:** how he sounds, and whether he is funny.
+
+## Handoff #027: Storms carry the circus away
+- **Date:** 25 December 2026
+- **What it is:** in a storm the things of the stranded circus fly through the valley: umbrellas, balloons, a beach ball, a folding chair,
+  letters, the washing on its line, a clown on a unicycle whom nobody has ever seen, the lifter's lost sandwich, and once the whole
+  tent, lit by lightning. They go with the gusts, climb over walls, and can be shot. With seven new sounds. Besides, two for the machine
+  hall: music for its lift, and a shift horn. Why like this: ADR-038.
+
+### Where things are
+- `src/fx/gale.ts` (`Gale`): one method for each act. `OFTEN` comes from a shuffled deck, `SELDOM` between two seconds out in the
+  storm. An act gives back a `Troop`: `step(dt)` until it is over, `shot(from, to, reach)` for bullets (`reach` 0) and explosions.
+  `upwind()` finds a place from where something crosses what the player looks at, `drift()` flies over the ground and up along walls.
+- `src/fx/stuff.ts`: a thing can now be `blown` (the storm has it, it never lies down) or led (`lead()`, `letGo()`: somebody else moves it).
+- `src/fx/shapes.ts`: all small shapes are here now, the furniture's and the storm's.
+- `Effects.shot()` asks the furniture and the storm what a shot goes through. `fx.gale` exists in storms only.
+- `tools/audio/mix.py`: `storm()` and `lounge()`. For the machine hall: `sound.loop('muzak')` and `sound.play('shift-horn', place)`.
+
+### Good to know
+- A new act is a method, a word in `Act` and a place in one of the two lists. Give things that one leads a `gone()` or a `loose()` at the end.
+- Nobody sees anything new while he is under a roof, and none of it is in anybody's way: it goes through people and stops no bullet.
+- To try one: `/dev/raid.html`, `test.start({ weather: 'hurricane' })`, then `test.raid.fx.gale.begin('clown')`.
+- `muzak` is computed from the notes of the song's horns. If the song changes, `tune` in `lounge()` has to change too.
+- Things closer to the lens than half a metre shrink away, or a leaf covers the whole picture.
+
+### Checked
+- Every act in pictures, on its way, shot at, and next to an explosion. In 150 places of the valley each finds room at one of eight looks
+  in 95 cases of 100 or more, and half of the clown's rides last the full 26 seconds.
+- Whole raids of the bot in storms, one in frost, one in clear weather and a fight in the hotel: no errors. Both finished builds played
+  by touch: no errors.
+- 0.03 ms of a picture on average and up to eight draw calls more for one act, 17 for all nine at once.
+- **Not checked:** how it sounds to a person, and whether it is funny.
+
 ## Handoff #026: The circus talks, and throws on the beat
 - **Date:** 25 December 2026
 - **What it is:** Lupe, Arvid, Henk, Kit and Grandma have voices and 69 lines. Tap somebody behind the lifter: they turn to the player and

@@ -129,6 +129,7 @@ export function quacked(fx: Effects, at: THREE.Vector3, size: number): void {
   const S = Math.sqrt(size);
   const floor = fx.floor(at);
   fx.furniture?.blast(at, 0.5 * size);
+  fx.gale?.blast(at, 0.5 * size);
   fx.blink(a0.copy(at).setY(at.y + 0.5), '#ffe6a0', 11 * S, 0.35);
   fx.wave(at, 3 + 4 * size, 0.7 * S, 0.32);
   fx.put(at, null, { life: 0.1, size: 2.6 * size + 0.3, grow: 1.8 * size, color: '#fff0b8', bright: 10, light: 1, tile: Tile.Burst, floor });

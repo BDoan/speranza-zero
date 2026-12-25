@@ -12,9 +12,9 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `prowl-a`, `prowl-b`, `brass-sneak`, `circus-sneak` | Nobody has seen you | 620 KB |
 | `brass-hunted`, `circus-hunted`, `brass-fight`, `circus-fight` | Somebody looks for you; somebody has found you | 583 KB |
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
-| `sounds.ogg`, `sounds.json` | 128 recorded sounds in 253 takes, one after another, and where each begins. Six of them go round and round: wind, rain, fire, the motor of the lift, a generator and a turbine | 1541 KB |
+| `sounds.ogg`, `sounds.json` | 137 recorded sounds in 270 takes, one after another, and where each begins. Seven of them go round and round: wind, rain, fire, the motor of the lift, a generator, a turbine and music for a lift | 1746 KB |
 | `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own. 103 more are written and wait for their recordings | 1115 KB |
-| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel and the five of the circus say: 1,058 lines, and the "Hip, hip, hooray!" of all five | 4.2 MB, 55 to 98 KB each |
+| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,071 lines, and the "Hip, hip, hooray!" of all five | 4.3 MB, 55 to 101 KB each |
 
 What nobody can record (signals, shields, zaps, buttons, some 40 sounds) is computed when the game starts (`src/audio/clips.ts`,
 `arsenalClips.ts`, `oddClips.ts`). Everything that exists out there is a recording. Seven more, for the four guns out of the
@@ -41,8 +41,12 @@ household, are computed until their recordings are in (`householdClips.ts`).
   walls 3 m away are a room, 9 m a hall. A new building needs nothing for that but a roof and a name.
 - **Furniture** (`HEARD` in `src/fx/furniture.ts`): what the hotel's things sound like when they are shot, 22 sounds. The radio plays
   our own song through a tin loudspeaker (`tin()` in `mix.py`), so a new song means mixing again.
-- **The machine hall in the dam** has eight sounds before it is open: `main-switch`, `lamps-on` (once for each row of lamps), `vault`,
-  `wake` (a machine starts), `generator` and `turbine` (round and round), `drip` and `groan` (now and then, the dam under the lake).
+- **What a storm carries by** (`src/fx/gale.ts`) has seven sounds of its own, `gale-*`: a ball that bounces and one that loses its air, cloth,
+  the tent, a balloon, and the bell and the wheel of a unicycle.
+- **The machine hall in the dam** has ten sounds before it is open: `main-switch`, `lamps-on` (once for each row of lamps), `vault`,
+  `wake` (a machine starts), `generator` and `turbine` (round and round), `drip` and `groan` (now and then, the dam under the lake),
+  `shift-horn` (the whole valley hears it) and `muzak` (round and round, for its lift: `lounge()` in `mix.py` plays the notes of our song's
+  horns as a bossa nova, on a tired tape and through a broken loudspeaker).
 - **Feet** (`Sound.foot()`) sound like what they stand on, rivals' too: ground, stone, metal, wood, and snow outdoors in a cold snap.
 - Music and voice are fetched after the game has started. Without them it plays on in silence.
 - Of the voice only the bytes are kept. A line is unpacked in the quarter of a second before it is said: all 334 seconds
@@ -105,6 +109,9 @@ him from getting on one's nerves (`Quips.say()`):
 | Chopping wood (`chop-*`) | Sheyvan, freesound.org 476113, from Minetest Game 5.6.1 | CC0 1.0 |
 | Hall and furniture: `anvil`, `balloon`, `bed`, `bulb`, `clang`, `clave`, `door-creak`, `drip-*`, `drum`, `gong`, `keys-*`, `leaves-1`, `nail`, `plate`, `popper`, `pot-lid`, `roller-door`, `squeak`, `switch`, `tap`, `trunk`, `tyres`, `workshop`, `zip-2`, `zip-3` | npm `@storytype/sounds-earshot` 1.6.1: [earshot](https://github.com/Leonxlnx/earshot) by Leon Lin, who renders them anew from CC0 recordings by BigSoundBank (Joseph Sardin), Breviceps, freesoundjon01, Joao_Janz, Kenney, Lightnessko, qubodup, richwise, Streety and Versilian Studios | MIT, its text is in `public/licences.txt` |
 | `bottle-3`, `cowbell`, `crate`, `desk-bell`, `hand-bell`, `piano`, `splash`, `tinkle`, `tock`, `tubular-bell` | the same package, computed by earshot | MIT, as above |
+| Storm and lounge: `ball-bounce`, `ball-kick`, `rim`, `shaker`, `ship-horn`, `whoosh-cloth` | the same package, from CC0 recordings by BigSoundBank, coalcon, Karoryfer Samples, SoundsExciting and Versilian Studios | MIT, as above |
+| `brush`, `electric-piano`, `swipe-cloth`, `upright-bass`, `vibraphone`, `whoosh-gust` | the same package, computed by earshot | MIT, as above |
+| `bicycle-bell` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
 | `bottle-1`, `bottle-2`, `dishes-3`, `flush`, `leaves-2`, `leaves-3`, `paper-*`; `coins`, `pot` | npm `game-sound-effects` 0.2.5; Kenney: RPG Audio | CC0 1.0 |
 | Wind (`wind`) | Felix Blume, freesound.org 217506, from Blanket 0.8.0 | CC0 1.0 |
 | Fireplace (`fireplace`, eight seconds of it) | ezwa, soundbible.com 1543, from Blanket 0.8.0 | public domain |
