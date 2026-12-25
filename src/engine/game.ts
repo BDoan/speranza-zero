@@ -18,6 +18,7 @@ import { press } from '../ui/caps';
 import { el, money } from '../ui/dom';
 import { Doors } from '../ui/doors';
 import { CloudState, Home } from '../ui/home';
+import { Shout } from '../ui/pages/shout';
 import { RaidHud } from '../ui/raidHud';
 import { RaidSheets } from '../ui/raidSheets';
 import { fitLayer, playWith } from '../ui/scale';
@@ -71,7 +72,12 @@ export class Game {
   private nav!: Nav;
   private rack!: GunRack;
   private lobby!: Lobby;
-  private gossip = new Gossip(this.sound, (who, seconds) => this.lobby.talk(who, seconds));
+  private gossip = new Gossip(this.sound, (who, seconds, text) => {
+    this.lobby.talk(who, seconds);
+    this.shout.say(who, seconds, text);
+  });
+  /** The same for the eyes, and whoever is tapped. */
+  private shout!: Shout;
   private last = 0;
   private opened = false;
   private faces: Record<TraderId, string> | null = null;
@@ -149,7 +155,7 @@ export class Game {
       dress: (l) => this.lobby?.dress(l),
       drag: (dx) => this.lobby?.drag(dx),
       portraits: () => (this.faces ??= this.lobby.portraits()),
-      talk: (who, line) => this.talk(who, line),
+      talk: (who, line, polite) => this.talk(who, line, polite),
       gun: (b) => this.pictures.gun(b),
       piece: (key, gun) => this.pictures.gear(key, gun),
       trip: () => ({ minutes: RAID_SECONDS / 60, lifts: this.valley.data.stations.filter((x) => x.exit).length }),
@@ -159,6 +165,7 @@ export class Game {
       fullscreen: () => this.fullscreen(true),
       wipe: () => this.wipe()
     });
+    this.shout = new Shout(this.home.touch, () => this.lobby, (who) => this.gossip.poke(who), (who) => this.gossip.news(who));
     this.doors = new Doors(layer, (kind, loud) => this.sound.play(kind, null, loud));
     layer.append(this.speed);
     this.faults(layer);
@@ -180,8 +187,9 @@ export class Game {
     window.addEventListener('pagehide', () => this.save());
   }
 
-  /** Somebody in town says something. When it is about money, the lifter has the last word. */
-  private async talk(who: TraderId, line: string): Promise<number> {
+  /** Somebody says something, `polite` only if nobody else does. When it is about money, the lifter has the last word. */
+  private async talk(who: string, line: string, polite = false): Promise<number> {
+    if (polite && this.gossip.busy) return 0;
     const long = await this.gossip.say(who, line);
     if (long && line.startsWith('paid')) this.sound.quips.say('paid', long + 0.3);
     return long;
@@ -251,6 +259,7 @@ export class Game {
     await breathe();
     this.nav = new Nav(valley.solids);
     this.lobby = new Lobby(valley, rack, this.scene, this.stage);
+    this.lobby.onThrow = (big, seconds) => this.gossip.cheer(big, seconds);
     await noises;
     sounds = 1;
     show(0.03);
@@ -363,7 +372,7 @@ export class Game {
     try {
       if (this.mode === 'raid' && this.raid) this.raidStep(dt);
       else if (this.mode === 'home') {
-        this.lobby.update(Math.min(dt, 0.1), this.camera, this.home.stage());
+        this.atHome(Math.min(dt, 0.1));
         this.stage.fade = Math.max(this.fade, this.lobby.dip);
       }
       this.doors.update(dt);
@@ -376,6 +385,15 @@ export class Game {
     if (!draw || this.mode === 'loading') return;
     this.stage.render(this.scene, this.camera, this.raid?.time ?? performance.now() / 1000);
     this.valley.afterRender();
+  }
+
+  /** The lobby, and the people in it who talk. */
+  private atHome(dt: number): void {
+    const { beat } = this.sound.score;
+    const { lobby, shout, gossip } = this;
+    lobby.update(dt, this.camera, this.home.stage(), beat);
+    shout.update(dt, this.home.free(), lobby.ready && !gossip.talking && !this.sound.quips.talking, gossip.thinks);
+    gossip.update(dt, { where: lobby.where, ready: lobby.ready, watched: lobby.caught, beat, sees: (who) => shout.sees(who) });
   }
 
   private raidStep(dt: number): void {
