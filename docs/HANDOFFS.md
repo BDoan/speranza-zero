@@ -42,6 +42,36 @@ the first version, "Speranza Zero", oldest first.
 - 74 raids by the bot, 48 of them with painted guns: no errors, and no harder than before. The finished build by touch.
 - 1 to 31 ms to paint one, 0.5 seconds for all fifty, on this machine. **Not checked:** the same on the phone.
 
+---
+
+## Handoff #033: Recordings for everything that exists
+- **Date:** 25 December 2026
+- **What it is:** 25 sounds that the game computed while it loaded are recordings or real instruments now: an empty gun, a shot that a plate stops,
+  shells on the floor, the feet of Skitters (nothing is heard more often), the Wrecker's arm, a Shrike that falls, a heart, first aid that has
+  worked, the river, the blades of the Sawtooth, the Live Wire, the Millrace, the canary, the Kettle, the Trombone, the Corkscrew, the
+  Jack-in-the-box, the bell of the Good Seats and the Crystal Ball. It finishes what ADR-034 began.
+
+### Where things are
+- `leftovers()` in `tools/audio/mix.py`: all of them, with the same names as before, so nothing in the game had to change.
+- `src/audio/clips.ts`: the 13 sounds that stay computed, because they are signals. `arsenalClips.ts` is gone: what was left of it is in
+  `clips.ts`, how far its sounds carry in `REACH` in `sound.ts`.
+- `tools/audio/bank.py`: a harp and a celesta more.
+
+### Good to know
+- The old heartbeat was a tone of 74 and 66 Hz. A phone's speaker cannot play that, so nobody has ever heard it there. The new one has overtones.
+- `brass` and `jack-note` are played faster and slower for other notes: they have to stay at 233 and 523 Hz.
+- What still waits for a recording: `cock` and `coin` (`oddClips.ts`) and seven sounds in `householdClips.ts`. They are made already and lie outside
+  the repository (see #020).
+
+### Checked
+- Each new sound next to the old one: as loud as it (the loudest 60 thousandths of a second, without what a phone cannot play), as long as it, and what a
+  sound recogniser takes it for. A heart, a canary, a ratchet, a chainsaw, a stream and a brass instrument are taken for just that. The old ones
+  were taken for ring tones, car horns and whistles.
+- `brass` is 5 cents off its note, `jack-note` 1. Two runs of the mixer give the same bytes.
+- Five raids by the bot with the guns, attachments and gear in question, in clear weather, storm and frost: every sound is heard, none is
+  missing. Both finished builds by touch: no errors. 221 KB more to download.
+- **Not checked:** how they sound to a person, and on the phone's own speaker.
+
 ## Handoff #032: The machine hall inside the dam
 - **Date:** 25 December 2026
 - **What it is:** the second huge building, behind the two orange gates in the dam: a hall 72 m long and 16 m high under the lake, a
