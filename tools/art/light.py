@@ -33,7 +33,7 @@ UNLIT = ('lamp', 'glass', 'mains', 'water')
 # near the ground (`probe`) counts, and its lamps shine into the picture of the sky's light.
 HOUSES = {'hotel': [dict(x0=-72, y0=10, nx=23, ny=39, z0=.45, step=3.4, levels=7, wide=1)], 'power': powerhouse_plan.PEOPLE, 'town': []}
 OPEN = ('town',)
-LISTS = ('crates', 'trees', 'bushes', 'stations', 'braziers', 'shelters', 'lifts')      # these go into the lists of the valley
+LISTS = ('trees', 'stations', 'shelters', 'lifts')      # these go into the lists of the valley
 # What stands round a place while its light is worked out. One sees nothing of the others from there.
 ROUND = {'hotel': ('level', 'power'), 'power': ('level',), 'town': ('level',)}
 

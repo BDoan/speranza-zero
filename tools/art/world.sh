@@ -25,8 +25,8 @@ shift 3
 [ $# -gt 0 ] || set -- shapes rough put
 
 # Every place with the script that builds it. The valley comes first: light on the houses comes from there.
-places=(level hotel power)
-declare -A script=([level]=level.py [hotel]=hotel.py [power]=powerhouse.py)
+places=(level hotel power town)
+declare -A script=([level]=level.py [hotel]=hotel.py [power]=powerhouse.py [town]=town.py)
 
 py() { "${PYTHON:-python3}" -I -W ignore "$here/$1" "${@:2}" | { grep -v '^Fra:\|^ *$\|blend  \| INFO: \|^Warning: No mesh' || true; }; }
 
@@ -50,8 +50,9 @@ light() {
   done
 }
 
-# What burns inside a house: its lamps, and where there is a main switch also what that turns on.
-burns() { if [ "$1" = power ]; then echo lamp main; else echo lamp; fi; }
+# What burns inside a house: its lamps, and where there is a main switch also what that turns on. The town lies in the
+# open air: its lamps shine into the picture of the sky's light, and people there take the light near the ground.
+burns() { case $1 in power) echo lamp main ;; town) ;; *) echo lamp ;; esac; }
 
 # baked <place> <samples for: walls, sun on them, furniture and people, sun on furniture>
 baked() {
@@ -62,7 +63,10 @@ baked() {
   fi
   for k in $(burns "$1") sky bounce; do jobs+=("$1 $k $2"); done
   jobs+=("$1 sun $3")
-  for k in $(burns "$1") sky bounce; do jobs+=("$1_boxes $k $4" "$1_people $k $4"); done
+  for k in $(burns "$1") sky bounce; do
+    jobs+=("$1_boxes $k $4")
+    if [ "$1" != town ]; then jobs+=("$1_people $k $4"); fi
+  done
   light "$1" "${jobs[@]}" "$1_boxes sun $5"
 }
 
