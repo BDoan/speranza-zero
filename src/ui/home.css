@@ -919,6 +919,12 @@
   grid-column: span 3;
 }
 
+/* Four go two by two. */
+.home .slots > :first-child:nth-last-child(4),
+.home .slots > :first-child:nth-last-child(4) ~ .slot {
+  grid-column: span 3;
+}
+
 .home .slot small {
   font: 700 12px/1 var(--head);
   letter-spacing: 0.07em;
