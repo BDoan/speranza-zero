@@ -10,8 +10,10 @@ import { loadMachines, MachineKind } from '../entities/robots';
 import { freeKit, insurePrice } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
-import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, WeaponPlatformId, WeatherCondition } from '../types/game';
+import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
+import { GAME } from '../config/names';
 import { el, money } from '../ui/dom';
+import { Doors } from '../ui/doors';
 import { CloudState, Home } from '../ui/home';
 import { RaidHud } from '../ui/raidHud';
 import { RaidSheets } from '../ui/raidSheets';
@@ -19,14 +21,18 @@ import { copyButton, SettingsActions } from '../ui/settings';
 import { loadProps } from '../world/props';
 import { Valley } from '../world/valley';
 import { Lobby } from './lobby';
-import { Raid } from './raid';
+import { Raid, RAID_SECONDS } from './raid';
 import { chipName, Meter } from './meter';
+import { Pictures } from './pictures';
 import { Detail, DETAIL, Stage } from './stage';
 
 type Mode = 'loading' | 'home' | 'raid';
 
 /** What the cloud module offers. It is only loaded when somebody may be signed in. */
 type Cloud = typeof import('../cloud/firebase');
+
+/** Metres above the sea, as on the signs of the cableway. */
+const HEIGHT = { town: 2140, map: 1480 };
 
 const breathe = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
 
@@ -40,6 +46,7 @@ export class Game {
   public readonly hud: RaidHud;
   public readonly sheets: RaidSheets;
   public readonly home: Home;
+  public readonly doors: Doors;
   public readonly meter = new Meter();
   public mode: Mode = 'loading';
   public raid: Raid | null = null;
@@ -52,6 +59,9 @@ export class Game {
   private rack!: GunRack;
   private lobby!: Lobby;
   private last = 0;
+  private opened = false;
+  private faces: Record<TraderId, string> | null = null;
+  private pictures!: Pictures;
   private paused = false;
   private fade = 0;
   private fadeTo = 0;
@@ -109,13 +119,16 @@ export class Game {
       weather: (w) => this.lobby?.weather(w),
       dress: (l) => this.lobby?.dress(l),
       drag: (dx) => this.lobby?.drag(dx),
-      portraits: () => this.lobby.portraits(),
+      portraits: () => (this.faces ??= this.lobby.portraits()),
+      gun: (b) => this.pictures.gun(b),
+      trip: () => ({ minutes: RAID_SECONDS / 60, lifts: this.valley.data.stations.filter((x) => x.exit).length }),
       cloud: () => this.cloudState,
       signIn: () => void this.signIn(),
       signOut: () => void this.signOut(),
       fullscreen: () => this.fullscreen(true),
       wipe: () => this.wipe()
     });
+    this.doors = new Doors(host, (kind, loud) => this.sound.play(kind, null, loud));
     host.append(this.speed);
     this.faults(host);
     this.input.onButton = (id) => {
@@ -173,6 +186,9 @@ export class Game {
     show(0.03);
     await breathe();
     await this.rehearse(() => show(0.07));
+    this.lobby.prepare();
+    this.faces = this.lobby.portraits();
+    this.pictures = new Pictures(this.stage, this.scene, rack, () => [this.profile.loadout.weapon.platform]);
     tell(1);
   }
 
@@ -205,10 +221,12 @@ export class Game {
     raid.dispose();
   }
 
-  /** Opens the front door. */
+  /** Shows the moving picture behind the title. */
   public start(): void {
     this.mode = 'home';
-    this.goHome();
+    this.lobby.enter('clear');
+    this.lobby.dress(this.profile.hideout.kit === 'own' ? this.profile.loadout : freeKit());
+    this.lobby.show('title');
     this.last = performance.now();
     let shown = this.last;
     let gap = 1000 / 60;
@@ -234,6 +252,28 @@ export class Game {
     if (!this.cloudState.off) setTimeout(() => void this.watchCloud(), 1200);
   }
 
+  /** Lets the player in: the camera flies down the rope to the lifter, and the menus come up. */
+  public open(quick = false): void {
+    if (this.opened) return;
+    this.opened = true;
+    this.rumors();
+    if (quick) {
+      this.lobby.settle();
+      this.home.show('raid');
+    } else if (options.shakeOff) {
+      this.through(() => {
+        this.lobby.settle();
+        this.home.show('raid');
+      });
+    } else {
+      this.click('lever');
+      this.sound.play('bell', null, 0.5);
+      // Off first: the cabin stays up on the rope until the camera has gone through the station.
+      this.lobby.fly(this.camera, () => this.home.show('raid'));
+      this.home.wait('raid');
+    }
+  }
+
   // ------------------------------------------------------------------ every frame
 
   public step(dt: number, draw: boolean): void {
@@ -250,8 +290,9 @@ export class Game {
       else if (this.mode === 'home') {
         this.lobby.update(Math.min(dt, 0.1), this.camera, this.home.free());
         this.sound.score.tension = 0;
-        this.stage.fade = this.fade;
+        this.stage.fade = Math.max(this.fade, this.lobby.dip);
       }
+      this.doors.update(dt);
       this.sound.update(dt);
     } catch (e) {
       // One broken part must not freeze the picture.
@@ -275,7 +316,11 @@ export class Game {
       this.hud.root.classList.toggle('busy', this.sheets.isOpen);
       if (this.raid !== r) return;
     }
-    this.stage.fade = Math.max(r.over ? 1 : r.fade, this.fade);
+    if (r.player.alive && r.fade > 0) {
+      // Safe in the cabin: its doors shut on the valley and open at home.
+      this.doors.shut({ way: 'GOING UP', place: GAME.town.toUpperCase(), from: HEIGHT.map, to: HEIGHT.town }, () => undefined, { until: () => this.mode === 'home' });
+      this.stage.fade = this.fade;
+    } else this.stage.fade = Math.max(r.over ? 1 : r.fade, this.fade);
     if (this.finished) {
       this.finished.wait -= dt;
       if (this.finished.wait <= 0) this.endRaid();
@@ -285,7 +330,7 @@ export class Game {
   // ------------------------------------------------------------------ home and raid
 
   /** Goes dark, waits for what is still needed, but not forever, and lights up again after `act`. */
-  private through(act: () => void, need: Promise<void>): void {
+  private through(act: () => void, need: Promise<unknown> = Promise.resolve()): void {
     this.fadeTo = 1;
     this.ready = false;
     void Promise.race([need, new Promise((ok) => setTimeout(ok, 7000))]).then(() => (this.ready = true));
@@ -301,14 +346,6 @@ export class Game {
     while (pool.length > 2) pool.splice(Math.floor(Math.random() * pool.length), 1);
     this.rack.around = pool;
     void this.rack.need(pool);
-  }
-
-  private goHome(): void {
-    this.rumors();
-    this.lobby.enter('clear');
-    this.home.show('raid');
-    this.fade = 1;
-    this.fadeTo = 0;
   }
 
   private makeRaid(weather: WeatherCondition, mode: RaidMode, rehearsal = false): Raid {
@@ -335,7 +372,7 @@ export class Game {
   }
 
   private deploy(weather: WeatherCondition, mode: RaidMode): void {
-    if (this.then) return;
+    if (this.then || this.doors.busy) return;
     const p = this.profile;
     if (p.hideout.kit !== 'own') p.loadout.insured = false;
     else if (p.loadout.insured) {
@@ -349,7 +386,7 @@ export class Game {
     this.changed();
     const guns = [...this.rack.around, p.loadout.weapon.platform];
     const need = this.rack.need(guns).then(() => this.rack.show(guns, this.stage.renderer));
-    this.through(() => {
+    this.doors.shut({ way: 'GOING DOWN', place: GAME.map.toUpperCase(), from: HEIGHT.town, to: HEIGHT.map }, () => {
       this.home.hide();
       this.lobby.leave(this.camera);
       this.raid = this.makeRaid(weather, mode);
@@ -359,7 +396,7 @@ export class Game {
       this.hud.show(true);
       this.hud.tips(this.profile);
       this.input.setActive(true);
-    }, need);
+    }, { need });
   }
 
   private endRaid(): void {
@@ -371,7 +408,7 @@ export class Game {
     this.raid!.dispose();
     this.raid = null;
     this.mode = 'home';
-    this.fade = 1;
+    this.fade = s.outcome === 'EXTRACTED' ? 0 : 1;
     this.fadeTo = 0;
     const h = comeHome(this.profile, s);
     this.changed();

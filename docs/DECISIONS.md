@@ -141,3 +141,16 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   that rivals bring next time are fetched while the player is at home.
 - **Consequences:** More guns cost no loading time. A gun that is not there yet is shown a moment later instead of stopping
   the game, and the ride down waits up to seven seconds for it.
+
+## ADR-022: Menus are places in the valley
+- **Status:** Accepted (25 December 2026; the owner asked for menus that feel like those of similar games, an animated title
+  screen and movement between menus).
+- **Context:** The menus were flat plates over one fixed view. The games they are compared with let the player stand in a
+  place, move the camera, and keep one strong colour for what comes next.
+- **Decision:** Title, home, gear, town, settings and the page after a raid are camera places in the same valley the raid
+  happens in, so nothing extra is loaded for them. The words are plain HTML over the picture: what is chosen is a cream card,
+  what you do next is orange, nothing is blurred behind glass. Pages slide in the direction the camera goes. Between home
+  and raid the doors of the cabin shut, and everything slow happens behind them. The look is our own (cable railway, double
+  stripe), not that of another game.
+- **Consequences:** 0.4 MB more to download. A new kind of gear, a new gun or a new trader shows up in the menus by itself.
+  Whoever changes the station or the road in front of it has to look at the camera places in `src/engine/lobby.ts`.
