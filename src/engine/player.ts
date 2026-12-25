@@ -42,6 +42,11 @@ export interface Controls {
   med: MedId | null;
   use: boolean;
   talk: boolean;
+  /**
+   * Something to throw: true while it is held ready, at least for one step; false when it is let go and flies.
+   * Null puts it away again: the bag is open, or the game has lost the player.
+   */
+  toss: boolean | null;
   /** A mouse looks about: it needs less help than thumbs. */
   mouse: boolean;
 }
@@ -63,6 +68,7 @@ export const noControls = (): Controls => ({
   med: null,
   use: false,
   talk: false,
+  toss: false,
   mouse: false
 });
 
@@ -219,7 +225,7 @@ export class Player implements Target {
   /** What kind of gun it is, before parts. */
   private readonly gun: GunSpec;
   /** What helmet, vest and backpack do. */
-  public readonly perks: Perks;
+  public perks: Perks;
 
   constructor(
     private arena: Arena,

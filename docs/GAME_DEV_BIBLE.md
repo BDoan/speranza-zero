@@ -154,6 +154,7 @@ second time at level 6. Better gear moves that line.
 | Helmet | Price | What it does |
 | :--- | ---: | :--- |
 | Bare head | free | Nothing |
+| Thick Skull | 300 | Blasts a tenth less. The Foreman in the machine hall leaves everybody alone who wears a helmet; hats hang at his doors |
 | Cragsman | 1,200 | Falls hurt half as much, blasts a quarter less |
 | Slagface | 2,600 | Fire does nothing, blasts hurt a third less |
 | Long Ears | 3,400 | Rings show every step within 26 m, through walls: orange machines, red enemies, green friends |
@@ -247,7 +248,8 @@ The middle stays free, and what matters most is where the eyes are already.
 - **In the valley:** a dot on every case that nobody has opened, and a sign on the thing within reach.
 
 Five buttons are always there: FIRE, AIM, ROLL, CROUCH, RELOAD with your gun above its ammunition. HEAL, OPEN / CALL / GET IN
-and TALK come when they make sense. ROLL turns cream and shows an arrow over a block while something stands in front that it would
+and TALK come when they make sense. THROW is there for somebody who carries something to throw: it shows the thing itself and how many are
+left, holding it and sliding aims, letting go throws, and the bag or the pause menu puts the thing away again. ROLL turns cream and shows an arrow over a block while something stands in front that it would
 take you over; with a keyboard SPACE CLIMB appears. Bag and pause sit in the top corner. Every button can be moved, resized and made paler, separately for the inner screen,
 the cover screen held sideways and held upright.
 

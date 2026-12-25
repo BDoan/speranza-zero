@@ -5,7 +5,7 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
-## Handoff #025: The circus talks, and throws on the beat
+## Handoff #026: The circus talks, and throws on the beat
 - **Date:** 25 December 2026
 - **What it is:** Lupe, Arvid, Henk, Kit and Grandma have voices and 69 lines. Tap somebody behind the lifter: they turn to the player and
   answer, with a bubble over their head. Now and then they say something by themselves. Whoever comes home alive is thrown on the beat of
@@ -44,6 +44,26 @@ the first version, "Speranza Zero", oldest first.
 - One robot raid in the valley and one in the hotel, and both builds.
 - **Not checked:** how it sounds, whether it is funny, and whether the beat is right on the phone, where sound may come later than
   the browser says.
+
+## Handoff #025: A button to throw with
+- **Date:** 25 December 2026
+- **What it is:** THROW on the phone, G on the keyboard, the right shoulder button on a gamepad. It shows the thing and how many are left. The things
+  themselves are not part of this: nothing shows until the raid fills `hud.gadget`. Waving has moved from G to T.
+
+### Where things are
+- `Controls.toss` in `src/engine/player.ts`: true while the thing is held ready, false when it is let go and flies, null when it has to be put
+  away without a throw (the bag is open, the game was paused, the window is gone). The shortest tap is true for one step.
+- `HudState.gadget` in `src/engine/hud.ts`: the key in the armory and how many are left; null hides the button, none left makes it pale.
+- `RaidHud.pictureOf` gets the picture from `Pictures.gear()` as soon as the key changes. Where that has none there is a sign (`toss`).
+- `src/ui/layout.ts`: the three standard places. `squeeze()` finds one in a layout that a player has saved without this button: as near as
+  the others leave room, and as large as they have become. Any button that is added later gets that too.
+- `src/controls/keys.ts`, `keysOf()`: a key that a player has given to something else stays there when a new thing wants it from the start.
+
+### Checked
+- By touch, with keys and with a gamepad that was made up: the shortest tap, holding and sliding, letting go, and the four ways to put it away.
+- The places of all buttons in five sizes of screen, in all three layouts, for both hands and for saved layouts. CLAW had two buttons on top of
+  each other, and RELOAD on the wrong side for left-handed players; both are repaired.
+- **Not checked:** how it feels with a real thing in the hand.
 
 ## Handoff #024: The menus on a computer, and the first raid
 - **Date:** 25 December 2026
@@ -154,8 +174,9 @@ the first version, "Speranza Zero", oldest first.
 - The finished build by touch: down with the lift, and fire.
 - **Not checked:** speed and feel on the phone. Balance is the bot's opinion only. It holds the trigger of a gun that charges now
   (`dev/bot.ts`), and since then the Breakwater does as well as the carbine; before, it let go too early.
-- **Left to do:** the pads on the chest strap of the Rucksack show through the doctor's coat. It has to sit 4 mm further out
-  (`lift` in `bodice()`, `tools/art/gear.py`) when gear is baked the next time.
+- **Done since,** together with the hard hat (Thick Skull): the doctor's coat sits 4 mm further out, so that the pads on the chest
+  strap of the Rucksack no longer show through it. `raid.kit.dress('helmet:hard')` puts something on in the middle of a raid, with
+  what it does. Print on a helmet is `words()` and `sticker()` in `tools/art/gear.py`; the light version leaves the letters out.
 
 ## Handoff #021: A circus lives round the station
 - **Date:** 25 December 2026
@@ -165,7 +186,7 @@ the first version, "Speranza Zero", oldest first.
 
 ### Where things are
 - `src/engine/troupe.ts` (`Troupe`): one class for each of their days (`Act`): `Snack`, `Porter`, `Dancer`, `Juggler`, `Fixer`; `Toss` is the
-  welcome. `lob()` says how many beats of the song a throw takes, how high it goes and how often the lifter turns over (since #025).
+  welcome. `lob()` says how many beats of the song a throw takes, how high it goes and how often the lifter turns over (since #026).
 - `src/entities/look.ts`, `TROUPE`: what they wear. `bare` means no light on the arm.
 - `src/engine/lobby.ts`, `seen()`: whether the camera sees the road or the station. They change places while it sees neither.
 - `src/entities/people.ts`: `reach` takes a hand to any place, `gaze` turns the head, `fist()` closes the hands, `habit(name, true)`
@@ -400,7 +421,7 @@ SIZE=1024 python -I tools/art/oddities.py <out>
 node tools/art/pack.mjs <folder> <out>/oddities.raw.glb public/assets/guns/oddities.glb   # and copy <out>/oddities.json next to it
 
 # the gear, light version (the full one as in #011)
-node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.005 --least 0.035 <out>/worn.raw.glb public/assets/gear/worn_lo.glb
+node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.005,hard=0.0008 --least 0.035,hard=0.05 <out>/worn.raw.glb public/assets/gear/worn_lo.glb
 ```
 
 ### Good to know
