@@ -13,6 +13,7 @@ import math
 import random
 import zlib
 
+import bpy  # Comes first: it brings bmesh and mathutils.
 import bmesh
 import numpy as np
 from mathutils import Matrix, Vector, noise as mnoise

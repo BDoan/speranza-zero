@@ -114,10 +114,11 @@ def strip(w, pts, across, mat, tint=None, inside=None, flip=False, **k):
 
 
 class Finish:
-    """What a kind of room is made of. walls: (height up to, surface, colour) from the floor up."""
+    """What a kind of room is made of. walls: (height up to, surface, colour) from the floor up. low: how high
+    the outer walls are where there is no ceiling."""
 
-    def __init__(self, floor=None, walls=(), ceil=None, skirt=None, rail=None, crown=None, zone=0, turn=False, floored=True, room=None):
-        self.floor, self.walls, self.ceil = floor, list(walls), ceil
+    def __init__(self, floor=None, walls=(), ceil=None, skirt=None, rail=None, crown=None, zone=0, turn=False, floored=True, room=None, low=None):
+        self.floor, self.walls, self.ceil, self.low = floor, list(walls), ceil, low
         self.skirt, self.rail, self.crown, self.zone, self.turn, self.floored, self.room = skirt, rail, crown, zone, turn, floored, room
 
 
@@ -234,21 +235,62 @@ class Storey:
                 for ring in [p.exterior, *p.interiors]:
                     self.sides(w, f, list(ring.coords)[:-1], gone)
             w.room = room
-        # Thresholds and the edges of the slab round holes.
+        # Thresholds under doors.
         for o in doors:
             a, b = o.at - o.width / 2, o.at + o.width / 2
             r = box(a, o.c + o.d0, b, o.c + o.d1) if o.axis == 'x' else box(o.c + o.d0, a, o.c + o.d1, b)
             sheet(w, r, (0, 0, z), (1, 0, 0), (0, 1, 0), Z, 'planks', (.62, .5, .42))
-        if holes is not None:
-            for p in polys(holes):
-                self.edge(w, p)
+        self.edges(w, holes)
+        self.ends(w, gone)
 
-    def edge(self, w, p, mat='concrete', tint=None):
-        """The broken side of the slab round a hole in it."""
-        p = shapely.geometry.polygon.orient(p)
-        c = list(p.exterior.coords)
-        m = p.representative_point()
-        strip(w, [(x, y, self.z - self.slab) for x, y in c], Z * self.slab, mat, tint, inside=(m.x, m.y, self.z))
+    def edges(self, w, holes, mat='plaster', tint=(.93, .90, .82)):
+        """The front of the floor slab where it ends: smooth round open halls, broken where it fell."""
+        rough = [g for g in (self.cut, holes) if g is not None]
+        slab = self.full.difference(self.nofloor())
+        for p in polys(slab):
+            p = shapely.geometry.polygon.orient(p)
+            for ring in [p.exterior, *p.interiors]:
+                c = list(ring.coords)
+                for a, b in zip(c, c[1:]):
+                    m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+                    L = math.hypot(b[0] - a[0], b[1] - a[1])
+                    if L < .004:
+                        continue
+                    out = Vector((b[1] - a[1], a[0] - b[0], 0)) / L
+                    torn_ = any(g.boundary.distance(m) < .004 for g in rough)
+                    if not torn_ and (self.full.boundary.distance(m) < .004 or self.walls.distance(m) < .004):
+                        continue
+                    q = Vector((a[0], a[1], self.z - self.slab))
+                    zone = w.zone
+                    w.zone = self.zone_at(m)
+                    strip(w, [q, (b[0], b[1], q.z)], Z * self.slab, 'concrete' if torn_ else mat, (.8, .76, .7) if torn_ else tint, inside=q + out)
+                    w.zone = zone
+
+    def zone_at(self, p):
+        """The zone of the room next to a point."""
+        best = min(self.regions, key=lambda k: self.regions[k].distance(p) + (0 if self.finish[k].floored else .5))
+        return self.finish[best].zone
+
+    def ends(self, w, gone):
+        """Bricks where walls broke off, and the tops of walls that lost their ceiling."""
+        z, top = self.z, self.z + self.clear
+        if self.cut is not None:
+            for p in polys(self.walls.difference(self.cut)):
+                p = shapely.geometry.polygon.orient(p)
+                c = list(p.exterior.coords)
+                for a, b in zip(c, c[1:]):
+                    m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+                    L = math.hypot(b[0] - a[0], b[1] - a[1])
+                    if L < .01 or self.cut.boundary.distance(m) > .004:
+                        continue
+                    w.zone = self.zone_at(m)
+                    q = Vector((a[0], a[1], z))
+                    strip(w, [q, (b[0], b[1], z)], Z * self.clear, 'stone', (.95, .78, .66), inside=q + Vector((b[1] - a[1], a[0] - b[0], 0)))
+        if gone is not None:
+            g = self.walls.difference(self.cut).intersection(gone) if self.cut is not None else self.walls.intersection(gone)
+            for p in polys(g):
+                w.zone = self.zone_at(p.representative_point())
+                sheet(w, p, (0, 0, top), (1, 0, 0), (0, 1, 0), Z, 'stone', (.95, .78, .66))
 
     def sides(self, w, f, c, gone):
         """Wall faces, skirting boards and mouldings along the outline of a room (inside to the left)."""
@@ -269,7 +311,7 @@ class Storey:
             line = p[1] if axis == 'x' else p[0]
             a, b = sorted((p[0], q[0]) if axis == 'x' else (p[1], q[1]))
             lo = z if f.floored else z - self.slab
-            shape = box(a, lo, b, top)
+            shape = box(a, lo, b, z + f.low if outer and f.low else top)
             passes = []
             for o in self.b.openings:
                 if o.axis == axis and min(abs(line - o.c - o.d0), abs(line - o.c - o.d1)) < .03 and not o.blind:
@@ -292,7 +334,7 @@ class Storey:
             out1 = dx * (nxt[1] - q[1]) - dy * (nxt[0] - q[0]) < 0
             lo_, hi_ = (out0, out1) if (q[0] - p[0] if axis == 'x' else q[1] - p[1]) > 0 else (out1, out0)
             for kind, size, y0 in ((f.skirt, .02, z), (f.crown, .13, top)):
-                if not kind:
+                if not kind or (outer and f.low):
                     continue
                 run = LineString([(a - (size if lo_ else 0), 0), (b + (size if hi_ else 0), 0)])
                 if y0 == z:
@@ -317,6 +359,17 @@ class Storey:
                         for (d0, e0), (d1, e1) in zip(P, P[1:]):
                             strip(w, [A + inward * d0 + Z * (top + e0), B + inward * d0 + Z * (top + e0)], inward * (d1 - d0) + Z * (e1 - e0), kind[0], kind[1],
                                   inside=(A + B) / 2 + inward * 3 + Z * (top - 3))
+
+            if f.rail and f.walls[0][0]:
+                y = z + f.walls[0][0]
+                cut_ = shape.intersection(LineString([(a, y), (b, y)]))
+                for g in lines(cut_):
+                    s0, s1 = sorted((g.coords[0][0], g.coords[-1][0]))
+                    s0, s1 = s0 - (.035 if lo_ and s0 < a + .01 else 0), s1 + (.035 if hi_ and s1 > b - .01 else 0)
+                    A, B = o0 + ex * s0 + Z * (y - .05), o0 + ex * s1 + Z * (y - .05)
+                    for d0, e0, d1, e1 in ((0, 0, .02, .01), (.02, .01, .035, .05), (.035, .05, .035, .075), (.035, .075, 0, .075)):
+                        strip(w, [A + inward * d0 + Z * e0, B + inward * d0 + Z * e0], inward * (d1 - d0) + Z * (e1 - e0), f.rail[0], tuple(c * .8 for c in f.rail[1] or (1, 1, 1)),
+                              inside=(A + B) / 2 + inward * 3 + Z * (9 if d1 < d0 else 1.2 if e1 > .06 else -.2 if e0 == 0 else 0))
 
     # ------------------------------------------------------------ solids
     def solids(self, w):

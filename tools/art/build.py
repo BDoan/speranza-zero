@@ -19,13 +19,13 @@ from kit import Kit, xf
 
 # Metres covered by one repeat of each surface.
 TILE = {'concrete': 3.0, 'plate': 2.0, 'corrugated': 2.4, 'steel': 2.0, 'stone': 3.0, 'tiles': 2.0, 'planks': 1.6,
-        'plaster': 3.0, 'cliff': 6.0, 'asphalt': 5.0, 'plain': 1.0, 'glass': 1.0, 'lamp': 1.0, 'decal': 1.0}
+        'plaster': 3.0, 'cliff': 6.0, 'asphalt': 5.0, 'plain': 1.0, 'glass': 1.0, 'lamp': 1.0, 'decal': 1.0, 'iron': 1.0}
 # Surfaces found only inside houses.
 INDOOR = {'marble': 2.0, 'carpet': 1.0, 'paper': 2.0, 'panel': 2.0, 'glaze': 1.5, 'parquet': 1.6}
 TILE.update(INDOOR)
 CONCRETE, METAL, WOOD, STONE = 0, 1, 2, 3
 KIND = {'concrete': 0, 'asphalt': 0, 'plaster': 3, 'plate': 1, 'corrugated': 1, 'steel': 1, 'stone': 3, 'tiles': 3,
-        'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1, 'marble': 3, 'carpet': 2, 'paper': 3, 'panel': 2, 'glaze': 3, 'parquet': 2}
+        'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1, 'iron': 1, 'marble': 3, 'carpet': 2, 'paper': 3, 'panel': 2, 'glaze': 3, 'parquet': 2}
 # Surfaces whose paint colour goes over everything; on the others it follows the red channel of the data picture.
 PAINTED = ('stone', 'tiles', 'planks', 'cliff', 'marble', 'panel', 'parquet')
 
@@ -648,7 +648,7 @@ def materials(tex, signs='decals'):
 
         def img(kind, data):
             t = n.new('ShaderNodeTexImage')
-            t.image = bpy.data.images.load(f'{tex}/{signs if name == "decal" else name}_{kind}.webp', check_existing=True)
+            t.image = bpy.data.images.load(f'{tex}/{signs if name in ("decal", "iron") else name}_{kind}.webp', check_existing=True)
             if data:
                 t.image.colorspace_settings.name = 'Non-Color'
             l.new(uv.outputs[0], t.inputs[0])
@@ -659,7 +659,7 @@ def materials(tex, signs='decals'):
         l.new(c.outputs['Color'], mix.inputs[6])
         l.new(col.outputs['Color'], mix.inputs[7])
         l.new(mix.outputs[2], p.inputs['Base Color'])
-        if name == 'decal':
+        if name in ('decal', 'iron'):
             mix.inputs[0].default_value = 1
             l.new(c.outputs['Alpha'], p.inputs['Alpha'])
             p.inputs['Roughness'].default_value = .85

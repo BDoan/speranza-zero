@@ -1,6 +1,6 @@
 """The Grand Hotel Acquaferma on the west side of the valley: seven levels you can walk through.
 
-    python -I hotel.py <texture folder> <work folder> [preview.jpg [camera names]]
+    python -I hotel.py <texture folder> <work folder>
 
 Writes hotel.raw.blend (the shell, with two uv sets, tints and zones), and hotel.json (solids, rooms,
 furniture, lamps, cases). Local axes: (0, 0) is the inner south-west corner, x to the front (east),
@@ -23,6 +23,7 @@ from shapely.ops import unary_union
 import bl
 import furnish
 import ground
+import hotel_inside as inside
 from build import CREAM, DARK, GREEN, METAL, STONE, WOOD, World, materials, merge, rgb, triangles, write_json
 from kit import xf
 from rooms import Building, Dressing, Finish, Opening, Z, lines, polys, quad, sheet, strip, torn
@@ -68,7 +69,7 @@ BAR = Finish(('parquet', rgb('#b9a08c')), [(2.0, 'panel', rgb('#c8a890')), (None
 OFFICE = Finish(('parquet', None), [(None, 'paper', rgb('#a9b58c'))], ('plaster', CEIL), skirt=('panel', WOODY), crown=('plaster', TRIM), zone=SIDE)
 DINING = Finish(('parquet', None), [(1.0, 'panel', LIGHTWOOD), (None, 'paper', rgb('#8fa9b4'))], ('plaster', CEIL), rail=('panel', LIGHTWOOD), crown=('plaster', TRIM), zone=SIDE)
 CARDS = Finish(('carpet', rgb('#3f6b52')), [(1.0, 'panel', rgb('#c8a890')), (None, 'paper', rgb('#a8443c'))], ('plaster', CEIL), rail=('panel', rgb('#c8a890')), crown=('plaster', TRIM), zone=SIDE)
-TERRACE = Finish(('glaze', rgb('#c98a66')), [(None, 'plaster', ROSY)], None, zone=OUT)
+TERRACE = Finish(('glaze', rgb('#c98a66')), [(None, 'plaster', ROSY)], None, zone=OUT, low=1.05)
 HEAD = Finish(('marble', None), [(None, 'plaster', CEIL)], ('plaster', CEIL), zone=HALL)
 HEADCORE = Finish(None, [(None, 'plaster', CEIL)], ('plaster', CEIL), zone=HALL, floored=False)
 
@@ -138,7 +139,7 @@ def plans():
     r.paint('.', 7, 12, 13, 24)
     r.paint('h', 7, 24, 13, 26)
     r.paint('s', 7, 26, 13, 30)
-    r.finish = {'T': TERRACE, '.': Finish(None, [], None, zone=OUT, floored=False), 'h': HEAD, 's': HEADCORE}
+    r.finish = {'T': TERRACE, '.': Finish(None, [(None, 'plaster', ROSY)], None, zone=OUT, floored=False), 'h': HEAD, 's': HEADCORE}
     r.open('T.', 'hs')
     rng = random.Random(4)
     for k, c in CUTS.items():
@@ -263,7 +264,7 @@ def casement(w, a, b, z0, z1, y, rng, broken=.5, tint=rgb('#cfc7b2'), bars=3):
                         w.flat(q if n * f > 0 else q[::-1], [(0, 1, 2)], [(0, 0)] * 3, 'glass')
 
 
-def window(w, side, o, kind, blind, rng, seen=True):
+def window(w, side, o, kind, blind, rng, gable=False):
     """Everything round one opening, inside and out."""
     room = w.room
     s, z, wd, ht = o.at, o.sill, o.width, o.height
@@ -277,7 +278,7 @@ def window(w, side, o, kind, blind, rng, seen=True):
             w.b('plaster', (wd + .5, .26, .10), (0, -.10, -.05), tint=TRIM, bevel=.012, solid=False)
         if o.arch:
             w.b('plaster', (.20, .16, .42), (0, -.06, ht + .13), tint=TRIM, bevel=.012, solid=False, taper=(1.25, 1))
-        elif kind == 'french':
+        elif gable:
             # A little gable over the windows of the first floor.
             w.prism([(-wd / 2 - .3, ht + .20), (wd / 2 + .3, ht + .20), (wd / 2 + .3, ht + .27), (0, ht + .58), (-wd / 2 - .3, ht + .27)], .20, bevel=.012, m=xf((0, -.08, 0)),
                     axis='Y', mat='plaster', tint=TRIM)
@@ -321,13 +322,6 @@ def window(w, side, o, kind, blind, rng, seen=True):
                         for f in (1, -1):
                             q = [(x0, y + .004 * f, h0), (x1, y + .004 * f, h0), (x1, y + .004 * f, h1 - rng.uniform(0, .5)), (x0, y + .004 * f, h1 - rng.uniform(0, .5))]
                             quad(w, *(q[::-1] if f > 0 else q), 'glass')
-            for sx in (-1, 1):
-                a = rng.uniform(70, 100) if kind == 'gate' or rng.random() < .6 else 4
-                if rng.random() < .8:
-                    with w.at(sx * (r - .05), y, 0, (a if sx > 0 else 180 - a) - 180 * (sx > 0) + 180 * (sx > 0)):
-                        L = r - .08
-                        sgn = -1 if sx > 0 else 1
-                        w.b('panel', (L, .05, .95), (L / 2 * (1 if sx < 0 else -1) * (1 if sx < 0 else 1), 0, .5), tint=WOODY, bevel=0, solid=False) if False else None
         else:
             x = wd / 2
             for sx in (-1, 1):
@@ -416,13 +410,18 @@ def facade(w, b, sides, rng):
         if side.cut is not None and o.shape.intersection(side.cut).area > .06 * o.shape.area:
             continue
         side.holes.append(o)
-        made.append((side, o, kind, blind))
+        made.append((side, o, kind, blind, k))
         b.openings.append(o)
+    # A gap in the parapet for the fire stairs.
+    gap = Opening('x', H, 13.5, TOP, 1.5, 1.4, d0=0, d1=.5, jamb=('plaster', TRIM))
+    N_.holes.append(gap)
+    b.openings.append(gap)
+    gap.reveal(w, floor=TOP)
     # Walls: a pale base of stone courses, rosy plaster above it.
     for side in sides.values():
         side.fans = []
         w.zone = OUT
-        whole = box(-.5, -.9, side.len + .5, TOP)
+        whole = box(-.5, -.9, side.len + .5, TOP + 1.05)
         holes = unary_union([o.shape for o in side.holes])
         shape = whole.difference(holes)
         if side.cut is not None:
@@ -456,8 +455,7 @@ def facade(w, b, sides, rng):
                     w.b('plaster', (.22, .26, .16), (0, -.24, 0), tint=TRIM, bevel=0, solid=False)
                     w.room = 1.0
         # What keeps people and shots out.
-        line = Polygon(CUTS[2]).buffer(0)
-        b.block(w, side.axis, side.c, -.5, side.len + .5, -.9, TOP, *((0, .5) if side.sign > 0 else (-.5, 0)), bites=[(side.axis, side.c, side.cut)] if side.cut is not None else ())
+        b.block(w, side.axis, side.c, -.5, side.len + .5, -.9, TOP + 1.05, *((0, .5) if side.sign > 0 else (-.5, 0)), bites=[(side.axis, side.c, side.cut)] if side.cut is not None else ())
     for x, y in ((0, 0), (0, H), (W, H)):
         for i in range(31):
             z = 6.95 + i * .43
@@ -469,14 +467,16 @@ def facade(w, b, sides, rng):
             w.b('plaster', (q, q, .38), (x + sx * (.55 - q / 2), y + sy * (.55 - q / 2), z), tint=TRIM, bevel=.015, solid=False)
             w.room = 1.0
     # Openings themselves.
-    for side, o, kind, blind in made:
+    for side, o, kind, blind, k in made:
         w.zone = OUT
-        floor = b.storeys[0].z if kind in ('gate', 'hall') else None
         o.reveal(w, floor=o.walk if o.sill - o.walk < .05 else None)
         if kind == 'fire':
             window_fire(w, side, o, blind)
             continue
-        window(w, side, o, kind, blind, rng)
+        window(w, side, o, kind, blind, rng, k == 2)
+        if kind == 'french' and not (side is E_ and k == 2 and 12 < o.at < 24):
+            inside.balcony(w, side, o.at, S * k, 2.1, .95, solid=not blind)
+    inside.balcony(w, E_, 18.0, S * 2, 12.4, 1.5, small=False)
     return made
 
 
@@ -494,6 +494,7 @@ def build(tex, dress=True):
     atlas = json.load(open(f'{tex}/hotel.json'))
     w = World(atlas, 21)
     w.trim = None
+    w.fonts = os.path.join(os.path.dirname(os.path.abspath(tex)), 'fonts')
     rng = random.Random(12)
     b = plans()
     sides = {'E': Side('E', CUT_EAST), 'W': Side('W'), 'N': Side('N'), 'S': Side('S', CUT_SOUTH)}
@@ -507,6 +508,15 @@ def build(tex, dress=True):
         for i, s in enumerate(b.storeys):
             s.build(w, b.storeys[i + 1] if i + 1 < len(b.storeys) else None)
             s.solids(w)
+        inside.core(w)
+        inside.lobby(w)
+        inside.atrium(w)
+        inside.ballroom(w)
+        inside.roof(w, sides, rng)
+        inside.entrance(w)
+        inside.fire_stairs(w)
+        inside.ruin(w, rng)
+        inside.fountain(w, None)
     w.flush()
     return w, b, d
 
@@ -563,14 +573,6 @@ def main():
     print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
     write_json(f'{out}/hotel.json', w.solids())
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/hotel.raw.blend', compress=False, relative_remap=False)
-    if len(sys.argv) > 3:
-        import terrain
-        terrain.build(tex, True)
-        terrain.sky(s, f'{out}/sky.exr')
-        for name in (sys.argv[4:] or CAMERAS):
-            loc, tgt, lens = CAMERAS[name]
-            bl.camera(s, loc, tgt, lens)
-            bl.render(s, sys.argv[3].replace('.jpg', f'_{name}.jpg'), 1100, 800, 16)
 
 
 if __name__ == '__main__':
