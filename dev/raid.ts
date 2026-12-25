@@ -59,8 +59,9 @@ const test = {
   /** Decides what the thumbs do; called before every step. */
   brain: null as ((raid: Raid, c: Controls, dt: number) => void) | null,
   opened: null as unknown,
-  /** How many new faces there have been. */
+  /** How many new faces there have been, and how many were caught at their hobby. */
   met: 0,
+  caught: 0,
   /** `whole`: also what the game fetches after its title. */
   async load(whole = true) {
     const t0 = performance.now();
@@ -95,6 +96,7 @@ const test = {
       },
       onHit: (k) => test.screen && hud.hit(k),
       onMeet: () => ++test.met,
+      onCaught: () => ++test.caught,
       onArm: () => undefined,
       onFinished: (s) => (test.result = s)
     });

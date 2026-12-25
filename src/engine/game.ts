@@ -16,7 +16,7 @@ import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '.
 import { has } from '../systems/scrapbook';
 import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
 import { GAME, letPass, LIFTERS, nextNames } from '../config/names';
-import { ownGun } from '../config/ownguns';
+import { OWN_GUNS, ownGun } from '../config/ownguns';
 import { press } from '../ui/caps';
 import { el, money } from '../ui/dom';
 import { Doors } from '../ui/doors';
@@ -512,6 +512,13 @@ export class Game {
           if (!rehearsal) p.hideout.met = [...all];
           return all.size;
         },
+        onCaught: (name) => {
+          const { met, caught = [] } = p.hideout;
+          if (rehearsal || caught.includes(name)) return 0;
+          p.hideout.met = [...new Set(met).add(name)];
+          p.hideout.caught = [...caught, name];
+          return caught.length + 1;
+        },
         onArm: () => this.showArms(),
         onFinished: (s) => {
           this.finished = { s, wait: 0.35 };
@@ -542,6 +549,9 @@ export class Game {
       else p.loadout.insured = false;
     }
     this.rack.robbed = trophies(p);
+    // Whoever has lost their gun to the player has heard who it was, and is on the next lift.
+    const owner = p.hideout.kit === 'own' && OWN_GUNS[p.loadout.weapon.own ?? '']?.who;
+    if (owner) letPass(1, (name) => name === owner);
     this.click('lever');
     this.gossip.hush();
     this.gossip.away = true;

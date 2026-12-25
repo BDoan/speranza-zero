@@ -138,8 +138,9 @@ export interface HideoutState {
   lastKit?: string;
   /** Hints that have been shown. */
   told?: string[];
-  /** Names of the rivals who have been met so far. */
+  /** Names of the rivals who have been met so far, and of those who were caught at what they do when nobody is looking. */
   met?: string[];
+  caught?: string[];
   scrapbook?: Scrapbook;
 }
 

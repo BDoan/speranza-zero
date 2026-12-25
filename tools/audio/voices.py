@@ -82,16 +82,19 @@ WHO = {
     'Grandma': ('af_aoede*.5+af_sarah*.5', 1.04, 0.93, {'age': 0.02, 'rough': 0.3}),
     'Kit': ('bm_fable*.5+am_puck*.5', 1.12, 1.06, {}),
 }
+# What she says about her album is in a file of its own, which is only fetched when somebody opens it.
+WHO['Album'] = WHO['Grandma']
 
 CIRCUS = ('Lupe', 'Arvid', 'Henk', 'Grandma', 'Kit')
 # How a moment is spoken: speed, pitch, loudness. With a name in front: only by them.
 SHOUT = (1.04, 1.06, 1.35)
 HOW = {
     **{k: SHOUT for k in ('fight', 'robot', 'hurt', 'load', 'boom', 'cross', 'mate', 'push', 'flank')},
-    'caught': (1.05, 1.08, 1.3), 'slip': SHOUT, 'thaw': (1.0, 1.02, 1.1), 'dance': (1.03, 1.06, 1.25),
+    'caught': (1.05, 1.08, 1.3), 'mine': (1.04, 1.07, 1.3), 'slip': SHOUT, 'thaw': (1.0, 1.02, 1.1), 'dance': (1.03, 1.06, 1.25),
     'lost': (1.0, 1.03, 1.15), 'meet': (0.98, 1.0, 1.1), 'last': (0.84, 0.94, 0.7), 'won': (0.94, 0.98, 1.0), 'chat': (0.97, 0.98, 0.85), 'back': (0.97, 0.98, 0.85), 'look': (1.0, 1.0, 0.8),
     **{f'{n}.alive': SHOUT for n in CIRCUS}, **{f'{n}.lost': (1.0, 1.0, 1.0) for n in CIRCUS}, 'Lupe.idle': (0.98, 1.04, 1.25), 'Kit.idle': (1.0, 1.04, 1.2), 'Henk.turn': (1.06, 1.06, 1.05),
     'The Foreman.idle': (0.97, 0.97, 0.9), 'hat': (0.96, 1.0, 1.05), 'bare': (1.02, 1.04, 1.35), 'count': (0.9, 0.96, 1.2), 'angry': (1.04, 1.08, 1.5), 'power': (1.02, 1.05, 1.25), 'vault': SHOUT, 'stray': SHOUT, 'The Foreman.last': (0.92, 0.96, 1.0),
+    'approves': (0.96, 1.05, 1.3), 'Album.zuri': SHOUT, 'Album.mato': (0.95, 1.0, 0.6),
 }
 
 # What the mask of Goran swallows: the sentence behind the mumbling.
@@ -99,7 +102,7 @@ BEHIND = {
     'meet': 'Hello there! Have you seen my other glove?', 'fight': 'Get off! My! Lawn!', 'robot': 'Look at the state of that paintwork!', 'lost': 'Hello? Hello?', 'chat0': 'The moon. The spoon. The welder weeps at noon.',
     'chat1': 'Under the third pillar, one meter down.', 'back': 'Nonsense.', 'hurt': 'Mother of pearl!', 'load': 'One moment, please!', 'boom': 'Run!', 'yes': 'Come here, brother!', 'no': 'Not today.',
     'cross': 'You rotten, lousy, two faced turnip!', 'mate': 'Good night, sweet friend. You owed me nothing.', 'last': 'It is under... the third...', 'won': 'Better luck next time.', 'look': 'Who is there?', 'push': 'Here I come!', 'flank': 'Round we go!',
-    'caught': 'Excuse me! This is a private concert!', 'slip': 'Who put that there?', 'thaw': 'So cold. So very, very cold.', 'dance': 'Da dee da da, dum dum!',
+    'caught': 'Excuse me! This is a private concert!', 'mine': 'Give me back my gun, you thief!', 'slip': 'Who put that there?', 'thaw': 'So cold. So very, very cold.', 'dance': 'Da dee da da, dum dum!',
 }
 # These lines are spoken with a full mouth, whoever says them.
 MOUTHFUL = {'Haru.caught'}
@@ -111,7 +114,7 @@ def lines(names):
     """The words of these people, out of the game's own file."""
     with tempfile.TemporaryDirectory() as d:
         subprocess.run(['npx', 'esbuild', 'src/config/lines.ts', '--bundle', '--format=esm', f'--outfile={d}/lines.mjs', '--log-level=error'], cwd=REPO, check=True)
-        code = f"import('{d}/lines.mjs').then((m) => console.log(JSON.stringify(Object.fromEntries([...Object.keys(m.VOICES), ...Object.keys(m.STAFF_VOICES), ...Object.keys(m.WORKS_VOICES), ...Object.keys(m.TOWN_VOICES), ...Object.keys(m.TROUPE_VOICES)].map((n) => [n, m.script(n)])))))"
+        code = f"import('{d}/lines.mjs').then((m) => console.log(JSON.stringify(Object.fromEntries([...Object.keys(m.VOICES), ...Object.keys(m.STAFF_VOICES), ...Object.keys(m.WORKS_VOICES), ...Object.keys(m.TOWN_VOICES), ...Object.keys(m.TROUPE_VOICES), 'Album'].map((n) => [n, m.script(n)])))))"
         all_ = json.loads(subprocess.run(['node', '-e', code], capture_output=True, text=True, check=True).stdout)
     return {n: s for n, s in all_.items() if not names or n in names}
 
@@ -152,7 +155,9 @@ class Speech:
             ps = ps.replace('iə', 'ɪə').replace('ə^ʊ', 'Q')
         else:
             ps = ps.replace('o^ʊ', 'O').replace('ɜːɹ', 'ɜɹ').replace('ɜː', 'ɜɹ').replace('ɪə', 'iə').replace('ː', '')
-        return ''.join(c for c in ps.replace('^', '') if c in self.vocab)
+        ps = ''.join(c for c in ps.replace('^', '') if c in self.vocab)
+        # An "I" that a sentence begins with is swallowed, unless there is some stress on it.
+        return re.sub(r'(^|[.!?…] )(I[mlvd]?)(?= )', r'\1ˌ\2', ps)
 
     def voice(self, mix):
         out, total = 0, 0
@@ -381,7 +386,11 @@ def main():
     for name, lines_ in lines(names).items():
         table, blob = {}, b''
         for moment, text in lines_.items():
-            key = hashlib.sha1(json.dumps([WHO[name], how(name, re.sub(r'\d', '', moment)), BEHIND[moment] if name == 'Goran' else words(text), 3]).encode()).hexdigest()[:16]
+            said = BEHIND[moment] if name == 'Goran' else words(text)
+            key = [WHO[name], how(name, re.sub(r'\d', '', moment)), said, 3]
+            if re.search(r"(^|[.!?…]['\"]? )I('[a-z]+)?(?= )", said):
+                key.append('I')
+            key = hashlib.sha1(json.dumps(key).encode()).hexdigest()[:16]
             f = keep / f'{slug(name)}-{moment}-{key}.npy'
             if not f.exists():
                 net = net or Speech(work, 2)

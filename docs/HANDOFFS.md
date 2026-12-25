@@ -5,12 +5,12 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
-## Handoff #039: Grandma's album
+## Handoff #040: Grandma's album
 - **Date:** 25 December 2026
 - **What it is:** an album of everything one has ever carried home, as a second view of the stash (STASH | ALBUM). Five pages with a sticker for each
   thing, a dark shape with a hint for what one never had, and a prize for each full page. Things can be looked at from close up. In a raid, whatever is
   not in the album yet is NEW. In the code the album is called *scrapbook*, because `album.ts` is the page of the fifty guns. Why like this: ADR-049.
-- **What comes next:** a page for everybody one has met. The frame for it is there, see below.
+- **What comes next:** a page for everybody one has met. The frame for it is there, see below, and so is Grandma's voice for all of it (#039).
 
 ### Where things are
 - `src/config/scrapbook.ts`: the pages (`PAGES`) with Grandma's words, prizes and names, a hint for each thing (`WHERE`), and what the game does not have
@@ -44,6 +44,38 @@ the first version, "Speranza Zero", oldest first.
 - Looked at in 728 × 536 and 360 × 640 as well, and on a PC from 900 × 700 to 2560 × 1080.
 - One whole raid with real keys and a real mouse, one won and one lost by touch, and the finished website as well as the copy for the private page.
 - **Not checked:** the real phone, Firefox and Safari. Whether the hints help is a guess.
+
+## Handoff #039: They want their guns back
+- **Date:** 25 December 2026
+- **What it is:** whoever walks about with somebody's own gun (#038) meets the owner. They are always on the next lift, the raid begins with
+  "Vik is down here, and wants FAMILY TIES back.", and when they see it they say so, each in their own words. Nobody is peaceful any more then. After a
+  minute they come looking for the player. The game also remembers now who was ever caught at their hobby (#035), and what at.
+- **What comes next:** a page for them in Grandma's album. Her voice for it is recorded already.
+
+### Where things are
+- `src/config/lines.ts`: `mine` is what each of the 50 says when they see their gun, `deed` is what they were at when they were caught
+  ("riding a stick horse"), written so that it fits behind a name and a comma. `ALBUM` holds what Grandma says about the pages of her album and
+  about each of the 48.
+- `src/ai/chatter.ts`: `say()` makes `mine` out of `meet` for whoever is owed a gun, and `fight` out of it the second time. `Ties` is what the talk has to
+  know about the player and everybody.
+- `src/engine/raid.ts`: `owes(name)` looks at both guns the player carries, `busted(who)` counts whoever is caught.
+- `src/ai/rival.ts`: `HUNT` says after how many seconds they come, and how near. `claim()` is the end of peace with somebody who meant no harm.
+- `src/engine/game.ts`: `deploy()` puts the owner to the front of the line. `hideout.caught` holds the names, beside `met`.
+
+### Good to know
+- Somebody who is caught at their hobby by a player with their gun says both: the excuse first, and then "that is mine".
+- With somebody owed there is no truce, whatever one says to them, not even in a raid with peaceful lifters. But there they do not shoot either: they only complain.
+- The voices swallowed the word "I" at the beginning of a sentence ("Said sorry about the lake"). espeak gives it no stress there, and the voice then
+  leaves it out. `Speech.sounds()` in `tools/audio/voices.py` puts a light stress on it now. 310 lines were recorded again.
+- To record only some people: put their names behind the folders, see the top of `voices.py`. `voices.json` is written at the very end, so while it runs
+  the game reads the new sounds in the wrong places.
+
+### Checked
+- Hostile, peaceful and caught ones with the player holding their gun: what they say, in which order, and what they do then. How they come nearer
+  from 60 metres when nobody sees anybody. No errors.
+- The card, the points and the notes in 728 × 656, 360 × 840 and 840 × 330.
+- A speech recognizer understands the new lines. Nobody has heard them yet.
+- **Not checked:** the real phone, and whether it is too much when somebody comes who is angry anyway.
 
 ## Handoff #038: Take it off them
 - **Date:** 25 December 2026
