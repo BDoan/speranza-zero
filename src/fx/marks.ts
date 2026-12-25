@@ -138,6 +138,17 @@ export class Marks {
     this.look.needsUpdate = this.lie.needsUpdate = true;
   }
 
+  /** Takes away the marks round a place, unless they are on the floor. */
+  public wipe(p: THREE.Vector3, reach: number): void {
+    for (let i = 0; i < this.mesh.count; i++) {
+      this.mesh.getMatrixAt(i, mat);
+      const e = mat.elements;
+      if (at.set(e[12], e[13], e[14]).distanceToSquared(p) > reach * reach || Math.abs(e[9]) > 0.7 * box.set(e[8], e[9], e[10]).length()) continue;
+      this.mesh.setMatrixAt(i, mat.makeScale(0, 0, 0));
+      this.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   public update(dt: number): void {
     this.now += dt;
     this.mesh.material.uniforms.uNow.value = this.now;

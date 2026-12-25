@@ -1,7 +1,11 @@
 import * as THREE from 'three';
+import type { Charge } from '../types/game';
 import { House } from '../world/house';
+import { Bill } from './bill';
 import { Junk } from './debris';
 import { Effects } from './effects';
+import { bubbles } from './gadgets';
+import { Ruins } from './ruins';
 import { Film } from './sheet';
 import { Tile } from './sprites';
 import { Thing } from './shapes';
@@ -10,7 +14,8 @@ import { HOUSEHOLD, Stuff } from './stuff';
 /** What a part of a piece of furniture does when it is shot or blown up. */
 type Answer =
   | 'soft' | 'bottles' | 'crystal' | 'bulb' | 'china' | 'mirror' | 'toilet' | 'basin' | 'bath' | 'steam' | 'letters' | 'books' | 'clothes' | 'counter'
-  | 'piano' | 'billiards' | 'radio' | 'pans' | 'fridge' | 'safe' | 'brass' | 'keys' | 'leaves' | 'canvas' | 'embers' | 'fuel' | 'ammo' | 'wire' | 'wood' | 'iron';
+  | 'piano' | 'billiards' | 'radio' | 'pans' | 'fridge' | 'safe' | 'brass' | 'keys' | 'leaves' | 'canvas' | 'embers' | 'fuel' | 'ammo' | 'wire' | 'wood' | 'iron'
+  | 'tins' | 'foam' | 'powder' | 'sand' | 'shower';
 
 /** Which part of the piece it is: from one height to another above its foot, and how deep from the wall. Nothing: all of it. */
 type Part = [Answer, number?, number?, number?];
@@ -55,8 +60,21 @@ const PARTS = new Map<string, Part[]>([
   ...each('jerrycan', ['fuel']),
   ...each('ammo', ['ammo']),
   ...each('cable cable_long', ['wire']),
-  ...each('bar bar_stool bench crate dining_chair door door_fallen nightstand school_chair shelf_oak shelf_tall shelf_wide sideboard table_cafe table_low table_round table_side table_stand', ['wood']),
-  ...each('garden_chair garden_table steel_table scrap scrap_big scrap_small', ['iron'])
+  ...each('bar bar_stool bench crate dining_chair door door_fallen nightstand parasol school_chair shelf_oak shelf_tall shelf_wide sideboard table_cafe table_low table_round table_side table_stand', ['wood']),
+  ...each('garden_chair garden_table steel_table scrap scrap_big scrap_small', ['iron']),
+  // The machine hall.
+  ...each('barrel', ['fuel']),
+  ...each('barrel_blue', ['foam']),
+  ...each('extinguisher', ['powder']),
+  ...each('goods0 goods1 goods2 plates', ['tins']),
+  ...each('sandbags sandbags_low', ['sand']),
+  ...each('shower', ['shower']),
+  ...each('bunk', ['soft', 0.25, 0.65], ['soft', 1.15, 1.55]),
+  ...each('tank pump', ['steam']),
+  ...each('transformer server_rack control_desk control_wall cabinet cabinet_open switch_off switch_on', ['wire']),
+  ...each('cage_lamp red_lamp white_lamp', ['bulb']),
+  ...each('drum drum_flat crates crates_low mess_table workbench hat hat_rack', ['wood']),
+  ...each('flat_car bars', ['iron'])
 ]);
 
 /** Each answer has a sound of its own: how loud, and how many seconds until it may be heard again. */
@@ -65,15 +83,24 @@ const HEARD: Partial<Record<Answer, [string, number, number]>> = {
   toilet: ['on-toilet', 0.9, 2.2], basin: ['on-water', 0.7, 0.8], bath: ['on-water', 0.9, 0.8], steam: ['on-pipes', 0.8, 0.3], letters: ['on-paper', 0.8, 0.12], books: ['on-paper', 0.8, 0.12],
   clothes: ['on-clothes', 0.8, 0.16], counter: ['on-bell', 0.9, 0.12], piano: ['on-piano', 1, 0.16], billiards: ['on-balls', 0.9, 0.16], pans: ['on-pots', 0.8, 0.16], fridge: ['on-pots', 0.6, 0.16],
   safe: ['on-safe', 0.8, 0.12], brass: ['on-brass', 0.7, 0.08], keys: ['on-keys', 0.8, 0.14], leaves: ['on-leaves', 0.7, 0.1], canvas: ['on-canvas', 0.7, 0.1], ammo: ['on-ammo', 0.9, 0.5],
-  fuel: ['flame', 0.7, 0.9], wire: ['zap', 0.35, 0.12], wood: ['on-wood', 0.5, 0.05], iron: ['on-metal', 0.5, 0.05]
+  fuel: ['flame', 0.7, 0.9], wire: ['zap', 0.35, 0.12], wood: ['on-wood', 0.5, 0.05], iron: ['on-metal', 0.5, 0.05],
+  tins: ['on-pots', 0.45, 0.1], foam: ['on-water', 0.7, 0.3], powder: ['on-pipes', 0.9, 0.3], sand: ['on-sand', 0.6, 0.12], shower: ['on-water', 0.9, 0.8]
 };
 
 /** Seconds a piece needs between two answers. */
 const REST = 0.2;
 /** From farther away nobody sees what flies out. */
 const FAR = 46;
+/** So far around the player everything that breaks goes on the bill, whoever it was. */
+const BLAMED = 30;
 
-interface Piece {
+export interface Piece {
+  house: House;
+  row: number;
+  /** What the house calls it, and the box round it in its own axes. */
+  kind: string;
+  min: THREE.Vector3;
+  max: THREE.Vector3;
   /** Its foot in the world, how it stands, and how big it is. */
   at: THREE.Vector3;
   turn: THREE.Quaternion;
@@ -84,6 +111,11 @@ interface Piece {
   reach: number;
   parts: { is: Answer; min: THREE.Vector3; max: THREE.Vector3; hits: number }[];
   ready: number;
+  /** What it has taken so far, in rifle bullets, and whether that was enough. */
+  worn: number;
+  over: boolean;
+  /** Somebody searches it, or something that is searched stands on it: it stays. */
+  fixed: boolean;
 }
 type Bit = Piece['parts'][number];
 
@@ -120,34 +152,71 @@ const SOCKS = ['#d8323c', '#2f6fc4', '#f0a81e', '#2f9a5a', '#8a4ac0'];
 const SHORTS = ['#fff6f2', '#ffd9de', '#d8ecff', '#fff3c4'];
 const TAGS = ['#a3272f', '#23543a', '#23385f'];
 
-/** Furniture that answers. The pieces stay where they are: what they are full of flies out. */
+/** The place that the furniture stands in. */
+export interface Room {
+  ground(x: number, z: number, y: number): number;
+  light(at: THREE.Vector3, amb: THREE.Color, glow: THREE.Color): void;
+  /** Its solid boxes, and a way to take one out or put it back. */
+  boxes: readonly number[][];
+  solid(box: number, on: boolean): void;
+  /** Hurts everybody near a place. `mine`: it was the player's doing; `bare`: without fire and thunder of its own. */
+  hurt(at: THREE.Vector3, radius: number, damage: number, mine: boolean, bare: boolean, note: string): void;
+  /** Something to read for the player. */
+  note(text: string): void;
+}
+
+/** Furniture that answers: what it is full of flies out, and in the end it breaks (`Ruins`). */
 export class Furniture {
   private pieces: Piece[] = [];
   private stuff: Stuff;
+  private ruins: Ruins;
+  /** The last bullet: some are told twice, once on their way and once where they end. */
+  private last = { to: new THREE.Vector3(), time: -1, met: new Set<Piece>() };
   private now = 0;
   private said = new Map<string, number>();
   private boxes: THREE.Box3[] = [];
+  private readonly charges = new Bill();
   /** How much larger than life everything is drawn, so that one still sees across a hall that it was a sock. */
   private big = 1;
 
   constructor(
     private fx: Effects,
     houses: House[],
-    private room: { ground(x: number, z: number, y: number): number; light(at: THREE.Vector3, amb: THREE.Color, glow: THREE.Color): void },
+    private room: Room,
     private play: (sound: string, at: THREE.Vector3, volume: number, rate: number) => void
   ) {
     for (const house of houses) this.fill(house);
     this.stuff = new Stuff({ ...room, sight: (p, d, max) => fx.sight(p, d, max) }, HOUSEHOLD);
     this.stuff.onHop = (kind, at, speed, times) => this.hop(kind, at, speed, times);
     fx.group.add(this.stuff.group);
+    this.ruins = new Ruins(fx, {
+      ...room, pieces: this.pieces, stuff: this.stuff,
+      burst: (p, at, out, hard) => p.parts.forEach((part) => this.answer(p, part, at, out, null, hard)),
+      say: (id, at, volume, rate, rest) => this.say(id, at, volume, rate, rest),
+      broke: (p) => this.charge(p)
+    });
+  }
+
+  /** What has gone to pieces around the player in this raid, and what the house wants for it. */
+  public get bill(): Charge[] {
+    return this.charges.list();
+  }
+
+  private charge(p: Piece): void {
+    if (this.fx.eye.distanceTo(p.mid) > BLAMED) return;
+    const note = this.charges.add(p.house.name, p.kind, this.now);
+    if (note) this.room.note(note);
   }
 
   private fill(house: House): void {
-    const { pieces, boxes, rows } = house.data;
+    const { pieces, boxes, rows, cases, loose = {}, swaps = {} } = house.data;
+    // What opens, turns or is searched stays as it is.
+    const kept = new Set([...cases.flatMap((c) => c.slice(5) as number[]), ...Object.values(loose), ...Object.values(swaps).flat()]);
     const box = new THREE.Box3();
-    for (const [kind, x, y, z, qx, qy, qz, qw, size] of rows) {
+    const from = this.pieces.length;
+    rows.forEach(([kind, x, y, z, qx, qy, qz, qw, size], row) => {
       const parts = PARTS.get(pieces[kind]);
-      if (!parts) continue;
+      if (!parts) return;
       const b = boxes[kind];
       const min = new THREE.Vector3(b[0], b[1], b[2]);
       const max = new THREE.Vector3(b[3], b[4], b[5]);
@@ -155,13 +224,21 @@ export class Furniture {
       const turn = new THREE.Quaternion(qx, qy, qz, qw);
       const mid = min.clone().lerp(max, 0.5).multiplyScalar(size).applyQuaternion(turn).add(at);
       this.pieces.push({
-        at, turn, size, mid,
+        house, row, kind: pieces[kind], min, max, at, turn, size, mid,
         back: turn.clone().invert(),
         reach: (min.distanceTo(max) / 2) * size + 0.05,
         parts: parts.map(([is, from = min.y, to = max.y, deep = max.z]) => ({ is, hits: 0, min: min.clone().setY(Math.max(min.y, from)).subScalar(0.03), max: max.clone().setY(Math.min(max.y, to)).setZ(Math.min(max.z, deep)).addScalar(0.03) })),
-        ready: 0
+        ready: 0, worn: 0, over: false,
+        fixed: kept.has(row)
       });
       box.expandByPoint(mid);
+    });
+    // Whatever carries something to search has to go on carrying it.
+    for (const p of this.pieces.slice(from)) {
+      p.fixed ||= cases.some(([x, y, z]) => {
+        a1.set(x, y, z).sub(p.at).applyQuaternion(p.back).divideScalar(p.size);
+        return a1.y > 0.2 && a1.y < p.max.y + 0.2 && a1.x > p.min.x && a1.x < p.max.x && a1.z > p.min.z && a1.z < p.max.z;
+      });
     }
     this.boxes.push(box.expandByScalar(3));
   }
@@ -174,11 +251,14 @@ export class Furniture {
   public update(dt: number): void {
     this.now += dt;
     this.stuff.update(dt, this.fx.eye);
+    this.ruins.update(dt);
   }
 
   public clear(): void {
+    this.ruins.clear();
     this.stuff.clear();
     this.said.clear();
+    this.charges.clear();
     for (const p of this.pieces) {
       p.ready = 0;
       for (const b of p.parts) b.hits = 0;
@@ -186,13 +266,22 @@ export class Furniture {
   }
 
   public dispose(): void {
+    this.ruins.clear();
     this.stuff.dispose();
+  }
+
+  /** Was there something here that has come down since? */
+  public away(at: THREE.Vector3): boolean {
+    return this.within(at) && this.ruins.away(at);
   }
 
   // ---------------------------------------------------------------- who is hit
 
-  /** A bullet has flown from one place to another. The first pieces on its way answer, no more than `most`. */
-  public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2): void {
+  /**
+   * A bullet has flown from one place to another. The first pieces on its way answer, no more than `most`. `worth`: how
+   * many rifle bullets one of the player's counts for; 0 = it is somebody else's.
+   */
+  public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2, worth = 0): void {
     if (!this.within(to) && !this.within(from)) return;
     const way = a0.subVectors(to, from);
     const long = way.length();
@@ -200,6 +289,7 @@ export class Furniture {
     way.divideScalar(long);
     const found: { piece: Piece; part: Bit; near: number; far: number }[] = [];
     for (const p of this.pieces) {
+      if (p.over) continue;
       // The nearest point of the way to the middle of the piece.
       a1.subVectors(p.mid, from);
       const t = Math.max(0, Math.min(long, a1.dot(way)));
@@ -213,12 +303,20 @@ export class Furniture {
       }
       if (best) found.push(best);
     }
-    if (!found.length) return;
     const dir = way.clone();
     const start = from.clone();
+    const { last } = this;
+    if (this.now - last.time > 0.05 || last.to.distanceToSquared(to) > 1e-5) last.met.clear();
+    last.to.copy(to);
+    last.time = this.now;
+    // What lies on the floor there hops.
+    this.ruins.stir(last.to, 0.3, 2.6, 3);
     found.sort((a, b) => a.near - b.near);
     for (const { piece, part, near, far } of found.slice(0, most)) {
-      if (this.now < piece.ready) continue;
+      if (last.met.has(piece)) continue;
+      last.met.add(piece);
+      this.ruins.hit(piece, start, start.clone().addScaledVector(dir, near), dir, worth || 0.6, worth > 0);
+      if (piece.over || this.now < piece.ready) continue;
       // Where the bullet ends, the wall and the wood answer for themselves.
       if ((part.is === 'wood' || part.is === 'iron') && far > long - 0.05) continue;
       const at = start.clone().addScaledVector(dir, near);
@@ -232,11 +330,12 @@ export class Furniture {
     if (!this.within(at)) return;
     const wide = 1 + 3.2 * size;
     const from = at.clone();
+    this.fx.soon(0.03, () => this.ruins.stir(from, wide, 5 * Math.sqrt(size), 60));
     const near = this.pieces
       .map((p) => ({ p, d: Math.max(0, p.mid.distanceTo(from) - p.reach * 0.6) }))
-      .filter(({ p, d }) => d < wide && Math.abs(p.mid.y - from.y) < 2.4 && this.now >= p.ready)
+      .filter(({ p, d }) => !p.over && d < wide && Math.abs(p.mid.y - from.y) < 2.4)
       .sort((a, b) => a.d - b.d)
-      .slice(0, 12);
+      .slice(0, 16);
     for (const { p, d } of near) {
       const part = pick(p.parts);
       const c = part.min.clone().lerp(part.max, 0.5).multiplyScalar(p.size).applyQuaternion(p.turn).add(p.at);
@@ -246,7 +345,11 @@ export class Furniture {
       // Whatever stands at a wall has it behind its back, so nothing flies that way.
       way.applyQuaternion(p.back);
       const out = way.setZ(Math.abs(way.z)).applyQuaternion(p.turn).setY(Math.abs(way.y) + 0.8).normalize().clone();
-      this.fx.soon(0.02 + d * 0.035, () => this.answer(p, part, c, out, null, 1 + 1.6 * Math.max(0, 1 - d / wide)));
+      const k = Math.max(0, 1 - d / wide);
+      this.fx.soon(0.02 + d * 0.035, () => {
+        this.ruins.blast(p, from, k, size);
+        if (!p.over && this.now >= p.ready) this.answer(p, part, c, out, null, 1 + 1.6 * k);
+      });
     }
   }
 
@@ -578,6 +681,50 @@ export class Furniture {
   private wire(h: Hit): void {
     for (let i = 0; i < 2; i++) this.fx.arc(h.at, a3.set(h.at.x + rnd(-0.7, 0.7), h.at.y - rnd(0.2, 1), h.at.z + rnd(-0.7, 0.7)).clone(), '#9fd8ff', 0.1, 0.2, i * 0.12);
     this.fx.sparks(h.at, UP, Math.ceil(12 * h.n), 2, 8, 1.2, '#a8e4ff', 10, 0.02, 0.7);
+  }
+
+  /** Every one of them is tomato soup. */
+  private tins(h: Hit): void {
+    this.fx.sparks(h.at, h.out, Math.ceil(5 * h.n), 2, 8, 0.8, '#ffc27a', 7, 0.016, 0.4);
+    if (h.piece.kind !== 'plates') this.splash(h, ['#d2391c', '#e4581f', '#c22d17'], 18 * h.hard);
+  }
+
+  /** Somebody has put bubble bath into the blue barrels. */
+  private foam(h: Hit): void {
+    const at = h.at.clone();
+    const way = h.out.clone();
+    tint.set('#ffffff').multiplyScalar(Math.min(1, 0.25 + h.light));
+    const n = Math.round(16 * h.n);
+    for (let i = 0; i < n; i++) {
+      const k = 1 - 0.7 * (i / n);
+      this.fx.put(at, a1.copy(way).multiplyScalar(rnd(3, 5) * k).add(a2.set(rnd(-0.4, 0.4), rnd(0, 0.8), rnd(-0.4, 0.4))), { life: rnd(0.8, 1.7), wait: (i / n) * 1.2, size: 0.14, grow: 0.32, color: tint, alpha: 0.85, film: Film.Puff, from: 0.05, drag: 1.6, gravity: 5, floor: this.fx.floor(at) + 0.02 });
+    }
+    bubbles(this.fx, at, Math.ceil(5 * h.n), 0.25);
+  }
+
+  private powder(h: Hit): void {
+    this.steam(h);
+    this.puff(h, h.at, h.out, 3, 0.45, '#f1f0ea', 0.6);
+  }
+
+  /** It runs out for a while, as sand does. */
+  private sand(h: Hit): void {
+    const at = h.at.clone();
+    const way = h.out.clone();
+    const floor = this.fx.floor(at) + 0.01;
+    const n = Math.round(30 * h.n);
+    tint.set('#d9bd85').multiplyScalar(Math.min(1, 0.2 + h.light));
+    for (let i = 0; i < n; i++) this.fx.put(at, a1.copy(way).multiplyScalar(rnd(0.4, 1)).add(a2.set(rnd(-0.2, 0.2), rnd(-0.2, 0.2), rnd(-0.2, 0.2))), { life: 0.6, wait: (i / n) * 1.6, size: this.big * rnd(0.025, 0.055), color: tint, bright: 1, alpha: 0.95, light: 0.1, tile: Tile.Lump, streak: 0.03, gravity: 9.8, floor });
+    this.puff(h, at, way, 2, 0.34, '#cdb182', 0.5);
+  }
+
+  /** Cold, of course. */
+  private shower(h: Hit): void {
+    const from = this.spot(h.piece, 0, 2.04, 0.3);
+    const floor = h.piece.at.y + 0.1;
+    const water = new THREE.Color('#cfe4ee').multiplyScalar(0.55 + 0.6 * h.light);
+    const n = Math.round(120 * h.n);
+    for (let i = 0; i < n; i++) this.fx.put(from, a1.set(rnd(-0.9, 0.9), rnd(-3, -1.6), rnd(-0.9, 0.9)), { life: 0.55, wait: (i / n) * 2.2, size: this.big * rnd(0.03, 0.055), color: water, bright: 1, alpha: 0.8, light: 0.25, tile: Tile.Lump, streak: 0.07, gravity: 9.8, floor });
   }
 
   private wood(h: Hit): void {

@@ -98,6 +98,7 @@ interface Cell extends Range {
 
 /** The corners of a piece in the mesh it belongs to and, once it has been moved, where they are when it is there. */
 interface Spot {
+  shape: THREE.BufferGeometry;
   corners: THREE.BufferAttribute;
   first: number;
   count: number;
@@ -306,6 +307,14 @@ export class House {
     this.moved(s);
   }
 
+  /** Hands out the corners of a piece for whoever moves them one by one. Like the others it is back in its place with the next raid. */
+  public take(row: number): { shape: THREE.BufferGeometry; first: number; count: number; home: Float32Array } | null {
+    const s = this.spots.get(row);
+    if (!s) return null;
+    this.broken.add(row);
+    return { shape: s.shape, first: s.first, count: s.count, home: this.home(s) };
+  }
+
   /** Puts back everything that is gone or has fallen. */
   public whole(): void {
     for (const row of this.broken) this.show(row, true);
@@ -355,7 +364,7 @@ export class House {
     const S = new THREE.Vector3();
     const C = new THREE.Color();
     const sum = new Float32Array(9);
-    const spots: [number, Omit<Spot, 'corners'>][] = [];
+    const spots: [number, Omit<Spot, 'shape' | 'corners'>][] = [];
     let v = 0;
     let t = 0;
     for (const i of list) {
@@ -425,7 +434,7 @@ export class House {
     g.setIndex(new THREE.BufferAttribute(index, 1));
     g.computeBoundingBox();
     g.computeBoundingSphere();
-    for (const [row, spot] of spots) this.spots.set(row, { ...spot, corners: g.getAttribute('position') as THREE.BufferAttribute });
+    for (const [row, spot] of spots) this.spots.set(row, { ...spot, shape: g, corners: g.getAttribute('position') as THREE.BufferAttribute });
     return g;
   }
 

@@ -49,13 +49,13 @@ export interface Wave {
   power: number;
 }
 
-/** Everything that flashes, burns, smokes, sparks and flies about. */
 /** Something that wants to know where shots pass and where it blows up. */
 export interface Watcher {
   shot(from: THREE.Vector3, to: THREE.Vector3): void;
   blast(at: THREE.Vector3, size: number): void;
 }
 
+/** Everything that flashes, burns, smokes, sparks and flies about. */
 export class Effects {
   public readonly group = new THREE.Group();
   /** Camera shake asked for this frame; the camera reads and clears it. */
@@ -182,9 +182,9 @@ export class Effects {
     this.furniture?.update(dt);
   }
 
-  /** A shot on its way from one place to another: up to so many pieces that it goes through answer. */
-  public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2): void {
-    this.furniture?.shot(from, to, most);
+  /** A shot on its way from one place to another: up to so many pieces that it goes through answer. `worth`: see `Furniture.shot`. */
+  public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2, worth = 0): void {
+    this.furniture?.shot(from, to, most, worth);
     this.gale?.shot(from, to);
     for (const w of this.watchers) w.shot(from, to);
   }
@@ -199,6 +199,11 @@ export class Effects {
 
   public hole(at: THREE.Vector3, normal: THREE.Vector3, size: number, tile: Tile = Tile.Hole, heat = 0, cool = 1): void {
     this.marks.add(at, normal, size, tile, heat, cool);
+  }
+
+  /** What stood here is gone, and the holes in it with it. */
+  public wipe(at: THREE.Vector3, reach: number): void {
+    this.marks.wipe(at, reach);
   }
 
   public clear(): void {
@@ -315,7 +320,7 @@ export class Effects {
         else this.chip(at, t2, rnd(0.02, 0.07), rnd(0.02, 0.05), rnd(0.02, 0.06), color, 1.6);
       }
     }
-    this.hole(at, n, metal ? 0.14 : kind === Surface.Ground ? 0.17 : 0.2, Tile.Hole, metal ? 1.1 : 0.35, metal ? 0.9 : 0.35);
+    if (!this.furniture?.away(at)) this.hole(at, n, metal ? 0.14 : kind === Surface.Ground ? 0.17 : 0.2, Tile.Hole, metal ? 1.1 : 0.35, metal ? 0.9 : 0.35);
   }
 
   /** Bullets on machine shells. */
@@ -684,7 +689,7 @@ export class Effects {
   }
 
   /** Something heavy comes down: no fire, but the ground jumps. */
-  public slam(at: THREE.Vector3, radius: number): void {
+  public slam(at: THREE.Vector3, radius: number, dust = 1): void {
     const g = this.ground(at.x, at.z, at.y);
     const L = this.last;
     // The blow that goes with it is not an explosion.
@@ -695,11 +700,11 @@ export class Effects {
     this.add(at.x, g + 0.15, at.z, 0, 0, 0, { life: 0.5, size: radius * 0.3, grow: radius * 2.1, color: '#ffd0a0', bright: 2.6, light: 1, tile: Tile.Shock, flat: true });
     this.add(at.x, g + 0.15, at.z, 0, 0, 0, { life: 0.36, wait: 0.07, size: radius * 0.2, grow: radius * 1.5, color: '#ffb070', bright: 1.6, light: 1, tile: Tile.Shock, flat: true });
     this.wave(t2.set(at.x, g + 0.4, at.z), radius * 1.7, 1, 0.42);
-    const n = Math.round(18 * share);
+    const n = Math.round(18 * share * Math.sqrt(dust));
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.283 + rnd(-0.1, 0.1);
       const v = rnd(1.7, 2.6) * radius;
-      this.add(at.x + Math.cos(a) * 0.4, g + 0.35, at.z + Math.sin(a) * 0.4, Math.cos(a) * v, rnd(0.4, 1.8), Math.sin(a) * v, { life: rnd(0.9, 1.6), size: rnd(1.5, 2.3), grow: 1.1, color: '#ab9a80', alpha: 0.75, film: Film.Puff, from: 0.06, drag: 3.4, floor: g });
+      this.add(at.x + Math.cos(a) * 0.4, g + 0.35, at.z + Math.sin(a) * 0.4, Math.cos(a) * v, rnd(0.4, 1.8), Math.sin(a) * v, { life: rnd(0.9, 1.6), size: rnd(1.5, 2.3) * Math.sqrt(dust), grow: 1.1, color: '#ab9a80', alpha: 0.75 * dust, film: Film.Puff, from: 0.06, drag: 3.4, floor: g });
     }
     for (let i = 0; i < 16 * share; i++) {
       const a = rnd(0, 6.283);
@@ -707,6 +712,7 @@ export class Effects {
       this.chip(t2.set(at.x + Math.cos(a) * r, g + 0.05, at.z + Math.sin(a) * r), t1.set(Math.cos(a) * rnd(0.5, 3), rnd(3, 8), Math.sin(a) * rnd(0.5, 3)), rnd(0.05, 0.2), rnd(0.04, 0.12), rnd(0.05, 0.2), pick(['#9a8c74', '#7d7466', '#b8ad98']), 2.6);
     }
     this.drape(at, g, radius * 0.9, Tile.Crack, 0.55, 2.5);
+    this.furniture?.blast(at, radius / 6);
   }
 
   /** A rocket for the fun of it, high up: arms of coloured smoke, which is what one sees by day, with a glowing tip on each. */
