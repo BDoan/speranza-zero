@@ -120,6 +120,10 @@ def core(w):
         for p, q in (((11.05, 26.2, z), (11.05, 28, z + h)), ((11, 28.05, z + h), (9, 28.05, z + 2 * h)), ((8.95, 28, z + 2 * h), (8.95, 26.2, z + S))):
             w.beam('plain', Vector(p) + Z * .95, Vector(q) + Z * .95, .06, .05, tint=rgb('#5b3d2a'))
         w.room = old
+        # The floor goes on under the wall, up to the first and the last step.
+        w.floor((5.8, .3), (10, 26.0), z + S, thick=.2, kind=STONE)
+    slab(w, 7.0, 26.0, 13.0, 26.1, TOP, thick=.3, top=('marble', None), open_='N', solid=False)
+    railing(w, (11.0, 26.06, TOP), (12.88, 26.06, TOP))
     lift(w)
 
 
@@ -140,8 +144,6 @@ def lift(w):
         rows = [(0, 1.15), (1.15, 2.35), (2.35, 3.4)] if k < 6 else [(0, 1.15), (1.15, 2.35)]
         for a, b in rows:
             for p, q in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
-                if k == 0 and p == (x0, y0) and a < 2:
-                    continue            # the door on the ground floor is open
                 P, Q = Vector((*p, 0)), Vector((*q, 0))
                 for i in range(2):
                     c, d = P.lerp(Q, i / 2), P.lerp(Q, (i + 1) / 2)
@@ -170,7 +172,7 @@ def column(w, x, y, h, r=.34, z=0.0, tint=TRIM):
         w.lathe([(r * 1.32, .34), (r * 1.36, .42), (r * 1.12, .50), (r * 1.14, .56), (r, .64), (r * 1.0, h * .35), (r * .88, h - .62), (r * .98, h - .60), (r * .98, h - .54),
                  (r * .90, h - .50), (r * .92, h - .40), (r * 1.42, h - .16)], 16, mat='plaster', tint=tint)
         w.b('plaster', (r * 3.0, r * 3.0, .16), (0, 0, h - .08), tint=tint, bevel=.015, solid=False)
-        w.round(r * 1.05, h, (0, 0, 0), STONE)
+        w.round(r * .94, h, (0, 0, 0), STONE)
 
 
 def lobby(w):
@@ -191,18 +193,20 @@ def lobby(w):
         # A sloping string under the rail, and posts with lamps at the foot.
         w.beam('plaster', (11.2, y, .16), (5, y, S + .16), .26, .22, tint=TRIM)
         railing(w, (10.9, y, .36), (5.0, y, S + .20), .82, solid=False, posts=(0, 0))
-        w.b('panel', (.46, .46, 1.35), (11.35, y, .675), tint=WOODY, bevel=.02)
-        w.lathe([(.05, 1.35), (.05, 1.40), (.03, 1.5), (.03, 2.1), (.06, 2.14)], 8, m=xf((11.35, y, 0)), mat='plain', tint=rgb('#a98a4a'))
-        w.lathe([(.02, 2.14), (.13, 2.20), (.17, 2.33), (.13, 2.46), (.02, 2.52)], 10, m=xf((11.35, y, 0)), mat='lamp', tint=rgb('#ffe2ae'))
+        q = 18 + s * 2.12                # so far out that the great machines fit between the posts
+        w.b('panel', (.38, .38, 1.35), (11.35, q, .675), tint=WOODY, bevel=.02)
+        w.lathe([(.05, 1.35), (.05, 1.40), (.03, 1.5), (.03, 2.1), (.06, 2.14)], 8, m=xf((11.35, q, 0)), mat='plain', tint=rgb('#a98a4a'))
+        w.lathe([(.02, 2.14), (.13, 2.20), (.17, 2.33), (.13, 2.46), (.02, 2.52)], 10, m=xf((11.35, q, 0)), mat='lamp', tint=rgb('#ffe2ae'))
     w.room = old
     # Gallery railings: round the hall, with a gap where the stairs arrive.
     z = S
     railing(w, (5, 12, z), (5, 16, z))
-    railing(w, (5, 20, z), (5, 24, z))
+    railing(w, (5, 20, z), (5, 22, z))
+    railing(w, (5, 22, z), (7, 22, z), posts=(0, 1))
+    railing(w, (7, 22, z), (7, 24, z), posts=(0, 0))
     railing(w, (5, 12, z), (7, 12, z), posts=(0, 0))
     railing(w, (7, 12, z), (13, 12, z), posts=(0, 0))
     railing(w, (13, 12, z), (20, 12, z), posts=(0, 0))
-    railing(w, (5, 24, z), (7, 24, z), posts=(0, 0))
     railing(w, (7, 24, z), (13, 24, z), posts=(0, 0))
     railing(w, (13, 24, z), (20, 24, z), posts=(0, 0))
 
@@ -262,7 +266,7 @@ def roof(w, cut, rng):
         if axis == 'x' and s < 0:
             run = run.difference(box(13.95, -1, 99, 1))
         if axis == 'x' and s > 0:
-            run = run.difference(box(13.2, -1, 14.8, 1))      # the way out to the fire stairs
+            run = run.difference(box(13.05, -1, 14.95, 1))      # the way out to the fire stairs
         for g in lines(run):
             q0, q1 = sorted((g.coords[0][0], g.coords[-1][0]))
             size, loc = ((.62, q1 - q0 + .06, .12), (mid, (q0 + q1) / 2, TOP + H + .04)) if axis == 'y' else ((q1 - q0 + .06, .62, .12), ((q0 + q1) / 2, mid, TOP + H + .04))
@@ -304,7 +308,7 @@ def roof(w, cut, rng):
                     p = [(10 + s * 3 * (1 - t), y, zc + (zr - zc) * t + .05) for t, y in ((t0, ya), (t0, yb), (t1, yb), (t1, ya))]
                     quad(w, *(p if s > 0 else p[::-1]), 'glass')
                     quad(w, *(p[::-1] if s > 0 else p), 'glass')
-    w.solid((6.3, 12.3, 2.7), (10, 18, TOP + 1.35), 0, METAL, 2)
+    w.solid((6.2, 12.1, 2.7), (10, 17.95, TOP + 1.35), 0, METAL, 2)
     letters(w)
     # A water tank on legs, chimneys, aerials.
     with w.at(3.2, 31.8, TOP):
@@ -346,10 +350,11 @@ def pool(w):
         w.solid((sx, sy, h), (cx, cy, z + h / 2), 0, STONE)
     # Steps in from the terrace, ladders, a springboard.
     for i in range(2):
-        w.b('concrete', (1.6, .36, .28 * (2 - i)), (9.6, y1 + .18 + .36 * i, z + .14 * (2 - i)), tint=rim, bevel=.015, solid=False)
-        w.floor((1.6, .36), (9.6, y1 + .18 + .36 * i), z + .28 * (2 - i))
-        w.b('concrete', (1.6, .36, .28 * (2 - i)), (9.6, y1 - .45 - .18 - .36 * i, z + .14 * (2 - i)), tint=rim, bevel=.015, solid=False)
-        w.floor((1.6, .36), (9.6, y1 - .45 - .18 - .36 * i), z + .28 * (2 - i))
+        up = .28 * (2 - i)
+        for y in (y1 + .3 + .6 * i, y1 - .45 - .3 - .6 * i):
+            w.b('concrete', (1.8, .6, up), (9.5, y, z + up / 2), tint=rim, bevel=.015, solid=False)
+            w.floor((1.8, .6), (9.5, y), z + up, thick=.2, kind=STONE)
+    w.floor((1.8, .53), (9.5, y1 - .225), z + h, thick=.2, kind=STONE)
     for s in (-1, 1):
         w.tube([(6.4 + s * .28, y0 + .1, z + h), (6.4 + s * .28, y0 + .1, z + h + .55), (6.4 + s * .28, y0 + .34, z + h + .72), (6.4 + s * .28, y0 + .60, z + h + .55), (6.4 + s * .28, y0 + .60, z + .1)], .024, 7, mat='steel')
     for k in range(3):
@@ -433,6 +438,16 @@ def entrance(w):
     for i, (d, h) in enumerate(((1.6, -.13), (1.1, .0))):
         w.b('concrete', (d + .5, 12.6 - i * .8, .13), (20 + (d + .5) / 2, 18, h - .065), tint=STEP, bevel=.015, solid=False)
         w.floor((d + .5, 12.6 - i * .8), (20 + (d + .5) / 2, 18), h)
+    # The name hangs from the great balcony; one of its rods gave way.
+    m = xf((21.86, 18, 6.13), (2.4, 0, 0))
+    w.box((.07, 5.3, .66), .012, 1, m=m, mat='plain', tint=TRIM)
+    w.box((.09, 5.42, .06), 0, 1, m=m @ xf((0, 0, .35)), mat='plain', tint=IRON)
+    w.box((.09, 5.42, .06), 0, 1, m=m @ xf((0, 0, -.35)), mat='plain', tint=IRON)
+    for s in (-1, 1):
+        a, b, c, e = (m @ Vector((s * .038, y, z)) for y, z in ((-2.4 * s, -.215), (2.4 * s, -.215), (2.4 * s, .215), (-2.4 * s, .215)))
+        pic(w, 'grand', a, b, c, e)
+    for y, z in ((-2.2, 6.38), (2.2, 6.57)):
+        w.beam('steel', (21.86, 18 + y, z), (21.86, 18 + y, 6.72), .03, tint=IRON)
     w.room = old
 
 
@@ -441,7 +456,8 @@ def fire_stairs(w):
     w.zone = OUT
     old, w.room = w.room, .35
     tint = rgb('#7f8a80')
-    y0, y1, y2 = 36.56, 37.76, 38.96
+    y0, y1, y2 = 36.56, 37.76, 39.0
+    w.floor((1.8, .6), (14.0, 36.28), TOP, thick=.3, kind=STONE)      # through the parapet
     for k in range(0, 7):
         z = S * k
         x0 = 12.4
@@ -456,8 +472,8 @@ def fire_stairs(w):
         treads(w, (12.4, (y1 + y2) / 2, z), (9.4, (y1 + y2) / 2, m), 1.1, 9, tint)
         treads(w, (9.4, (y0 + y1) / 2, m), (12.4, (y0 + y1) / 2, z + S), 1.1, 9, tint)
     for x in (7.84, 12.4, 15.36):
-        w.b('steel', (.13, .13, TOP + 1.3), (x, y2, (TOP + .8) / 2), tint=tint, bevel=0, solid=False)
-        w.round(.1, TOP, (x, y2, -.3), METAL)
+        w.b('steel', (.13, .13, TOP + 1.3), (x, y2 + .05, (TOP + .8) / 2), tint=tint, bevel=0, solid=False)
+        w.round(.07, TOP, (x, y2 + .09, -.3), METAL)
     w.room = old
 
 

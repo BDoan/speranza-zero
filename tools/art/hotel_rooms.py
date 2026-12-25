@@ -97,6 +97,8 @@ def kit(d):
     # All of them now, while the scene is still empty: joining parts is slow in a full one.
     for name in list(d.make):
         d._piece(name)
+    # Flat against the wall: stops shots, but nobody has to walk round it.
+    d.boxes['radiator'] = [(*b[:4], 1) for b in d.boxes['radiator']]
 
 
 class Room:
@@ -199,7 +201,7 @@ def shut(d, letter, k, at, number):
     d.w.zone = HALL
     for name, off in (('door', .012), ('casing', 0)):
         n = {'N': (0, -1), 'S': (0, 1), 'E': (-1, 0), 'W': (1, 0)}[side]
-        d.put(name, x + n[0] * off, y + n[1] * off, S * k, YAW[side])
+        d.put(name, x + n[0] * off, y + n[1] * off, S * k, YAW[side], solid=False)
     numbered(d, k, at, number)
 
 
@@ -220,7 +222,7 @@ def doors(d, DOORS, OPENED):
             if n in letters:
                 d.w.zone = HALL
                 if n not in 'MN':
-                    d.put('casing_wide', x, y, S * k, YAW[side])
+                    d.put('casing_wide', x, y, S * k, YAW[side], solid=False)
                 numbered(d, k, (side, x, y), number, 1.05 if n == 'M' else .86)
             else:
                 shut(d, n, k, (side, x, y), number)
@@ -293,8 +295,8 @@ def ground(d):
     p('books', 16.35, 14.4, .492, 40, solid=False)
     p('plant_tall', 19.4, 15.0, 0, 30)
     p('plant_tall', 19.4, 21.0, 0, 200)
-    p('plant_broad', 13.75, 17.0, 0, 110)
-    p('plant_broad', 13.75, 19.0, 0, 20)
+    p('plant_broad', 12.3, 15.25, 0, 110)
+    p('plant_broad', 12.3, 20.75, 0, 20)
     # Luggage that nobody came back for.
     p('trolley', 17.9, 21.6, 0, 32)
     p('suitcase', 17.9, 21.6, .30, 32, tint='#7a4a30', solid=False)
@@ -331,7 +333,12 @@ def ground(d):
     w.decal('ballroom', 1.7, (6.5, 9.1, 2.62), (0, 1, 0))
     hanging_sign(w, 'bar', 17.85, 9.75, 2.45, .95, yaw=90)
     board(w, 'order', .62, 10, 26.0, 1.45)
-    board(w, 'floor0', .85, 10, 26.0, 2.82)
+    board(w, 'floor0', .66, 10, 25.9, 2.58)
+    w.decal('acqua', 3.3, (16.6, 29.9, 2.62), (0, -1, 0))
+    # Under the stairs somebody hid what they could not carry.
+    d.case(7.75, 29.3, 0, -24)
+    p('crate', 9.3, 29.35, 0, 8)
+    p('jerrycan', 9.25, 28.8, 0, 30, tint='#4f573f')
     w.decal('staff', .8, (5.1, 25.4, 1.9), (1, 0, 0))
     w.decal('leak1', 1.2, (5.1, 18.6, 1.9), (1, 0, 0), h=2.2)
     w.decal('leak0', 1.4, (15.0, 9.1, 1.9), (0, 1, 0), h=2.2)
@@ -409,16 +416,16 @@ def ground(d):
 
     # The ballroom: the big lamp came down in the middle of the dance.
     ball = Room(d, (0, 0, 13, 9), 0)
-    ball.put('piano', 1.55, 5.6, 118, z=.55)
+    ball.put('piano', 1.5, 6.75, 112, z=.55)
     ball.put('curtain_stage', 3.32, 4.5, 90, tint='#7a1f26', solid=False)
     ball.put('chandelier_down', 8.3, 4.3, 25)
     ball.put('chandelier', 10.9, 4.6, 0, z=6.5)
     ball.lamp(10.9, 4.6, 4.4, WARM, 12, 12)
     for u in (1.5, 4.5, 8.5, 11.5):
         ball.wall('curtain_tall', 'S', u, tint='#7a1f26', solid=False)
-    for u, v, seats, on in ((5.4, 7.3, (60, 170, 290), 1), (11.5, 7.6, (20, 140, 250), 1), (6.0, 1.6, (110, 230), 1), (11.7, 1.5, (0, 95, 200), 1)):
+    for u, v, seats, on in ((7.1, 7.2, (60, 170, 290), 1), (11.9, 6.2, (20, 140, 250), 1), (6.0, 1.6, (110, 230), 1), (11.7, 1.5, (0, 95, 200), 1)):
         party(ball, u, v, seats)
-    ball.put('dining_chair', 7.4, 6.6, 0, .24, tilt=(90, 0), tint='#6e2a26', solid=False)
+    ball.put('dining_chair', 5.2, 6.4, 0, .24, tilt=(90, 0), tint='#6e2a26', solid=False)
     ball.put('dining_chair', 9.2, 1.9, 60, .24, tilt=(-90, 0), tint='#6e2a26', solid=False)
     ball.put('radio', 2.5, 2.0, 70, z=.55)
     ball.case(1.0, 1.6, 90)
@@ -596,11 +603,11 @@ def gallery(d):
 def camp(d, ROOMS):
     w, z = d.w, S * 2
     corridors(d, 2, True)
-    board(w, 'floor1', .85, 10, 26.0, z + 2.82)
+    board(w, 'floor1', .66, 10, 25.9, z + 2.58)
     w.decal('eye', 1.3, (5.1, 17.4, z + 1.7), (1, 0, 0))
     p = d.put
-    p('sandbags_low', 13.75, 25.4, z, 90)
-    p('sandbags_low', 6.3, 12.3, z, 0)
+    p('sandbags_low', 13.3, 20.4, z, 90)
+    p('sandbags_low', 6.7, 15.2, z, 90)
     p('ammo', 5.55, 24.0, z, 90)
     p('jerrycan', 5.45, 23.2, z, 80, tint='#8a3a2c')
     p('crate', 14.5, 12.3, z, 15)
@@ -642,7 +649,7 @@ def camp(d, ROOMS):
     post.globe(2.3, 3.4, power=4)
 
     nest = Room(d, ROOMS['H'], z, -1, 1)
-    nest.put('sandbags_low', 1.25, 4.45, 90)
+    nest.put('sandbags_low', 1.35, 5.4, 0)
     nest.put('bed_bare', 1.52, 1.21, 180, tint='#4f573f')
     nest.put('ammo', 2.9, .42, 180)
     nest.put('sleeping_bag', 2.9, 4.9, 84, tint='#8a5a2c')
@@ -657,7 +664,7 @@ def camp(d, ROOMS):
     twin(chief, 'bed', '#8e2f33', sash=False, chair='lounge_chair', wall=1)
     chief.put('suitcase_flat', 1.5, 2.75, 5, tint='#7a4a30')
     chief.globe(2.4, 3.3, power=4.5)
-    chief.case(3.05, 5.5, 180, 'wardrobe')
+    chief.case(2.95, 5.45, 0, 'wardrobe')
 
     store = Room(d, ROOMS['I'], z, 1, -1)
     store.wall('shelf_wide', 'S', 1.4)
@@ -706,7 +713,7 @@ def burnt(d, ROOMS):
     w, z = d.w, S * 3
     dark = .52
     corridors(d, 3, False, dark)
-    board(w, 'floor2', .85, 10, 26.0, z + 2.82)
+    board(w, 'floor2', .66, 10, 25.9, z + 2.58)
     for x, y, n in ((5.1, 22.5, (1, 0, 0)), (14.9, 25.5, (-1, 0, 0)), (14.9, 19.5, (-1, 0, 0)), (5.1, 28.5, (1, 0, 0))):
         w.decal('soot', 2.0, (x, y, z + 2.25), n, h=1.7, lift=.02)
     for x, y in ((6, 21.5), (14, 23), (14, 18.6), (9.2, 25.1), (6.1, 27.8)):
@@ -736,11 +743,14 @@ def burnt(d, ROOMS):
         if extra == 1:
             r.wall('wardrobe_open', 'N', 2.95)
         elif extra == 2:
-            r.put('wardrobe', 2.4, 4.9, 6, .32, tilt=(84, 0), solid=((1.4, 2.1, .7), (0, -1.0, .1)))
+            r.put('wardrobe', 1.2, 5.15, 94, .32, tilt=(84, 0), solid=((1.4, 2.1, .7), (0, -1.0, .1)))
         elif extra == 0:
             r.wall('wardrobe', 'N', 2.95)
             r.case(2.95, 5.45, 0, 'wardrobe')
-        r.put('armchair', .95, 4.9, 60, tint='#6a5a48') if extra != 3 else r.put('armchair', .9, 5.0, 30, .3, tilt=(-90, 10), tint='#6a5a48', solid=False)
+        if extra == 3:
+            r.put('armchair', .9, 5.0, 30, .3, tilt=(-90, 10), tint='#6a5a48', solid=False)
+        elif extra != 2:
+            r.put('armchair', .95, 4.9, 60, tint='#6a5a48')
         r.put('papers0', 2.9, 3.6)
         bathroom(r, (4.0, .52, 180), (3.1, 1.70, 90), (4.9, 2.0, -90))
     # Fires that never went out.
@@ -782,12 +792,12 @@ def burnt(d, ROOMS):
 def nest(d, ROOMS):
     w, z = d.w, S * 4
     corridors(d, 4, False)
-    board(w, 'floor3', .85, 10, 26.0, z + 2.82)
+    board(w, 'floor3', .66, 10, 25.9, z + 2.58)
     p = d.put
     w.decal('nest', 1.9, (5.1, 17.6, z + 1.6), (1, 0, 0))
     w.decal('nest', 1.6, (13.1, 26.6, z + 1.6), (1, 0, 0))
-    p('scrap_small', 5.7, 19.4, z, 40)
-    p('scrap_small', 14.35, 29.9, z, 120)
+    p('scrap_small', 5.45, 19.4, z, 0)
+    p('scrap_small', 14.6, 29.9, z, 180)
     p('scrap', 9.6, 10.1, z, 10, scale=.8)
     d.lamp(9.6, 10.6, z + 1.0, NEST, 5, 8)
     p('cable', 6.0, 14.2, z + HIGH, solid=False)
@@ -802,19 +812,19 @@ def nest(d, ROOMS):
 
     w.zone = R3
     a = Room(d, ROOMS['A'], z)
-    a.put('scrap_big', 4.6, 3.6, 0)
-    a.lamp(4.6, 3.6, 1.6, NEST, 7, 9)
+    a.put('scrap_big', 5.35, 4.4, 0)
+    a.lamp(5.0, 4.2, 1.6, NEST, 7, 9)
     a.put('bed_bare', 1.35, 5.0, 90, tint='#4f6b45')
     a.put('cable', 3.4, 4.6, 0, HIGH, solid=False)
     a.wall('wardrobe_open', 'S', 3.85)
-    a.case(5.9, 5.2, -30)
+    a.case(3.5, 5.45, 0)
     for u in (2.5, 5.5):
         a.wall('curtain_b', 'N', u, tint='#4f6b45', solid=False)
     bathroom(a, (1.3, .52, 180), (.02, 1.7, 90), (2.9, 1.9, -90))
 
     b = Room(d, ROOMS['B'], z)
-    b.put('scrap', 4.4, 4.2, 60)
-    b.lamp(4.4, 4.2, 1.5, NEST, 6, 8)
+    b.put('scrap', 2.6, 4.9, 0)
+    b.lamp(2.7, 4.6, 1.5, NEST, 6, 8)
     b.put('armchair', 1.0, 5.2, 50, tint='#4f6b45')
     b.wall('wardrobe', 'S', 1.9)
     b.case(1.9, .45, 180, 'wardrobe')
@@ -826,8 +836,8 @@ def nest(d, ROOMS):
     c.wall('nightstand', 'S', 1.75)
     c.wall('nightstand', 'S', 4.1)
     c.wall('wardrobe', 'W', 4.5)
-    c.put('scrap_small', 1.9, 4.9, 0)
-    c.lamp(1.9, 4.9, 1.0, NEST, 4, 6)
+    c.put('scrap_small', 1.5, 5.45, 0)
+    c.lamp(1.6, 5.2, 1.0, NEST, 4, 6)
     c.wall('curtain', 'E', 1.5, tint='#4f6b45', solid=False)
     c.wall('radiator', 'E', 1.5)
     c.wall('curtain_b', 'N', 1.75, tint='#4f6b45', solid=False)
@@ -841,8 +851,8 @@ def nest(d, ROOMS):
         r.wall('radiator', 'W', 4.5)
         bathroom(r, (4.0, .52, 180), (3.1, 1.70, 90), (4.9, 2.0, -90))
         if n == 'I':
-            r.put('scrap_big', 1.8, 4.1, 30)
-            r.lamp(1.8, 4.1, 1.6, NEST, 7, 9)
+            r.put('scrap', 1.15, 4.7, 0)
+            r.lamp(1.4, 4.4, 1.6, NEST, 7, 9)
             r.put('cable', 1.4, 2.6, 0, HIGH, solid=False)
         else:
             r.put('mattress', 3.4, 4.0, 10, .25, tilt=(16, 0), tint='#4f6b45', solid=False)
@@ -852,11 +862,11 @@ def nest(d, ROOMS):
     suite = Room(d, ROOMS['L'], z)
     suite.put('scrap', 3.6, 2.7, 0, scale=1.15)
     suite.lamp(3.6, 2.7, 1.6, NEST, 7, 9)
-    suite.put('bed_bare', 1.2, 4.6, 90, tint='#4f6b45')
+    suite.put('bed_bare', 1.2, 3.9, 90, tint='#4f6b45')
     suite.put('sofa_short', 6.2, 5.2, -82, tint='#66744c')
     suite.put('cable', 5.2, 6.5, 0, HIGH, solid=False)
     suite.wall('bookcase2', 'E', 1.2)
-    suite.case(1.0, .8, 30)
+    suite.case(.45, 1.55, 90)
     for u in (1.5, 4.5):
         suite.wall('curtain', 'S', u, tint='#4f6b45', solid=False)
     bathroom(suite, (1.25, 8.42, 0), (.02, 7.2, 90), (2.9, 7.6, -90))
@@ -873,16 +883,16 @@ def nest(d, ROOMS):
 def suite(d, ROOMS):
     w, z = d.w, S * 5
     corridors(d, 5, True)
-    board(w, 'floor4', .85, 10, 26.0, z + 2.82)
+    board(w, 'floor4', .66, 10, 25.9, z + 2.58)
     p = d.put
     w.decal('suite', 1.0, (7.75, 9.1, z + 1.75), (0, 1, 0))
     p('table_stand', 5.45, 17.3, z)
     p('vase_brass', 5.45, 17.3, z + .76, solid=False)
     p('armchair', 14.45, 16.4, z, -84, tint='#c9a24a')
     p('plant_tall', 14.55, 23.6, z, -90)
-    p('armchair', 8.0, 25.55, z, 20, tint='#c9a24a')
-    p('table_stand', 11.9, 25.6, z)
-    p('vase_white', 11.9, 25.6, z + .76, solid=False, tint='#e9e1cf')
+    p('armchair', 5.6, 27.0, z, 84, tint='#c9a24a')
+    p('table_stand', 5.42, 25.9, z)
+    p('vase_white', 5.42, 25.9, z + .76, solid=False, tint='#e9e1cf')
 
     # Bedroom and salon of the presidential suite.
     w.zone = R4
@@ -893,8 +903,8 @@ def suite(d, ROOMS):
     l.wall('painting0', 'W', 3.0, z=.3)
     l.put('rug_flat', 3.6, 3.0, 90)
     l.put('pouf', 2.65, 3.0, 90, tint='#c9a24a')
-    l.wall('wardrobe_open', 'E', 6.4)
-    l.case(6.6, 6.4, -90, 'wardrobe')
+    l.wall('wardrobe_open', 'N', 3.9)
+    l.case(3.9, 8.5, 0, 'wardrobe')
     l.wall('sideboard', 'E', 1.45)
     l.put('frame_oval', 6.89, 1.45, -90, 1.5, solid=False)
     l.put('vase_tall', 6.6, .8, 0, .68, tint='#274f86', solid=False)
@@ -912,17 +922,17 @@ def suite(d, ROOMS):
     m.wall('fireplace', 'E', 3.2)
     m.lamp(6.4, 3.2, .7, EMBER, 4, 6)
     m.wall('painting2', 'E', 3.2, z=.35)
-    m.put('rug_flat', 4.2, 3.2, 90)
-    m.put('sofa_long', 2.6, 3.2, 90)
-    m.put('lounge_chair', 4.4, 5.1, 20)
-    m.put('armchair', 4.4, 1.35, 165, tint='#c9a24a')
-    m.put('table_round', 4.3, 3.2, 0)
-    m.put('vase_white', 4.45, 3.35, 0, .492, tint='#e9e1cf', solid=False)
-    m.put('books', 4.1, 3.0, 25, .492, solid=False)
-    m.put('desk', 1.0, 6.6, 90)
+    m.put('rug_flat', 4.2, 2.9, 90)
+    m.put('sofa_long', 2.6, 2.9, 90)
+    m.put('lounge_chair', 4.4, 4.2, 8)
+    m.put('armchair', 4.4, 1.15, 165, tint='#c9a24a')
+    m.put('table_round', 4.3, 2.9, 0)
+    m.put('vase_white', 4.45, 3.05, 0, .492, tint='#e9e1cf', solid=False)
+    m.put('books', 4.1, 2.7, 25, .492, solid=False)
+    m.put('desk', 1.0, 5.6, 90)
     m.wall('safe', 'N', .75, off=.03)
     m.case(.75, 8.55, 0, 'safe')
-    m.case(6.2, .75, -30)
+    m.case(6.35, 5.25, -90)
     for u in (1.5, 4.5):
         m.wall('curtain', 'S', u, tint='#274f86', solid=False)
     m.put('chandelier_small', 4.2, 3.2, 0, HIGH)
@@ -949,8 +959,8 @@ def suite(d, ROOMS):
     a.wall('wardrobe', 'S', 3.85)
     a.case(3.85, .45, 180, 'wardrobe')
     a.put('rug', 3.3, 3.9, 90)
-    a.put('sofa_short', 1.0, 4.6, 80, tint='#c9a24a')
-    a.put('table_low', 2.2, 4.7, 88)
+    a.put('sofa_short', 1.0, 4.95, 90, tint='#c9a24a')
+    a.put('table_low', 2.15, 4.95, 90)
     a.put('telescope', 5.6, 5.45, 180)
     for u in (2.5, 5.5):
         a.wall('curtain', 'N', u, tint='#274f86', solid=False)
@@ -1000,6 +1010,7 @@ def garden(d):
     p('bar_stool', 10.9, 31.7, z, 150)
     d.case(9.6, 34.6, z, 180)
     w.decal('roof', 1.2, (13.1, 27.6, z + 2.2), (1, 0, 0))
+    board(w, 'floor5', .66, 10, 25.98, z + 1.75)
     # Strings of bulbs from pole to pole.
     old, w.room = w.room, .4
     poles = [(14.4, 13.2), (18.3, 13.2), (18.3, 31.4), (14.4, 31.4), (5.6, 13.2), (1.6, 13.2)]
@@ -1019,6 +1030,19 @@ def garden(d):
         d.lamp(x, y, z + 2.3, '#ffc27a', 2.2, 6)
 
 
+def traces(d):
+    """The way out, and what fifty winters of rain left on walls and ceilings."""
+    w = d.w
+    w.zone = HALL
+    for k in range(6):
+        w.decal('exit', .52, (14, 36.0, S * k + 2.56), (0, -1, 0))
+    for i, (k, x, y) in enumerate(((1, 2.2, 16.4), (1, 16.2, 25.6), (2, 14.1, 28.9), (2, 6.0, 18.2), (4, 14.0, 16.4), (4, 9.6, 10.4), (5, 6.1, 14.0), (5, 14.1, 29.6), (5, 9.7, 25.0), (2, 10.4, 10.6))):
+        w.decal(f'ring{i % 2}', 1.5 + .22 * (i % 4), (x, y, S * k + 3.1), (0, 0, -1), up=((0, 1, 0), (1, 0, 0), (0, -1, 0))[i % 3])
+    for i, (k, x, y, n) in enumerate(((1, 0, 12.75, 1), (1, 0, 23.2, 1), (2, 14.9, 29.4, -1), (4, 14.9, 13.2, -1), (4, 5.1, 28.8, 1), (5, 14.9, 19.4, -1), (5, 5.1, 13.7, 1), (1, 7.1, 28.7, 1), (3, 7.1, 28.4, 1), (5, 7.1, 28.8, 1),
+                                      (2, 12.9, 28.8, -1), (4, 12.9, 28.5, -1), (0, 5.1, 22.6, 1), (2, 5.1, 21.4, 1))):
+        w.decal(f'leak{i % 3}', 1.3 + .2 * (i % 2), (x, y, S * k + 1.98), (n, 0, 0), h=2.2)
+
+
 def dress(d, ROOMS, DOORS, OPENED):
     ground(d)
     gallery(d)
@@ -1028,3 +1052,4 @@ def dress(d, ROOMS, DOORS, OPENED):
     nest(d, ROOMS)
     suite(d, ROOMS)
     garden(d)
+    traces(d)
