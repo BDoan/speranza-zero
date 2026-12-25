@@ -1,5 +1,5 @@
 import { GUN_NAMES } from '../config/names';
-import { OWN_GUNS } from '../config/ownguns';
+import { OWN_FORCE, OWN_GUNS } from '../config/ownguns';
 import { AmmoId, BarrelId, ComputedWeaponStats, MagId, MuzzleId, OddId, OpticId, WeaponBuild, WeaponPlatformId } from '../types/game';
 
 /** The places on a gun where parts can go. */
@@ -224,7 +224,7 @@ export function computeWeaponStats(build: WeaponBuild): ComputedWeaponStats {
     rpm: p.rpm,
     fireInterval: 60 / p.rpm,
     pellets: p.pellets * (p.volley ?? 1) * (b.split ?? 1),
-    fleshDamage: Math.round(p.damage * load * b.damage * (m.damage ?? 1)),
+    fleshDamage: Math.round(p.damage * load * b.damage * (m.damage ?? 1) * (f.own ? OWN_FORCE : 1)),
     penPower: p.pen ?? a.penPower,
     shieldMult: p.shield ?? a.shield,
     arcArmorMult: p.shell ?? a.shell,

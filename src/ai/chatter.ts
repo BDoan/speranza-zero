@@ -278,7 +278,8 @@ export class Chatter {
     const n = first ? this.onMeet(who.call) : 0;
     const long = first || job ? 4 : 2.8;
     this.cardWait = long + 0.5;
-    this.hud.meeting = { who, name: who.call, tag, note: job ?? (first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : 'YOU AGAIN'), age: 0, long, room: null };
+    const gun = (who instanceof Rival && who.own?.name) || '';
+    this.hud.meeting = { who, name: who.call, tag, gun, note: job ?? (first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : 'YOU AGAIN'), age: 0, long, room: null };
   }
 
   public dispose(): void {

@@ -9,7 +9,7 @@ import { filesOf, GunFile, GunRack, UNUSUAL } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
 import { loadFire } from '../fx/sheet';
-import { freeKit, insurePrice, worn } from '../systems/armory';
+import { freeKit, insurePrice, trophies, worn } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
 import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
@@ -465,6 +465,7 @@ export class Game {
    * gun is not among them waits for another day. All of it is fetched while there is time, with the odd parts and what is thrown.
    */
   private rumors(): void {
+    this.rack.robbed = trophies(this.profile);
     const may: readonly WeaponPlatformId[] = this.profile.level < 3 ? ['twiceshy', 'bellringer', 'sawtooth', 'riveter'] : UNUSUAL;
     const gun = (name: string): WeaponPlatformId => ownGun(name)!.gun;
     // The Concierge is always there.
@@ -512,6 +513,7 @@ export class Game {
       if (p.credits >= cost) p.credits -= cost;
       else p.loadout.insured = false;
     }
+    this.rack.robbed = trophies(p);
     this.click('lever');
     this.gossip.hush();
     this.gossip.away = true;

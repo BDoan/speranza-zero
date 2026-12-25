@@ -1,7 +1,8 @@
-import { PartKind, suits } from '../combat/ballistics';
+import { fitted, PartKind, suits } from '../combat/ballistics';
 import { GUN_NAMES } from '../config/names';
+import { OWN_GUNS, OwnGun } from '../config/ownguns';
 import { WORN, WornId } from '../entities/worn';
-import { GadgetId, HelmetId, LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, PackId, VestId, WeaponBuild } from '../types/game';
+import { GadgetId, HelmetId, LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, PackId, VestId, WeaponPlatformId } from '../types/game';
 
 export type GearKind = 'gun' | 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo' | 'helmet' | 'armor' | 'pack' | 'shield' | 'gadget';
 
@@ -17,6 +18,8 @@ export interface Gear {
   line: string;
   /** What the shop has to say about it. */
   quip: string;
+  /** Somebody's own gun: there is only this one, and it is never for sale. The price is what insuring it goes by. */
+  own?: OwnGun;
 }
 
 const g = (kind: GearKind, id: string, name: string, price: number, line: string, quip: string): Gear => ({ key: `${kind}:${id}`, kind, id, name, price, line, quip });
@@ -97,8 +100,13 @@ export const GEAR: Gear[] = [
   g('gadget', 'disco', 'Last Dance', 4600, 'Whoever sees it has to dance for five seconds. Two a raid.', 'They said they would rather die than dance. Why not both?')
 ];
 
-const byKey = new Map(GEAR.map((x) => [x.key, x]));
+const worthOf = (gun: WeaponPlatformId): number => 4000 + Math.round(GEAR.find((x) => x.key === `gun:${gun}`)!.price * 0.006) * 100;
+/** The guns of the others. Each of them carries theirs until somebody takes it off them. */
+export const OWN_GEAR: Gear[] = Object.values(OWN_GUNS).map((o) => ({ ...g('gun', o.id, o.name.toUpperCase(), worthOf(o.gun), 'Hits harder than any you can buy.', o.quip), own: o }));
+
+const byKey = new Map([...GEAR, ...OWN_GEAR].map((x) => [x.key, x]));
 export const gear = (key: string): Gear | undefined => byKey.get(key);
+/** Everything of a kind that the shop has. */
 export const gearOf = (kind: GearKind): Gear[] => GEAR.filter((x) => x.kind === kind);
 
 export const MED_PRICE: Record<keyof MedPouch, number> = { shieldCell: 320, bandage: 110, splint: 140, tourniquet: 180, medkit: 650 };
@@ -122,7 +130,7 @@ export const freeKit = (): LifterLoadout => ({
 export function worn(l: LifterLoadout): Record<GearKind, string> {
   const w = l.weapon;
   return {
-    gun: `gun:${w.platform}`,
+    gun: `gun:${fitted(w).own ?? w.platform}`,
     optic: `optic:${w.optic}`,
     muzzle: `muzzle:${w.muzzle}`,
     barrel: `barrel:${w.barrel}`,
@@ -147,7 +155,12 @@ export function put(l: LifterLoadout, key: string): void {
   else if (kind === 'pack') l.pack = id as PackId;
   else if (kind === 'gadget') l.gadget = id as GadgetId;
   else if (kind === 'shield') l.shieldTier = Number(id) as LifterLoadout['shieldTier'];
-  else if (kind === 'gun') l.weapon.platform = id as WeaponBuild['platform'];
+  else if (kind === 'gun') {
+    const its = OWN_GUNS[id];
+    l.weapon.platform = its?.gun ?? (id as WeaponPlatformId);
+    if (its) l.weapon.own = id;
+    else delete l.weapon.own;
+  }
   else (l.weapon as unknown as Record<string, string>)[kind] = id;
 }
 
@@ -168,14 +181,17 @@ export const owned = (p: LifterProfile, key: string): number => (gear(key)?.pric
 export function add(p: LifterProfile, key: string, n = 1): void {
   if (!gear(key)?.price) return;
   const s = store(p);
-  s[key] = Math.max(0, (s[key] ?? 0) + n);
+  s[key] = Math.max(0, Math.min(gear(key)!.own ? 1 : Infinity, (s[key] ?? 0) + n));
   if (!s[key]) delete s[key];
 }
+
+/** Whose guns are at home here now. */
+export const trophies = (p: LifterProfile): string[] => OWN_GEAR.filter((x) => owned(p, x.key)).map((x) => x.id);
 
 /** Buys a piece and puts it on. */
 export function buy(p: LifterProfile, key: string): boolean {
   const it = gear(key);
-  if (!it || p.credits < it.price) return false;
+  if (!it || it.own || p.credits < it.price) return false;
   p.credits -= it.price;
   add(p, key);
   put(p.loadout, key);
@@ -221,11 +237,14 @@ export function fillMeds(p: LifterProfile): boolean {
  * replaced by the next one at home, or by the free piece. Returns the lost pieces.
  */
 export function loseKit(p: LifterProfile): Gear[] {
-  p.hideout.lastKit = JSON.stringify(p.loadout);
   const gone = p.loadout.insured ? [] : pieces(p.loadout);
+  const plain = gone.find((x) => x.own)?.own?.gun;
+  // Somebody's own gun is with them again. The next best thing is one of its kind.
+  p.hideout.lastKit = JSON.stringify(plain ? { ...p.loadout, weapon: { ...p.loadout.weapon, own: undefined } } : p.loadout);
   for (const x of gone) {
     add(p, x.key, -1);
-    if (!owned(p, x.key)) put(p.loadout, FREE_KEY[x.kind]);
+    if (owned(p, x.key)) continue;
+    put(p.loadout, x.own && owned(p, `gun:${plain}`) ? `gun:${plain}` : FREE_KEY[x.kind]);
   }
   p.loadout.meds = { shieldCell: 0, bandage: 0, tourniquet: 0, splint: 0, medkit: 0 };
   p.loadout.insured = false;
@@ -288,9 +307,9 @@ let serial = 0;
 /** A piece of gear as a thing in a bag. Carried home it goes to the armory. */
 export function gearItem(key: string): LootItem {
   const x = gear(key)!;
-  const rarity: LootRarity = x.price < 1000 ? 'common' : x.price < 2700 ? 'rare' : x.price < 6000 ? 'epic' : 'mythic';
+  const rarity: LootRarity = x.own ? 'mythic' : x.price < 1000 ? 'common' : x.price < 2700 ? 'rare' : x.price < 6000 ? 'epic' : 'mythic';
   const [w, h] = SIZE[x.kind];
-  return { id: `gear_${Date.now().toString(36)}_${serial++}`, templateId: `gear:${x.key}`, name: x.name, category: 'weapon_part', rarity, w, h, value: Math.round((x.price * 0.5) / 10) * 10, description: `${x.line} Yours if you get home.` };
+  return { id: `gear_${Date.now().toString(36)}_${serial++}`, templateId: `gear:${x.key}`, name: x.name, category: 'weapon_part', rarity, w, h, value: Math.round((x.price * 0.5) / 10) * 10, description: `${x.own ? 'There is only one. ' : ''}${x.line} Yours if you get home.` };
 }
 
 export const isGear = (i: Pick<LootItem, 'templateId'>): boolean => i.templateId.startsWith('gear:');

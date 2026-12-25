@@ -40,6 +40,8 @@ export interface Meeting {
   tag: string;
   /** Above the name. */
   note: string;
+  /** What their own gun is called, if they still have it. */
+  gun: string;
   age: number;
   /** Seconds until the card goes. */
   long: number;

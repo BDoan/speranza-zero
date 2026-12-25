@@ -26,7 +26,7 @@ import { Worn } from '../entities/worn';
 import { CHEERS, Effects } from '../fx/effects';
 import { Furniture } from '../fx/furniture';
 import { Gale } from '../fx/gale';
-import { gear, gearItem, keyOf } from '../systems/armory';
+import { gear, gearItem, gearKey, isGear, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
 import { GadgetId, LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
@@ -489,10 +489,11 @@ export class Raid implements Arena {
 
   public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn: Worn = {}, also: string[] = [], gadget: GadgetId | null = null): void {
     const box = new LootBox('bag', `${owner.toUpperCase()}'S PACK`, p, Math.random() * 6, this, 1);
-    // What they carried is there to be taken: the gun, or a part of it.
+    // What they carried is there to be taken: the gun, or a part of it. A gun of their own is always there.
     const on = (['optic', 'muzzle', 'barrel', 'mag'] as const).filter((k) => suits(gun.platform, k, gun[k])).map((k) => `${k}:${gun[k]}`);
     const parts = [`gun:${gun.platform}`, ...on].filter((k) => gear(k)!.price > 0);
-    if (gear(parts[0])?.kind === 'gun' && Math.random() < 0.5) box.items.unshift(gearItem(parts[0]));
+    if (gun.own) box.items.unshift(gearItem(`gun:${gun.own}`));
+    else if (gear(parts[0])?.kind === 'gun' && Math.random() < 0.5) box.items.unshift(gearItem(parts[0]));
     else if (parts.length && Math.random() < 0.8) box.items.unshift(gearItem(parts[Math.floor(Math.random() * parts.length)]));
     // Now and then something they wore as well.
     const clothes = Object.values(worn).map(keyOf).filter((k) => gear(k)?.price);
@@ -501,7 +502,7 @@ export class Raid implements Arena {
     box.items.unshift(...also.map(makeItem));
     this.boxes.push(box);
     this.fx.scatter(v0.copy(p).setY(p.y + 1));
-    if (also.length) this.shine(box);
+    if (also.length || gun.own) this.shine(box);
   }
 
   /** A light stands over it until somebody has taken what is in it. */
@@ -706,6 +707,8 @@ export class Raid implements Arena {
     if (!b || i < 0) return false;
     if (!this.stow(b.items[i], toPouch)) return false;
     const [item] = b.items.splice(i, 1);
+    // There is only one of it: whoever lies there does not hold it any longer.
+    if (isGear(item)) for (const f of this.foes) if (f instanceof Rival && !f.alive && f.own && gearKey(item) === `gun:${f.own.id}`) f.disarm();
     this.sound.play('take', null, 0.6);
     this.banter.took(item);
     this.xp += 6;
