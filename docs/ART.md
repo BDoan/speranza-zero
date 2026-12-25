@@ -44,7 +44,7 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `body.py`, `makehuman.py`, `people.py`, `rig.py` | The figure all clothes and gear are made on, with its 65 bones |
 | `moves.py` | Bones and all movements of people: `public/assets/people/moves.glb` |
 | `guns.py` | Four guns with every sight, barrel, muzzle and magazine as separate parts |
-| `arsenal.py` | The unusual guns, one file each. The game loads one only when somebody carries it |
+| `arsenal.py`, `household.py`, `gunparts.py` | The ten unusual guns, one file each: six of iron, four out of things from home, and what both are made with. The game loads one only when somebody carries it |
 | `oddities.py` | The 13 odd attachments, all in one file (`public/assets/guns/oddities.glb`), parts that move as nodes of their own, and where those turn (`oddities.json`) |
 | `gear.py` | Helmets, vests and backpacks on the common body, each a node of its own, all in one file with one picture of 2048² (`public/assets/gear/worn.glb`), and a light version of the same for people from 4 m on |
 | `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
