@@ -19,7 +19,7 @@ REPO = Path(__file__).resolve().parents[2]
 RATE = 24000
 
 # Who sounds like what: a mix of voices, speed, pitch, and what else there is about them.
-# age: a tremble. mask: speaks through something. radio: speaks into a headset. rough: hoarse. soft: never loud.
+# age: a tremble. mask: speaks through something. radio: speaks into a headset. rough: hoarse. soft: never loud. full: a mouth with a sandwich in it.
 # crack: a boy's voice that still jumps up now and then.
 WHO = {
     'Mara': ('af_sky*.5+af_kore*.5', 0.98, 0.95, {}),
@@ -75,13 +75,20 @@ WHO = {
     'Odile': ('bf_emma*.5+af_river*.5', 1.02, 0.97, {}),
     'Bram': ('bm_lewis*.6+am_santa*.4', 0.98, 0.86, {'age': 0.012}),
     'Dr. Seva': ('af_sarah*.5+bf_isabella*.5', 1.0, 0.93, {}),
+    'Lupe': ('af_bella*.7+bf_alice*.3', 1.0, 0.92, {}),
+    'Arvid': ('am_onyx*.5+am_adam*.5', 0.96, 0.8, {}),
+    'Henk': ('am_echo*.5+bm_lewis*.5', 1.04, 0.95, {'full': 1}),
+    'Grandma': ('af_aoede*.5+af_sarah*.5', 1.04, 0.93, {'age': 0.02, 'rough': 0.3}),
+    'Kit': ('bm_fable*.5+am_puck*.5', 1.12, 1.06, {}),
 }
 
-# How a moment is spoken: speed, pitch, loudness.
+CIRCUS = ('Lupe', 'Arvid', 'Henk', 'Grandma', 'Kit')
+# How a moment is spoken: speed, pitch, loudness. With a name in front: only by them.
 SHOUT = (1.04, 1.06, 1.35)
 HOW = {
     **{k: SHOUT for k in ('fight', 'robot', 'hurt', 'load', 'boom', 'cross', 'mate', 'push', 'flank')},
     'lost': (1.0, 1.03, 1.15), 'meet': (0.98, 1.0, 1.1), 'last': (0.84, 0.94, 0.7), 'won': (0.94, 0.98, 1.0), 'chat': (0.97, 0.98, 0.85), 'back': (0.97, 0.98, 0.85), 'look': (1.0, 1.0, 0.8),
+    **{f'{n}.alive': SHOUT for n in CIRCUS}, **{f'{n}.lost': (1.0, 1.0, 1.0) for n in CIRCUS}, 'Lupe.idle': (0.98, 1.04, 1.25), 'Kit.idle': (1.0, 1.04, 1.2), 'Henk.turn': (1.06, 1.06, 1.05),
 }
 
 # What the mask of Goran swallows: the sentence behind the mumbling.
@@ -98,7 +105,7 @@ def lines(names):
     """The words of these people, out of the game's own file."""
     with tempfile.TemporaryDirectory() as d:
         subprocess.run(['npx', 'esbuild', 'src/config/lines.ts', '--bundle', '--format=esm', f'--outfile={d}/lines.mjs', '--log-level=error'], cwd=REPO, check=True)
-        code = f"import('{d}/lines.mjs').then((m) => console.log(JSON.stringify(Object.fromEntries([...Object.keys(m.VOICES), ...Object.keys(m.STAFF_VOICES), ...Object.keys(m.TOWN_VOICES)].map((n) => [n, m.script(n)])))))"
+        code = f"import('{d}/lines.mjs').then((m) => console.log(JSON.stringify(Object.fromEntries([...Object.keys(m.VOICES), ...Object.keys(m.STAFF_VOICES), ...Object.keys(m.TOWN_VOICES), ...Object.keys(m.TROUPE_VOICES)].map((n) => [n, m.script(n)])))))"
         all_ = json.loads(subprocess.run(['node', '-e', code], capture_output=True, text=True, check=True).stdout)
     return {n: s for n, s in all_.items() if not names or n in names}
 
@@ -157,6 +164,10 @@ def band(x, kind, f, order=2):
     return sosfilt(butter(order, f, kind, fs=RATE, output='sos'), x)
 
 
+def how(name, kind):
+    return HOW.get(f'{name}.{kind}') or HOW.get(kind)
+
+
 def words(text):
     """What is spoken: without the remarks in brackets, and capitals are only for the eye."""
     text = re.sub(r'\s*\([^)]*\)', '', text)
@@ -168,7 +179,7 @@ def words(text):
 def take(net, name, moment, text):
     mix, speed, pitch, what = WHO[name]
     kind = re.sub(r'\d', '', moment)
-    s, p, loud = HOW.get(kind, (1.0, 1.0, 1.0))
+    s, p, loud = how(name, kind) or (1.0, 1.0, 1.0)
     speed, pitch = speed * s, pitch * p
     a = net.say(BEHIND[moment] if name == 'Goran' else words(text), mix, speed / pitch)
     # Deeper or higher: played slower or faster, after the model has spoken faster or slower.
@@ -201,16 +212,52 @@ def take(net, name, moment, text):
         a = band(a, 'lowpass', 520, 3) + 0.9 * band(a, 'bandpass', [180, 420]) + 0.05 * band(a, 'bandpass', [900, 1500])
     elif m:
         a = 0.45 * a + 0.8 * band(a, 'bandpass', [420, 1900]) + 0.35 * band(a, 'lowpass', 500)
+    if what.get('full'):
+        a = 0.36 * a + 0.9 * band(a, 'lowpass', 1250)
     a = trim(a)
-    # Equal loudness, then as loud as the moment is.
-    e = np.sqrt(np.convolve(a * a, np.ones(1200) / 1200, 'same'))
-    level = np.sqrt(np.mean(a[e > e.max() * 0.25] ** 2))
-    a = a / level * 0.13 * loud * what.get('soft', 1)
-    a = np.where(np.abs(a) < 0.6, a, np.sign(a) * (0.6 + 0.36 * np.tanh((np.abs(a) - 0.6) / 0.36)))
+    a = level(a, loud * what.get('soft', 1))
     fade = min(len(a) // 3, int(RATE * (0.35 if kind == 'last' else 0.05)))
     a[-fade:] *= np.linspace(1, 0, fade)
     a[:120] *= np.linspace(0, 1, 120)
     return a
+
+
+def level(a, loud):
+    """Equal loudness for everybody, then as loud as the moment is."""
+    e = np.sqrt(np.convolve(a * a, np.ones(1200) / 1200, 'same'))
+    a = a / np.sqrt(np.mean(a[e > e.max() * 0.25] ** 2)) * 0.13 * loud
+    return np.where(np.abs(a) < 0.6, a, np.sign(a) * (0.6 + 0.36 * np.tanh((np.abs(a) - 0.6) / 0.36)))
+
+
+# What everybody shouts at once when somebody flies through the air: the word, speed, and seconds from the start to the beat.
+CROWD = {'hip': ('Hip!', 1.0, 0.1), 'hooray': ('Hooray!', 0.82, 0.34)}
+
+
+def crowd(net, word, speed, beat, seed):
+    """The circus and the town, all of them on the beat, but not like one machine."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(int(RATE * 1.6))
+    for name in (*CIRCUS, 'Odile', 'Bram', 'Dr. Seva'):
+        mix, s, pitch, _ = WHO[name]
+        pitch *= 1.08 * rng.uniform(0.97, 1.03)
+        a = net.say(word, mix, s * speed / pitch)
+        a = band(resample(a, int(len(a) / pitch)), 'highpass', 110)
+        # The loudest vowel begins on the beat.
+        e = np.convolve(np.abs(a), np.ones(480) / 480, 'same')
+        top = len(e) // 4 + int(np.argmax(e[len(e) // 4:]))
+        on = top
+        while on > 0 and e[on] > e[top] * 0.45:
+            on -= 1
+        a = a / (np.abs(a).max() + 1e-9)
+        at = int(RATE * (beat + rng.uniform(-0.022, 0.03))) - on
+        a, at = (a[-at:], 0) if at < 0 else (a, at)
+        n = min(len(a), len(out) - at)
+        out[at:at + n] += a[:n] * rng.uniform(0.7, 1)
+    e = np.convolve(np.abs(out), np.ones(480) / 480, 'same')
+    out = out[:np.nonzero(e > e.max() * 0.03)[0][-1] + 1200]
+    out = level(out, 1.5)
+    out[-2400:] *= np.linspace(1, 0, 2400)
+    return out
 
 
 def trim(a):
@@ -262,7 +309,7 @@ def main():
     for name, lines_ in lines(names).items():
         table, blob = {}, b''
         for moment, text in lines_.items():
-            key = hashlib.sha1(json.dumps([WHO[name], HOW.get(re.sub(r'\d', '', moment)), BEHIND[moment] if name == 'Goran' else words(text), 3]).encode()).hexdigest()[:16]
+            key = hashlib.sha1(json.dumps([WHO[name], how(name, re.sub(r'\d', '', moment)), BEHIND[moment] if name == 'Goran' else words(text), 3]).encode()).hexdigest()[:16]
             f = keep / f'{slug(name)}-{moment}-{key}.npy'
             if not f.exists():
                 net = net or Speech(work, 2)
@@ -274,6 +321,18 @@ def main():
         (out / f'{slug(name)}.ogg').write_bytes(blob)
         (keep / f'{slug(name)}.json').write_text(json.dumps(table))
         print(name, len(table), 'lines', round(sum(x[2] for x in table.values()), 1), 's', len(blob) // 1024, 'KB', flush=True)
+    if not names or 'crowd' in names:
+        net = net or Speech(work, 2)
+        table, blob = {}, b''
+        for id_, (word, speed, beat) in CROWD.items():
+            for i in range(2):
+                a = crowd(net, word, speed, beat, 7 * len(blob) + i)
+                b = pack(a)
+                table[f'{id_}{i}'] = [len(blob), len(b), round(len(a) / RATE, 2)]
+                blob += b
+        (out / 'crowd.ogg').write_bytes(blob)
+        (keep / 'crowd.json').write_text(json.dumps(table))
+        print('crowd', table, len(blob) // 1024, 'KB', flush=True)
     index = {f.stem: json.loads(f.read_text()) for f in sorted(keep.glob('*.json'))}
     (out / 'voices.json').write_text(json.dumps(index, separators=(',', ':')))
 

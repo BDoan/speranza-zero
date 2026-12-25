@@ -428,6 +428,25 @@ export class Sound {
     };
   }
 
+  /** Many voices at once and on the beat, so the band plays on as loud as before. `when`: on the clock of the sound; now, without a number. */
+  public shout(b: AudioBuffer, volume: number, when = 0): void {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    const src = c.createBufferSource();
+    src.buffer = b;
+    const gain = c.createGain();
+    gain.gain.value = volume;
+    src.connect(gain).connect(this.master);
+    // Whatever is late begins a little further on.
+    const late = when ? Math.max(0, c.currentTime - when) : 0;
+    src.start(when, late);
+  }
+
+  /** The clock that `shout` goes by. */
+  public get now(): number {
+    return this.ctx?.currentTime ?? 0;
+  }
+
   /** Recordings are unpacked without a running player, because that needs a touch first. */
   public unpack(file: ArrayBuffer): Promise<AudioBuffer> {
     return unpack(file);

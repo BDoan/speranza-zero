@@ -16,6 +16,7 @@ const LESSON: [Act[], string][] = [
   [['aim'], 'Aim'],
   [['fire'], 'Fire'],
   [['reload'], 'Reload'],
+  [['toss'], 'Throw: hold to aim'],
   [['use'], 'Open a case, call a lift'],
   [['heal'], 'Medicine'],
   [['bag'], 'Your bag'],
@@ -36,19 +37,29 @@ export class Readout {
   private left = new Live(el('i'));
   private reload = new Live(el('span.slot.load'));
   private heal = new Live(el('span.slot.heal'));
+  private toss = new Live(el('span.slot.toss'));
+  /** The picture of what can be thrown, or a sign for it. */
+  private thing = icon('toss');
+  /** There is something to throw in this raid. */
+  private armed = false;
   private bag = new Live(el('span.slot.pack'));
   private use = new Live(el('div.do'));
   private wave = new Live(el('div.do.wave'));
   private lesson = el('div.lesson', { hidden: true });
 
   constructor() {
-    this.arms.e.append(this.gun, el('div.count', {}, this.n.e, this.rest.e), el('div.bar', {}, this.left.e), el('div.slots', {}, this.reload.e, this.heal.e, this.bag.e));
+    this.arms.e.append(this.gun, el('div.count', {}, this.n.e, this.rest.e), el('div.bar', {}, this.left.e), el('div.slots', {}, this.reload.e, this.heal.e, this.toss.e, this.bag.e));
     this.root.append(this.arms.e, this.use.e, this.wave.e, this.lesson);
   }
 
   public arm(url: string): void {
     this.gun.src = url;
     this.gun.hidden = !url;
+  }
+
+  /** Shows what can be thrown. */
+  public carry(url: string): void {
+    this.thing = url ? `<img src="${url}" alt="">` : icon('toss');
   }
 
   /** Something went into the bag. */
@@ -59,10 +70,11 @@ export class Readout {
   /** The keys at a glance, for the ride down. */
   public teach(on: boolean): void {
     this.lesson.hidden = !on;
-    if (on) this.lesson.innerHTML = LESSON.map(([acts, text]) => [acts.map(capFor).join(''), text]).map(([keys, text]) => (keys ? `<div><span>${keys}</span>${text}</div>` : '')).join('');
+    if (on) this.lesson.innerHTML = LESSON.filter(([acts]) => this.armed || acts[0] !== 'toss').map(([acts, text]) => [acts.map(capFor).join(''), text]).map(([keys, text]) => (keys ? `<div><span>${keys}</span>${text}</div>` : '')).join('');
   }
 
-  public update(h: HudState): void {
+  /** `held`: something is ready to be thrown. */
+  public update(h: HudState, held: boolean): void {
     const busy = h.reload > 0;
     const low = !busy && h.mag <= h.magCap * 0.25;
     this.n.text(String(h.mag));
@@ -75,6 +87,15 @@ export class Readout {
     this.heal.cls('on', !!h.med);
     this.heal.cls('urgent', !!h.med?.urgent);
     if (h.med) this.heal.html(`${capFor('heal')}${icon(MED_ICON[h.med.id])}<b>${h.med.n}</b>`);
+    const g = h.gadget;
+    if (this.armed !== !!g) {
+      this.armed = !!g;
+      this.teach(!this.lesson.hidden);
+    }
+    this.toss.cls('on', !!g);
+    if (g) this.toss.html(`${capFor('toss')}${this.thing}<b>${g.n}</b>`);
+    this.toss.cls('none', !g?.n);
+    this.toss.cls('held', held && !!g?.n);
     this.bag.html(`${capFor('bag')}${icon('pack')}<b>${money(h.bag.worth)}</b>`);
     this.bag.cls('full', h.bag.n >= h.bag.cap);
     const p = h.prompt;

@@ -32,12 +32,14 @@ const PIECES = {
   'circus-drop': { bar: WILD, bars: 8, level: 1 }
 } satisfies Record<string, Piece>;
 
-type Tune = keyof typeof PIECES;
+export type Tune = keyof typeof PIECES;
 const piece = (id: Tune): Piece => PIECES[id];
 const long = (id: Tune): number => PIECES[id].bars * PIECES[id].bar;
 
 /** The bar of the song where everything stops for "Last lift out!". */
 const HOOK = 33;
+/** Beats of the song, near its end: the band is gone, he asks who has got his sandwich, and the last hit. */
+export const ASKS = { hush: 160, begins: 161.5, hit: 164 } as const;
 
 /** Pieces one after another, each with its number of rounds. `null`: so many bars of nothing. */
 type List = readonly (readonly [Tune | null, number])[];
@@ -62,6 +64,16 @@ interface Deck {
   zero: number;
   /** When it goes away, as soon as that is known. */
   gone: number;
+}
+
+/** Where the band is. */
+export interface Beat {
+  id: Tune;
+  /** Beats since the beginning of the piece, as they reach the ear now. A little below 0 right before it begins. */
+  at: number;
+  /** When its first beat is played, on the clock of the sound, and seconds from one beat to the next. */
+  zero: number;
+  long: number;
 }
 
 /** A change is planned at least this many seconds ahead. */
@@ -143,6 +155,15 @@ export class Score {
 
   private settle(): void {
     if (this.ctx) this.out.gain.setTargetAtTime(this.vol * (this.away ? 0.6 : 1.4), this.ctx.currentTime, 0.12);
+  }
+
+  /** The beat, for whoever wants to move with it. Nothing while no music plays. */
+  public get beat(): Beat | null {
+    const c = this.ctx as AudioContext | null;
+    const d = this.deck;
+    if (!c || !d || c.state !== 'running' || d.gone < c.currentTime) return null;
+    const long = piece(d.id).bar / 4;
+    return { id: d.id, at: (c.currentTime - (c.outputLatency || 0) - d.zero) / long, zero: d.zero, long };
   }
 
   /** Steps back for something louder. */

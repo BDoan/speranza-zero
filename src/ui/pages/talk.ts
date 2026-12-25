@@ -1,5 +1,6 @@
-import { TOWN_VOICES, TownLine, TownVoice, TOWNSFOLK, WELCOMES } from '../../config/lines';
+import { Said, script, TOWN_VOICES, TownVoice, TOWNSFOLK, WELCOMES } from '../../config/lines';
 import type { Homecoming } from '../../systems/saveGame';
+import { next } from '../../systems/turns';
 import type { TraderId } from '../../types/game';
 import { el, esc } from '../dom';
 import { ui } from '../scale';
@@ -11,18 +12,11 @@ const SHOWN = { tall: 1.34, wide: 0.74, belt: 0.2 };
 /** Seconds before somebody greets the player again who only passed by, and that the words stay after the voice. */
 const REST = 25;
 const STAY = 1.8;
-const KEY = 'sz_town_v1';
 
 const pause = (seconds: number): Promise<void> => new Promise((ok) => setTimeout(ok, seconds * 1000));
 
-/** Which line comes next, by who and about what. Goes on from one visit to the next, so that all of them are heard. */
-function turns(): Record<string, number> {
-  try {
-    return (JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number> | null) ?? {};
-  } catch {
-    return {};
-  }
-}
+/** Who has got a picture for a note. Everybody else talks for themselves, where the camera sees them. */
+const traderOf = (name: string): TraderId | undefined => (Object.keys(TOWNSFOLK) as TraderId[]).find((id) => TOWNSFOLK[id] === name);
 
 /** What the people of the town say to the player: on paper, out loud, and with a nod. */
 export class Talk {
@@ -42,7 +36,8 @@ export class Talk {
   /** The next thing somebody has to say about this. */
   public say(who: TraderId, about: keyof TownVoice, after = 0): void {
     this.greeted.set(who, performance.now());
-    void this.tell([[who, about, this.next(`${who}.${about}`, TOWN_VOICES[TOWNSFOLK[who]][about].length)]], after);
+    const name = TOWNSFOLK[who];
+    void this.tell([[name, `${about}${next(`${who}.${about}`, TOWN_VOICES[name][about].length)}`]], after);
   }
 
   /** The player comes by. */
@@ -56,7 +51,8 @@ export class Talk {
     const how = h.won ? 'alive' : 'lost';
     const bare = !h.won && !h.insured && h.lost.some((g) => g.kind === 'gun');
     const all = [...WELCOMES[how], ...(bare ? WELCOMES.mourn : [])];
-    void this.tell(all[this.next(how, all.length)], h.won ? 2.5 : 1.5);
+    // Whoever is tapped before that has the floor.
+    void this.tell(all[next(how, all.length)], h.won ? 2.5 : 1.5, true);
   }
 
   public hush(): void {
@@ -77,27 +73,17 @@ export class Talk {
     return this.box;
   }
 
-  private next(key: string, many: number): number {
-    const all = turns();
-    const n = ((all[key] ?? -1) + 1) % many;
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ ...all, [key]: n }));
-    } catch {
-      // Without a memory they begin with the same story every time.
-    }
-    return n;
-  }
-
-  private async tell(lines: TownLine[], after = 0): Promise<void> {
+  private async tell(lines: Said[], after = 0, polite = false): Promise<void> {
     this.hush();
     const { turn } = this;
     await pause(after);
-    for (const [who, about, n] of lines) {
+    for (const [name, line] of lines) {
       // On another page by now?
       if (turn !== this.turn || !this.box.isConnected || this.box.closest('.out')) return;
-      const long = await this.d.a.talk(who, `${about}${n}`);
+      const long = await this.d.a.talk(name, line, polite);
       if (!long || turn !== this.turn) return;
-      this.show(who, TOWN_VOICES[TOWNSFOLK[who]][about][n], long);
+      const who = traderOf(name);
+      if (who) this.show(who, script(name)[line], long);
       await pause(long + 0.3);
     }
     await pause(STAY);

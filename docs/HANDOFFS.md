@@ -5,6 +5,66 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #026: The circus talks, and throws on the beat
+- **Date:** 25 December 2026
+- **What it is:** Lupe, Arvid, Henk, Kit and Grandma have voices and 69 lines. Tap somebody behind the lifter: they turn to the player and
+  answer, with a bubble over their head. Now and then they say something by themselves. Whoever comes home alive is thrown on the beat of
+  the song, with a "Hip, hip, hooray!" from all of them. When the song asks who has got the sandwich, the lifter hangs in the air until
+  Henk has answered. 360 KB more, fetched when the menus are there.
+
+### Where things are
+- `src/config/lines.ts`: `TROUPE_VOICES`, and `WELCOMES`: who says what when the player comes home, town and circus mixed.
+- `src/engine/gossip.ts` (`Gossip`): who may talk. Nobody talks into the lifter's jokes, nor into the question of the song. `poke()` is a
+  tap, `cheer()` the shout of all of them, `update()` what they say by themselves (not if the player has switched the jokes off).
+- `src/ui/pages/shout.ts` (`Shout`): the bubble, the three dots over somebody who has something new to say, and who was tapped. Five
+  times a second the bubble looks for the place where it hides the least: over the head, next to it, or below.
+- `src/engine/troupe.ts`: `Toss` throws on the beat, and `HANG` is the throw that waits for Henk. `Meal` is the sandwich in his hands.
+- `src/audio/score.ts`, `beat`: which piece of music plays and where it is, in beats, as the player hears it. `ASKS`: when the song falls
+  silent, asks, and goes on.
+- `src/systems/turns.ts`: whose turn it is, kept on the device, so that a joke comes back only after all the others.
+- `tools/audio/voices.py`: how the five sound, and `crowd()`, which makes one shout out of all of them.
+
+### Good to know
+- Whatever should happen on a beat reads `sound.score.beat` in every picture and gets a little faster or slower (`Toss.pace()`,
+  `Person.tempo()`): a clock of its own would drift away. A shout is given to the sound card in advance (`Sound.shout()`).
+- The bubbles lie over the shade and under all plates. The bubble keeps clear of what has the class `me` or `first`.
+- `HEART` in `gossip.ts` belongs to the recordings: how long after its beginning a shout falls on the beat (`CROWD` in `voices.py`).
+- A new song needs new numbers in `ASKS`.
+- A tap takes the floor from whoever is talking. A welcome does not: when somebody was tapped first, it is left out (`Gossip.busy`).
+
+### Checked
+- The way home with the real music, in real time, on the test computer: every throw within 0.05 beats, the shouts on the beat, nobody
+  talks into the question, Henk answers 0.8 beats after the last hit.
+- Two and a half minutes on the raid page: five lines by themselves, Henk's answer when the song asks there too, and his excuses when the
+  lifter turns round.
+- All five tapped on the raid page and on both pages after a raid, on the inner screen, the cover screen and in windows of 1600 × 900 and
+  1366 × 768. The town pages, and the welcomes with people from the town and the circus.
+- The bubble takes less than 0.1 ms of a picture on the test computer, a new line 1.6 ms once.
+- A speech recogniser understands all 69 lines.
+- One robot raid in the valley and one in the hotel, and both builds.
+- **Not checked:** how it sounds, whether it is funny, and whether the beat is right on the phone, where sound may come later than
+  the browser says.
+
+## Handoff #025: A button to throw with
+- **Date:** 25 December 2026
+- **What it is:** THROW on the phone, G on the keyboard, the right shoulder button on a gamepad. It shows the thing and how many are left. The things
+  themselves are not part of this: nothing shows until the raid fills `hud.gadget`. Waving has moved from G to T.
+
+### Where things are
+- `Controls.toss` in `src/engine/player.ts`: true while the thing is held ready, false when it is let go and flies, null when it has to be put
+  away without a throw (the bag is open, the game was paused, the window is gone). The shortest tap is true for one step.
+- `HudState.gadget` in `src/engine/hud.ts`: the key in the armory and how many are left; null hides the button, none left makes it pale.
+- `RaidHud.pictureOf` gets the picture from `Pictures.gear()` as soon as the key changes. Where that has none there is a sign (`toss`).
+- `src/ui/layout.ts`: the three standard places. `squeeze()` finds one in a layout that a player has saved without this button: as near as
+  the others leave room, and as large as they have become. Any button that is added later gets that too.
+- `src/controls/keys.ts`, `keysOf()`: a key that a player has given to something else stays there when a new thing wants it from the start.
+
+### Checked
+- By touch, with keys and with a gamepad that was made up: the shortest tap, holding and sliding, letting go, and the four ways to put it away.
+- The places of all buttons in five sizes of screen, in all three layouts, for both hands and for saved layouts. CLAW had two buttons on top of
+  each other, and RELOAD on the wrong side for left-handed players; both are repaired.
+- **Not checked:** how it feels with a real thing in the hand.
+
 ## Handoff #024: The menus on a computer, and the first raid
 - **Date:** 25 December 2026
 - **What it is:** the menus have keys and use a wide window: pages at the top in the middle, names on the things in the stash, a title
@@ -126,7 +186,7 @@ the first version, "Speranza Zero", oldest first.
 
 ### Where things are
 - `src/engine/troupe.ts` (`Troupe`): one class for each of their days (`Act`): `Snack`, `Porter`, `Dancer`, `Juggler`, `Fixer`; `Toss` is the
-  welcome. `THROWS` says how many beats of the song a throw takes, how high it goes and how often the lifter turns over.
+  welcome. `lob()` says how many beats of the song a throw takes, how high it goes and how often the lifter turns over (since #026).
 - `src/entities/look.ts`, `TROUPE`: what they wear. `bare` means no light on the arm.
 - `src/engine/lobby.ts`, `seen()`: whether the camera sees the road or the station. They change places while it sees neither.
 - `src/entities/people.ts`: `reach` takes a hand to any place, `gaze` turns the head, `fist()` closes the hands, `habit(name, true)`
