@@ -119,6 +119,10 @@ tells the same joke twice in a raid (`src/ai/chatter.ts`).
 he is hit on the head. For him the hotel never closed, and everybody with a gun is a guest who has not paid. His Bellhop carries
 somebody's suitcase, is paid in mints and would rather be elsewhere. They are always hostile, and always together.
 
+**The Foreman has one hour to go.** His shift in the machine hall ends at seven, and the clock on its wall stopped at six. He is a
+Bulwark under a hard hat that is far too small, he let the others go because they kept breathing on the machines, and he has been
+employee of the month ever since. Whoever wears a hat must be the new one. Whoever does not gets a written warning first.
+
 **A circus lives round the station.** It missed the last lift and has been there ever since. Henk eats the sandwich the lifter has
 been looking for, and hides it behind his back as soon as the lifter turns round (turn him with a finger). Lupe, the ringmaster,
 dances on a road barrier. Arvid carries a crate back and forth, because nobody has told him where to put it. Kit repairs a toaster

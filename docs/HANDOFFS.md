@@ -5,6 +5,30 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #028: The Foreman gets a voice
+- **Date:** 25 December 2026
+- **What it is:** 13 recorded lines, a deep voice out of a small loudspeaker, and a card for the machine that runs the hall in the dam. His
+  running joke is the clock on the wall of the hall: it stopped at six, and his shift ends at seven. So far nobody but a rival could
+  say anything in a raid. Now anybody can who has a name for it. Not in the game yet: he himself comes with the machine hall.
+
+### Where things are
+- `src/config/lines.ts`: `WORKS_VOICES`. Whoever is at work has moments of their own (`Duty`): `hat`, `bare`, `count`, `angry`, `power`,
+  `vault`, and `idle0` to `idle3` for the way round. `cardOf()` finds what is on somebody's card.
+- `src/ai/chatter.ts`, `Talker`: what `arena.say(who, line)` needs: `call` (the name of the lines), `eye()`, and if there is something like a
+  mouth, `talk(seconds)`. A line with `everywhere` in `RULES` is heard all over the place: farther than 30 m away it comes out of the ceiling.
+- `src/engine/portrait.ts`, `Sitter`: who sits for the picture on a card. `person()` is a rival, `machine()` a Warden with a `turret`.
+- `tools/audio/voices.py`: `horn()` is the loudspeaker, `gong()` the ding-dong before he talks to himself, `squeal()` comes before `angry`.
+
+### Good to know
+- To give another machine a voice: an entry in `WORKS_VOICES`, one in `WHO`, `call` in its class, and `this.arena.say(this, 'bare')`.
+  Voice, words over its head, card and turns come by themselves, as soon as it is one of `raid.foes`.
+- Two lines cannot cut each other off unless the later one weighs more: his threats weigh 6.5, his warnings 6, his last words 7.
+
+### Checked
+- With a private merge of this and the machine hall: without a hat, with one, at the main switch, at the safe, shot, and the player shot.
+- A speech recogniser understands all 13 lines. One raid of the bot in the valley and one in the hotel, and both builds.
+- **Not checked:** how he sounds, and whether he is funny.
+
 ## Handoff #027: Storms carry the circus away
 - **Date:** 25 December 2026
 - **What it is:** in a storm the things of the stranded circus fly through the valley: umbrellas, balloons, a beach ball, a folding chair,
