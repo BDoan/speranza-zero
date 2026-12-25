@@ -23,6 +23,8 @@ export interface HouseData {
   cases: [number, number, number, number, string, number?, number?][];
   /** Rooms with a name, the special ones first: least and greatest x and z, height of the floor, name, how high it is. */
   places: [number, number, number, number, number, string, number?][];
+  /** What one can walk on over its rooms, written like a room: the map has a floor for it. */
+  tops?: HouseData['places'];
   /** The rooms beside the open hall, the same on every floor: least and greatest x and z. */
   rooms: [number, number, number, number][];
   /** Light round people. The last grid that holds a place counts: finer ones lie inside the first. */

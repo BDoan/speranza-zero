@@ -1,11 +1,14 @@
 import type * as THREE from 'three';
 import { assets } from '../../assets/loader';
 import { GAME } from '../../config/names';
+import type { HouseData } from '../../world/house';
 import type { Valley } from '../../world/valley';
 import { Field, loops, soften } from './loops';
 
 /** Shapes seen from above, in metres: x to the right, z down. Whoever stands on the floor sees them like this. */
 export interface Layer {
+  /** What lies far below somebody who stands on a roof. */
+  below: Path2D;
   /** What one stands on. */
   floor: Path2D;
   /** Stairs and ramps, and the edges of their steps. */
@@ -44,6 +47,8 @@ export interface Storey extends Layer {
   name: string;
   /** A number or a letter, for its button. */
   sign: string;
+  /** Under the sky, with nothing round it but what is far below. */
+  open: boolean;
   rooms: Room[];
 }
 
@@ -76,7 +81,7 @@ const FINE = 256;
 /** The mountains around the place: a square with this many heights along each side, so many metres apart, and a line every so many metres up. */
 const FAR = { n: 161, step: 2.5, rise: 5 };
 
-const layer = (): Layer => ({ floor: new Path2D(), stairs: new Path2D(), steps: new Path2D(), mass: new Path2D(), walls: new Path2D(), blocks: new Path2D(), things: new Path2D(), roofs: new Path2D() });
+const layer = (): Layer => ({ below: new Path2D(), floor: new Path2D(), stairs: new Path2D(), steps: new Path2D(), mass: new Path2D(), walls: new Path2D(), blocks: new Path2D(), things: new Path2D(), roofs: new Path2D() });
 
 /** Lets the game draw a picture between two pieces of work. */
 const breathe = (): Promise<void> => new Promise((ok) => setTimeout(ok));
@@ -116,6 +121,8 @@ export class Land {
   public tracks = new Path2D();
   public roads = new Path2D();
   public readonly water = new Path2D();
+  /** The same once more: least and greatest x and z, and how high it stands. */
+  private surface: [number, number, number, number, number][] = [];
   /** Light and shadow on the slopes: in the valley, and round it. */
   public readonly shades: { canvas: HTMLCanvasElement; half: number }[] = [];
   public readonly open = layer();
@@ -241,6 +248,7 @@ export class Land {
       geometry.computeBoundingBox();
       const { min, max } = geometry.boundingBox!;
       this.water.rect(position.x + min.x, position.z + min.z, max.x - min.x, max.z - min.z);
+      this.surface.push([position.x + min.x, position.z + min.z, position.x + max.x, position.z + max.z, position.y + max.y]);
     });
   }
 
@@ -255,15 +263,19 @@ export class Land {
 
   /** Sorts everything solid by what it is to somebody who stands beside it. */
   private build(): void {
-    const { solids, data, house } = this.valley;
-    this.houses.push(this.house(GAME.hotel.toUpperCase(), house.data.places));
+    const { solids, data, house, works } = this.valley;
+    this.houses.push(this.house(GAME.hotel, house.data), this.house(GAME.hall, works.data, 'BG1D'));
     const inside = (x: number, z: number): House | undefined => this.houses.find((h) => x > h.x0 - 0.8 && x < h.x1 + 0.8 && z > h.z0 - 0.8 && z < h.z1 + 0.8);
+    const drowned = (x: number, z: number, high: number): boolean => this.surface.some(([x0, z0, x1, z1, y]) => x > x0 && x < x1 && z > z0 && z < z1 && high < y);
     /** `wide`: half of its smaller side. */
     const sort = (x: number, z: number, low: number, high: number, wide: number, add: (p: Path2D) => void): void => {
       const h = inside(x, z);
       for (const l of h?.storeys ?? [this.open]) {
         const foot = h ? (l as Storey).y : solids.height(x, z, (low + high) / 2);
-        if (high < foot + KERB) continue;
+        if (high < foot + KERB) {
+          if (h && (l as Storey).open && wide > ROCK && !drowned(x, z, high)) add(l.below);
+          continue;
+        }
         if (low > foot + OVER) {
           if (!h && wide > ROCK) add(l.roofs);
         } else if (high < foot + HEAD) add(l.things);
@@ -293,12 +305,12 @@ export class Land {
     }
   }
 
-  /** A house has a floor at every height where it has rooms with a name. */
-  private house(name: string, places: Valley['house']['data']['places']): House {
-    const h: House = { name, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, storeys: [] };
+  /** A house has a floor at every height where it has rooms with a name. `signs`: a letter for each, from the lowest to the highest. */
+  private house(name: string, { places, tops = [] }: HouseData, signs = ''): House {
+    const h: House = { name: name.toUpperCase(), x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, storeys: [] };
     const area = ([x0, z0, x1, z1]: (typeof places)[number]): number => (x1 - x0) * (z1 - z0);
     // The largest first: it gives the floor its name, the others are rooms on it.
-    for (const p of [...places].sort((a, b) => area(b) - area(a))) {
+    for (const p of [...places, ...tops].sort((a, b) => area(b) - area(a))) {
       const [x0, z0, x1, z1, y, text] = p;
       h.x0 = Math.min(h.x0, x0);
       h.z0 = Math.min(h.z0, z0);
@@ -306,7 +318,8 @@ export class Land {
       h.z1 = Math.max(h.z1, z1);
       const s = h.storeys.find((q) => Math.abs(q.y - y) < 1);
       if (!s) {
-        h.storeys.push({ ...layer(), y, name: text, sign: /\d/.exec(text)?.[0] ?? (text.startsWith('ROOF') ? 'R' : text.split(' ').pop()![0]), rooms: [] });
+        // It need not say the name of the house twice.
+        h.storeys.push({ ...layer(), y, open: tops.includes(p), name: text === h.name ? 'GROUND FLOOR' : text, sign: /\d/.exec(text)?.[0] ?? (text.startsWith('ROOF') ? 'R' : text.split(' ').pop()![0]), rooms: [] });
         continue;
       }
       // Two halves of one room have one name.
@@ -315,6 +328,7 @@ export class Land {
       else s.rooms.push({ text, x: (x0 + x1) / 2, z: (z0 + z1) / 2, wide: x1 - x0 });
     }
     h.storeys.sort((a, b) => a.y - b.y);
+    h.storeys.forEach((q, i) => (q.sign = signs[i] ?? q.sign));
     return h;
   }
 }

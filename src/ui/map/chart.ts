@@ -80,10 +80,11 @@ export class Chart {
     this.fit();
     const p = this.raid()!.player.pos;
     const h = land.houses.find((q) => inside(q, p.x, p.z));
-    for (const q of land.houses) this.shown.set(q, q.storeys[0]);
+    // The floor at the height of the ground, where one comes in.
+    for (const q of land.houses) this.shown.set(q, storeyAt(q, 0));
     this.floor = null;
     this.follow(p);
-    this.set(h ? this.around(h, true) : this.around(land.reach));
+    this.set(this.around(h ?? land.reach, true));
   }
 
   /** Shows the floor that the player comes to, unless they are looking at another one. */
@@ -303,7 +304,7 @@ export class Chart {
       this.stale = false;
       this.signs = signs.length;
       this.pick();
-      paint(this.under.getContext('2d')!, land, this.view, this.w, this.h, this.dpr, (q) => this.shown.get(q)!, signs, this.free);
+      paint(this.under.getContext('2d')!, land, this.view, this.w, this.h, this.dpr, (q) => this.shown.get(q)!, signs, this.free, this.near);
     }
     this.live(r, hall);
   }

@@ -834,7 +834,7 @@ def main():
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles; by zone',
           [sum(size[names[r[0]]] for r in rows if r[9] == z) for z in range(9)], flush=True)
     write_json(f'{out}/power.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'mains': d.mains, 'cases': d.cases, 'fires': d.fires,
-                                     'loose': d.loose, 'swaps': d.swaps, 'shut': plan.shut(), 'parts': plan.parts(), 'ways': plan.ways(), 'places': plan.places(), 'rooms': plan.rooms()})
+                                     'loose': d.loose, 'swaps': d.swaps, 'shut': plan.shut(), 'parts': plan.parts(), 'ways': plan.ways(), 'places': plan.places(), 'tops': plan.tops(), 'rooms': plan.rooms()})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/power.raw.blend', compress=False, relative_remap=False)
 

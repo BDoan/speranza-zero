@@ -59,6 +59,11 @@ def places():
     return [[r[0], -r[3], r[2], -r[1], z, name, tall] for r, z, name, tall in out]
 
 
+def tops():
+    """What one can walk on over the rooms. Only the map asks for it."""
+    return [[HOLE, -TOWER[3], SHAFT[0], -78.4, CREST, 'ROAD ON THE DAM']]
+
+
 def rooms():
     """The crew's rooms, whose furniture is drawn room by room: least and greatest x and z in the game."""
     return [[r[0], -r[3], r[2], -r[1]] for r in (*ROOMS.values(), (GUARD[0], 71, GUARD[2], 87))]

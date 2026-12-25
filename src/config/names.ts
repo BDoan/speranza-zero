@@ -13,6 +13,8 @@ export const GAME = {
   town: 'Cresta',
   map: 'Stillwater Dam',
   hotel: 'Grand Hotel',
+  /** Inside the dam. */
+  hall: 'Machine Hall',
   machines: 'Wardens'
 } as const;
 

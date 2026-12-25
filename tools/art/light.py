@@ -501,7 +501,7 @@ def dressed(work, house, out):
     flat = [np.concatenate(k) for k in lit]
     flat = [np.pad(k, ((0, -len(k) % 128), (0, 0))).reshape(-1, 128, 3) for k in flat]
     save_light(np.concatenate(flat, 0), f'{out}/people.png')
-    out_ = {k: d[k] for k in ('pieces', 'rows', 'lamps', 'fires', 'cases', 'places', 'rooms', 'loose', 'swaps', 'shut', 'parts', 'ways') if k in d}
+    out_ = {k: d[k] for k in ('pieces', 'rows', 'lamps', 'fires', 'cases', 'places', 'tops', 'rooms', 'loose', 'swaps', 'shut', 'parts', 'ways') if k in d}
     json.dump({**out_, 'boxes': d['boxes_of'], 'main': main, 'people': [[g['x0'], -g['y0'] - g['ny'] * g['wide'], g['nx'], g['ny'], g['levels'], g['z0'], g['step'], g['wide']] for g in HOUSES[house]]},
               open(f'{out}/house.json', 'w'), separators=(',', ':'))
     log('furniture', house, n, 'dark points', int(dark.sum()), 'people', start, 'inside walls', walled)
