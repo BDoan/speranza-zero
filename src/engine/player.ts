@@ -219,7 +219,7 @@ export class Player implements Target {
   /** What kind of gun it is, before parts. */
   private readonly gun: GunSpec;
   /** What helmet, vest and backpack do. */
-  public readonly perks: Perks;
+  public perks: Perks;
 
   constructor(
     private arena: Arena,
