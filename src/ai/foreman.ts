@@ -1,27 +1,10 @@
 import * as THREE from 'three';
 import { Damage, HitResult, Target } from '../combat/targets';
+import type { Line } from '../config/lines';
 import { headgear } from '../entities/people';
 import type { Yard } from '../world/works';
 import { angleBetween, Mode, rnd, turnTo } from './foe';
 import { Bulwark } from './wardens';
-
-/** All he has to say. */
-export const ORDERS = {
-  idle0: 'Twenty-eight years without an accident. Nobody alive to have one.',
-  idle1: 'Whoever took my ladder: the ladder misses you too.',
-  idle2: 'Lunch is at twelve. It has been twelve for nine years.',
-  idle3: 'I count one turbine too few and one lifter too many.',
-  hat: 'Hard hat. Good. You may continue existing.',
-  bare: 'You there! Where is your hard hat?',
-  count: 'I will count to ten. I was built with a three.',
-  angry: 'NO HAT, NO ENTRY!',
-  power: 'The lights! Somebody finally read the memo.',
-  vault: 'That is company property! So are you now!',
-  hurt: 'That comes out of your pay!',
-  last: 'Clocking... out.',
-  won: 'Sweep that up.'
-} as const;
-export type Order = keyof typeof ORDERS;
 
 /** The light of a machine that is at work, and of one that is losing its patience. */
 const BUSY = '#ffd24a';
@@ -47,6 +30,8 @@ const turn = new THREE.Quaternion();
  * lights on is his friend for the rest of the shift.
  */
 export class Foreman extends Bulwark {
+  /** His lines are in `WORKS_VOICES`. */
+  public readonly call = 'The Foreman';
   public readonly fame = { xp: 700, text: 'The Foreman has clocked out', drops: ['foreman_whistle'] };
   private readonly hat: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   /** How the hat flies, once it is on its own. */
@@ -62,6 +47,8 @@ export class Foreman extends Bulwark {
   /** Seconds until he says something of his own accord. */
   private quiet = rnd(5, 9);
   private last = -1;
+  /** Seconds until he has finished what he is saying. */
+  private words = 0;
   private way = Math.random() < 0.5 ? 1 : -1;
   private hinted = false;
   private gloats = false;
@@ -79,11 +66,14 @@ export class Foreman extends Bulwark {
     this.place(yard.nav.snap(this.stroll(), this.spec.wide), (this.way * Math.PI) / 2);
   }
 
-  /** He says it, and everybody near can read it. */
-  public say(line: Order): void {
-    this.arena.sound.play('notice', this.pos, 0.8, 0.4);
-    this.yard.hud.caption(this, ORDERS[line]);
+  public say(line: Line): void {
+    this.arena.say(this, line);
     this.quiet = rnd(26, 46);
+  }
+
+  public talk(seconds: number): void {
+    this.words = seconds;
+    this.machine.glow = 1;
   }
 
   /** Does he still mind his own business? */
@@ -144,7 +134,7 @@ export class Foreman extends Bulwark {
     if (this.quiet <= 0 && far < HEARD && p.alive) {
       // Never the same joke twice in a row.
       this.last = (this.last + 1 + Math.floor(Math.random() * 3)) % 4;
-      this.say(`idle${this.last}` as Order);
+      this.say(`idle${this.last}` as Line);
     }
     if (this.patience > 0 && this.sees) {
       this.stop();
@@ -210,6 +200,12 @@ export class Foreman extends Bulwark {
 
   public draw(dt: number): void {
     super.draw(dt);
+    if (this.words > 0) {
+      // His lamp is all the mouth he has got.
+      this.words -= dt;
+      const t = this.words * 19;
+      this.machine.glow = this.words > 0 ? 0.35 + 1.5 * Math.abs(Math.sin(t) * Math.sin(t * 0.37 + 1)) : 1;
+    }
     if (!this.alive) this.roll(dt);
     else if (this.patience > COUNTS) this.machine.spin = (this.patience - COUNTS) / (ENOUGH - COUNTS);
     else if (this.calm && this.sees) {

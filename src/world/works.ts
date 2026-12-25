@@ -46,9 +46,12 @@ const WAKES = 10.6;
 /** The clock over the end of the hall stopped at six. The Foreman works until seven. */
 const STOPPED = 6;
 const SEVEN = 7;
-/** Seconds from his end until the clock moves on, and how long that hour takes. */
-const HUSH = 2.6;
-const HOUR = 2.4;
+/** Seconds from his end until the clock moves on, and until that hour is over. */
+const MOVES = [0.3, 1.9] as const;
+/** Then his last words come to the light, and it goes out. The horn calls the end of the shift, and soon after the lamps come back. */
+const OUT = 5;
+const CALLS = 5.7;
+const BACK = 8;
 /** Those generators that are still there: x of each. The third one hangs on the crane. */
 const RUNNING = [-27, -9, 27];
 /** Something lives in the lake. It passes over the round windows in the ceiling, or by the portholes. */
@@ -81,6 +84,9 @@ export class Works {
   private noticed = false;
   /** Seconds since The Foreman has gone. */
   private late = 0;
+  /** Seconds since the lamps have power, and from one lamp to the next. */
+  private burns = 0;
+  private beat = BEAT;
   private robbed = false;
   private seen = false;
   private wait = 0;
@@ -145,14 +151,22 @@ export class Works {
 
   /** His shift is over at last. */
   private seven(dt: number): void {
-    const before = THREE.MathUtils.clamp((this.late - HUSH) / HOUR, 0, 1);
-    this.late += dt;
-    const k = THREE.MathUtils.clamp((this.late - HUSH) / HOUR, 0, 1);
-    if (k === before) return;
-    this.clock(STOPPED + (SEVEN - STOPPED) * k * k * (3 - 2 * k));
     const { sound } = this.raid;
-    if (Math.floor(k * 8) > Math.floor(before * 8)) sound.play('clock', v0.set(-35.5, 11, -91), 1, 0.6);
-    if (k === 1) sound.play('shift-horn', HUNG, 0.9);
+    const before = this.late;
+    this.late += dt;
+    const now = (second: number): boolean => before < second && this.late >= second;
+    const share = (t: number): number => THREE.MathUtils.clamp((t - MOVES[0]) / (MOVES[1] - MOVES[0]), 0, 1);
+    const k = share(this.late);
+    if (k > share(before)) {
+      this.clock(STOPPED + (SEVEN - STOPPED) * k * k * (3 - 2 * k));
+      if (Math.floor(k * 6) > Math.floor(share(before) * 6)) sound.play('clock', v0.set(-35.5, 11, -91), 1, 0.6);
+    }
+    if (now(CALLS)) sound.play('shift-horn', HUNG, 0.9);
+    if (!this.on || !now(OUT)) return;
+    this.lit = 0;
+    this.burns = OUT - BACK;
+    this.beat = 0.14;
+    sound.play('powerdown', HUNG, 1, 0.6);
   }
 
   // ------------------------------------------------------------------ what hands can do here
@@ -248,7 +262,7 @@ export class Works {
       if (!this.on) raid.later(1.2, () => this.on || raid.tell('Dark in here. The main switch is upstairs, in the control room.', 'info'));
     }
     this.noises(dt, inside);
-    if (!this.foreman.alive && this.late < HUSH + HOUR) this.seven(dt);
+    if (!this.foreman.alive && this.late < BACK) this.seven(dt);
     if (!this.on) return;
     this.since += dt;
     this.lamps(dt);
@@ -282,14 +296,15 @@ export class Works {
 
   /** One lamp after the other, and with each the others dip. */
   private lamps(dt: number): void {
-    while (this.lit < this.order.length && this.since > FIRST + this.lit * BEAT) {
+    this.burns += dt;
+    while (this.lit < this.order.length && this.burns > FIRST + this.lit * this.beat) {
       const x = this.order[this.lit++];
       this.front = Math.abs(x - this.switch.x) + 4.5;
       this.raid.sound.play('lamps-on', v0.copy(HUNG).setX(x), 1, 0.97 + 0.012 * this.lit);
       this.dip = 1;
     }
     // Strong room, freight lift and the tunnel at last.
-    if (this.lit === this.order.length && this.since > FIRST + this.lit * BEAT) this.front = 160;
+    if (this.lit === this.order.length && this.burns > FIRST + this.lit * this.beat) this.front = 160;
     const m = weatherUniforms.uMains.value;
     const far = m.x < 0 ? 0 : m.x;
     this.dip = Math.max(0, this.dip - dt * 3.2);
