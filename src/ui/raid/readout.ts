@@ -20,6 +20,7 @@ const LESSON: [Act[], string][] = [
   [['use'], 'Open a case, call a lift'],
   [['heal'], 'Medicine'],
   [['bag'], 'Your bag'],
+  [['map'], 'Map of the valley'],
   [['talk'], 'Wave: some lifters wave back'],
   [['menu'], 'Pause, settings']
 ];

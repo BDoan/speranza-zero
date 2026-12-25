@@ -266,7 +266,7 @@ The middle stays free, and what matters most is where the eyes are already.
 Five buttons are always there: FIRE, AIM, ROLL, CROUCH, RELOAD with your gun above its ammunition. HEAL, OPEN / CALL / GET IN
 and TALK come when they make sense. THROW is there for somebody who carries something to throw: it shows the thing itself and how many are
 left, holding it and sliding aims, letting go throws, and the bag or the pause menu puts the thing away again. ROLL turns cream and shows an arrow over a block while something stands in front that it would
-take you over; with a keyboard SPACE CLIMB appears. Bag and pause sit in the top corner. Every button can be moved, resized and made paler, separately for the inner screen,
+take you over; with a keyboard SPACE CLIMB appears. Map, bag and pause sit in the top corner. Every button can be moved, resized and made paler, separately for the inner screen,
 the cover screen held sideways and held upright.
 
 **The first raid** is led by one line, and by nothing else. A plate in the menu says in three steps what a raid is about. Down in the
@@ -278,6 +278,12 @@ else first is left alone. Whoever has come home once never sees any of it again.
 tap on the same spot is TAKE ALL. What is in it comes to light one after the other, and next to each thing is how much room
 it takes. The bag alone shows what you have on you instead: gun, health, shield, and medicine to use with one tap. The valley
 goes on meanwhile, and you can walk; a tap beside the sheet closes it. Only the pause menu stops the time.
+
+**The map** hangs from the top like the bag, and the valley goes on below it. It opens on the whole valley, or on the floor of the hotel
+that you stand on, and it shows what somebody could know who walks there: the way so far, the lifts and how long they take, the supply pod,
+every case you have seen (yellow while it is shut), and in frost the fires. No enemies, and no cases that nobody has seen yet. A tap sets a
+mark of your own, which then stands on the compass and in the valley until you get there. Every floor has a button, with a yellow dot when
+something is left up there; the map goes with you from floor to floor unless you are looking at another one.
 
 **On a computer** there are no buttons on the glass. The gun, what is left in it, medicine and bag stand at the bottom right with
 their keys, health at the bottom left, and the key for a thing is written on the thing: E OPEN. Somebody who has never been down

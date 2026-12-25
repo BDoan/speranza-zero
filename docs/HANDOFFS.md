@@ -5,6 +5,36 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #030: A map of the valley
+- **Date:** 25 December 2026
+- **What it is:** MAP beside the bag, M on the keyboard, right on a gamepad's cross. The whole valley and all seven floors of the hotel, with the
+  way so far, lifts, the pod, cases that have been seen, in frost the fires, and a mark that the player sets with a tap. Nobody draws it:
+  it comes out of the level's own data. Why like this: ADR-040.
+
+### Where things are
+- `src/ui/map/land.ts` (`Land`): turns the valley into shapes, in metres seen from above. `Land.of(valley)` takes about 0.12 seconds here, in
+  small pieces, behind the cabin's doors (`Game.survey()`). `build()` sorts everything solid by its height over the floor it stands on.
+- `src/ui/map/loops.ts`: from a field of numbers to closed lines (heights, meadows, roads, mountains).
+- `src/ui/map/paint.ts`: draws what stands still, 1 to 4 ms, and only when the view changes. Names look for a free place themselves.
+- `src/ui/map/chart.ts` (`Chart`): fingers, mouse, floors, and what moves, drawn in every picture. `RaidSheets.map()` opens the sheet.
+- `src/engine/raid.ts`: `found` (cases somebody has seen), `trail` (the way so far) and `mark`. A mark is a marker like the lifts, so the
+  compass and the valley show it too.
+
+### Good to know
+- What the map reads: `solids` (heights, limit), `data.boxes`, `cyls`, `floors`, `shelters` (names), `stations`, `lifts`, `trees`, `bushes`,
+  `level/splat.webp`, `valley.house.data.places` (the names and heights of floors and rooms), and the meshes named `water` and `mountains`.
+- A new house with several floors needs places like the hotel's and one more `this.houses.push(this.house(NAME, places))` in `Land.build()`.
+  The largest place on a height gives the floor its name, the others are rooms on it. The button takes a digit out of the name, or R for
+  a roof, or the first letter of the last word.
+- On another map `Game.survey()` has to forget the old `Land`.
+
+### Checked
+- By touch: pushing, two fingers, the mark, snapping to a lift, floors, walking with the map open, folding the phone meanwhile. With real keys and a
+  mouse in four sizes of window, and with a gamepad that was made up. One raid won with keys and mouse, one won and one lost by touch.
+- The new button has a free place in 55 layouts: five shapes, three sizes, both hands, and layouts saved before it existed.
+- 6,702 buttons and texts in four shapes compared with the version before: only the new button is new.
+- **Not checked:** how readable it is on the real phone in the sun, and whether somebody new finds it.
+
 ## Handoff #029: Things to throw
 - **Date:** 25 December 2026
 - **What it is:** Top Banana (a peel), Duck and Cover (a rubber duck with five children), Snow Day (a snow globe) and Last Dance (a disco

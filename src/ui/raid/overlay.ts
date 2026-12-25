@@ -3,7 +3,7 @@ import { Input, STICK } from '../../controls/input';
 import { Caption, HudState, Marker } from '../../engine/hud';
 import { el } from '../dom';
 import { stamp } from '../icons';
-import { markColor } from './compass';
+import { markColor, markIcon } from './compass';
 import { AMBER, CREAM, floorArrow, line, ORANGE, RED, STOREY, write } from './ink';
 
 export type HitKind = 'hit' | 'weak' | 'shield' | 'plate' | 'kill';
@@ -345,7 +345,7 @@ export class Overlay {
       const x = m.screen.x * this.w;
       const y = m.screen.y * this.h;
       if (y < 84 || y > this.h - 60 || x < 10 || x > this.w - 10) continue;
-      if (m.kind !== 'pod' && m.dist < 6) continue;
+      if (m.kind.startsWith('lift') && m.dist < 6) continue;
       g.globalAlpha = h.aim > 0.5 ? 0.22 : m.kind === 'lift' || m.kind === 'liftgone' ? 0.8 : 1;
       this.sign(m, x, y);
       g.globalAlpha = 1;
@@ -363,7 +363,7 @@ export class Overlay {
     g.lineWidth = 1.5;
     g.strokeStyle = strong ? 'rgba(8,14,17,.55)' : color;
     g.stroke();
-    stamp(g, m.kind === 'pod' ? 'case' : 'lift', x, y, 17, strong ? '#0a0f12' : color);
+    stamp(g, markIcon(m), x, y, 17, strong ? '#0a0f12' : color);
     const floor = m.up > STOREY ? 1 : m.up < -STOREY ? -1 : 0;
     const text = `${m.name}  ${Math.round(m.dist)} m`;
     write(g, text, x, y + 28, 13.5, color, { weight: 700 });

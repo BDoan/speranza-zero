@@ -8,7 +8,8 @@ import { MedId } from './player';
 type OnScreen = { x: number; y: number } | null;
 
 export interface Marker {
-  kind: 'lift' | 'liftcoming' | 'liftopen' | 'liftgone' | 'pod';
+  /** `mark`: the player's own, from the map. */
+  kind: 'lift' | 'liftcoming' | 'liftopen' | 'liftgone' | 'pod' | 'mark';
   name: string;
   text: string;
   dist: number;

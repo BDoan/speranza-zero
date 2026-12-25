@@ -1,3 +1,4 @@
+import { GAME } from '../config/names';
 import { options } from '../config/tuning';
 import type { Answer } from '../controls/input';
 import type { Act } from '../controls/keys';
@@ -7,13 +8,15 @@ import { cells } from '../systems/stashGrid';
 import { LootItem } from '../types/game';
 import { LootBox } from '../world/loot';
 import { capFor, keyed, press } from './caps';
-import { clock, el, esc, money } from './dom';
+import { clock, el, esc, Live, money } from './dom';
 import { icon } from './icons';
+import { Chart } from './map/chart';
+import type { Land } from './map/land';
 import { button, fades, grid, row } from './parts';
 import { ui } from './scale';
 import { controlRows, keyPanel, SettingsActions, tunePanel } from './settings';
 
-type Open = { kind: 'loot'; box: LootBox } | { kind: 'bag' } | { kind: 'pause' } | { kind: 'tune' } | { kind: 'keys' } | null;
+type Open = { kind: 'loot'; box: LootBox } | { kind: 'bag' } | { kind: 'map' } | { kind: 'pause' } | { kind: 'tune' } | { kind: 'keys' } | null;
 
 const MEDS: Record<MedId, string> = { bandage: 'bandage', tourniquet: 'strap', splint: 'bone', medkit: 'heal', shieldCell: 'cell' };
 
@@ -24,7 +27,12 @@ export interface SheetActions extends SettingsActions {
   giveUp(): void;
   /** The picture of the gun that is carried. */
   gun(): string;
+  /** What the map is drawn from. */
+  land(): Promise<Land>;
 }
+
+/** Sheets that let the valley go on. */
+const FREE = ['loot', 'bag', 'map'];
 
 /**
  * The sheets over the raid. The bag lies on the side of the walking thumb; beside it, under the other thumb, what there
@@ -38,6 +46,11 @@ export class RaidSheets {
   private known = new WeakSet<LootBox>();
   /** Something did not fit just now. */
   private refused = false;
+  private chart = new Chart(
+    () => this.raid(),
+    () => this.act.click()
+  );
+  private left = new Live(el('b'));
 
   constructor(
     private host: HTMLElement,
@@ -52,7 +65,7 @@ export class RaidSheets {
   }
 
   public get isPaused(): boolean {
-    return this.open !== null && this.open.kind !== 'loot' && this.open.kind !== 'bag';
+    return this.open !== null && !FREE.includes(this.open.kind);
   }
 
   public close(): void {
@@ -77,7 +90,8 @@ export class RaidSheets {
     }
     // The menu is worked with the arrow, or with Tab and Enter as any page.
     if (this.isPaused) return 'browser';
-    if (act === 'bag') this.close();
+    if (act === 'map') this.map();
+    else if (act === 'bag') this.bag(open.kind === 'loot');
     else if (act === 'use') this.host.querySelector<HTMLElement>('.theirs .go')?.click();
     else return 'pass';
     return 'used';
@@ -90,14 +104,27 @@ export class RaidSheets {
     this.draw(true);
   }
 
-  public bag(): void {
-    if (this.open?.kind === 'bag') return this.close();
+  /** `shut`: only shuts what is open. */
+  public bag(shut = false): void {
+    if (shut || this.open?.kind === 'bag') return this.close();
     if (this.isPaused) return;
     this.chosen = null;
     this.refused = false;
     this.open = { kind: 'bag' };
     this.act.click();
     this.draw(true);
+  }
+
+  public map(): void {
+    if (this.open?.kind === 'map') return this.close();
+    if (this.isPaused) return;
+    this.open = { kind: 'map' };
+    this.act.click();
+    this.draw(true);
+    void this.act.land().then(
+      (land) => this.open?.kind === 'map' && this.chart.open(land),
+      () => this.close()
+    );
   }
 
   public pause(): void {
@@ -113,6 +140,12 @@ export class RaidSheets {
     const r = this.raid();
     if (!r || !this.open) return;
     if (r.hud.closeAll && !this.isPaused) return this.close();
+    if (this.open.kind === 'map') {
+      if (!r.player.alive) return this.close();
+      this.left.text(clock(r.left));
+      this.left.cls('hot', r.left < 90);
+      this.chart.update();
+    }
     if (this.open.kind === 'loot') {
       const b = this.open.box;
       if (b.pos.distanceTo(r.player.pos) > 3.3 || !r.player.alive) return this.close();
@@ -151,7 +184,18 @@ export class RaidSheets {
     const o = this.open;
     if (!r || !o) return;
     const at = this.host.querySelector('.rows')?.scrollTop ?? 0;
-    const sheet = o.kind === 'loot' ? this.lootSheet(r, o.box) : o.kind === 'bag' ? this.bagSheet(r) : o.kind === 'pause' ? this.pauseSheet(r) : o.kind === 'keys' ? keyPanel(this.act, () => this.back()) : tunePanel(this.act, () => this.back());
+    const sheet =
+      o.kind === 'loot'
+        ? this.lootSheet(r, o.box)
+        : o.kind === 'bag'
+          ? this.bagSheet(r)
+          : o.kind === 'map'
+            ? this.mapSheet(r)
+            : o.kind === 'pause'
+              ? this.pauseSheet(r)
+              : o.kind === 'keys'
+                ? keyPanel(this.act, () => this.back())
+                : tunePanel(this.act, () => this.back());
     sheet.classList.toggle('fresh', fresh);
     this.host.replaceChildren(sheet);
     if (fresh) this.act.arrow(true);
@@ -296,6 +340,20 @@ export class RaidSheets {
         el('h3', {}, 'MEDICINE'),
         el('div.doses', {}, ...meds)
       )
+    );
+  }
+
+  // ------------------------------------------------------------------ the map
+
+  private mapSheet(r: Raid): HTMLElement {
+    const tip = r.setup.weather === 'cold_snap' ? 'A fire keeps you warm, and so does a roof.' : `${press(true)} the map to set a mark. ${press(true)} the mark to remove it.`;
+    return el(
+      'section.panel.atlas',
+      {},
+      el('header', {}, el('i.mk'), el('h2', {}, GAME.map.toUpperCase()), el('span.until', {}, el('small', {}, 'LAST LIFT'), this.left.e)),
+      this.chart.root,
+      el('p.tip', {}, tip),
+      button('', () => this.close(), '.x', 'x')
     );
   }
 

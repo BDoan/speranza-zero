@@ -367,3 +367,15 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Nothing to buy again, nothing to sort, and one button. Rivals only have the duck and the peel: to stand in the snow for
   five seconds, or to dance while somebody shoots, is funny only when it happens to others. The bot kills most of what it throws at before the
   thing lands, so it cannot say how strong they are.
+
+## ADR-040: The map is drawn from the level, and shows only what the player knows
+- **Status:** Accepted (25 December 2026; the owner wants the raid screen to feel like those of similar games).
+- **Context:** Every game of this kind has a map. The valley changes nearly every day, and the hotel alone has seven floors: a painted
+  map would be out of date before it is merged, and a picture taken from above shows roofs and no rooms. Similar games also differ in
+  how much a map gives away.
+- **Decision:** The map is worked out from the lists that the game itself uses for walls, floors and heights, once, while the cabin doors are
+  shut on the way down. What is solid decides how it is drawn: what hides a head is a wall, what one can look over is furniture. It is drawn
+  as shapes, so it stays sharp at every size, and nothing has to be downloaded. It shows ground, buildings and lifts from the start, but
+  cases only after they have been seen, and enemies never. It does not stop the raid.
+- **Consequences:** Whatever is built in the valley is on the map the next day without anybody drawing it. A second house with floors needs
+  one line (`Land.build()`). A thing that is drawn but not solid is missing on the map. Looking at it costs time in a raid, on purpose.
