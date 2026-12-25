@@ -11,6 +11,8 @@ export const LIGHT_TOP = 2.2;
 export const weatherUniforms = {
   uSnow: { value: 0 },
   uWet: { value: 0 },
+  /** Winters under a glass dome: the middle and the metres round it, 0 for none. Snow lies on everything inside. */
+  uWinter: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   uBaked: { value: new THREE.Color(1, 1, 1) },
   uSunShare: { value: 1 },
   uTime: { value: 0 },
@@ -92,6 +94,7 @@ uniform vec3 uMains;
 float mainsAt( float x ) { return smoothstep( - 2.5, 2.5, uMains.x - abs( x - uMains.y ) ) * uMains.z; }
 uniform float uSnow;
 uniform float uWet;
+uniform vec4 uWinter[ 2 ];
 uniform vec3 uBaked;
 uniform vec3 uLampAt, uLampDir, uLampCol, uBlinkAt, uBlinkCol;
 varying vec3 vWPos;
@@ -126,14 +129,17 @@ export const HAND_LIGHT = /* glsl */ `
 
 /** Snow on what faces up, rain on everything. Uses the final normal. */
 export const WEATHER = /* glsl */ `
-  if ( uSnow > 0.0 || uWet > 0.0 ) {
+  float dome = 0.0;
+  if ( uWinter[ 0 ].w > 0.0 ) dome = 1.0 - smoothstep( uWinter[ 0 ].w * .96, uWinter[ 0 ].w, distance( vWPos, uWinter[ 0 ].xyz ) );
+  if ( uWinter[ 1 ].w > 0.0 ) dome = max( dome, 1.0 - smoothstep( uWinter[ 1 ].w * .96, uWinter[ 1 ].w, distance( vWPos, uWinter[ 1 ].xyz ) ) );
+  if ( uSnow > 0.0 || uWet > 0.0 || dome > 0.0 ) {
     vec3 upN = inverseTransformDirection( normal, viewMatrix );
     float flake = vnoise( vWPos.xz * .55 ) * .6 + vnoise( vWPos.xz * 2.7 + vWPos.y ) * .4;
-    float snow = uSnow * smoothstep( .34, .72, upN.y * ( .72 + .5 * flake ) ) * SHELTER;
+    float snow = max( uSnow * SHELTER, dome ) * smoothstep( .34, .72, upN.y * ( .72 + .5 * flake ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .80, .85, .92 ), snow );
     roughnessFactor = mix( roughnessFactor, .82, snow );
     metalnessFactor *= 1.0 - snow;
-    float wet = uWet * SHELTER;
+    float wet = uWet * SHELTER * ( 1.0 - dome );
     diffuseColor.rgb *= 1.0 - .42 * wet * ( 1.0 - metalnessFactor );
     float puddle = wet * smoothstep( .93, .99, upN.y ) * smoothstep( .50, .72, vnoise( vWPos.xz * .33 + 7.0 ) );
     roughnessFactor = mix( roughnessFactor, mix( .42, .06, puddle ), wet );

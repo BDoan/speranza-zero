@@ -23,7 +23,7 @@ export interface Outfit {
 /** The clothes that can be seen under this gear. */
 export const under = (o: Outfit): Dress => beneath(o.dress, covered(o.worn), !!o.worn.helmet, !!o.worn.vest);
 
-export type FullBody = 'roll' | 'death' | 'knockback' | 'kneel';
+export type FullBody = 'roll' | 'death' | 'knockback' | 'kneel' | 'getup';
 export type UpperBody = 'heal' | 'use' | 'throw';
 /** What people do who are not in a fight, over and over. */
 export type Habit = 'idle' | 'arms' | 'talk' | 'no' | 'rail' | 'call' | 'sit' | 'sit_talk' | 'dance' | 'lantern' | 'water' | 'phone' | 'carry' | 'kneel' | 'fall';
@@ -134,6 +134,7 @@ const tq = Q();
 const tq2 = Q();
 const tv = V();
 const tv2 = V();
+const tm = new THREE.Matrix4();
 
 function basis(f: THREE.Vector3, a: THREE.Vector3, right: boolean, out: THREE.Matrix4): THREE.Matrix4 {
   const fx = f.clone().normalize();
@@ -194,6 +195,8 @@ export class Person {
   public stowed = false;
   /** Hands that hold no gun can be taken somewhere. */
   public readonly reach: { l: Reach; r: Reach } = { l: { at: V(), fingers: V().set(0, 0, 1), palm: V().set(0, 1, 0), w: 0 }, r: { at: V(), fingers: V().set(0, 0, 1), palm: V().set(0, 1, 0), w: 0 } };
+  /** A place on the belt, at the left side. What hangs there goes along. */
+  public readonly hip = new THREE.Object3D();
   /** How far the head turns to the left and up, on top of everything else. */
   public readonly gaze = { left: 0, up: 0 };
   /** Beats since the music began, for those who dance. Without music they dance as they like. */
@@ -228,7 +231,7 @@ export class Person {
   /** Seconds they go on talking. */
   private words = 0;
   private full: { name: FullBody; time: number; rate: number; hold: boolean; w: number } | null = null;
-  private upper: { name: UpperBody; time: number; rate: number; w: number } | null = null;
+  private upper: { name: UpperBody; time: number; rate: number; stop: number; w: number } | null = null;
   private hands: { r: HandFrame; l: HandFrame };
   private gunPos = V();
   private gunRot = Q();
@@ -292,11 +295,16 @@ export class Person {
     this.wear(outfit, slowly);
 
     const pelvis = this.bones[this.i('pelvis')];
+    // Placed for somebody who stands up straight.
+    const back = this.rest[this.i('pelvis')].clone().invert();
+    this.hip.position.set(0.24, 0.875 * this.legs, 0.05).sub(this.wp[this.i('pelvis')]).applyQuaternion(back);
+    this.hip.quaternion.copy(back);
+    pelvis.add(this.hip);
     pelvis.position.divideScalar(this.legs);
     this.hipsAt.copy(pelvis.position);
     this.clipped = POSED.map((n) => this.bones[this.i(n)]).map((bone) => ({ bone, q: bone.quaternion.clone() }));
     this.mixer = new THREE.AnimationMixer(body);
-    for (const n of ['idle', 'walk', 'jog', 'sprint', 'crouch_idle', 'crouch_walk', 'roll', 'death', 'knockback', 'kneel', 'heal', 'use', 'throw']) {
+    for (const n of ['idle', 'walk', 'jog', 'sprint', 'crouch_idle', 'crouch_walk', 'roll', 'death', 'knockback', 'kneel', 'getup', 'heal', 'use', 'throw']) {
       const a = this.mixer.clipAction(s.clips.get(n)!);
       a.play();
       a.paused = true;
@@ -432,13 +440,14 @@ export class Person {
   /** A move of the whole body: a roll, a fall. `seconds` stretches or squeezes it. */
   public act_(name: FullBody, seconds?: number, stay = false, from = 0): void {
     const d = shared!.clips.get(name)!.duration;
+    if (this.full && this.full.name !== name) this.act.get(this.full.name)!.setEffectiveWeight(0);
     this.full = { name, time: from * d, rate: seconds ? (d * (1 - from)) / seconds : 1, hold: stay, w: this.full ? this.full.w : 0 };
   }
 
   public stand(): void {
     if (this.full) this.full.hold = false;
     this.full = null;
-    for (const n of ['roll', 'death', 'knockback', 'kneel']) this.act.get(n)!.setEffectiveWeight(0);
+    for (const n of ['roll', 'death', 'knockback', 'kneel', 'getup']) this.act.get(n)!.setEffectiveWeight(0);
   }
 
   /** What somebody does while they stand or sit around; null = on their guard, with both hands on the gun. `now`: nobody saw how it began. */
@@ -468,13 +477,23 @@ export class Person {
     for (const [n, q] of shared!.hold) if (FINGERS.some((f) => n.startsWith(f))) this.bones[this.id.get(n)!]?.quaternion.copy(shared!.scene.getObjectByName(n)!.quaternion).slerp(q, k);
   }
 
-  /** Something the arms do while the legs go on. */
-  public gesture(name: UpperBody, seconds: number): void {
+  /** Something the arms do while the legs go on. `till`, 0..1: there they wait until somebody says `carryOn()`. */
+  public gesture(name: UpperBody, seconds: number, till = 1): void {
     const d = shared!.clips.get(name)!.duration;
-    this.upper = { name, time: 0, rate: d / seconds, w: 0 };
+    this.upper = { name, time: 0, rate: d / seconds, stop: till < 1 ? till * d : Infinity, w: 0 };
+  }
+
+  public carryOn(): void {
+    if (this.upper) this.upper.stop = Infinity;
+  }
+
+  /** How far the arms are with it, 0..1. */
+  public get gestured(): number {
+    return this.upper ? Math.min(1, this.upper.time / shared!.clips.get(this.upper.name)!.duration) : 1;
   }
 
   public endGesture(): void {
+    this.carryOn();
     if (this.upper) this.upper.time = 1e9;
   }
 
@@ -594,7 +613,7 @@ export class Person {
     const rest = 1 - (this.full?.w ?? 0);
     const u = this.upper;
     if (u) {
-      u.time += dt * u.rate;
+      u.time = Math.min(u.stop, u.time + dt * u.rate);
       const clip = shared!.clips.get(u.name)!;
       u.w = damp(u.w, u.time < clip.duration * 0.92 ? 1 : 0, 12, dt);
       this.act.get(u.name)!.time = Math.min(clip.duration - 0.001, u.time);
@@ -730,6 +749,7 @@ export class Person {
       for (const [i, q] of arms) {
         this.bones[i].quaternion.slerp(q, u.w * body);
       }
+      this.fk();
     }
     this.take(false, this.reach.l);
     this.take(true, this.reach.r);
@@ -939,6 +959,15 @@ export class Person {
 
   public bone(name: string, out: THREE.Vector3): THREE.Vector3 {
     return out.copy(this.wp[this.i(name)]).applyMatrix4(this.root.matrixWorld);
+  }
+
+  /** The middle of something as thick as this in the right hand, which holds it from above. It faces where the fingers point. */
+  public palm(at: THREE.Vector3, turn: THREE.Quaternion, thick: number): void {
+    const i = this.i('hand_r');
+    turn.copy(this.wq[i]).multiply(tq.setFromRotationMatrix(tm.copy(this.hands.r.inverse).transpose())).multiply(tq.set(0.5, 0.5, 0.5, 0.5));
+    at.set(0, -thick / 2, 0).applyQuaternion(turn);
+    at.add(tv.copy(this.hands.r.palm).applyQuaternion(this.wq[i])).add(this.wp[i]).applyMatrix4(this.root.matrixWorld);
+    turn.premultiply(this.root.getWorldQuaternion(tq));
   }
 
   private solid: Shape[] = [

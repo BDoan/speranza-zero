@@ -21,8 +21,9 @@ get wide (ADR-031).
 
 ## Next to it: everything else a full game needs
 1. What the owner finds: feel (TUNE), speed (speed report), anything that breaks.
-2. Gear: ten unusual guns, helmets, vests and backpacks to pick one by one, and 13 attachments with a trick each are in the game.
-   Next could come things to throw, and odd rounds: rubber that bounces, popcorn, honey.
+2. Gear: ten unusual guns, helmets, vests and backpacks to pick one by one, 13 attachments with a trick each and four things to throw are
+   in the game. Next could come more to throw (a whoopee cushion, a garden gnome whom everybody shoots at, a vacuum cleaner), and odd
+   rounds: rubber that bounces, popcorn, honey.
 3. Menus, title and raid screen are new, on the phone and on a computer, and somebody new is led through the first raid. Next come a
    map to unfold during a raid and a look back at the way one took.
 4. Music, voices, sounds and effects are new, rooms sound like rooms, the hotel's furniture answers when it is shot, and a storm carries

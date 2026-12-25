@@ -5,9 +5,7 @@ import { Surface } from '../world/solids';
 import { Arena } from '../ai/arena';
 import { bladeLight, canisterLight, screech } from '../fx/arsenal';
 import { Damage, enemies, firstTarget, HitResult, Target } from './targets';
-
-/** How fast thrown things fall: a little heavier than real, so that they land where the thumb expects them. */
-export const DROP = 13;
+import { DROP } from './throws';
 
 export interface ShotSpec {
   from: Target;

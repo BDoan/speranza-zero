@@ -104,8 +104,8 @@ doors bring you home. After a raid the town stands there to greet you, or your c
 | Mauler | 1,900 | Stalks, jumps far, tears | Break the legs, hit the core behind |
 | Bulwark | 4,200 | Walks slowly, two gun pods and a mortar | Shoot off the pods, keep moving |
 
-**Rivals** come alone or in pairs, hostile, careful or friendly. They take cover, flank, throw grenades, heal, call to
-each other and carry real loot. TALK offers a truce to those who are not shooting yet. There are 48 of them, each with a
+**Rivals** come alone or in pairs, hostile, careful or friendly. They take cover, flank, throw grenades (or a rubber duck), drop a banana
+peel when they run, heal, call to each other and carry real loot. TALK offers a truce to those who are not shooting yet. There are 48 of them, each with a
 name, body, face and clothes of their own, so the same name is always the same person. A band on the left arm tells the
 squad's mood: red shoots, green is friendly.
 
@@ -228,6 +228,18 @@ household, like the odd attachments.
 
 - **Against rivals with one of these:** a bright line means that a Breakwater is about to fire, step out of it. A roll shakes off
   rivets. A barbecue reaches 11 m and not one more. An umbrella flies slowly enough to step aside.
+
+**Things to throw** hang on the belt, one kind at a time, as chosen in the armory. They are there again in every raid, and lost with the kit.
+Hold THROW and slide to aim, let go to throw; a tap throws at once. They hurt little. They make somebody harmless for a while.
+
+| Thing | Price | In a raid | What it does |
+| :--- | ---: | ---: | :--- |
+| Top Banana | free | 3 | Whoever steps on the peel goes flying, friend, foe and lifter. People lie on their backs and see stars for 2.4 seconds, machines whirl about. Crouching gets past it |
+| Duck and Cover | 1,800, or 900 and a machine part | 3 | Hops, quacks and bursts into foam. Five ducklings run after whoever is nearest, each with a small burst of its own. With nobody to run after they walk behind the lifter in a row |
+| Snow Day | 3,200 | 2 | A glass dome 11 m wide with six seconds of winter in it. Whoever stands inside becomes a snowman for 5 seconds. The first hit breaks him and takes up to 45 % of his health. Giants only shiver |
+| Last Dance | 4,600, or 2,500 and an optic prism | 2 | The ball rises, the music starts, and everybody who sees it within 11 m dances for 5.5 seconds, giants for half as long. The lifter joins in when he has nothing better to do |
+
+- About four rivals in ten carry a duck or a peel. A bullet makes their duck go off early, and ducklings can be outrun.
 - Gear found in the valley is yours once it is home.
 - **Insurance** costs 30 % of the kit and brings it back once. **Same kit again** buys the last one in one tap.
 - The **inner pocket** (2×2, with a Rainy Day 4×2) always comes home.
@@ -292,6 +304,7 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 | A fight | The whole band |
 | A storm, or a giant who has it in for you | The circus |
 | A giant is beaten | The circus goes mad and stops dead |
+| A disco ball goes up | Somebody scratches the record, and disco comes out of the ball until it falls |
 | The last ten seconds before a lift opens | Drum roll, and everything breaks loose with the doors |
 | On the way home | The song from "Last lift out!" on, and it goes on in town |
 | You go down | Somebody stops the record |
