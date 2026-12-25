@@ -75,14 +75,14 @@ export class RaidPage implements Page {
       p.loadout.insured = v;
       a.click(v ? 'equip' : 'back');
       a.changed();
-    }, 'Comes back if you die');
+    }, 'Back if you die');
   }
 
   private peace(): HTMLElement {
     return toggle('Peaceful lifters', () => this.mode === 'ceasefire', (v) => {
       this.mode = v ? 'ceasefire' : 'pvpve';
       this.d.a.click();
-    }, 'Only machines hunt');
+    }, 'Machines only');
   }
 
   /** The map, in the weather that is chosen. */

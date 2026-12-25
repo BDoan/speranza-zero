@@ -35,6 +35,8 @@ const LAND = { walk: 0.22, jog: 0.17, sprint: 0.18, crouch_walk: 0.38 };
 const FINGERS = ['index', 'middle', 'ring', 'pinky', 'thumb'];
 /** Gear that keeps its form, whatever body it is on. */
 const STIFF = new Set(Object.entries(WORN).filter(([, it]) => it.slot !== 'vest').flatMap(([id, it]) => it.nodes ?? [id]));
+/** The bones that are turned further after the clips have placed them. */
+const POSED = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', ...['l', 'r'].flatMap((s) => ['clavicle', 'upperarm', 'lowerarm', 'hand'].map((n) => `${n}_${s}`))];
 
 /** The pieces of gear, close up and with fewer triangles, and the material they share. */
 interface Gear {
@@ -198,6 +200,8 @@ export class Person {
   private legs: number;
   /** Where the clips want the hips. */
   private hipsAt = V();
+  /** How the clips want the bones that the pose turns afterwards. */
+  private clipped: { bone: THREE.Bone; q: THREE.Quaternion }[] = [];
   /** The wind of walking in loose cloth, and the time. */
   private flow = { value: new THREE.Vector4() };
   private flowSpeed = V();
@@ -260,6 +264,7 @@ export class Person {
     const pelvis = this.bones[this.i('pelvis')];
     pelvis.position.divideScalar(this.legs);
     this.hipsAt.copy(pelvis.position);
+    this.clipped = POSED.map((n) => this.bones[this.i(n)]).map((bone) => ({ bone, q: bone.quaternion.clone() }));
     this.mixer = new THREE.AnimationMixer(body);
     for (const n of ['idle', 'walk', 'jog', 'sprint', 'crouch_idle', 'crouch_walk', 'roll', 'death', 'knockback', 'kneel', 'heal', 'use', 'throw']) {
       const a = this.mixer.clipAction(s.clips.get(n)!);
@@ -517,7 +522,9 @@ export class Person {
   private animate(): void {
     const p = this.bones[this.i('pelvis')].position;
     p.copy(this.hipsAt);
+    for (const c of this.clipped) c.bone.quaternion.copy(c.q);
     this.mixer.update(0);
+    for (const c of this.clipped) c.q.copy(c.bone.quaternion);
     this.hipsAt.copy(p);
     p.multiplyScalar(this.legs);
   }
