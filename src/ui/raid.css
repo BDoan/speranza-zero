@@ -626,6 +626,7 @@
 .raid .step span {
   font: 600 15px/1.25 var(--head);
   color: #d3d7d3;
+  text-wrap: balance;
 }
 
 .raid .step .cap {
