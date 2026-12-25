@@ -83,10 +83,11 @@ export class Portrait implements Inset {
     return !!m?.room;
   }
 
-  /** Takes the picture. */
+  /** Takes the picture. The card may have left the screen since `show`: the screen is brought up to date after the raid. */
   public take(r: THREE.WebGLRenderer, scene: THREE.Scene, wide: number, tall: number): void {
-    const m = this.now!;
-    const room = m.room!;
+    const m = this.now;
+    const room = m?.room;
+    if (!m || !room) return;
     const w = Math.max(8, Math.round(room.w * wide));
     const h = Math.max(8, Math.round(room.h * tall));
     if (this.shot.width !== w || this.shot.height !== h) this.shot.setSize(w, h);
@@ -156,14 +157,15 @@ export class Portrait implements Inset {
 
   /** Puts it on the screen, where the card has left room for it. */
   public put(r: THREE.WebGLRenderer): void {
-    const { room, age, long } = this.now!;
+    if (!this.now?.room) return;
+    const { room, age, long } = this.now;
     const u = this.quad.material.uniforms;
     u.uAge.value = age;
     u.uLeft.value = long - age;
     u.uWide.value = this.shot.width / this.shot.height;
     u.uDot.value.set(1 / this.shot.width, 1 / this.shot.height).multiplyScalar(this.shot.height * 0.018);
     r.getViewport(box);
-    const { x, y, w, h } = room!;
+    const { x, y, w, h } = room;
     r.setViewport(x * box.z, (1 - y - h) * box.w, w * box.z, h * box.w);
     const auto = r.autoClear;
     r.autoClear = false;
