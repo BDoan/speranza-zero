@@ -18,8 +18,9 @@ import { Knacks } from '../combat/knacks';
 import { Oddities } from '../combat/oddities';
 import { Shots, ShotSpec } from '../combat/shots';
 import { Damage, enemies, firstTarget, HitResult, Target } from '../combat/targets';
-import type { Line } from '../config/lines';
+import { Line, VOICES } from '../config/lines';
 import { GAME, WARDEN } from '../config/names';
+import { ownGun } from '../config/ownguns';
 import { options, T } from '../config/tuning';
 import { GunRack } from '../entities/guns';
 import { MachineKind } from '../entities/robots';
@@ -69,6 +70,8 @@ export interface RaidEvents {
   onHit(kind: 'hit' | 'weak' | 'shield' | 'plate' | 'kill'): void;
   /** Somebody has been met for the first time ever. Returns how many that makes. */
   onMeet(name: string): number;
+  /** Somebody was seen at what they do when they think that nobody is looking. Returns how many that makes, or 0 when it is not the first time. */
+  onCaught(name: string): number;
   /** The player has other guns than before, or has them the other way round. */
   onArm(): void;
   onFinished(s: RaidResultSummary): void;
@@ -242,7 +245,12 @@ export class Raid implements Arena {
       wide: () => this.wide,
       talks: (t) => this.hud.captions.some((x) => x.who === t)
     });
-    this.chatter = new Chatter(sound, this.hud, this.solids, this.player.pos, new Set(setup.known), (name) => events.onMeet(name));
+    this.chatter = new Chatter(sound, this.hud, this.solids, this.player.pos, {
+      known: new Set(setup.known),
+      onMeet: (name) => events.onMeet(name),
+      owes: (name) => this.owes(name),
+      onMine: (who, long) => this.later(long, () => who instanceof Rival && setup.mode !== 'ceasefire' && who.claim())
+    });
     this.portrait = new Portrait(valley.sun);
     this.wirePlayer();
     this.banter = new Banter(this);
@@ -330,6 +338,8 @@ export class Raid implements Arena {
     this.ride = null;
     this.began = true;
     if (!this.setup.first) this.events.onFeed('Take what you can. Call a lift to get home.', 'info');
+    const robbed = this.foes.find((x) => x instanceof Rival && this.owes(x.call));
+    if (robbed) this.events.onFeed(`${robbed.name} is down here, and wants ${ownGun(robbed.name)!.name.toUpperCase()} back.`, 'bad');
     // The cabin goes back up without you.
     this.later(26, () => l.state === 'open' && !l.inside(p.pos) && l.leave(false));
   }
@@ -455,6 +465,19 @@ export class Raid implements Arena {
 
   public say(who: Talker, line: Line): void {
     this.chatter.say(who, line);
+  }
+
+  public owes(name: string): boolean {
+    const id = ownGun(name)?.id;
+    const { arms, loadout } = this.player;
+    return !!id && (loadout.weapon.own === id || arms.back?.own === id);
+  }
+
+  public busted(who: Talker): void {
+    const n = this.events.onCaught(who.call);
+    this.earn(n ? 120 : 40, `Caught ${who.call}`);
+    if (n) this.events.onFeed(`Grandma's album: ${n} of ${Object.keys(VOICES).length}`, 'good');
+    this.events.onFeed(`${who.call}, ${VOICES[who.call].deed}`, 'good');
   }
 
   public killed(who: Target, by: Target | null): void {
@@ -845,13 +868,15 @@ export class Raid implements Arena {
     this.later(0.9, () => {
       const q = b.squad;
       if (!b.alive || q.truce) return;
-      if (q.team === 'neutral') {
+      // With somebody's gun in one's hands there is nothing to talk about.
+      const owed = q.alive().some((m) => this.owes(m.call));
+      if (q.team === 'neutral' && !owed) {
         q.truce = true;
         this.metrics.trucesFormed++;
         this.earn(90, 'Truce');
         answer('yes');
         this.events.onFeed('TRUCE: they fight beside you', 'good');
-      } else if (!q.betrayed && Math.random() < (b.hp < b.maxHp * 0.6 ? 0.6 : 0.34)) {
+      } else if (!owed && !q.betrayed && Math.random() < (b.hp < b.maxHp * 0.6 ? 0.6 : 0.34)) {
         q.turn('neutral');
         q.truce = true;
         this.metrics.trucesFormed++;
