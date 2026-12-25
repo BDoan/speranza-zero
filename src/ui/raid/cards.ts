@@ -7,6 +7,12 @@ import { icon } from '../icons';
 import { replay } from '../motion';
 import { NEW } from '../parts';
 
+/** A line of points, and the widest one, in pixels. */
+const LINE = 21;
+const WIDEST = 170;
+/** So much below the aim stays free. */
+const CLEAR = 50;
+
 /** L1 is LIFT 1, and so is LIFT L1. */
 const plain = (sign: string): string => sign.replace(/^(?:LIFT )?L(\d)/, 'LIFT $1');
 
@@ -33,6 +39,10 @@ export class Cards {
   private wait = 0;
   private scrap: { card: HTMLElement; sum: number; until: number } | null = null;
   private pop: { text: string; n: number; times: number; line: HTMLElement; until: number } | null = null;
+  /** Where the points begin, and how far they stand from there: to the side of a button, above words. */
+  private popsTop = 0;
+  private popsX = 0;
+  private popsUp = 0;
   private seenPlace: string | null = null;
   private placeTimer = 0;
   private time = 0;
@@ -49,6 +59,28 @@ export class Cards {
     this.queue = [];
     this.scrap = this.pop = null;
     this.seenPlace = null;
+  }
+
+  /** Measures where the points stand on this screen, and keeps them out from under the buttons. */
+  public fit(gap: (top: number, bottom: number) => [number, number]): void {
+    const P = this.pops;
+    this.popsTop = P.offsetTop;
+    const [from, to] = gap(this.popsTop, this.popsTop + 3 * LINE);
+    const x = P.offsetLeft + P.offsetWidth / 2;
+    this.popsX = Math.round(Math.max(from + WIDEST / 2, Math.min(to - WIDEST / 2, x)) - x);
+    this.popsUp = 0;
+    P.style.translate = `${this.popsX}px 0`;
+  }
+
+  /** The points make room for words that begin at `y`: they move up as far as the aim lets them, and the oldest go. */
+  public above(y: number, aim: number): void {
+    const P = this.pops;
+    const most = Math.max(0, this.popsTop - aim - CLEAR);
+    while (P.children.length > 1 && this.popsTop - most + P.children.length * LINE > y) P.firstElementChild!.remove();
+    const up = Math.min(most, Math.max(0, this.popsTop + P.children.length * LINE - y));
+    if (up === this.popsUp) return;
+    this.popsUp = up;
+    P.style.translate = `${this.popsX}px ${-up}px`;
   }
 
   /** A card on top of the others, which move down for it. */
