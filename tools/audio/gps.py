@@ -18,14 +18,18 @@ LINES = ('Recalculating.', 'Make a U turn, when possible.', 'You have arrived. J
 VOICE, SPEED = 'af_heart*.6+bf_emma*.4', 0.98
 
 
+def keep(name, a, line):
+    path = Path(__file__).parent / 'takes' / f'{name}.ogg'
+    a = band(a, 'highpass', 120)
+    a = 0.9 * a / np.abs(a).max()
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '5', '-map_metadata', '-1', '-fflags', '+bitexact', str(path)], input=a.astype(np.float32).tobytes(), check=True)
+    print(f'{path.name}: {len(a) / RATE:.2f} s, "{line}"')
+
+
 def main(work):
     net = Speech(Path(work).resolve(), 4)
     for i, line in enumerate(LINES, 1):
-        a = band(spoken(net, line, VOICE, SPEED), 'highpass', 120)
-        path = Path(__file__).parent / 'takes' / f'gps-{i}.ogg'
-        a = 0.9 * a / np.abs(a).max()
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '5', '-map_metadata', '-1', '-fflags', '+bitexact', str(path)], input=a.astype(np.float32).tobytes(), check=True)
-        print(f'{path.name}: {len(a) / RATE:.2f} s, "{line}"')
+        keep(f'gps-{i}', spoken(net, line, VOICE, SPEED), line)
 
 
 if __name__ == '__main__':

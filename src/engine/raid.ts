@@ -27,6 +27,7 @@ import { Worn } from '../entities/worn';
 import { CHEERS, Effects } from '../fx/effects';
 import { Furniture, Room } from '../fx/furniture';
 import { Gale } from '../fx/gale';
+import { Yard } from '../fx/yard';
 import { gear, gearItem, gearKey, isGear, isGun, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
 import { GadgetId, LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
@@ -199,21 +200,29 @@ export class Raid implements Arena {
     this.fx = new Effects((x, z, y) => this.solids.height(x, z, y));
     this.fx.sight = (p, d, max) => this.solids.ray(p.x, p.y, p.z, d.x, d.y, d.z, max)?.dist ?? max;
     this.scene.add(this.fx.group);
-    const { boxes } = valley.data;
+    const { boxes, cyls: posts } = valley.data;
     const room: Room = {
       boxes,
+      posts,
       ground: (x, z, y) => this.solids.height(x, z, y),
       light: (at, amb, glow) => void valley.lightAt(at, amb, glow),
       solid: (i, on) => this.solids.setBox(i, on ? (boxes[i][8] ?? 3) : 0),
+      post: (i, on) => this.solids.moveCylinder(i, posts[i][1] - (on ? 0 : 99)),
       hurt: (at, radius, damage, mine, bare, note) => {
         const had = this.kills.arc + this.kills.rival;
         this.blast(at, radius, damage, mine ? this.player : null, 5, false, bare);
         if (this.kills.arc + this.kills.rival > had) this.earn(50, note);
       },
-      note: (text) => this.earn(10, text)
+      note: (text) => this.earn(10, text),
+      lure: (at, reach, mine) => this.noise(at, reach, mine ? this.player : null, 'thing'),
+      near: (at, radius) => this.targets.some((t) => t.alive && t.center(v0).distanceTo(at) < radius + 0.5),
+      speak: (who, id, text) => {
+        if (who.pos.distanceTo(this.player.pos) < 36) this.hud.caption(who, text);
+        return sound.play(id, who.pos);
+      }
     };
-    const play = (id: string, at: THREE.Vector3, volume: number, rate: number): void => sound.play(id, at, volume, rate);
-    this.fx.furniture = new Furniture(this.fx, valley.houses, room, play);
+    const play = (id: string, at: THREE.Vector3, volume: number, rate: number): (() => void) | null => sound.play(id, at, volume, rate);
+    this.fx.furniture = new Furniture(this.fx, [...valley.houses, Yard.of(valley)], room, play);
     if (setup.weather === 'hurricane') this.fx.gale = new Gale(this.fx, room, play, (about) => sound.quips.say(about), () => void (this.storm = 0));
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
