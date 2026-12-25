@@ -310,6 +310,8 @@ abstract class Flyer extends Warden {
   protected ring = 15;
   protected wobble = 0;
   private hum = Math.random() * 3;
+  /** What is left of it lies on the ground. */
+  private down = false;
 
   constructor(kind: MachineKind, arena: Arena) {
     super(kind, arena);
@@ -391,16 +393,17 @@ abstract class Flyer extends Warden {
   public draw(dt: number): void {
     const m = this.machine;
     if (!this.alive) {
-      // Falls out of the sky.
-      const g = this.arena.solids.height(this.pos.x, this.pos.z, this.pos.y) + 0.34;
-      if (this.pos.y > g) {
+      if (!this.down) {
+        // Falls out of the sky.
         this.vel.y -= 13 * dt;
         this.pos.addScaledVector(this.vel, dt);
         this.yaw += dt * 7;
         this.arena.fx.smoke(this.pos, 0.7, 0.2, 0.4);
         if (Math.random() < dt * 34) this.arena.fx.flame(this.pos, v1.copy(this.vel).multiplyScalar(0.4), 0.34);
+        const g = this.arena.solids.height(this.pos.x, this.pos.z, this.pos.y - this.vel.y * dt) + 0.34;
         if (this.pos.y <= g) {
           this.pos.y = g;
+          this.down = true;
           this.crash();
         }
       }
