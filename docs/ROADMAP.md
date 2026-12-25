@@ -31,7 +31,8 @@ get wide (ADR-031).
    every floor, and an album of everything one has ever carried home. Next come the hotel's bill, photographs of what one wears, and a look
    back at the way one took.
 4. Music, voices, sounds and effects are new, rooms sound like rooms, furniture answers when it is shot and falls apart when it has had
-   enough, and a storm carries the circus through the valley. Next come 103 more jokes that wait for their recordings, and the hotel's bill
+   enough, so do the cars, lamp posts and solar panels of the valley, and a storm carries the circus through it. Next come the crashed supply pod,
+   which takes off once more, a dam that leaks where it is shot, 103 more jokes that wait for their recordings, and the bill for all of it
    on the page after a raid.
 5. Everybody has a look, a personality and a voice, and the town talks back. So do The Concierge and the Bellhop. A stranded
    circus lives round the station, talks to whoever taps it, and throws whoever comes home alive into the air, on the beat. The

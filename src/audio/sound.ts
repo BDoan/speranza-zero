@@ -20,10 +20,15 @@ const REACH: Record<string, number> = {
   'land-wood': 26, 'land-metal': 30, 'land-soft': 18, 'land-glass': 24, 'break-wood': 46, 'break-metal': 50, nail: 20, 'picture-falls': 36, 'door-creaks': 30, 'door-falls': 60, 'chain-snaps': 50, 'chandelier-falls': 100, 'takes-off': 60, foam: 50, 'on-sand': 22,
   'sling-snaps': 200, 'rotor-falls': 300,
   till: 40, drum: 80, again: 30, shush: 24, boing: 46, bowl: 60, stamp: 40, shutter: 40, 'chord-1': 90, 'chord-2': 100, 'chord-3': 130, drop: 130, bus: 130, gavel: 130, snore: 30, shrink: 40, like: 20,
-  'gps-1': 90, 'gps-2': 90, 'gps-3': 90, 'gps-4': 90, 'gps-5': 90, 'gps-6': 90,
+  'motor-horn': 120, 'motor-beep': 110, 'motor-bell': 100, 'motor-chime': 44, 'motor-hit': 36, 'motor-boils': 80, 'motor-falls': 120, 'motor-lands': 170, 'motor-tyre': 36,
+  'post-creaks': 60, 'post-falls': 100, 'short-circuit': 90,
+  'train-rolls': 400, 'train-brakes': 260, 'level-crossing': 120, cow: 130, 'church-bell': 420, 'wheel-rolls': 80, squash: 60, polka: 70,
   toot: 70, cock: 40, 'jack-pop': 60, 'gun-hush': 30, umbrella: 36, carried: 80, clock: 24, alarm: 44, sizzle: 30, mallow: 12, lamp: 64, gull: 60,
   bonk: 40, splat: 26, slip: 46, squeak: 40, quack: 80, peep: 26, freeze: 44, snowman: 40, thaw: 46, scratch: 60, disco: 60
 };
+/** What things say, by the first part of its name, and how far it carries. The band steps back as long as it lasts, and the mountains hardly answer. */
+const SPOKEN: Record<string, number> = { gps: 90, car: 160, truck: 160, bus: 160 };
+const spoken = (id: string): number | undefined => (id.includes('-') ? SPOKEN[id.slice(0, id.indexOf('-'))] : undefined);
 /** Through walls and ceilings these are dull, although they do not carry far. */
 const DULLED = new Set(['step', 'stone', 'steel', 'wood', 'snow', 'hover', 'rumble', 'reload', 'heal', 'throw']);
 /** Words have to be understood: they carry farther than such a throat would, and are half as loud after so many metres. */
@@ -44,8 +49,10 @@ interface Places {
 const DUCK: Record<string, [number, number]> = {
   bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1], 'shift-horn': [0.45, 1.8], scratch: [0.05, 5.4], 'chandelier-falls': [0.4, 0.9],
   'sling-snaps': [0.3, 1.9], 'rotor-falls': [0.25, 2.2], 'chord-3': [0.45, 1.2], drop: [0.25, 1.2], gavel: [0.55, 0.5],
-  'gps-1': [0.6, 1.2], 'gps-2': [0.6, 1.7], 'gps-3': [0.6, 2], 'gps-4': [0.6, 2], 'gps-5': [0.6, 1.8], 'gps-6': [0.6, 1.8]
+  'motor-lands': [0.45, 0.8], 'post-falls': [0.6, 0.4], 'short-circuit': [0.6, 0.6]
 };
+/** So far it steps back for what things say. */
+const DUCK_SPOKEN = 0.6;
 
 export interface Loop {
   /** Moves it and sets how loud and how fast it runs. No place: it is everywhere. */
@@ -291,18 +298,16 @@ export class Sound {
     return { g, pan: side * Math.min(0.85, d / 5), tone: 18000 * Math.exp(-d / (30 + reach * 0.35)) * (1 - back * 0.45), far: Math.min(1, d / 45) };
   }
 
-  public play(id: string, p?: THREE.Vector3 | null, vol = 1, rate = 1): void {
+  /** Gives back what ends it early, if it is heard at all. */
+  public play(id: string, p?: THREE.Vector3 | null, vol = 1, rate = 1): (() => void) | null {
     const c = this.ctx;
-    if (!c || c.state !== 'running') return;
-    if (id === 'step') {
-      this.start(id, p, vol, rate, REACH.step);
-      return;
-    }
+    if (!c || c.state !== 'running') return null;
+    if (id === 'step') return this.start(id, p, vol, rate, REACH.step);
     // The same sound ten times in one moment is only louder, not better.
     const now = c.currentTime;
-    if (now - (this.last.get(id) ?? -1) < 0.028) return;
+    if (now - (this.last.get(id) ?? -1) < 0.028) return null;
     this.last.set(id, now);
-    this.start(id, p, vol, rate, REACH[id] ?? 34);
+    return this.start(id, p, vol, rate, REACH[id] ?? spoken(id) ?? 34);
   }
 
   /** Something of your own that can be cut short. `from`: the seconds of it that are over already. */
@@ -323,7 +328,7 @@ export class Sound {
       g *= a.g;
       pan = a.pan;
       tone = a.tone;
-      send += a.far * 0.7;
+      send = spoken(clip) ? a.far * 0.12 : send + a.far * 0.7;
       if (g > 0.03 && (reach > 30 || DULLED.has(clip)) && this.blocked?.(p)) {
         tone *= 0.32;
         g *= 0.72;
@@ -339,9 +344,9 @@ export class Sound {
       low.src.stop();
       this.voices.splice(this.voices.indexOf(low), 1);
     }
-    const duck = DUCK[clip];
-    if (duck && g > 0.25) this.score.duck(1 - (1 - duck[0]) * Math.min(1, g), duck[1]);
     const take = this.pick(clip)!;
+    const duck = DUCK[clip] ?? (spoken(clip) ? [DUCK_SPOKEN, take.long] : null);
+    if (duck && g > 0.25) this.score.duck(1 - (1 - duck[0]) * Math.min(1, g), duck[1]);
     const src = c.createBufferSource();
     src.buffer = take.b;
     src.playbackRate.value = rate;
