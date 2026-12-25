@@ -35,7 +35,9 @@ the first version, "Speranza Zero", oldest first.
 ### Checked
 - All 22 one by one, alone and with the buttons of the raid screen, in 728 × 656 and 840 × 330.
 - 154 raids by the bot, 88 with the tricks and 66 with the same guns without: no errors, nothing impossible in health, shield or magazines. A shot does mostly 1 to 1.3 times what it does without
-  the trick; Contempt of Court does 1.55 times as much. Small Business did less than without, because the bot missed whoever had shrunk. That is mended, but no raids were run after it.
+  the trick; Contempt of Court does 1.55 times as much.
+- 36 more after the town (#048) had come, 32 of them with the 22 tricks: no errors. Small Business had done less than the same gun from the shop, because the bot missed whoever had shrunk. That is mended,
+  and it is level with it now: what it really does is that the small ones hurt less.
 - Changing guns in the middle of everything, with all fifty and with the fourteen from the shop. The finished website by touch.
 - **Not checked:** the real phone, how loud and how bright all of it is there, and how strong it feels to a person.
 
