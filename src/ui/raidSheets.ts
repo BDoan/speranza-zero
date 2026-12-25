@@ -4,6 +4,7 @@ import type { Answer } from '../controls/input';
 import type { Act } from '../controls/keys';
 import { Raid, VALLEY } from '../engine/raid';
 import { MED_INFO, MedId } from '../engine/player';
+import { isGun } from '../systems/armory';
 import { cells } from '../systems/stashGrid';
 import { LootItem } from '../types/game';
 import { LootBox } from '../world/loot';
@@ -13,6 +14,7 @@ import { find, show } from './finds';
 import { icon } from './icons';
 import { Chart } from './map/chart';
 import type { Land } from './map/land';
+import { gunInPack, useIt } from './only';
 import { button, fades, grid, row } from './parts';
 import { ui } from './scale';
 import { controlRows, keyPanel, SettingsActions, tunePanel } from './settings';
@@ -26,8 +28,8 @@ export interface SheetActions extends SettingsActions {
   /** A mouse needs its arrow while a sheet is open, and none in the valley. */
   arrow(on: boolean): void;
   giveUp(): void;
-  /** The picture of the gun that is carried. */
-  gun(): string;
+  /** The pictures of the gun in the hands and of the one on the back. */
+  guns(): [string, string];
   /** What the map is drawn from. */
   land(): Promise<Land>;
 }
@@ -94,6 +96,7 @@ export class RaidSheets {
     if (act === 'map') this.map();
     else if (act === 'bag') this.bag(open.kind === 'loot');
     else if (act === 'use') this.host.querySelector<HTMLElement>('.theirs .go')?.click();
+    else if (act === 'swap' && this.host.querySelector('.useit')) (this.host.querySelector<HTMLElement>('.theirs .useit') ?? this.host.querySelector<HTMLElement>('.useit')!).click();
     else return 'pass';
     return 'used';
   }
@@ -153,6 +156,8 @@ export class RaidSheets {
       const now = b.items.map((i) => i.id).join();
       if (now !== this.seen) this.draw();
     }
+    // Its pictures come a moment after the guns have changed places.
+    if (this.open.kind === 'bag' && this.inHand(r) !== this.seen) this.draw();
   }
 
   /** A short tap beside the bag shuts it. Walking and looking about go on. */
@@ -253,6 +258,13 @@ export class RaidSheets {
       el(
         'div.acts',
         {},
+        isGun(item)
+          ? useIt(() => {
+              if (!r.wield(item.id)) return this.act.click('deny');
+              this.chosen = null;
+              this.draw();
+            }, true)
+          : null,
         button(inPouch ? 'BAG' : 'POCKET', () => {
           if (r.shift(item.id)) this.chosen = null;
           this.draw();
@@ -271,7 +283,7 @@ export class RaidSheets {
 
   private lootSheet(r: Raid, b: LootBox): HTMLElement {
     this.seen = b.items.map((i) => i.id).join();
-    const first = !this.known.has(b);
+    const fresh = !this.known.has(b);
     this.known.add(b);
     const after = (): void => {
       if (!b.items.length) this.close();
@@ -287,11 +299,16 @@ export class RaidSheets {
       for (const i of [...b.items].sort((x, y) => y.value / (y.w * y.h) - x.value / (x.w * x.h))) if (!r.take(b.id, i.id)) this.refused = true;
       after();
     };
+    const use = (i: LootItem): void => {
+      if (!r.wield(i.id, b.id)) return this.act.click('deny');
+      after();
+    };
+    const first = b.items.find(isGun);
     const rows = b.items.map((i, n) => {
-      const e = row(i, take);
+      const e = isGun(i) ? gunInPack(i, i === first, () => take(i), () => use(i)) : row(i, take);
       e.style.setProperty('--i', String(n));
       // How much room it takes, as a small drawing.
-      e.lastElementChild!.before(el('u', { style: `--w:${i.w};--h:${i.h}`, 'aria-label': `${i.w} by ${i.h}` }));
+      if (!isGun(i)) e.lastElementChild!.before(el('u', { style: `--w:${i.w};--h:${i.h}`, 'aria-label': `${i.w} by ${i.h}` }));
       return e;
     });
     return this.haul(
@@ -301,7 +318,7 @@ export class RaidSheets {
         'div.half.theirs',
         {},
         el('header', {}, el('h2', {}, b.label)),
-        el(`div.rows${first ? '.found' : ''}`, {}, ...(rows.length ? rows : [el('p.tip', {}, 'Empty.')])),
+        el(`div.rows${fresh ? '.found' : ''}`, {}, ...(rows.length ? rows : [el('p.tip', {}, 'Empty.')])),
         rows.length ? keyed(button('TAKE ALL', all, '.go.big', 'pack'), capFor('use')) : null
       )
     );
@@ -309,9 +326,16 @@ export class RaidSheets {
 
   // ------------------------------------------------------------------ what the player carries
 
+  /** Which guns the player has, and whether their pictures are there. */
+  private inHand(r: Raid): string {
+    const { arms, stats } = r.player;
+    return [stats.name, arms.backName, ...this.act.guns()].join();
+  }
+
   private bagSheet(r: Raid): HTMLElement {
     const p = r.player;
-    const src = this.act.gun();
+    const [src, other] = this.act.guns();
+    this.seen = this.inHand(r);
     const line = (ico: string, label: string, now: number, most: number, cls: string): HTMLElement => {
       const e = el(`div.stat.${cls}`);
       e.innerHTML = `${icon(ico)}<span>${label}</span><b>${Math.ceil(now)}</b><div class="bar"><i style="transform:scaleX(${(now / most).toFixed(3)})"></i></div>`;
@@ -329,6 +353,13 @@ export class RaidSheets {
       });
       return m;
     });
+    const arm = (tag: string, src: string, name: string, ...left: (string | HTMLElement)[]): HTMLElement => el(tag, {}, src ? el('img', { src, alt: '' }) : null, el('b', {}, name), el('span', {}, ...left));
+    const back = p.arms.back ? arm('button.arm.back', other, p.arms.backName, String(p.arms.backLeft)) : null;
+    back?.insertAdjacentHTML('beforeend', capFor('swap') || icon('swap'));
+    back?.addEventListener('click', () => {
+      this.close();
+      p.arms.swap();
+    });
     return this.haul(
       r,
       '.bagsheet',
@@ -336,7 +367,7 @@ export class RaidSheets {
         'div.half.worn',
         {},
         el('header', {}, el('h2', {}, 'ON YOU')),
-        el('div.arm', {}, src ? el('img', { src, alt: '' }) : null, el('b', {}, p.stats.name), el('span', {}, String(p.mag), el('i', {}, `/${p.reserve}`))),
+        el('div.arms', {}, arm('div.arm', src, p.stats.name, String(p.mag), el('i', {}, `/${p.reserve}`)), back),
         line('heal', 'Health', p.hp, p.maxHp, 'hp'),
         line('shield', 'Shield', p.shield, p.maxShield, 'sh'),
         el('h3', {}, 'MEDICINE'),

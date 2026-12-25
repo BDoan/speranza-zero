@@ -1,0 +1,149 @@
+/* A gun there is only one of, wherever it turns up: in a pack, or at home after the raid. */
+
+.only {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: grid;
+  gap: 5px;
+  padding: 10px 11px 11px;
+  overflow: hidden;
+  border-radius: 7px;
+  background:
+    radial-gradient(74% 62% at 50% 34%, rgba(255, 176, 46, 0.42), rgba(255, 176, 46, 0) 100%),
+    linear-gradient(180deg, rgba(255, 176, 46, 0.12), rgba(255, 176, 46, 0.03)),
+    var(--f1);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 176, 46, 0.72),
+    inset 0 4px 0 var(--mythic);
+}
+
+.only i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(74px, 19cqh, 132px);
+  margin: 4px -4px 0;
+  color: var(--mythic);
+}
+
+/* It stands before turning rays. */
+.only i:has(> .shot)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: 380px;
+  height: 380px;
+  margin: -190px;
+  background: repeating-conic-gradient(rgba(255, 208, 128, 0.62) 0 9deg, transparent 9deg 24deg);
+  -webkit-mask: radial-gradient(closest-side, rgba(0, 0, 0, 0.5) 10%, transparent);
+  mask: radial-gradient(closest-side, rgba(0, 0, 0, 0.5) 10%, transparent);
+  animation: turn 24s linear infinite;
+}
+
+.only i .ic {
+  width: 44px;
+  height: 44px;
+}
+
+.only i .shot {
+  min-height: 0;
+  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.45));
+}
+
+.only small {
+  color: var(--amber);
+  font: 700 13.5px/1 var(--head);
+  letter-spacing: 0.08em;
+}
+
+.only b {
+  font: 800 19px/1.08 var(--wide);
+  text-wrap: balance;
+}
+
+.only q {
+  color: #ffb48a;
+  font: italic 600 14px/1.3 var(--body);
+  quotes: none;
+}
+
+.only .acts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: 1.35fr;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.only .btn {
+  min-height: 46px;
+  padding: 0 8px;
+}
+
+.only .btn:first-child,
+.sheets .thing .useit {
+  background: var(--mythic);
+  color: var(--ink);
+}
+
+/* Three buttons side by side. */
+.sheets .thing .useit,
+.sheets .thing .useit ~ .btn {
+  flex: 1 1 auto;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/* The cover screen on its side: all of it above TAKE ALL. */
+.raid[data-shape='wide'] .only {
+  gap: 4px;
+  padding: 8px 10px 10px;
+}
+
+.raid[data-shape='wide'] .only i {
+  height: 62px;
+  margin-top: 6px;
+}
+
+.raid[data-shape='wide'] .only small {
+  position: absolute;
+  left: 10px;
+  top: 11px;
+  font-size: 12px;
+}
+
+.raid[data-shape='wide'] .only b {
+  font-size: 16.5px;
+}
+
+.raid[data-shape='wide'] .only q {
+  font-size: 13px;
+  line-height: 1.22;
+}
+
+.raid[data-shape='wide'] .only .btn {
+  min-height: 42px;
+}
+
+/* Any other gun in a pack. */
+.sheets .gunline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  flex: none;
+}
+
+.sheets .gunline .useit {
+  min-height: 0;
+  padding: 0 10px;
+  font-size: 15px;
+}
+
+.sheets .rows.found .only,
+.sheets .rows.found .gunline .useit {
+  animation: found 0.34s calc(var(--i) * 150ms + 130ms) var(--ease) backwards;
+}

@@ -74,3 +74,8 @@ export const ownGun = (who: string): OwnGun | undefined => OWN_GUNS[idOf(who)];
 
 /** How much harder such a gun hits than the same one out of the shop. */
 export const OWN_FORCE = 1.15;
+
+const REUNIONS = ['There were tears.', 'There was cake.', 'It gets to sleep in the bed tonight.', 'You were never mentioned.', 'It has been told not to talk to strangers.', 'They have a lot to catch up on.', 'It did not say goodbye.'];
+
+/** The player went down with it. */
+export const giveBack = ({ id, who, name }: OwnGun): string => `${who} has ${name.toUpperCase()} back. ${REUNIONS[(id.charCodeAt(0) + id.length) % REUNIONS.length]}`;

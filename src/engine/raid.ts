@@ -321,7 +321,8 @@ export class Raid implements Arena {
     this.over = true;
     const won = outcome === 'EXTRACTED';
     const { loot: gun } = this.player.arms;
-    const loot = won ? [...this.bag, ...(gun ? [gun] : [])] : [];
+    const all = [...this.bag, ...(gun ? [gun] : [])];
+    const loot = won ? all : [];
     const value = loot.reduce((a, i) => a + i.value, 0) + (won ? this.scrap : 0);
     this.xp += won ? 220 + Math.round(value * 0.03) : 40;
     this.events.onFinished({
@@ -342,6 +343,7 @@ export class Raid implements Arena {
       causeOfDeath: won ? undefined : this.player.killer,
       scrap: won ? this.scrap : 0,
       found: won && this.works.hat ? ['helmet:hard'] : undefined,
+      slipped: won ? undefined : all.filter((i) => isGear(i) && gear(gearKey(i))?.own).map(gearKey),
       freeKit: this.setup.free,
       medsLeft: { ...this.player.meds }
     });

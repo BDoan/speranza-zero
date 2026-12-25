@@ -10,7 +10,7 @@ import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
 import { crumb } from '../entities/things';
 import { loadFire } from '../fx/sheet';
-import { freeKit, insurePrice, trophies, worn } from '../systems/armory';
+import { freeKit, insurePrice, put, trophies, worn } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
 import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
@@ -93,6 +93,7 @@ export class Game {
   private pictures!: Pictures;
   /** The gun that is carried in this raid. */
   private gunPicture = '';
+  private otherPicture = '';
   private paused = false;
   private fade = 0;
   private fadeTo = 0;
@@ -150,7 +151,7 @@ export class Game {
       pause: (on) => this.pause(on),
       arrow: (on) => (on ? this.input.mouse.free() : this.fighting && this.input.grab()),
       giveUp: () => this.raid?.abort(),
-      gun: () => this.gunPicture,
+      guns: () => [this.gunPicture, this.otherPicture],
       land: () => this.survey()
     });
     this.home = new Home(layer, {
@@ -283,8 +284,10 @@ export class Game {
     this.pictures = new Pictures(this.stage, this.scene, rack, () => ['gadgets', ...filesOf(this.profile.loadout.weapon), ...(this.mode === 'raid' ? rack.around : [])]);
     this.hud.pictureOf = (key) => this.pictures.gear(key, this.profile.loadout.weapon.platform);
     photographer((key) => {
-      const { weapon } = createDefaultProfile().loadout;
-      return key.startsWith('gun:') ? this.pictures.gun({ ...weapon, platform: key.slice(4) as WeaponPlatformId }) : this.pictures.gear(key, this.profile.loadout.weapon.platform);
+      if (!key.startsWith('gun:')) return this.pictures.gear(key, this.profile.loadout.weapon.platform);
+      const kit = freeKit();
+      put(kit, key);
+      return this.pictures.gun(kit.weapon);
     });
     // The band and the wisecracks may come later, and so may the inside of the dam.
     void this.sound.fetch();
@@ -521,6 +524,7 @@ export class Game {
     const { back } = p.arms;
     void Promise.all([this.pictures.gun(p.loadout.weapon), back ? this.pictures.gun(back) : '']).then(([hand, other]) => {
       this.gunPicture = hand;
+      this.otherPicture = other;
       this.hud.arm(hand, other);
     });
   }
@@ -560,7 +564,7 @@ export class Game {
       this.paused = false;
       this.meter.begin();
       this.hud.show(true);
-      this.gunPicture = '';
+      this.gunPicture = this.otherPicture = '';
       this.showArms();
       this.hud.tips(this.profile);
       this.input.setActive(true);

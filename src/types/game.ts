@@ -206,6 +206,8 @@ export interface RaidResultSummary {
   scrap?: number;
   /** Gear that was put on during the raid and came home on somebody's head: its keys in the armory. */
   found?: string[];
+  /** Guns there is only one of that the player had just taken off somebody and died with: their keys in the armory. */
+  slipped?: string[];
   /** Went down with the free kit, so nothing of value was at stake. */
   freeKit?: boolean;
   /** Medicine that was not used. */

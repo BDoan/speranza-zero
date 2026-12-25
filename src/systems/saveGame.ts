@@ -92,6 +92,8 @@ export interface Homecoming {
   loot: LootItem[];
   gear: Gear[];
   lost: Gear[];
+  /** Guns there is only one of that are with their owners again. */
+  back: Gear[];
   insured: boolean;
   jobs: string[];
   xpBefore: number;
@@ -144,8 +146,9 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary): Homecoming {
     if (spot) p.securePouch.push({ ...i, ...spot, inSecurePouch: true });
     else p.stash = normalizeGridItems([...p.stash, { ...i, gx: undefined, gy: undefined, rotated: false, inSecurePouch: false }], STASH_COLS, STASH_ROWS);
   }
+  const back = [...lost, ...(s.slipped ?? []).map((key) => gear(key)!)].filter((g) => g?.own);
   const jobs = applyRaidSummaryToContracts(p, s);
   checkWorn(p);
   p.updatedAt = new Date().toISOString();
-  return { summary: s, won, own, loot, gear: found, lost, insured, jobs, xpBefore, xpAfter: p.xp };
+  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, xpBefore, xpAfter: p.xp };
 }
