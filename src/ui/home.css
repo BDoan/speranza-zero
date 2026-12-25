@@ -1578,12 +1578,12 @@
   font: 500 14.5px/1.35 var(--body);
 }
 
-.home .haul {
+.home .brought {
   display: grid;
   gap: 5px;
 }
 
-.home .haul .line {
+.home .brought .line {
   min-height: 44px;
 }
 
