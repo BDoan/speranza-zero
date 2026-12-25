@@ -3,11 +3,15 @@ import { outfitFor, Outfit, Person } from '../entities/people';
 import { Gun, GunRack } from '../entities/guns';
 import { LifterLoadout, TraderId, WeatherCondition } from '../types/game';
 import { newEntityLight } from '../world/materials';
-import { Prop } from '../world/props';
+import { Prop, PropKind } from '../world/props';
 import { Valley } from '../world/valley';
 import { Stage } from './stage';
 
-export type LobbyView = 'person' | 'gun' | 'wide';
+/**
+ * Places the camera can be at between raids: the ride on the rope behind the title, the lifter with the valley
+ * behind, the gun on its case, the people under the station roof, and coming home.
+ */
+export type LobbyView = 'title' | 'person' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'alive' | 'lost';
 
 /** The part of the screen that no plate covers, in CSS pixels. */
 export interface FreeArea {
@@ -26,33 +30,96 @@ const FOLK: Record<TraderId, Outfit> = {
   dottore: { pieces: ['body', 'mask', 'scarf', 'hood'], worn: { vest: 'harness' }, jacket: '#d9d6c8', pack: '#4f8f86', head: '#cfe0dc' }
 };
 
-const v0 = new THREE.Vector3();
-const q0 = new THREE.Quaternion();
-const m0 = new THREE.Matrix4();
+/** Where they stand under the station roof, and which way they look (0 = away from the valley). */
+const PLACE: Record<TraderId, [number, number, number]> = { shani: [-2.05, 65.3, Math.PI + 0.3], vittore: [0.55, 67.2, Math.PI - 0.1], dottore: [2.1, 65.0, Math.PI - 0.42] };
 
-/** Home on the screen: the lifter with the valley behind, and the gun on its case. */
+/** Under the roof there is little light. The people get this much more of it, so that their clothes can be seen. */
+const ROOF = 1.5;
+
+/** Where they wait when somebody comes home. */
+const WELCOME: Record<TraderId, [number, number, number]> = { shani: [-1.5, 67.35, Math.PI - 0.25], vittore: [1.0, 67.75, Math.PI + 0.2], dottore: [2.35, 66.5, Math.PI + 0.5] };
+/** The workbench by the wall of the station, and which way it looks. */
+const BENCH = new THREE.Vector3(-3.95, 0, 68.35);
+
+const TOWN = new Set<LobbyView>(['shani', 'vittore', 'dottore', 'bench', 'line', 'alive']);
+
+/** The rope from the station up the mountain. The cabin hangs this far below it. */
+const ROPE = 4.82;
+/** Where on the rope the title picture begins and ends, in metres, and how fast the cabin glides. */
+const RIDE = { from: 100, to: 62, speed: 1.15 };
+/** Seconds from the tap on the title until the camera stands in front of the lifter. */
+const FLIGHT = 2.7;
+
+const v0 = new THREE.Vector3();
+const v1 = new THREE.Vector3();
+const v2 = new THREE.Vector3();
+
+/** A number that follows another one softly, without ever running past it. */
+class Glide {
+  public v = 0;
+  private speed = 0;
+  public to(goal: number, rate: number, dt: number): void {
+    const d = this.v - goal;
+    const k = (this.speed + rate * d) * dt;
+    const e = Math.exp(-rate * dt);
+    this.v = goal + (d + k) * e;
+    this.speed = (this.speed - rate * k) * e;
+  }
+  public set(v: number): void {
+    this.v = v;
+    this.speed = 0;
+  }
+}
+
+/** A camera place: where it stands, where it looks (turn and tilt), how wide, and how far the picture is pushed aside. */
+interface Shot {
+  at: THREE.Vector3;
+  yaw: number;
+  tilt: number;
+  fov: number;
+  sx: number;
+  sy: number;
+}
+
+const ease = (k: number): number => k * k * (3 - 2 * k);
+
+/** Everything the camera sees between raids. */
 export class Lobby {
+  /** 0..1: the title picture goes dark for a moment before it begins again. */
+  public dip = 0;
   private group = new THREE.Group();
   private person: Person;
+  /** The same lifter once more: in the cabin on the title, in front of it after a raid. */
+  private rider: Person;
+  private folk = new Map<TraderId, Person>();
+  private cabin = new Prop('cabin');
   private box = new Prop('case');
+  /** Chests by the station wall with an open case and a gun on them. */
+  private bench = new THREE.Group();
   private gun: Gun | null = null;
   private gunLight = newEntityLight();
   /** The middle of the gun, seen from its grip, and its length. */
   private gunMid = new THREE.Vector3();
   private gunLong = 1;
   private view: LobbyView = 'person';
-  private pos = new THREE.Vector3();
-  private rot = new THREE.Quaternion();
-  private fov = 36;
-  private shift = new THREE.Vector2();
+  private since = 0;
+  private rope: THREE.CurvePath<THREE.Vector3> = new THREE.CurvePath();
+  private ropeLong: number;
+  private ride = RIDE.from;
+  private flight: { t: number; way: THREE.CatmullRomCurve3; from: Shot; done: () => void; told: boolean } | null = null;
+  private glide = { x: new Glide(), y: new Glide(), z: new Glide(), yaw: new Glide(), tilt: new Glide(), fov: new Glide(), sx: new Glide(), sy: new Glide() };
+  private want: Shot = { at: new THREE.Vector3(), yaw: 0, tilt: 0, fov: 36, sx: 0, sy: 0 };
   private fresh = true;
   private turn = 0;
   private spin = 0;
   private spinSpeed = 0;
   private drop = 0;
   private time = 0;
+  private kit: LifterLoadout | null = null;
   private worn = '';
+  private riderWorn = '';
   private ground: number;
+  private floor: number;
 
   constructor(
     private valley: Valley,
@@ -64,16 +131,103 @@ export class Lobby {
     this.person = new Person(outfitFor(2), true);
     this.person.root.position.set(STAND.x, this.ground, STAND.z);
     valley.lightAt(STAND, this.person.light.uAmb.value);
+    this.rider = new Person(outfitFor(2), true);
     this.box.root.position.set(CASE.x, valley.solids.height(CASE.x, CASE.z), CASE.z);
     this.box.root.rotation.y = 0.18;
     valley.lightAt(CASE, this.box.light.uAmb.value);
     this.gunLight.uAmb.value.copy(this.box.light.uAmb.value);
-    this.group.add(this.person.root, this.box.root);
+    const home = valley.data.lifts[2].path;
+    for (let i = 1; i < home.length; i++) this.rope.add(new THREE.LineCurve3(new THREE.Vector3(...home[i - 1]), new THREE.Vector3(...home[i])));
+    this.ropeLong = this.rope.getLength();
+    this.floor = valley.data.stations[2].dock[1];
+    this.group.add(this.person.root, this.rider.root, this.box.root, this.cabin.root);
     root.add(this.group);
+    this.hang(0);
+  }
+
+  private along(u: number, out: THREE.Vector3): THREE.Vector3 {
+    return this.rope.getPointAt(THREE.MathUtils.clamp(u / this.ropeLong, 0, 1), out) as THREE.Vector3;
+  }
+
+  /** Hangs the cabin at this place on the rope, or in the station when there is none. */
+  private hang(u: number): void {
+    const c = this.cabin.root;
+    const dock = this.valley.data.stations[2].dock;
+    if (u > 0) {
+      this.along(u, v0);
+      this.along(u + 2.5, v1).sub(this.along(u - 2.5, v2));
+      c.rotation.set(Math.sin(this.time * 1.5) * 0.012, Math.atan2(-v1.x, -v1.z), Math.sin(this.time * 1.1 + 1) * 0.017, 'YXZ');
+      // It swings round the wheels on the rope.
+      v1.set(0, ROPE, 0).applyEuler(c.rotation);
+      c.position.copy(v0).sub(v1);
+      this.cabin.light.uAmb.value.setRGB(1, 1, 1);
+    } else {
+      c.rotation.set(0, 0, 0);
+      c.position.set(dock[0], dock[1], dock[2]);
+      c.rotation.y = Math.PI;
+      this.valley.lightAt(c.position, this.cabin.light.uAmb.value);
+    }
+    const o = this.view === 'alive' ? 1 : 0;
+    this.cabin.parts.get('door0')!.position.x = -0.57 * o;
+    this.cabin.parts.get('door1')!.position.x = 0.57 * o;
+  }
+
+  /** The people of the town; made when they are first needed. */
+  private who(id: TraderId): Person {
+    let p = this.folk.get(id);
+    if (!p) {
+      p = new Person(FOLK[id], true);
+      this.stand(p, PLACE[id]);
+      this.group.add(p.root);
+      this.folk.set(id, p);
+    }
+    return p;
+  }
+
+  private stand(p: Person, [x, z, turn]: [number, number, number]): void {
+    p.root.position.set(x, this.floor, z);
+    p.root.rotation.y = turn;
+    this.valley.lightAt(p.root.position, p.light.uAmb.value).multiplyScalar(ROOF);
+  }
+
+  /** Makes everybody ready, so that nothing stutters when they are first seen. */
+  public prepare(): void {
+    (Object.keys(FOLK) as TraderId[]).forEach((id) => this.who(id));
+    this.furnish();
+  }
+
+  /** Puts the workbench together from things that are in the game anyway. */
+  private furnish(): void {
+    const b = this.bench;
+    const at = BENCH.clone().setY(this.floor);
+    const put = (kind: PropKind, x: number, y: number, z: number, turn: number, lid = 0): void => {
+      const p = new Prop(kind);
+      p.root.position.set(x, y, z);
+      p.root.rotation.y = turn;
+      const l = p.parts.get('lid');
+      if (l) l.rotation.x = -lid;
+      this.valley.lightAt(at, p.light.uAmb.value).multiplyScalar(ROOF);
+      b.add(p.root);
+    };
+    put('crate', -0.58, 0, 0, 0.03);
+    put('crate', 0.56, 0, 0.02, -0.05);
+    put('case', -0.6, 0.58, -0.02, 0.09, 1.75);
+    put('bag', 0.98, 0.58, 0.08, -0.6);
+    const light = newEntityLight();
+    this.valley.lightAt(at, light.uAmb.value).multiplyScalar(ROOF);
+    const gun = this.rack.assemble({ platform: 'vesper9', barrel: 'compact', optic: 'holo', muzzle: 'suppressor', mag: 'mag30', ammo: 'fmj' }, light);
+    gun.group.rotation.set(0, 1.45, Math.PI / 2, 'YXZ');
+    gun.group.position.set(0.42, 0.62, 0.16);
+    b.add(gun.group);
+    b.position.copy(at);
+    b.rotation.y = Math.PI / 2;
+    b.visible = false;
+    this.group.add(b);
   }
 
   /** Shows this kit on the figure and its gun on the case. */
   public dress(l: LifterLoadout): void {
+    this.kit = l;
     const key = JSON.stringify([l.weapon, l.armorClass]);
     if (key === this.worn) return;
     const gunKey = JSON.stringify(l.weapon);
@@ -90,7 +244,14 @@ export class Lobby {
   }
 
   public show(view: LobbyView): void {
+    if (view === this.view) return;
     this.view = view;
+    this.since = 0;
+    if (TOWN.has(view)) for (const [id, p] of this.folk) this.stand(p, (view === 'alive' ? WELCOME : PLACE)[id]);
+    if (view === 'title') {
+      this.ride = RIDE.from;
+      this.fresh = true;
+    } else if (!this.flight) this.hang(0);
   }
 
   public enter(w: WeatherCondition): void {
@@ -114,60 +275,246 @@ export class Lobby {
     this.spinSpeed = dx * 0.4;
   }
 
-  public update(dt: number, camera: THREE.PerspectiveCamera, free: FreeArea): void {
-    this.time += dt;
-    this.spin += this.spinSpeed * dt;
-    this.spinSpeed *= Math.exp(-4 * dt);
-    if (this.view !== 'gun') this.turn += (this.spin - this.turn) * (1 - Math.exp(-14 * dt));
+  /** From the title: past the cabin, down the rope and through the station to the lifter. `near` is told when it is almost there. */
+  public fly(camera: THREE.PerspectiveCamera, near: () => void): void {
+    const u = this.ride;
+    const p = (at: number, x: number, y: number): THREE.Vector3 => this.along(at, new THREE.Vector3()).add(v0.set(x, y, 0));
+    const side = Math.sign(camera.position.x - this.along(u, v1).x) || -1;
+    const from = camera.position.clone();
+    const way = new THREE.CatmullRomCurve3(
+      [
+        from,
+        // Beside the cabin first, then under the rope.
+        p(u - 6, side * 2.6, -3.1),
+        p(Math.max(34, u - 26), side * 1.1, -2.8),
+        p(26, 0.3, -2.6),
+        new THREE.Vector3(0.7, this.floor + 2.3, 71),
+        new THREE.Vector3(0.6, this.floor + 1.5, 64),
+        this.spot(new THREE.Vector3())
+      ],
+      false,
+      'centripetal'
+    );
+    const g = this.glide;
+    this.flight = { t: 0, way, from: { at: from, yaw: g.yaw.v, tilt: g.tilt.v, fov: g.fov.v, sx: g.sx.v, sy: g.sy.v }, done: near, told: false };
+    this.view = 'person';
+    this.since = 0;
+  }
+
+  public get flying(): boolean {
+    return !!this.flight;
+  }
+
+  /** Where the camera stands in front of the lifter. */
+  private spot(out: THREE.Vector3, far = 1): THREE.Vector3 {
+    return out.set(STAND.x + 1.02 * far, this.ground + 1.38, STAND.z + 3.5 * far);
+  }
+
+  /** Where the camera wants to be for what is shown now. */
+  private aim(W: number, H: number, free: FreeArea): Shot {
+    const s = this.want;
+    const g = this.ground;
+    const f = this.floor;
+    const sway = Math.sin(this.time * 0.31) * 0.05;
+    const look = v0;
+    let tall = 2.24;
+    let wide = 1.25;
+    let fov = 0;
+    /** Which way round the camera turns: people under the roof are to the right of the valley. */
+    let round = 0;
+    const view = this.view;
+    if (view === 'title') {
+      const c = this.cabin.root.position;
+      const [dx, dy, dz, tx, ty, w] = W > H * 1.6 ? [-4.1, 1.5, 8.6, -8, 12, 38] : W < H * 0.75 ? [-0.9, 2.1, 12.4, -2, 4, 70] : [-2.7, 0.7, 9.6, -3, 14, 60];
+      s.at.set(c.x + dx, c.y + dy + sway, c.z + dz);
+      look.set(tx, ty, -66);
+      fov = w;
+      free = { x: 0, y: 0, w: W, h: H };
+    } else if (view === 'gun') {
+      s.at.set(CASE.x - 0.02 + sway * 0.4, g + 1.72, CASE.z + 0.78);
+      look.set(CASE.x, g + 0.62, CASE.z);
+      // The case, or a longer gun, fills the width of the free area.
+      wide = Math.max(1.2, this.gunLong * 1.18);
+      tall = 0.8;
+    } else if (view === 'shani' || view === 'vittore' || view === 'dottore') {
+      // From the hips up: this is a talk.
+      const [x, z] = PLACE[view];
+      s.at.set(x * 0.82 + sway, f + 1.5, z - 2.7);
+      look.set(x, f + 1.27, z);
+      tall = 1.34;
+      wide = 0.74;
+      round = -1;
+    } else if (view === 'bench') {
+      s.at.set(BENCH.x + 2.15, f + 1.62 + sway * 0.5, BENCH.z - 0.85);
+      look.set(BENCH.x, f + 0.72, BENCH.z);
+      wide = 2.0;
+      tall = 1.3;
+      round = -1;
+    } else if (view === 'stash') {
+      s.at.set(CASE.x + 1.3 + sway, g + 1.35, CASE.z + 1.2);
+      look.set(CASE.x, g + 0.5, CASE.z);
+      wide = 1.7;
+      tall = 1.4;
+    } else if (view === 'line') {
+      // The rope up the mountain, over the roof of the cabin.
+      s.at.set(3.0 + sway, f + 1.5, 68.8);
+      look.set(-1.2, f + (W < H * 0.75 ? 6 : 4.2), 82);
+      fov = W < H * 0.75 ? 72 : 58;
+      round = -1;
+    } else if (view === 'alive') {
+      s.at.set(-0.95 + sway, f + 1.4, 62.9);
+      look.set(-0.1, f + 1.1, 66.5);
+      tall = 2.2;
+      wide = 1.3;
+      round = -1;
+    } else if (view === 'valley') {
+      s.at.set(1.6 + sway, g + 2.1, 57.5);
+      look.set(-6, g + 4.5, 0);
+      fov = 52;
+    } else {
+      const far = view === 'lost' ? 1.4 : 1;
+      this.spot(s.at, far).x += sway * far;
+      look.set(STAND.x + 0.05, g + 1.02, STAND.z);
+    }
+    const d = s.at.distanceTo(look);
+    // The figure from head to boots, with some air.
+    s.fov = Math.min(80, fov || THREE.MathUtils.radToDeg(2 * Math.atan(Math.max((tall * H) / free.h, (wide * H) / free.w) / 2 / d)));
+    look.sub(s.at);
+    s.yaw = Math.atan2(-look.x, -look.z);
+    if (round < 0 && s.yaw > 0.6) s.yaw -= Math.PI * 2;
+    s.tilt = Math.atan2(look.y, Math.hypot(look.x, look.z));
+    s.sx = W / 2 - (free.x + free.w / 2);
+    s.sy = H / 2 - (free.y + free.h / 2);
+    return s;
+  }
+
+  private figures(dt: number): void {
+    const v = this.view;
+    const town = TOWN.has(v);
+    // Whoever was just looked at stays until the camera has turned away.
+    const near = this.since > 1.6;
     const p = this.person;
-    p.root.rotation.y = 0.28 + this.turn;
-    p.update(dt);
+    p.root.visible = v !== 'lost' && v !== 'title' && !(town && near);
+    if (p.root.visible) {
+      p.root.rotation.y = 0.28 + this.turn;
+      p.update(dt);
+    }
+    const r = this.rider;
+    r.root.visible = v === 'title' || v === 'alive' || (!!this.flight && this.flight.t < FLIGHT * 0.4);
+    if (r.root.visible) {
+      if (this.kit && this.riderWorn !== this.worn) {
+        this.riderWorn = this.worn;
+        r.wear(outfitFor(this.kit.armorClass));
+        r.hold(this.rack.assemble(this.kit.weapon, r.light));
+      }
+      if (v === 'alive') {
+        r.root.position.set(-0.1, this.floor, 66.5);
+        r.root.rotation.set(0, Math.PI + this.turn, 0);
+        this.valley.lightAt(r.root.position, r.light.uAmb.value).multiplyScalar(ROOF);
+      } else {
+        const c = this.cabin.root;
+        r.root.position.set(-0.35, 0.02, 0.15).applyEuler(c.rotation).add(c.position);
+        r.root.rotation.set(c.rotation.x, c.rotation.y + 0.25, c.rotation.z);
+        r.light.uAmb.value.setRGB(0.8, 0.8, 0.8);
+      }
+      r.update(dt);
+    }
+    for (const [, f] of this.folk) {
+      f.root.visible = town || !near;
+      if (f.root.visible) f.update(dt);
+    }
+    this.box.root.visible = !(town && near);
+    this.bench.visible = town;
     if (this.gun) {
+      this.gun.group.visible = this.box.root.visible && v !== 'title';
       this.drop = Math.max(0, this.drop - dt * 3.4);
       const k = this.drop * this.drop;
       const g = this.gun.group;
-      g.rotation.set(0, 4.5 + (this.view === 'gun' ? this.spin * 0.35 : 0), Math.PI / 2 - k * 0.5, 'YXZ');
+      g.rotation.set(0, 4.5 + (v === 'gun' ? this.spin * 0.35 : 0), Math.PI / 2 - k * 0.5, 'YXZ');
       v0.copy(this.gunMid).applyEuler(g.rotation);
       g.position.set(CASE.x - v0.x, this.box.root.position.y + 0.655 + k * 0.5, CASE.z - v0.z);
     }
-    // Where the camera wants to be.
+  }
+
+  public update(dt: number, camera: THREE.PerspectiveCamera, free: FreeArea): void {
+    this.time += dt;
+    this.since += dt;
+    this.spin += this.spinSpeed * dt;
+    this.spinSpeed *= Math.exp(-4 * dt);
+    if (this.view !== 'gun') this.turn += (this.spin - this.turn) * (1 - Math.exp(-14 * dt));
+    if (this.view === 'title') {
+      this.ride -= RIDE.speed * dt;
+      if (this.ride < RIDE.to) {
+        this.ride = RIDE.from;
+        this.fresh = true;
+      }
+      this.dip = Math.max(0, 1 - (this.ride - RIDE.to) / 0.8, this.since > 5 ? 1 - (RIDE.from - this.ride) / 0.8 : 0);
+      this.hang(this.ride);
+    } else this.dip = 0;
     const W = window.innerWidth;
     const H = window.innerHeight;
-    const g = this.ground;
-    const sway = Math.sin(this.time * 0.31) * 0.05;
-    let fov = 36;
-    if (this.view === 'gun') {
-      this.pos.set(CASE.x - 0.02 + sway * 0.4, g + 1.72, CASE.z + 0.78);
-      v0.set(CASE.x, g + 0.62, CASE.z);
-      // The case, or a longer gun, fills the width of the free area.
-      const wide = Math.max(1.2, this.gunLong * 1.18);
-      const d = this.pos.distanceTo(v0);
-      fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max((wide * H) / free.w, (0.8 * H) / free.h) / 2 / d));
+    const s = this.aim(W, H, free);
+    const g = this.glide;
+    const f = this.flight;
+    if (f) {
+      f.t += dt;
+      const k = Math.min(1, f.t / FLIGHT);
+      // Off slowly, very fast in the middle, and a long soft end.
+      const w = 1 - Math.pow(1 - ease(Math.min(1, k * 1.12)), 1.25);
+      f.way.points[f.way.points.length - 1].copy(s.at);
+      f.way.getPointAt(w, v1);
+      const mid = Math.sin(Math.PI * w);
+      f.way.getTangentAt(Math.min(0.999, w), v2);
+      const yaw = Math.atan2(-v2.x, -v2.z);
+      const tilt = Math.atan2(v2.y, Math.hypot(v2.x, v2.z));
+      const turn = ease(w);
+      g.x.set(v1.x);
+      g.y.set(v1.y);
+      g.z.set(v1.z);
+      g.yaw.set(THREE.MathUtils.lerp(THREE.MathUtils.lerp(f.from.yaw, s.yaw, turn), yaw, mid * 0.7));
+      g.tilt.set(THREE.MathUtils.lerp(THREE.MathUtils.lerp(f.from.tilt, s.tilt, turn), tilt, mid * 0.7));
+      g.fov.set(Math.min(96, THREE.MathUtils.lerp(f.from.fov, s.fov, turn) + 34 * mid * mid));
+      g.sx.set(THREE.MathUtils.lerp(f.from.sx, s.sx, turn));
+      g.sy.set(THREE.MathUtils.lerp(f.from.sy, s.sy, turn));
+      if (!f.told && k > 0.56) {
+        f.told = true;
+        f.done();
+      }
+      // The cabin comes home while nobody looks.
+      if (k >= 1) {
+        this.flight = null;
+        this.hang(0);
+      }
     } else {
-      const far = this.view === 'wide' ? 1.25 : 1;
-      this.pos.set(STAND.x + (1.02 + sway) * far, g + 1.38, STAND.z + 3.5 * far);
-      v0.set(STAND.x + 0.05, g + 1.02, STAND.z);
-      const d = this.pos.distanceTo(v0);
-      // Head to boots, with some air.
-      fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max((2.24 * H) / free.h, (1.25 * H) / free.w) / 2 / d));
+      // A long way takes a little longer.
+      const rate = Math.abs(s.yaw - g.yaw.v) > 0.9 ? 5 : 7;
+      const go = (a: Glide, to: number): void => (this.fresh ? a.set(to) : a.to(to, rate, dt));
+      go(g.x, s.at.x);
+      go(g.y, s.at.y);
+      go(g.z, s.at.z);
+      go(g.yaw, s.yaw);
+      go(g.tilt, s.tilt);
+      go(g.fov, s.fov);
+      go(g.sx, s.sx);
+      go(g.sy, s.sy);
+      if (this.view === 'title') {
+        // The camera hangs on the same rope as the cabin.
+        g.x.set(s.at.x);
+        g.y.set(s.at.y);
+        g.z.set(s.at.z);
+      }
+      this.fresh = false;
     }
-    fov = Math.min(78, fov);
-    q0.setFromRotationMatrix(m0.lookAt(this.pos, v0, THREE.Object3D.DEFAULT_UP));
-    const sx = W / 2 - (free.x + free.w / 2);
-    const sy = H / 2 - (free.y + free.h / 2);
-    const k = this.fresh ? 1 : 1 - Math.exp(-5.5 * dt);
-    this.fresh = false;
-    camera.position.lerp(this.pos, k);
-    this.rot.copy(camera.quaternion).slerp(q0, k);
-    camera.quaternion.copy(this.rot);
-    this.fov += (fov - this.fov) * k;
-    this.shift.x += (sx - this.shift.x) * k;
-    this.shift.y += (sy - this.shift.y) * k;
-    camera.fov = this.fov;
+    this.figures(dt);
+    camera.position.set(g.x.v, g.y.v, g.z.v);
+    camera.rotation.set(g.tilt.v, g.yaw.v, 0, 'YXZ');
+    camera.fov = g.fov.v;
     camera.aspect = W / H;
-    camera.setViewOffset(W, H, this.shift.x, this.shift.y, W, H);
+    camera.setViewOffset(W, H, g.sx.v, g.sy.v, W, H);
     camera.updateMatrixWorld();
-    this.valley.update(dt, p.root.position, camera, 0.12);
+    const v = this.view;
+    const focus = v === 'title' || f ? camera.position : v === 'shani' || v === 'vittore' || v === 'dottore' ? this.who(v).root.position : TOWN.has(v) ? this.cabin.root.position : this.person.root.position;
+    this.valley.update(dt, focus, camera, 0.12);
   }
 
   /** Jumps to the wanted place at once, as when the screen is folded. */
@@ -177,10 +524,9 @@ export class Lobby {
 
   /** Small pictures of the people in town, taken with the game's own camera. */
   public portraits(size = 200): Record<TraderId, string> {
-    const cam = new THREE.PerspectiveCamera(17, window.innerWidth / window.innerHeight, 0.05, 900);
+    const cam = new THREE.PerspectiveCamera(13.5, window.innerWidth / window.innerHeight, 0.05, 900);
     const out = {} as Record<TraderId, string>;
     this.group.visible = false;
-    const fog = this.root.fog;
     const g = document.createElement('canvas');
     g.width = g.height = size;
     const ctx = g.getContext('2d')!;
@@ -191,12 +537,13 @@ export class Lobby {
       const at = v0.set(STAND.x + i * 0.4, this.ground, STAND.z).clone();
       who.root.position.copy(at);
       who.root.rotation.y = 0.45 - i * 0.32;
-      this.valley.lightAt(at, who.light.uAmb.value);
+      // More light than there is, so that a face can be read at the size of a thumbnail.
+      this.valley.lightAt(at, who.light.uAmb.value).multiplyScalar(2.1);
       this.root.add(who.root);
       for (let n = 0; n < 12; n++) who.update(1 / 20);
       who.root.updateMatrixWorld(true);
       cam.position.set(at.x + 0.35, this.ground + 1.62, at.z + 2.6);
-      cam.lookAt(at.x, this.ground + 1.5, at.z);
+      cam.lookAt(at.x, this.ground + 1.56, at.z);
       cam.updateMatrixWorld();
       this.valley.update(0, at, cam, 0);
       this.stage.render(this.root, cam, 1);
@@ -207,7 +554,6 @@ export class Lobby {
       who.dispose();
       i++;
     }
-    this.root.fog = fog;
     this.group.visible = true;
     return out;
   }

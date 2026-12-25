@@ -1,0 +1,90 @@
+import { LobbyView } from '../../engine/lobby';
+import { LifterLoadout, LifterProfile, RaidMode, TraderId, WeaponBuild, WeatherCondition } from '../../types/game';
+import { el, esc, money } from '../dom';
+import { icon } from '../icons';
+import { SettingsActions } from '../settings';
+
+export type Tab = 'raid' | 'gear' | 'stash' | 'town' | 'settings';
+
+export interface CloudState {
+  name: string | null;
+  text: string;
+  busy: boolean;
+  /** This copy of the game cannot reach the cloud. */
+  off: boolean;
+}
+
+/** What the menus ask of the game. */
+export interface HomeActions extends SettingsActions {
+  profile(): LifterProfile;
+  /** Something about the save changed. */
+  changed(): void;
+  deploy(weather: WeatherCondition, mode: RaidMode): void;
+  view(v: LobbyView): void;
+  weather(w: WeatherCondition): void;
+  dress(l: LifterLoadout): void;
+  drag(dx: number): void;
+  portraits(): Record<TraderId, string>;
+  /** A picture of a gun with its parts. */
+  gun(b: WeaponBuild): string;
+  /** How long a raid lasts, and how many lifts go home. */
+  trip(): { minutes: number; lifts: number };
+  cloud(): CloudState;
+  signIn(): void;
+  signOut(): void;
+  fullscreen(): void;
+  wipe(): void;
+}
+
+/** What a page may ask of the menus around it. */
+export interface Desk {
+  a: HomeActions;
+  /** Draws the page again after something on it changed. */
+  draw(): void;
+  /** Goes one step in (1) or back out (-1): the same, with movement. */
+  step(dir: 1 | -1): void;
+  go(tab: Tab): void;
+  toast(text: string, kind?: 'info' | 'good' | 'bad'): void;
+}
+
+/** One screen between raids. */
+export interface Page {
+  /** Where the camera is. */
+  view(): LobbyView;
+  /** What the figure wears, when that is not the kit for the next raid. */
+  kit?(): LifterLoadout | null;
+  draw(): HTMLElement;
+  /** The player came here from another page. */
+  enter?(): void;
+}
+
+export const coins = (n: number): string => `<span class="coin">${icon('token')}${money(n)}</span>`;
+
+/** The title over a page. Its letters rise out of the line. */
+export function head(title: string, ...more: (HTMLElement | null)[]): HTMLElement {
+  const h = el('header.head');
+  h.innerHTML = `<i class="mk"></i><h2><span>${esc(title)}</span></h2>`;
+  h.append(...more.filter((x): x is HTMLElement => x !== null));
+  return h;
+}
+
+/** Not enough tokens. */
+export function poor(d: Desk, price: number): void {
+  d.a.click('deny');
+  d.toast(`You need ${money(price - d.a.profile().credits)} more tokens`, 'bad');
+}
+
+/** A line that costs something. */
+export function buyRow(d: Desk, ico: string, title: string, sub: string, price: number, act: () => boolean): HTMLElement {
+  const b = el('button.offer');
+  b.innerHTML = `<i>${icon(ico)}</i><span>${esc(title)}<small>${esc(sub)}</small></span>${coins(price)}`;
+  b.classList.toggle('poor', d.a.profile().credits < price);
+  b.addEventListener('click', () => {
+    if (d.a.profile().credits < price) return poor(d, price);
+    if (!act()) return d.a.click('deny');
+    d.a.click('equip');
+    d.a.changed();
+    d.draw();
+  });
+  return b;
+}

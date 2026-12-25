@@ -1,0 +1,225 @@
+import { computeWeaponStats } from '../../combat/ballistics';
+import { LobbyView } from '../../engine/lobby';
+import { buy, equip, fillMeds, fillPrice, Gear, GEAR, gear, GearKind, gearOf, kitWorth, MED_FULL, MED_NAME, MED_PRICE, medsWorth, owned, put, worn } from '../../systems/armory';
+import { LifterLoadout, MedPouch } from '../../types/game';
+import { el, esc, money } from '../dom';
+import { icon } from '../icons';
+import { button } from '../parts';
+import { coins, Desk, head, Page, poor } from './desk';
+
+/** What the places of a kit are called. A new kind of gear shows up by itself; it only wants a name here. */
+const PLACES: Record<string, [string, string]> = {
+  gun: ['GUN', 'gun'],
+  optic: ['SIGHT', 'optic'],
+  muzzle: ['MUZZLE', 'muzzle'],
+  barrel: ['BARREL', 'barrel'],
+  mag: ['MAGAZINE', 'mag'],
+  ammo: ['ROUNDS', 'round'],
+  armor: ['VEST', 'vest'],
+  shield: ['SHIELD', 'shield'],
+  head: ['HELMET', 'helmet'],
+  back: ['BACKPACK', 'pack'],
+  gadget: ['GADGET', 'bomb']
+};
+const PARTS = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'];
+const place = (kind: string): [string, string] => PLACES[kind] ?? [kind.toUpperCase(), 'part'];
+
+const MEDS: Record<keyof MedPouch, [string, string]> = {
+  shieldCell: ['cell', 'Charges your shield'],
+  bandage: ['bandage', 'Stops light bleeding'],
+  tourniquet: ['strap', 'Stops heavy bleeding'],
+  splint: ['bone', 'Mends a broken leg'],
+  medkit: ['heal', 'Heals half of you']
+};
+const MED_KEYS = Object.keys(MEDS) as (keyof MedPouch)[];
+const MOST = 8;
+
+/** The gun with its parts, what is worn, and the medicine. */
+export class GearPage implements Page {
+  /** The place that is open, or nothing. */
+  private slot: GearKind | 'meds' | null = null;
+  /** A piece that is only looked at. */
+  private trial: string | null = null;
+
+  constructor(private d: Desk) {}
+
+  public enter(): void {
+    this.slot = null;
+    this.trial = null;
+  }
+
+  public view(): LobbyView {
+    return this.slot && this.slot !== 'gun' && !PARTS.includes(this.slot) ? 'person' : 'gun';
+  }
+
+  public kit(): LifterLoadout {
+    const p = this.d.a.profile();
+    const l = { ...p.loadout, weapon: { ...p.loadout.weapon } };
+    if (this.trial) put(l, this.trial);
+    return l;
+  }
+
+  public draw(): HTMLElement {
+    return this.slot === 'meds' ? this.medicine() : this.slot ? this.place(this.slot) : this.all();
+  }
+
+  private open(slot: GearKind | 'meds' | null): void {
+    this.d.a.click(slot ? 'ui' : 'back');
+    this.slot = slot;
+    this.trial = null;
+    this.d.step(slot ? 1 : -1);
+  }
+
+  private all(): HTMLElement {
+    const { a } = this.d;
+    const l = a.profile().loadout;
+    const w = worn(l) as Record<string, string>;
+    const gun = gear(w.gun)!;
+    const kinds = [...new Set(GEAR.map((g) => g.kind as string))].filter((k) => k !== 'gun' && w[k]);
+    const cell = (kind: string): HTMLElement => {
+      const [label, ico] = place(kind);
+      const g = gear(w[kind])!;
+      const b = el(`button.slot${g.price ? '.fine' : ''}`, { 'data-slot': kind, click: () => this.open(kind as GearKind) });
+      b.innerHTML = `<small>${label}</small>${icon(ico)}<span>${esc(g.name)}</span>`;
+      return b;
+    };
+    const card = el('button.gun-card', { 'data-slot': 'gun', click: () => this.open('gun') });
+    card.innerHTML = `<img alt="" src="${a.gun(l.weapon)}"><b>${esc(gun.name)}</b><span>${esc(gun.line)}</span>${icon('right', 'go-on')}`;
+    const meds = el('button.meds', { 'data-slot': 'meds', click: () => this.open('meds') });
+    meds.innerHTML = MED_KEYS.map((k) => `<span class="${l.meds[k] ? '' : 'none'}">${icon(MEDS[k][0])}<b>${l.meds[k]}</b></span>`).join('');
+    return el(
+      'section.page.side.gear',
+      {},
+      head('MY GEAR', el('span.worth', {}, money(kitWorth(l)))),
+      el(
+        'div.scroll.stack',
+        {},
+        card,
+        el('div.slots.parts', {}, ...kinds.filter((k) => PARTS.includes(k)).map(cell)),
+        this.stats(l, null),
+        el('h3', {}, 'ON YOU'),
+        el('div.slots', {}, ...kinds.filter((k) => !PARTS.includes(k)).map(cell)),
+        el('h3', {}, 'MEDICINE'),
+        meds,
+        el('p.hint', {}, 'This goes down with you when you choose MY GEAR. If you die you lose it. Pieces without a price never run out.')
+      )
+    );
+  }
+
+  private stats(l: LifterLoadout, next: LifterLoadout | null): HTMLElement {
+    const now = computeWeaponStats(l.weapon);
+    const then = next ? computeWeaponStats(next.weapon) : now;
+    const rows: [string, (s: typeof now) => number][] = [
+      ['Damage', (s) => Math.min(1, (s.fleshDamage * s.pellets) / 175)],
+      ['Fire rate', (s) => s.rpm / 900],
+      ['Accuracy', (s) => 1 - Math.min(0.95, s.spreadAds / 0.052)],
+      ['Steadiness', (s) => 1 - Math.min(0.95, s.recoilKick / 2.1)],
+      ['Handling', (s) => s.ergonomics / 100],
+      ['Quietness', (s) => 1 - Math.min(0.95, s.noiseRadius / 90)]
+    ];
+    const box = el('div.stats');
+    for (const [name, f] of rows) {
+      const x = Math.min(1, f(now));
+      const y = Math.min(1, f(then));
+      const d = y - x;
+      const bar = el('div.bar');
+      bar.innerHTML = `<i class="${d > 0.004 ? 'up' : d < -0.004 ? 'down' : ''}" style="transform:scaleX(${Math.max(x, y).toFixed(3)})"></i><i style="transform:scaleX(${Math.min(x, y).toFixed(3)})"></i>`;
+      box.append(el('div', {}, el('span', {}, name), bar));
+    }
+    return box;
+  }
+
+  private back(): HTMLElement {
+    const b = button('', () => this.open(null), '.x.back', 'left');
+    b.setAttribute('aria-label', 'Back');
+    return b;
+  }
+
+  /** Everything that fits one place of the kit. */
+  private place(kind: GearKind): HTMLElement {
+    const { a } = this.d;
+    const p = a.profile();
+    const now = worn(p.loadout)[kind];
+    const shown = this.trial ?? now;
+    const g = gear(shown)!;
+    const [label, ico] = place(kind);
+    const part = kind === 'gun' || PARTS.includes(kind);
+    const rows = gearOf(kind).map((x: Gear) => {
+      const n = owned(p, x.key);
+      const b = el(`button.piece${x.key === shown ? '.on' : ''}${kind === 'gun' ? '.big' : ''}`, { 'data-key': x.key, click: () => {
+        // A tap shows it; what is at home goes on at once.
+        if (n) {
+          equip(p, x.key);
+          this.trial = null;
+          a.click('equip');
+          a.changed();
+        } else {
+          this.trial = x.key;
+          a.click();
+        }
+        this.d.draw();
+      } });
+      const look = kind === 'gun' ? `<img alt="" src="${a.gun({ ...p.loadout.weapon, platform: x.id as typeof p.loadout.weapon.platform })}">` : `<i>${icon(ico)}</i>`;
+      b.innerHTML = `${look}<span>${esc(x.name)}<small>${esc(x.line)}</small></span>${x.key === now ? `<em class="is">${icon('check')}ON</em>` : n === Infinity ? '<em>FREE</em>' : n ? `<em>${n} AT HOME</em>` : coins(x.price)}`;
+      return b;
+    });
+    const trial = { ...p.loadout, weapon: { ...p.loadout.weapon } };
+    put(trial, shown);
+    return el(
+      'section.page.side.gear',
+      {},
+      el('header.head', {}, this.back(), el('h2', {}, el('span', {}, label))),
+      el('div.scroll.stack', {}, ...rows),
+      el(
+        'footer',
+        { 'data-in': '' },
+        part ? this.stats(p.loadout, trial) : null,
+        owned(p, shown)
+          ? null
+          : button(`BUY FOR ${money(g.price)}`, () => {
+              if (p.credits < g.price) return poor(this.d, g.price);
+              buy(p, g.key);
+              this.trial = null;
+              a.click('equip');
+              a.changed();
+              this.d.draw();
+            }, '.go.big', 'token')
+      )
+    );
+  }
+
+  private medicine(): HTMLElement {
+    const { a } = this.d;
+    const p = a.profile();
+    const m = p.loadout.meds;
+    const rows = MED_KEYS.map((k) => {
+      const b = el('button.piece', { 'data-med': k, click: () => {
+        if (m[k] >= MOST) return a.click('deny');
+        if (p.credits < MED_PRICE[k]) return poor(this.d, MED_PRICE[k]);
+        p.credits -= MED_PRICE[k];
+        m[k]++;
+        a.click();
+        a.changed();
+        this.d.draw();
+      } });
+      const dots = Array.from({ length: Math.max(MED_FULL[k], m[k]) }, (_, i) => `<u class="${i < m[k] ? 'full' : ''}"></u>`).join('');
+      b.innerHTML = `<i>${icon(MEDS[k][0])}</i><span>${MED_NAME[k]}<small>${MEDS[k][1]}</small><s>${dots}</s></span>${coins(MED_PRICE[k])}`;
+      return b;
+    });
+    const fill = fillPrice(m);
+    return el(
+      'section.page.side.gear',
+      {},
+      el('header.head', {}, this.back(), el('h2', {}, el('span', {}, 'MEDICINE')), el('span.worth', {}, money(medsWorth(m)))),
+      el('div.scroll.stack', {}, ...rows, el('p.hint', {}, 'Tap to buy one more.')),
+      fill
+        ? el('footer', { 'data-in': '' }, button(`FILL UP FOR ${money(fill)}`, () => {
+            if (!fillMeds(p)) return poor(this.d, fill);
+            a.click('equip');
+            a.changed();
+            this.d.draw();
+          }, '.go.big', 'heal'))
+        : null
+    );
+  }
+}
