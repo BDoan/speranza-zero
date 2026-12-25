@@ -289,16 +289,29 @@ export const WONDER: Record<string, Idea> = {
       // A small gear, for eternity.
       ring('#33383c', [0, 0.78, z + 0.545], 0.045, 0.012, { turn: [Math.PI / 2, 0, 0] }),
       ...[0, 1, 2, 3, 4, 5].map((i) => box('#33383c', [0.06 * Math.sin((i / 6) * TAU), 0.78 + 0.06 * Math.cos((i / 6) * TAU), z + 0.545], [0.02, 0.026, 0.012], { turn: [0, 0, -(i / 6) * TAU], round: 0.002 })),
-      // One hand has not got the message yet.
-      rod('#aeb4b8', [0.12, 0.08, z + 0.12], [0.15, 0.3, z + 0.12], 0.028, { finish: METAL }),
-      ball('#ee6c2d', [0.15, 0.3, z + 0.12], 0.036, { finish: SATIN }),
       rod('#5a5e63', [-0.08, 0.12, z + 0.18], [-0.12, 0.42, z + 0.2], 0.008, { finish: METAL }),
       // Flowers from the road side.
-      ...[0, 1, 2, 3].flatMap((i) => [rod('#3f8f3c', [-0.2 + i * 0.045, 0.15, z - 0.22], [-0.27 + i * 0.075, 0.33, z - 0.16], 0.005, { sides: 5 }), ball(['#ff5a8a', '#ffd52e', '#ffffff', '#c98bff'][i], [-0.27 + i * 0.075, 0.345, z - 0.16], 0.028)])
+      ...[0, 1, 2, 3].flatMap((i) => {
+        const [x, y] = [-0.27 + i * 0.075, 0.33 + 0.02 * (i % 2)];
+        const c = ['#ff5a8a', '#ffd52e', '#ffffff', '#c98bff'][i];
+        return [
+          rod('#3f8f3c', [-0.2 + i * 0.045, 0.12, z - 0.22], [x, y, z - 0.16], 0.005, { sides: 5 }),
+          ball(c, [x, y + 0.012, z - 0.16], 0.024, { size: [1, 1.1, 1] }),
+          ...[0, 1, 2, 3, 4].map((k) => rod(c, [x + 0.012 * Math.cos(k * 1.257), y + 0.012, z - 0.16 + 0.012 * Math.sin(k * 1.257)], [x + 0.025 * Math.cos(k * 1.257), y + 0.062, z - 0.16 + 0.025 * Math.sin(k * 1.257)], 0.014, { end: 0.002, sides: 6 }))
+        ];
+      })
     ]);
     const lamp = h.put([ball(glow('#ff3322', 7), [-0.123, 0.44, z + 0.202], 0.021)]);
-    const claw = h.put([-1, 0, 1].map((i) => rod('#aeb4b8', [0, 0, 0], [0.05 * i, 0.11, 0.02], 0.011, { finish: METAL })));
-    claw.position.set(0.152, 0.32, z + 0.12);
+    // One arm has not got the message yet.
+    const arm = h.put([
+      rod('#aeb4b8', [0, 0, 0], [0, 0.27, 0], 0.026, { finish: METAL }),
+      ball('#ee6c2d', [0, 0.28, 0], 0.045, { finish: SATIN }),
+      ...[-1, 0, 1].flatMap((i) => [
+        rod('#aeb4b8', [0, 0.29, 0], [0.075 * i, 0.38, 0], 0.016, { finish: METAL }),
+        rod('#ee6c2d', [0.075 * i, 0.38, 0], [0.06 * i, 0.46, 0.012], 0.014, { end: 0.007, finish: SATIN })
+      ])
+    ]);
+    arm.position.set(0.2, 0.08, z + 0.16);
     const cloth = h.put([sheet((i, j) => ((i + j) % 2 ? '#ffffff' : '#ffd0dc'), (u, v) => [0.02 * Math.sin(v * 8), 0.02 - v * 0.17, (u - 0.5) * 0.16 * (0.5 + v * 0.7) + 0.02], 4, 4, { thick: 0.006 })], 'r');
     h.habit('kneel', 1.6);
     h.heights.eye = 1.0;
@@ -320,7 +333,8 @@ export const WONDER: Record<string, Idea> = {
       // He waves.
       const beep = u % 1.85 < 0.16;
       lamp.visible = beep || (u > 5.7 && u < 6.6 && Math.floor(t * 9) % 2 === 0);
-      claw.rotation.set(0, 0, u > 6.7 && u < 8 ? 0.6 * Math.sin(t * 9) : 0.1);
+      const hello = rise(u, 6.6, 0.15) * (1 - rise(u, 8, 0.2));
+      arm.rotation.set(0, -0.4 * hello, 0.12 + 0.45 * Math.sin(t * 10) * hello);
       cloth.rotation.z = 0.15 * Math.sin(t * 3);
       if (now(u, dt, 0, 1.85)) h.sound('beep', 0.1, 1.5);
       if (now(u, dt, 5.75)) h.sound('beep', 0.25, 1.8);
