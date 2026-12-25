@@ -50,7 +50,7 @@ const FINDS: [RegExp, Line][] = [
 const RENT = 2500;
 const RICH = 6000;
 /** Metres to somebody who had no idea. */
-const FAR = 55;
+const FAR = 40;
 /** Rounds out of one belt without a break. */
 const BELT = 60;
 
@@ -97,8 +97,8 @@ export class Banter {
     const p = this.raid.player;
     this.company(dt);
     // Trouble.
-    if (was.shield > 0 && is.shield <= 0) this.say('broke', 0.3);
-    if (was.hp - is.hp > 18 && !(worn(p.loadout).armor === 'armor:3' && this.say('sign', 0.3))) this.say('pain', 0.25);
+    if (was.shield > 0 && is.shield <= 0) this.ouch('broke');
+    if (was.hp - is.hp > 18) this.ouch('pain');
     if (was.hp >= 30 && is.hp < 30) this.say('low', 1.1);
     if (!was.bleed && is.bleed) this.say('bleeding', 0.9);
     if (is.hp > was.hp + 9 && !(p.loadout.vest === 'doctor' && this.say('doctor', 0.5))) this.say('healed', 0.5);
@@ -111,6 +111,11 @@ export class Banter {
     this.lift(was.lift, is.lift);
     if (was.left >= 75 && is.left < 75) this.say('hurry');
     this.wander(dt);
+  }
+
+  /** Hit hard. Whoever wears a traffic sign can point at it. */
+  private ouch(about: About): void {
+    if (worn(this.raid.player.loadout).armor !== 'armor:3' || !this.say('sign', 0.3)) this.say(about, 0.3);
   }
 
   /** The trip goes on to its next part. */

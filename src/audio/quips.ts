@@ -355,7 +355,7 @@ export const MOMENTS = {
   bowl: { lines: ['askfish', 'forgot', 'goodfish'], weight: 2, rest: 60, odds: 0.5 },
   cock: { lines: ['quietbird', 'doodle', 'toosoon'], weight: 3, rest: 30 },
   bravo: { lines: ['breakaleg', 'bravo', 'review'], weight: 3, rest: 40, odds: 0.8 },
-  breath: { lines: ['garlic', 'honest', 'morningbreath'], weight: 2, rest: 60 },
+  breath: { lines: ['garlic', 'honest', 'morningbreath'], weight: 3, rest: 60 },
   candles: { lines: ['fallforme', 'wish', 'seconddate'], weight: 2, rest: 60 },
   cosy: { lines: ['grandmahi', 'nobodyheard', 'knit'], weight: 2, rest: 40, odds: 0.8 },
   // Hush, the coat hanger that shoots little umbrellas. Whispered.
