@@ -12,7 +12,8 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `prowl-a`, `prowl-b`, `brass-sneak`, `circus-sneak` | Nobody has seen you | 620 KB |
 | `brass-hunted`, `circus-hunted`, `brass-fight`, `circus-fight` | Somebody looks for you; somebody has found you | 583 KB |
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
-| `sounds.ogg`, `sounds.json` | 224 recorded sounds in 445 takes, one after another, and where each begins. Twelve of them go round and round: wind, rain, the river, fire, the motor of the lift, a generator, a turbine, music for a lift, a music box, a disco, the hum of the Live Wire and the motor of the Millrace | 2764 KB |
+| `sounds.ogg`, `sounds.json` | 266 recorded sounds in 504 takes, one after another, and where each begins. Some go round and round: wind, rain, the river, fire, motors, a disco | 3170 KB |
+| `rounds.ogg` | Eight long pieces that are only heard in one place, each packed on its own: the music of a lift, a music box, a polka, three silent films, a projector, a kettle full of corn | 633 KB |
 | `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own. 103 more are written and wait for their recordings | 1115 KB |
 | `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,270 lines, and the "Hip, hip, hooray!" of all five | 5.1 MB, 58 to 118 KB each |
 
@@ -74,14 +75,28 @@ What nobody can record (what a hit tells you, shields, the beeps of machines and
   them with Kokoro in three voices: `af_nova` with `af_sarah` in the dashboard, `am_onyx` with `bm_george` behind the grille, `bf_isabella` with `bf_emma` over the seats.
   Whatever a thing says, these and the navigation system, is in `SPOKEN` in `sound.ts`: it carries far, the band steps back as long as it lasts, and the
   mountains hardly answer, because nobody understands words with an echo on them.
+- **Balloons** (`balloons()`), for more of the guns there is only one of: `inflate` (0.47 s: a head fills with air), `pfft` (1.3 s, two takes: it leaves again) and
+  `baa` (0.6 s, three sheep to count). `pfft` is no recording: `lips()` works out how rubber opens and shuts that air has to push open, a little
+  different every time.
 - **For the town of Stillwater** (`town()`), before it is open: `train-rolls` (round and round, heard from 130 m), `train-brakes`, `level-crossing` (round and round), `cow`,
   `church-bell`, `wheel-rolls` (round and round), `squash` and `polka` (round and round: eight bars of our own for accordion, tuba, drums and a cow, written as notes).
+- **The cinema of Stillwater** (`cinema()`). Round and round: `projector` (3.00 seconds, 16 pictures each), `film-love` (28.08 s: 16 bars of a waltz of 1.755 s each on a tired
+  piano, with the same wrong note every time), `film-horror` (16.00 s: an organ chord every two seconds, a bent saw, and at 12.0, 12.5 and 13.0 s the monster, which is a
+  magnet), `film-slides` (16.00 s: bars of two seconds; the machine falls asleep a little more with each picture and is woken by the clack of the next one at 0, 4, 8 and 12 s) and
+  `popcorn` (4.00 s). Once: `film-tears` (3.2 s: the strip rips and slaps against the reel, slower and slower), `popcorn-bursts` (2.3 s: the lid goes after 0.42 s, and lands after
+  1.05 s), and an audience of ten small machines with whistles and buzzers for voices (`machine()`): `crowd-aww` (two takes of 1.8 s), `crowd-boo` (2.0 s, with stamping feet), `crowd-scream`
+  (2.6 s, and away they run) and `crowd-claps` (2.5 s). Start the films with `sound.loop('film-love', 0)` at the moment of their first picture: then music and pictures stay together.
+- **Paper that is torn in two** (`rip`, three takes) for the letters with the bill.
+- **Somebody else's music** (`BANDS` in `sound.ts`: films, polka, disco, lift, music box) makes the raid's own band step back, the louder it is at the ear the more (`Score.guest`).
 - **Nine sounds of odd parts and household guns** (`cock`, `coin`, `gun-riveter`, `alarm`, `gun-stoker`, `gun-breakwater`, `gull`, `umbrella`, `carried`) exist twice in
   `mix.py`: in `household()` out of recordings that were made for them and are not here yet, and in `found()` out of free ones, which are heard until then.
 - **Feet** (`Sound.foot()`) sound like what they stand on, rivals' too: ground, stone, metal, wood, and snow outdoors in a cold snap.
 - Music and voice are fetched after the game has started. Without them it plays on in silence.
 - Of the voice only the bytes are kept. A line is unpacked in the quarter of a second before it is said: all 334 seconds
   unpacked would take 64 MB.
+- The same goes for `rounds.ogg`: `sound.loop()` unpacks such a piece when somebody comes near enough to hear it (it takes a computer 50 ms at most) and forgets it when the last one stops.
+  A loop out of earshot does not run at all. Whoever comes back hears it where it would be by then.
+- `sounds.ogg` is unpacked as a whole when the game starts, and its 583 seconds take 112 MB. So whatever is long and only heard in one place belongs into `ROUNDS` in `mix.py`.
 - Unpacked music takes 23 MB for each minute, so only what the moment needs is kept unpacked (`Score.need()`), about 65 MB at
   most.
 
@@ -94,7 +109,7 @@ What nobody can record (what a hit tells you, shields, the beeps of machines and
 - **A new sound:** one entry in `mix.py`, then `sound.play('name', place)`. How far it carries: `REACH` in `sound.ts`. Put a new group at the
   end of the list in `main()`: all groups draw their noise from one source, so everything before it stays as it is, to the last bit.
 - **A recording that is not here yet** stops nobody: `mix.py` leaves out what is made of it and says so. A name that has no sound is simply not heard.
-- **A sound that goes round and round:** `endless()` in `mix.py`, `sound.loop('name')` in the game.
+- **A sound that goes round and round:** `endless()` in `mix.py`, `sound.loop('name')` in the game. If it is long and only heard in one place, add its name to `ROUNDS`. Such a one cannot be played with `sound.play()`.
 - **Music that we play ourselves** (the lounge, the music box, the disco) is written as notes in `mix.py`. `played('strings', 76, 0.5)` is a note of an
   orchestra: `BAND` in `tools/audio/bank.py` says which instruments and notes are here. For another one add it there and run
   `python tools/audio/bank.py FluidR3_GM.sf2`; where to get that file (148 MB, free) is written at its top.
@@ -147,7 +162,7 @@ him from getting on one's nerves (`Quips.say()`):
 | `bottle-3`, `cowbell`, `crate`, `desk-bell`, `hand-bell`, `piano`, `splash`, `tinkle`, `tock`, `tubular-bell` | the same package, computed by earshot | MIT, as above |
 | Storm and lounge: `ball-bounce`, `ball-kick`, `rim`, `shaker`, `ship-horn`, `whoosh-cloth` | the same package, from CC0 recordings by BigSoundBank, coalcon, Karoryfer Samples, SoundsExciting and Versilian Studios | MIT, as above |
 | `brush`, `electric-piano`, `swipe-cloth`, `upright-bass`, `vibraphone`, `whoosh-gust` | the same package, computed by earshot | MIT, as above |
-| `bicycle-bell` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
+| `bicycle-bell`, `sheep-1`, `sheep-2` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
 | Things to throw: `chirp-robin`, `clap-group`, `duck-quack`, `ice-crack`, `ice-cubes`, `knock-hollow`, `pop-mouth`, `step-powder` | earshot, from CC0 recordings by BigSoundBank, BlueSiren, florianreichelt, Mrguff, OZØNA and Versilian Studios | MIT, as above |
 | `cork-pop`, `wood-block` | the same package, computed by earshot | MIT, as above |
 | Leftovers: `chainsaw`, `freewheel`, `fridge-hum`, `grinder`, `heart-beat`, `kettle-whistle`, `stream`, `vacuum-cleaner`, `whoosh-low`, `whoosh-spin`, `wings-flap` | earshot, from CC0 recordings by AO-SoundPawz, BigSoundBank (Joseph Sardin), Capashen, crharvey12, DJT4NN3R, Kinoton, ohrpilot and Sadiquecat | MIT, as above |
@@ -156,12 +171,14 @@ him from getting on one's nerves (`Quips.say()`):
 | Guns there is only one of: `bass-drum`, `car-horn`, `car-passes`, `cash-register`, `frame-drum`, `gavel`, `slapstick`, `snore`, `tom-floor`, `tractor` | earshot, from CC0 recordings by BigSoundBank (Joseph Sardin), clubmydia+, Karoryfer Samples, Versilian Studios, vsco and Zott820 | MIT, as above |
 | `card`, `jump-spring`, `singing-bowl`, `stamp` | the same package, computed by earshot | MIT, as above |
 | Odd parts and household guns: `coins-floor`, `doorbell`, `fire-whoosh`, `flag`, `pig`, `rooster`, `stapler` | earshot, from CC0 recordings by BigSoundBank (Joseph Sardin), egomassive, EpicSoundEffects, martian and qubodup | MIT, as above |
-| Valley and town: `brake-drum`, `cow`, `elevator-ding`, `fly`, `impact-car`, `skateboard`, `splash-plunge`, `subway`, `train-passes`, `truck-reverse`, `water-plop` | earshot, from CC0 recordings by BenjaminNelan, BigSoundBank (Joseph Sardin), Bruno_Garcez, dslrguide, idomusics, Kenney, Qvantor, rombart, TRP, Versilian Studios, visionear and XfiXy8 | MIT, as above |
+| Valley and town: `brake-drum`, `cow`, `elevator-ding`, `fly`, `impact-car`, `sheep`, `skateboard`, `splash-plunge`, `subway`, `train-passes`, `truck-reverse`, `water-plop` | earshot, from CC0 recordings by BenjaminNelan, BigSoundBank (Joseph Sardin), Bruno_Garcez, dslrguide, idomusics, Kenney, Qvantor, rombart, TRP, Versilian Studios, visionear and XfiXy8 | MIT, as above |
+| Cinema and letters: `bubblewrap-pop`, `can-drop`, `flick-paper`, `pan-sizzle`, `paper-ball`, `paper-rip`, `pot_lid-set`, `saucepan-hit`, `washing_machine-spin`, `yawn-person` | earshot, from CC0 recordings by BigSoundBank (Joseph Sardin) | MIT, as above |
+| `hit-metal`, `pop-soft`, `shutter-film`, `shutter-quick`, `tick-metal` | the same package, computed by earshot | MIT, as above |
 | `quake` | the same package, computed by earshot | MIT, as above |
 | `glass-heavy-*`, `glass-light-*`, `tin-*`; `dig`, `hammer-crack`, `hammer-hit`, `smash-*` | Kenney: Impact Sounds; npm `game-sound-effects` 0.2.5 | CC0 1.0 |
 | `bird-1`, `bird-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
 | `ice-1` to `ice-4`, `squish-3` to `squish-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
-| Strings, brass, bass, two guitars, drums, music box, harp, celesta, recorder, accordion, tuba (`band-*`), single notes taken out by `bank.py` | Fluid R3 GM by Frank Wen and friends, from Ubuntu's package `fluid-soundfont-gm` | MIT, its text is in `public/licences.txt` |
+| Strings, brass, bass, two guitars, drums, music box, harp, celesta, recorder, accordion, tuba, a tired piano, an organ, a vibraphone, a ukulele, a double bass (`band-*`), single notes taken out by `bank.py` | Fluid R3 GM by Frank Wen and friends, from Ubuntu's package `fluid-soundfont-gm` | MIT, its text is in `public/licences.txt` |
 | `bottle-1`, `bottle-2`, `dishes-3`, `flush`, `leaves-2`, `leaves-3`, `paper-*`; `coins`, `pot` | npm `game-sound-effects` 0.2.5; Kenney: RPG Audio | CC0 1.0 |
 | Wind (`wind`) | Felix Blume, freesound.org 217506, from Blanket 0.8.0 | CC0 1.0 |
 | Fireplace (`fireplace`, eight seconds of it) | ezwa, soundbible.com 1543, from Blanket 0.8.0 | public domain |

@@ -95,9 +95,14 @@ export class Score {
   /** 0..1: how dull it sounds to somebody who bleeds, or whose ears ring. */
   public faint = 0;
   public deaf = 0;
+  /** 0..1: how loud somebody else plays music right here. The band steps back for them. */
+  public guest = 0;
   private ctx: BaseAudioContext | null = null;
   private out!: GainNode;
   private dip!: GainNode;
+  /** Leaves the stage to somebody else's music. */
+  private stage!: GainNode;
+  private shared = 0;
   private tone!: BiquadFilterNode;
   private vol = 0.6;
   private away = false;
@@ -135,9 +140,10 @@ export class Score {
     this.tone.Q.value = 0.3;
     this.tone.frequency.value = 20000;
     this.dip = ctx.createGain();
+    this.stage = ctx.createGain();
     this.out = ctx.createGain();
     this.out.gain.value = 0;
-    this.tone.connect(this.dip).connect(this.out).connect(to);
+    this.tone.connect(this.dip).connect(this.stage).connect(this.out).connect(to);
     this.settle();
     this.need();
   }
@@ -331,6 +337,10 @@ export class Score {
     if (Math.abs(bright - this.bright) > this.bright * 0.02) {
       this.bright = bright;
       this.tone.frequency.setTargetAtTime(bright, t, 0.08);
+    }
+    if (Math.abs(this.guest - this.shared) > 0.04 || (!this.guest && this.shared)) {
+      this.shared = this.guest;
+      this.stage.gain.setTargetAtTime(1 - 0.9 * this.guest, t, 0.35);
     }
     if (this.next) {
       if (t < this.next.at - AHEAD) return;
