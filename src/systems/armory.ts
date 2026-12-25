@@ -1,8 +1,9 @@
 import { fits, PartKind } from '../combat/ballistics';
 import { GUN_NAMES } from '../config/names';
-import { LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, WeaponBuild } from '../types/game';
+import { WORN, WornId } from '../entities/worn';
+import { HelmetId, LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, PackId, VestId, WeaponBuild } from '../types/game';
 
-export type GearKind = 'gun' | 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo' | 'armor' | 'shield';
+export type GearKind = 'gun' | 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo' | 'helmet' | 'armor' | 'pack' | 'shield';
 
 /** One piece that can be bought, found, worn and lost. Its key is "kind:id", as in "optic:holo". */
 export interface Gear {
@@ -17,6 +18,7 @@ export interface Gear {
 
 const g = (kind: GearKind, id: string, name: string, price: number, line: string): Gear => ({ key: `${kind}:${id}`, kind, id, name, price, line });
 
+/** What a piece does in a raid: guns in `combat/ballistics.ts`, everything worn in `combat/perks.ts`. */
 export const GEAR: Gear[] = [
   g('gun', 'carbine74', GUN_NAMES.carbine74, 0, 'Steady at every distance.'),
   g('gun', 'vesper9', GUN_NAMES.vesper9, 3200, 'Fast fire and quick hands, best up close.'),
@@ -44,10 +46,27 @@ export const GEAR: Gear[] = [
   g('ammo', 'hp_flesh', 'Soft rounds', 600, 'Tear flesh, bounce off plates.'),
   g('ammo', 'ap_m', 'Hard rounds', 1600, 'Go through plates and machine shells.'),
   g('ammo', 'emp_ion', 'Spark rounds', 1900, 'Burn shields away and shock machines.'),
-  g('armor', '2', 'Padded vest', 0, 'Takes a tenth of every hit.'),
-  g('armor', '3', 'Plate vest', 2000, 'Takes a fifth of every hit. Shoulder pads.'),
-  g('armor', '4', 'Ceramic vest', 4800, 'Takes a quarter. Pads and helmet.'),
-  g('armor', '5', 'Full plate', 10500, 'Takes a third of every hit.'),
+  g('helmet', 'none', 'Bare head', 0, 'Nothing between you and the weather.'),
+  g('helmet', 'crag', 'Cragsman', 1200, 'Falls hurt half as much, blasts a quarter less.'),
+  g('helmet', 'slag', 'Slagface', 2600, 'Fire cannot touch you. Blasts hurt a third less.'),
+  g('helmet', 'ears', 'Long Ears', 3400, 'Shows you every step close by, right through the walls.'),
+  g('helmet', 'deep', 'Deep End', 5600, 'Every hit loses an eighth, the weather all of it. Heavy.'),
+  g('helmet', 'borrowed', 'Borrowed Face', 6800, 'Machines take you for one of theirs, until you shoot.'),
+  g('helmet', 'canary', 'Canary', 9000, 'The bird takes the blow that would have killed you. Once a raid.'),
+  g('armor', '2', 'Sleeping Bag', 0, 'Takes a tenth of every hit. Warm.'),
+  g('armor', '3', 'No Entry', 2000, 'A road sign over steel. Takes a fifth of every hit.'),
+  g('armor', '4', 'Bathroom Wall', 4800, 'Tiles, grout and a duck. Takes a quarter of every hit.'),
+  g('armor', '5', 'Potbelly', 10500, 'A cast iron stove, still warm. Takes a third of every hit.'),
+  g('armor', 'doctor', 'Good Doctor', 3600, 'Medicine takes half the time and does more.'),
+  g('armor', 'band', 'Brass Band', 4200, 'Twice the spare rounds, and quicker reloads.'),
+  g('armor', 'coils', 'Hair Raiser', 5400, 'Your shield is back in no time. Lightning for whoever comes close.'),
+  g('armor', 'blast', 'Backfire', 7200, 'When your shield breaks, it goes off. Outwards.'),
+  g('pack', 'ruck', 'Rucksack', 0, 'Room for twenty-four. Smells of onions.'),
+  g('pack', 'trip', 'Day Trip', 900, 'Room for fifteen. You run faster and rolls come easy.'),
+  g('pack', 'party', 'Party Line', 3800, 'Shows you cases close by. Lifts come in half the time.'),
+  g('pack', 'sink', 'Kitchen Sink', 4400, 'Room for thirty-five, and you feel every one of them.'),
+  g('pack', 'rainy', 'Rainy Day', 5200, 'A strongbox: the pocket you never lose holds twice as much.'),
+  g('pack', 'kettle', 'Kettle', 6400, 'Room for twenty. Rolls become leaps on steam, and no fall hurts.'),
   g('shield', '1', 'Shield pack I', 0, 'Holds 60.'),
   g('shield', '2', 'Shield pack II', 2600, 'Holds 90.'),
   g('shield', '3', 'Shield pack III', 7500, 'Holds 125.')
@@ -84,7 +103,9 @@ export function worn(l: LifterLoadout): Record<GearKind, string> {
     barrel: `barrel:${w.barrel}`,
     mag: `mag:${w.mag}`,
     ammo: `ammo:${w.ammo}`,
-    armor: `armor:${l.armorClass}`,
+    helmet: `helmet:${l.helmet ?? 'none'}`,
+    armor: `armor:${l.vest ?? l.armorClass}`,
+    pack: `pack:${l.pack ?? 'ruck'}`,
     shield: `shield:${l.shieldTier}`
   };
 }
@@ -92,13 +113,25 @@ export function worn(l: LifterLoadout): Record<GearKind, string> {
 /** Puts a piece in its place, without asking who owns it. */
 export function put(l: LifterLoadout, key: string): void {
   const [kind, id] = key.split(':') as [GearKind, string];
-  if (kind === 'armor') l.armorClass = Number(id) as LifterLoadout['armorClass'];
+  if (kind === 'armor') {
+    // A vest with a trick counts as the plainest one wherever only the armor class is asked for.
+    l.armorClass = (Number(id) || 2) as LifterLoadout['armorClass'];
+    l.vest = Number(id) ? undefined : (id as VestId);
+  } else if (kind === 'helmet') l.helmet = id as HelmetId;
+  else if (kind === 'pack') l.pack = id as PackId;
   else if (kind === 'shield') l.shieldTier = Number(id) as LifterLoadout['shieldTier'];
   else if (kind === 'gun') l.weapon.platform = id as WeaponBuild['platform'];
   else (l.weapon as unknown as Record<string, string>)[kind] = id;
 }
 
 const FREE_KEY: Record<GearKind, string> = worn(freeKit());
+
+const PLAIN_VEST: Record<string, string> = { padded: '2', plates: '3', ceramic: '4', plated: '5' };
+/** The piece that somebody wears, by what it looks like (`entities/worn.ts`). */
+export function keyOf(id: WornId): string {
+  const { slot } = WORN[id];
+  return slot === 'vest' ? `armor:${PLAIN_VEST[id] ?? id}` : `${slot}:${id === 'cage' ? 'canary' : id}`;
+}
 
 const store = (p: LifterProfile): Record<string, number> => (p.hideout.armory ??= {});
 
@@ -128,8 +161,9 @@ export function equip(p: LifterProfile, key: string): boolean {
   return true;
 }
 
+const PARTS: GearKind[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'] satisfies PartKind[];
 /** True for a part that is chosen but does not fit the gun in hand. It stays at home. */
-const idle = (l: LifterLoadout, kind: GearKind): boolean => kind !== 'gun' && kind !== 'armor' && kind !== 'shield' && !fits(l.weapon.platform, kind satisfies PartKind);
+const idle = (l: LifterLoadout, kind: GearKind): boolean => PARTS.includes(kind) && !fits(l.weapon.platform, kind as PartKind);
 
 /** Pieces of a kit that cost something. */
 export const pieces = (l: LifterLoadout): Gear[] =>
@@ -196,16 +230,22 @@ export function rebuy(p: LifterProfile): boolean {
   for (const x of pieces(l)) if (!owned(p, x.key)) add(p, x.key);
   const meds = { ...p.loadout.meds };
   for (const k of Object.keys(meds) as (keyof MedPouch)[]) meds[k] = Math.max(meds[k], l.meds[k]);
-  p.loadout = { weapon: { ...l.weapon }, armorClass: l.armorClass, shieldTier: l.shieldTier, meds, insured: false };
+  p.loadout = { ...l, weapon: { ...l.weapon }, meds, insured: false };
   delete p.hideout.lastKit;
   return true;
 }
 
-/** Saves from before the armory: what was worn is owned. */
+/** Saves from before the armory: what was worn is owned. The better vests used to come with a helmet. */
 export function giveWorn(p: LifterProfile): void {
-  if (p.hideout.armory) return;
-  p.hideout.armory = {};
-  for (const x of pieces(p.loadout)) add(p, x.key);
+  if (!p.hideout.armory) {
+    p.hideout.armory = {};
+    for (const x of pieces(p.loadout)) add(p, x.key);
+  }
+  if (p.loadout.helmet) return;
+  p.loadout.helmet = 'none';
+  if (!store(p)['armor:4'] && !store(p)['armor:5']) return;
+  add(p, 'helmet:crag');
+  if (p.loadout.armorClass >= 4) p.loadout.helmet = 'crag';
 }
 
 /** Every piece worn has to be at home; a save that was changed elsewhere may say otherwise. */
@@ -215,7 +255,7 @@ export function checkWorn(p: LifterProfile): void {
 
 // ------------------------------------------------------------------ gear that lies in the valley
 
-const SIZE: Record<GearKind, [number, number]> = { gun: [3, 1], optic: [1, 1], muzzle: [1, 1], barrel: [2, 1], mag: [1, 1], ammo: [1, 1], armor: [2, 2], shield: [1, 2] };
+const SIZE: Record<GearKind, [number, number]> = { gun: [3, 1], optic: [1, 1], muzzle: [1, 1], barrel: [2, 1], mag: [1, 1], ammo: [1, 1], helmet: [2, 2], armor: [2, 2], pack: [2, 2], shield: [1, 2] };
 let serial = 0;
 
 /** A piece of gear as a thing in a bag. Carried home it goes to the armory. */
@@ -243,6 +283,21 @@ const FINDS: [string, number][] = [
   ['ammo:emp_ion', 3],
   ['armor:3', 3],
   ['armor:4', 1],
+  ['armor:doctor', 0.8],
+  ['armor:band', 0.7],
+  ['armor:coils', 0.5],
+  ['armor:blast', 0.4],
+  ['helmet:crag', 2.5],
+  ['helmet:slag', 1.2],
+  ['helmet:ears', 0.9],
+  ['helmet:deep', 0.5],
+  ['helmet:borrowed', 0.4],
+  ['helmet:canary', 0.3],
+  ['pack:trip', 1.5],
+  ['pack:party', 0.8],
+  ['pack:sink', 0.8],
+  ['pack:rainy', 0.6],
+  ['pack:kettle', 0.5],
   ['shield:2', 2],
   ['gun:vesper9', 2],
   ['gun:kestrel12', 1],

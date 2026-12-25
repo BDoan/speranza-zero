@@ -1,7 +1,7 @@
 import { createDefaultProfile, DEFAULT_HIDEOUT, LootItem, LOOT_TEMPLATES, LifterProfile, RaidResultSummary } from '../types/game';
 import { add, checkWorn, Gear, gear, gearKey, giveWorn, isGear, loseKit } from './armory';
 import { applyRaidSummaryToContracts } from './hideoutData';
-import { normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from './stashGrid';
+import { findFreePlacement, normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from './stashGrid';
 
 const KEY = 'llo_save_v1';
 
@@ -128,8 +128,14 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary): Homecoming {
     if (own) lost = loseKit(p);
   }
   p.loadout.insured = false;
-  // The inner pocket always comes home. Gear in it goes to the armory.
-  p.securePouch = normalizeGridItems(s.securedLoot.filter(keep).map((i) => ({ ...i, inSecurePouch: true })), POUCH_COLS, POUCH_ROWS);
+  // The inner pocket always comes home. Gear in it goes to the armory, and what only fitted into a
+  // larger pocket (the Rainy Day has one) goes to the stash.
+  p.securePouch = [];
+  for (const i of s.securedLoot.filter(keep).sort((a, b) => b.value - a.value)) {
+    const spot = findFreePlacement(p.securePouch, POUCH_COLS, POUCH_ROWS, i.w, i.h);
+    if (spot) p.securePouch.push({ ...i, ...spot, inSecurePouch: true });
+    else p.stash = normalizeGridItems([...p.stash, { ...i, gx: undefined, gy: undefined, rotated: false, inSecurePouch: false }], STASH_COLS, STASH_ROWS);
+  }
   const jobs = applyRaidSummaryToContracts(p, s);
   checkWorn(p);
   p.updatedAt = new Date().toISOString();
