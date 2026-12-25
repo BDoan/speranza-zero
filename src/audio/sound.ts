@@ -24,8 +24,12 @@ const REACH: Record<string, number> = {
   'post-creaks': 60, 'post-falls': 100, 'short-circuit': 90,
   'train-rolls': 400, 'train-brakes': 260, 'level-crossing': 120, cow: 130, 'church-bell': 420, 'wheel-rolls': 80, squash: 60, polka: 70,
   toot: 70, cock: 40, 'jack-pop': 60, 'gun-hush': 30, umbrella: 36, carried: 80, clock: 24, alarm: 44, sizzle: 30, mallow: 12, lamp: 64, gull: 60,
-  bonk: 40, splat: 26, slip: 46, squeak: 40, quack: 80, peep: 26, freeze: 44, snowman: 40, thaw: 46, scratch: 60, disco: 60
+  bonk: 40, splat: 26, slip: 46, squeak: 40, quack: 80, peep: 26, freeze: 44, snowman: 40, thaw: 46, scratch: 60, disco: 60,
+  inflate: 40, pfft: 60, baa: 24,
+  projector: 26, 'film-love': 60, 'film-horror': 60, 'film-slides': 60, popcorn: 24, 'film-tears': 60, 'crowd-aww': 46, 'crowd-boo': 60, 'crowd-scream': 90, 'crowd-claps': 60, 'popcorn-bursts': 80
 };
+/** Bands, organs and music boxes. Where one of them plays, the raid's own music steps back. */
+const BANDS = new Set(['muzak', 'musicbox', 'polka', 'disco', 'film-love', 'film-horror', 'film-slides']);
 /** What things say, by the first part of its name, and how far it carries. The band steps back as long as it lasts, and the mountains hardly answer. */
 const SPOKEN: Record<string, number> = { gps: 90, car: 160, truck: 160, bus: 160 };
 const spoken = (id: string): number | undefined => (id.includes('-') ? SPOKEN[id.slice(0, id.indexOf('-'))] : undefined);
@@ -42,6 +46,8 @@ const GUN_REACH: Record<WeaponBuild['platform'], number> = {
 /** Written by tools/audio/mix.py: where each recorded sound begins in its file, and how long it is. Several places: several takes. */
 interface Places {
   clips: Record<string, [number, number][]>;
+  /** Long pieces that go round: where the bytes of each begin in rounds.ogg, how many there are, and how many seconds one round is. */
+  rounds: Record<string, [number, number, number]>;
   /** What is said: where its bytes begin in voice.ogg, how many there are, and how many seconds that is. */
   lines: Record<Line, [number, number, number]>;
 }
@@ -49,7 +55,9 @@ interface Places {
 const DUCK: Record<string, [number, number]> = {
   bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1], 'shift-horn': [0.45, 1.8], scratch: [0.05, 5.4], 'chandelier-falls': [0.4, 0.9],
   'sling-snaps': [0.3, 1.9], 'rotor-falls': [0.25, 2.2], 'chord-3': [0.45, 1.2], drop: [0.25, 1.2], gavel: [0.55, 0.5],
-  'motor-lands': [0.45, 0.8], 'post-falls': [0.6, 0.4], 'short-circuit': [0.6, 0.6]
+  'motor-lands': [0.45, 0.8], 'post-falls': [0.6, 0.4], 'short-circuit': [0.6, 0.6],
+  // For a moment nothing is heard but the strip that slaps against the reel.
+  'film-tears': [0.05, 2.4], 'popcorn-bursts': [0.6, 0.5]
 };
 /** So far it steps back for what things say. */
 const DUCK_SPOKEN = 0.6;
@@ -66,6 +74,19 @@ export interface Take {
   at: number;
   long: number;
 }
+
+/** A long piece that is only heard in one place. It stays packed until somebody plays it there, and is gone again after that. */
+interface Round {
+  file: ArrayBuffer;
+  long: number;
+  /** So many play it at the moment. */
+  users: number;
+  take?: Take;
+  /** Somebody is unpacking it, or has found out that it cannot be done. */
+  busy?: boolean;
+}
+/** Seconds of the rounds before and after that are packed with it, because packing smears both ends. */
+const LAP = 0.1;
 
 /** How loud the walls answer, wherever they are. */
 const HALL = 0.55;
@@ -112,6 +133,7 @@ export class Sound {
   /** Everything outside lies under snow. */
   public snow = false;
   private bank = new Map<string, Take[]>();
+  private rounds = new Map<string, Round>();
   /** Which take of a sound was heard last. */
   private heard = new Map<string, number>();
   private voices: { gain: number; end: number; src: AudioBufferSourceNode }[] = [];
@@ -119,6 +141,8 @@ export class Sound {
   private right = new THREE.Vector3(1, 0, 0);
   private front = new THREE.Vector3(0, 0, -1);
   private loops = new Set<{ update(): void }>();
+  /** How loud somebody else's music is where the ear is. */
+  private guest = 0;
   private muffle = 0;
   private last = new Map<string, number>();
   public readonly score = new Score();
@@ -153,9 +177,14 @@ export class Sound {
     return Object.entries(places.clips).map(([id, all]) => [id, all.map(([at, long]) => ({ b, at, long }))]);
   }
 
-  /** What may come later: the music, and what the player's lifter says. */
+  /** What may come later: the music, what the player's lifter says, and what is only heard in one place. */
   public async fetch(): Promise<void> {
-    await Promise.all([this.score.fetch(), this.voice().catch((e: unknown) => console.warn('No voice', e))]);
+    await Promise.all([this.score.fetch(), this.voice().catch((e: unknown) => console.warn('No voice', e)), this.places().catch((e: unknown) => console.warn('No long sounds', e))]);
+  }
+
+  private async places(): Promise<void> {
+    const [places, file] = await Promise.all([assets.json<Places>('audio/sounds.json'), assets.sound('audio/rounds.ogg')]);
+    for (const [id, [at, n, long]] of Object.entries(places.rounds)) this.rounds.set(id, { file: file.slice(at, at + n), long, users: 0 });
   }
 
   private async voice(): Promise<void> {
@@ -274,9 +303,11 @@ export class Sound {
     this.muffle = Math.max(0, this.muffle - dt);
     const f = 20000 * Math.pow(0.028, Math.min(1, this.muffle));
     this.dull.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.05);
+    this.guest = 0;
     this.loops.forEach((l) => l.update());
     this.quips.update();
     this.score.deaf = Math.min(1, this.muffle) * 0.6;
+    this.score.guest = Math.min(1, this.guest * 1.5);
     this.score.update();
   }
 
@@ -503,23 +534,38 @@ export class Sound {
     this.start('tink', p, 0.6, 0.9 + Math.random() * 0.2, 24);
   }
 
-  /** Goes round until it is stopped. Begins anywhere, or at this share of the clip. */
+  /**
+   * Goes round until it is stopped. Begins anywhere, or at this share of the clip. Out of earshot it rests, and whoever comes
+   * back hears it where it would be by then.
+   */
   public loop(id: string, from = Math.random()): Loop {
     let src: AudioBufferSourceNode | null = null;
     let gain: GainNode;
     let pan: StereoPannerNode;
     let tone: BiquadFilterNode;
     const at = new THREE.Vector3();
+    const reach = REACH[id] ?? 34;
+    const since = this.now;
     let everywhere = true;
     let vol = 0;
     let rate = 1;
+    const rest = (): void => {
+      if (!src || !this.ctx) return;
+      gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
+      src.stop(this.ctx.currentTime + 0.8);
+      src = null;
+      const r = this.rounds.get(id);
+      if (r && !--r.users) r.take = undefined;
+    };
     const me = {
       update: (): void => {
         const c = this.ctx;
-        const take = this.bank.get(id)?.[0];
-        if (!c || !take) return;
+        if (!c) return;
+        if (!everywhere && at.distanceTo(this.ear) > reach * (src ? 1.15 : 1)) return rest();
         if (!src) {
           if (vol <= 0) return;
+          const take = this.bank.get(id)?.[0] ?? this.unroll(id);
+          if (!take) return;
           src = c.createBufferSource();
           src.buffer = take.b;
           src.loop = true;
@@ -532,18 +578,21 @@ export class Sound {
           gain.gain.value = 0;
           pan = c.createStereoPanner();
           src.connect(tone).connect(gain).connect(pan).connect(this.world);
-          src.start(0, take.at + from * take.long);
+          src.start(0, take.at + ((from * take.long + c.currentTime - since) % take.long));
+          const r = this.rounds.get(id);
+          if (r) r.users++;
         }
         const t = c.currentTime;
         let g = vol;
         let f = 20000;
         let s = 0;
         if (!everywhere) {
-          const a = this.place(at, REACH[id] ?? 34);
+          const a = this.place(at, reach);
           g *= a.g;
           f = a.tone;
           s = a.pan;
         }
+        if (BANDS.has(id)) this.guest = Math.max(this.guest, g);
         gain.gain.setTargetAtTime(g, t, 0.12);
         tone.frequency.setTargetAtTime(Math.max(260, f), t, 0.12);
         pan.pan.setTargetAtTime(s, t, 0.08);
@@ -560,12 +609,25 @@ export class Sound {
       },
       stop: () => {
         this.loops.delete(me);
-        if (!src || !this.ctx) return;
-        gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
-        src.stop(this.ctx.currentTime + 0.8);
-        src = null;
+        rest();
       }
     };
+  }
+
+  /** Unpacks a long piece for whoever plays it. Gives back nothing as long as that takes. */
+  private unroll(id: string): Take | undefined {
+    const r = this.rounds.get(id);
+    if (r && !r.take && !r.busy) {
+      r.busy = true;
+      unpack(r.file).then(
+        (b) => {
+          r.take = { b, at: LAP, long: r.long };
+          r.busy = false;
+        },
+        (e: unknown) => console.warn(`No ${id}`, e)
+      );
+    }
+    return r?.take;
   }
 }
 

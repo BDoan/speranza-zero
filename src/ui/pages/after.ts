@@ -3,6 +3,7 @@ import { LobbyView } from '../../engine/lobby';
 import { giveBack } from '../../config/ownguns';
 import { equip, Gear, isGear, rebuy, rebuyPrice } from '../../systems/armory';
 import { CATEGORY_NAME, offerFor, sell } from '../../systems/hideoutData';
+import type { Mail } from '../../systems/mail';
 import { Homecoming, levelOf, levelShare } from '../../systems/saveGame';
 import { pageOf } from '../../systems/scrapbook';
 import { pack } from '../../systems/stashGrid';
@@ -11,6 +12,7 @@ import { keyed, menuKey } from '../caps';
 import { clock, el, esc, money } from '../dom';
 import { find, showGear } from '../finds';
 import { icon } from '../icons';
+import { envelope } from '../mail';
 import { count } from '../motion';
 import { howMany, only } from '../only';
 import { button, grid, picture, progress } from '../parts';
@@ -30,6 +32,8 @@ const FATES: Record<string, string> = {
 };
 /** Cells side by side on the shelf for what was carried home. */
 const SHELF = 8;
+/** Seconds until the post comes. */
+const POST = 2;
 const fate = (how?: string): string => (how ? (FATES[how] ?? `Taken down by ${how}.`) : 'You did not make it.');
 
 /** What came of a raid. */
@@ -86,6 +90,7 @@ export class AfterPage implements Page {
         h.won && h.loot.length ? this.haul(h.loot, worth <= 0) : null,
         h.fresh.length ? this.clipping(h) : null,
         h.people.length ? newcomers(p, h.people, !this.told, () => this.d.album('neighbors')) : null,
+        ...h.mail.map((m, n) => this.post(m, n)),
         this.facts(h),
         this.level(h),
         safe.length ? el('h3', {}, 'SAFE IN YOUR POCKET') : null,
@@ -165,6 +170,17 @@ export class AfterPage implements Page {
       `<span><b>${list.length > 1 ? `${list.length} ` : ''}NEW IN THE ALBUM${learned > 0 ? ` <em>+${money(learned)} XP</em>` : ''}</b><small>${esc(list.map((t) => t.name).join(', '))}</small></span>` +
       icon('right');
     return b;
+  }
+
+  /** A letter comes in when everything else is told, and the bell of the reception rings. */
+  private post(m: Mail, n: number): HTMLElement {
+    const e = envelope(m, () => this.d.letter(m, () => this.d.draw()));
+    if (this.told) return e;
+    const late = POST + n * 0.35;
+    e.classList.add('fresh');
+    e.style.setProperty('--late', `${late}s`);
+    setTimeout(() => e.isConnected && !e.closest('.out') && this.d.a.click('on-bell'), late * 1000 + 120);
+    return e;
   }
 
   /** Things side by side, each as large as it is in the bag. */

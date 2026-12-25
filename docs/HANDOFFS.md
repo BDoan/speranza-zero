@@ -50,6 +50,117 @@ the first version, "Speranza Zero", oldest first.
   car and two machines, into the mill, and leaves the FIRST PRIZE behind. **Bell and band:** stun and dance, and end again.
 MORE- **Not checked:** the real phone (speed, heat, brightness), how anything sounds to a person, milk that leaks from the wagon, and machines inside a car of the train.
 
+## Handoff #047: In somebody else's clothes
+- **Date:** 25 December 2026
+- **What it is:** whoever was caught at their hobby (#035, #043) leaves the player their clothes. CLOTHES, the first slot under ON YOU in MY GEAR, is a closet with all of them:
+  coat, trousers, shoes and hat, and the paint and dirt on the face. Body, face, hair and beard stay the lifter's own, and armor and backpack go over it. In the valley, rivals
+  who mean harm take the player for the owner of those clothes: they let the player come near, wave, say hello, and then look twice. Why like this: ADR-054.
+- **What comes next:** nothing has to. Nice would be: Odile, Bram, Dr. Seva and the circus have a word to say about new clothes, and the lifter's own clothes in other colours.
+
+### Where things are
+- `src/ui/pages/closet.ts`: the closet. `CLOTHES` in `src/config/neighbors.ts`: what each outfit is called, and a line about it. On the page The Neighbors, whoever was caught
+  has a button WEAR IT, or GIVE BACK.
+- `hideout.outfit` in the save is the name of the owner. Without it the lifter wears their own. `repair()` takes away what nobody has earned.
+- `src/entities/look.ts`: `yourLook(armorClass, as)`. `borrow()` puts the owner's clothes on the lifter, `tuck()` leaves out hair and beard where a hood of wool or a cloth
+  before the face has no room for them. `Outfit.as` says whose clothes somebody wears.
+- `src/entities/wardrobe.ts`: what is strapped to the thighs disappears under a coat or a robe (`strapped`, `hemOf`), and trousers stay tight where shin guards are (`guards`).
+- `src/ai/mixup.ts`: `Mixup`, one for every squad, and `wave()`. `Foe.mistakes()` asks it before a fight begins. `Arena.guise` is the owner of the player's clothes,
+  `Arena.mistaken()` tells the raid screen.
+- `src/config/lines.ts`: four new moments for each of the 48. `wear`: the player puts on their clothes at home. `twin`: they meet the player in their own clothes. `fooled`: they take the
+  player for a friend. `wise`: they have looked twice.
+
+### Good to know
+- **Other clothes are another person.** `Lobby.clad()` builds a new `Person` when `outfit.as` changes. `wear()` is only for armor and backpacks.
+- **The mix-up works once with every squad.** Seen from 27 m on, they believe it for as long as nothing happens. Nearer than that they need 12 seconds, and once somebody has said hello (17 m) 1.8
+  seconds after the last word. While nobody sees the player, no time passes. Numbers: top of `mixup.ts`.
+- It never happens when the owner stands among them, when one of them wants their gun back (#039), after a shot, and with the hotel's staff. A wave of the player's own
+  (T, or the button) makes friends in six of ten cases while they believe it.
+- In half of the raids the owner comes down as well, to see who has their clothes.
+- **A new rival** needs a line in `CLOTHES`, the four moments, and a look from all sides at how their clothes sit on the lifter: in `/dev/lab.html`, `new lab.Person(lab.yourLook(2, 'Haru'))`, with a
+  heavy vest and a large backpack.
+- **Sounds that are not words** ("Shhh", "Mm", "Mwah") were spelled out letter by letter by the voices. `NOISES` in `tools/audio/voices.py` says how they are spoken, and
+  `shush()` makes a real "shh" out of each voice's own. Another one without a vowel needs an entry there.
+- The voices grew by a fifth, 23 KB for everybody one meets.
+
+### Checked
+- All 48 outfits from the front and from behind, with and without heavy armor and backpacks. The closet, the slot and the buttons in the album on both screens of the phone and on a
+  computer, by touch.
+- 48 changes of clothes in a row: the graphics memory does not grow. Home alive, home without the gear, the way down and the first steps in borrowed clothes. The lifter costs as much to draw as before.
+- Eleven scenes with squads, near and far: greeting and second look, a shot at somebody who believes it, a truce, friends, the owner among them, the owner of a gun, out of sight for a while.
+- What the raid screen shows of it, in 728 × 656, 360 × 840 and 840 × 360. The 192 new lines and the mended ones with a speech recognizer.
+- **Not checked:** the real phone, how it sounds to a person, and whether the seconds of being believed are too many or too few.
+
+## Handoff #046: Films, balloons and a torn bill, to listen to
+- **Date:** 25 December 2026
+- **What it is:** fifteen sounds that other parts of the game asked for: eleven for the cinema of Stillwater, three for the guns there is only one of (`inflate`, `pfft`, `baa`),
+  and `rip` for the letters with the bill (#045). All of them are free recordings or played by us, note by note. What they are, how long and where their cuts can fall: `docs/SOUND.md`.
+- **What comes next:** the second part of the valley that answers back: see the plan at the end. Then the vehicles and the new pieces of the town. This work rests at the moment.
+
+### Good to know
+- **Long pieces that are only heard in one place** lie in `rounds.ogg` and are unpacked when somebody comes near (`ROUNDS` in `mix.py`, `unroll()` in `sound.ts`). For whoever calls
+  `sound.loop('muzak')` nothing changes. A loop out of earshot rests, and goes on later where it would be by then: `sound.loop('film-love', 0)` stays with its pictures whatever happens.
+- **Lengths:** `projector` 3.00 s, `film-love` 28.08 s (a bar is 1.755 s), `film-horror` 16.00 s (a chord every 2 s, the monster at 12.0 s), `film-slides` 16.00 s (a new picture at 0, 4, 8 and
+  12 s), `popcorn` 4.00 s.
+- `film-tears` silences the raid's band for 2.4 seconds: for a moment one hears nothing but the strip slapping round. That is the time for everybody to turn round slowly.
+- The band also steps back for films, the polka, the disco, the lift and the music box, the nearer the more.
+- An old sound that now stands at another place in `sounds.ogg` is packed anew and so no longer the same to the last bit, but it is the same recording.
+
+### Checked
+- The love story in a raid in the real game, recorded and compared with the piece itself: it starts, rests out of earshot, and goes on at the right place, 8 thousandths of a second off.
+- Every new sound with the recogniser, every old one against its version of before. No sound that was there is missing.
+- **Not checked:** the real phone, and what it sounds like to a person.
+
+### The second part: planned, not begun
+- **For all of it:** `Effects.watchers` (`shot(from, to)`, `blast(at, size)`, so far only for `src/world/rotor.ts`) tells what flies by. Give `shot` a third value, above 0 for the player's
+  bullets, and pass over a second shot with the same `to` within 0.05 seconds, because `impact()` tells it again. `Furniture` should hand out its `Host` and a `charge(house, kind, at)`.
+  Small new things (a bird, a fish) go into `SHAPES` (`shapes.ts`), `FALL` and `HOUSEHOLD` (`stuff.ts`).
+- **Trees that fall** (`src/fx/woods.ts`): `valley.data.trees` has rows `[kind, x, y, z, size, yaw, sun, open]`; numbers 0 to 31 stand where one can walk. Their trunks are cylinders from `valley.ts`:
+  `solids.cylinder(x, z, r)` finds one, `moveCylinder(i, y)` sinks it. At size 1 a pine is 8.8 m high (crown from 5.7 m, 4.2 m to each side), a cypress 9.6 m and 1.1 m. `plants.ts` draws them as
+  instances and needs a small method that hides or moves one. The fall is the one of the lamp posts (`street.ts`), with the crown pressed flat, needles, dust, and damage along the trunk. Birds fly up first,
+  and one of them drops something. In the cold the snow comes down with it; in a storm lightning may strike one, which burns and falls. Bill: "Pine tree, 80 years old".
+- **The dam leaks** (`src/fx/waters.ts`): its face is z = -(70.8 + 0.3786 y) for y from -0.7 to 20.6 and |x| from 17.5 to 86, with the spillway in the middle, and the lake stands at y 20.3. At most eight
+  jets, stronger the lower they are, and after 16 to 26 seconds a cork and a sticking plaster, which stay. A calm voice asks for maintenance, then advises guests to learn to swim, then says it was chewing gum.
+- **The pool:** 52 by 13.4 m around (0, -0.72, -65.6). Shots splash on the surface instead of making dust on the ground below it. A blast throws up a column of water, rain, and flopping fish.
+- **The supply pod takes off once more:** a cylinder at (10, -1.64, -30), 1.35 m wide to each side and 2.9 m high, from `pod()` in `tools/art/level.py`. It needs an entry `pod` in `SORTS`, and its lettering has to be hidden
+  when it leaves; the crate beside it stays. "I already crashed. What more do you want?" Countdown, up 55 m, a cough, a parachute too late, and home into its own crater.
+- **Recordings that fit** are all in npm `@storytype/sounds-earshot`: `tree-fall`, `twigs-snap`, `crow-caw`, `geese-honk`, `hose-spray`, `splash-*`, `cork-pop`, `rocket-launch`, `hit-slap`, `countdown-*`.
+- **The town's own vehicles** are part of its shell. `Yard` then has to look for them there at given places: five or six cars, a bus and a lorry, listed by the world thread.
+
+## Handoff #045: You have got mail
+- **Date:** 25 December 2026
+- **What it is:** whoever had something broken in a raid writes a letter afterwards. The envelopes lie on the page after a raid, with the sum in their window. Inside is a real
+  bill on paper: what is gone and what each piece cost, what is still open from before, a remark by hand about the dearest thing, a stamp. TEAR IT UP tears it in two, and there is
+  a pink copy under it, and a yellow one under that. It never costs anything. Why like this: ADR-053. In the same change, what people say in a raid and the points for a
+  hit no longer lie on top of each other.
+- **What comes next:** fifteen new things to find in the town below the station, with two more pages in the album. Then photographs of what one wears in the slots of MY GEAR.
+  Nice to have for the letters: a voice for the town, and paper that sounds like paper (see below).
+
+### Where things are
+- `src/config/mail.ts`: everything they write. `SENDERS` has the letterhead, headings, first sentences, small print, stamps and the voice of each sender, `REMARKS` what stands
+  there by hand, by the beginning of the name of a thing in `src/fx/bill.ts`, and `REMARK` what fits everything.
+- `src/systems/mail.ts`: `post()` makes the letters out of `summary.bill` and adds to what is owed (`hideout.owed`: for each sender how many letters there were, and the sum).
+- `src/ui/mail.ts` and `mail.css`: the envelope, and `Letters`, which lies over the menus. Whatever opens a letter calls `desk.letter(mail, done)`.
+- `tools/art/letters_mail.py`: the two fonts, cut down.
+- Raid screen: `Overlay.voices()` in `src/ui/raid/overlay.ts` puts what is said into one block at the bottom of the picture and gives back where that begins; `Cards.above()` in
+  `cards.ts` moves the points for a hit above it, and leaves out the oldest if there is no room. `gap()` and `room()` in `src/ui/raidHud.ts` measure what the buttons leave free. In the
+  low wide picture of the closed phone the points stand beside the aim instead.
+
+### Good to know
+- **A new house** (`house` in a `Charge`) without a sender of its own is written to by the town. A sender of its own needs one entry in `SENDERS`, and a colour in `mail.css`.
+- **A new name for a thing** in `bill.ts`: look whether a remark in `REMARKS` began with the old one. It falls back to a general remark, so nothing breaks.
+- The letters are played with sounds that were there already. If a recording of paper being torn is ever added under the name `rip`, it is played at once.
+- The Concierge reads his own letters aloud, with lines that he has from the hotel. Power company and town are silent.
+- Six things stand on the list one by one, four on a small screen. The rest is one line that unfolds the list.
+- Esc closes a letter, Enter tears it up. As long as one lies there, no key reaches the page behind it.
+
+### Checked
+- By real taps in 728 × 656, 728 × 536, 384 × 780 and 840 × 330, with keys in 1366 × 768 and 1920 × 1080: one to three envelopes, short and long lists, the first letter and the
+  twentieth, all copies torn. In 360 × 640 the paper can be scrolled by 7 pixels.
+- A whole raid by touch in which real furniture was broken, up to its bill. All menus by touch, a raid that is won and one that is lost, and a whole raid with keys and mouse.
+- Spoken lines and points with up to three people talking, on seven sizes, with the buttons on either side.
+- An old save without debts, and one with nonsense in them.
+- **Not checked:** the real phone, and how it sounds.
+
 ## Handoff #044: The valley answers back
 - **Date:** 25 December 2026
 - **What it is:** what stands about outdoors can be shot and blown up, like the furniture indoors (#023, #037): three cars, two lorries, the bus of line 42, eight lamp

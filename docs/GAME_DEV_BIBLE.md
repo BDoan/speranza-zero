@@ -125,7 +125,8 @@ beside it.
 - **Title**: a cabin with your lifter in it rides down the rope into the valley. A tap lets the camera fly after it, past
   the pylon and through the station.
 - **RAID**: your lifter beside the crate. Weather, free kit or own gear, peaceful lifters, GO DOWN.
-- **GEAR**: your gun on the crate, or your lifter while you pick what to wear. What you touch is on them at once.
+- **GEAR**: your gun on the crate, or your lifter while you pick what to wear. What you touch is on them at once. CLOTHES is a closet with
+  what everybody has left you whom you caught (chapter 4), and a button for those who cannot make up their mind.
 - **STASH**: the grid, what a thing is worth and to whom. What you choose stands large on a plate, with who pays the most for it. Beside
   it, as a second view of the same page, lies Grandma's album.
 - **TOWN**: Odile, Bram and Dr. Seva under the station roof with their jobs, the workbench, and the new cable line.
@@ -137,6 +138,12 @@ doors bring you home. After a raid the town stands there to greet you, or your c
 with the best thing you brought, large, with turning rays behind it if it is rare. All the rest stands on a shelf below: tap a thing, and it
 tells you about itself. What was sold on the way in carries a stamp. Whoever stayed below sees what is still safe in the pocket.
 
+**The post** comes with it, if anything broke down there. The Grand Hotel sends a bill on good paper, typed by the Bellhop. The Stillwater Power
+Company sends Form 88. The town writes about its cars, its lamp posts and the bus. Each of them lists what is gone and what it was worth, adds
+what is still open from all the letters before, and gets less polite each time: YOUR BILL, A FRIENDLY REMINDER, FINAL FINAL REMINDER, OUR LAWYER
+HAS QUIT. The one thing to do with a letter is to tear it up. There is a pink copy under it, and a yellow one under that. None of it ever costs a
+token, but the sum is never forgotten.
+
 **Grandma's album** remembers everything you have ever carried home, whether you sold it or not. Each thing is a sticker, on the colour of how
 rare it is; what you never had is a dark shape with a few words in Grandma's handwriting about where to look. There are five pages of things: the hotel, the
 dam, the machines, the old valley, and her shopping list. A new thing is slapped onto its place while you watch, and teaches
@@ -146,8 +153,8 @@ is not in the album yet carries a small NEW, so that a tin of seeds can be worth
 
 **The Neighbors** is its last page, and it is about people. Everybody you have met shows their face there, and everybody you have caught at what they do when
 nobody is looking shows that, too. Tap one of them, and they stand in front of the station and do it. Tap them there, and they get the same fright as
-in the valley. Whoever you never met is a shadow with its arms crossed. Grandma has something to say about all of them, and a prize for whoever
-has caught all 48: 20,000 tokens and the name NOSY NEIGHBOR.
+in the valley. WEAR IT puts their clothes on your lifter, right there. Whoever you never met is a shadow with its arms crossed. Grandma has
+something to say about all of them, and a prize for whoever has caught all 48: 20,000 tokens and the name NOSY NEIGHBOR.
 
 **From close up**: tap the picture of a thing, in the album, in the stash or after a raid, and it fills the screen under a lamp. It leans the way your
 finger or the mouse pushes it, and one can read what is written on it. A swipe to the side goes on to the next one, a swipe down puts it away.
@@ -184,7 +191,7 @@ name, body, face and clothes of their own, so the same name is always the same p
 squad's mood: red shoots, green is friendly.
 
 **Every one of them is somebody.** Bruno repairs things while he robs you, Signe is an accountant and not a witch, Kofi has
-been jogging for nine years. Each has a voice and 23 lines of their own (`src/config/lines.ts`): for meeting you, fighting,
+been jogging for nine years. Each has a voice and 28 lines of their own (`src/config/lines.ts`): for meeting you, fighting,
 reloading, being hurt, a grenade, losing sight of you, a mate who falls, a truce, winning, and the last word. Pairs pass the
 time while they feel unwatched, so whoever sneaks up hears them before seeing them. Peaceful ones say hello first. Nobody
 tells the same joke twice in a raid (`src/ai/chatter.ts`).
@@ -193,6 +200,13 @@ tells the same joke twice in a raid (`src/ai/chatter.ts`).
 Ludo swims on dry land, Vesna listens to a wall, Ulf runs a shop for ice in a valley full of snow. Sneak up and watch: they hear and see
 less while they are at it. Come too close, and they freeze, stare, throw up their arms, drop everything, and think of an excuse. Then
 they think of the gun. Friendly ones are only embarrassed, and with those who are on your side you may stay until the end.
+
+**Whoever you caught leaves you their clothes.** Haru's bathrobe, Casimir's coat and top hat, a costume that is a bush: 48 outfits, for nothing and for
+good, with your own face and beard on top, and with armor and a backpack over them. They protect you from nothing, but down there rivals who mean
+harm take you for the one they know. They let you come near, wave, and call you by the wrong name ("My apprentice! Finally! You're only three years
+late!"). A moment later they look twice, and it is a fight like any other, except that you are standing right in front of them. That works once with
+every group. Wave back, and some of them never notice. It does not work when the owner stands beside them, and now and then the owner
+comes down on the next lift to see who has got their clothes.
 
 **The grand hotel still has its staff.** The Concierge wears a tailcoat and the bell from the reception desk, which rings when
 he is hit on the head. For him the hotel never closed, and everybody with a gun is a guest who has not paid. His Bellhop carries
@@ -479,7 +493,7 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 - **And in the end it breaks.** Each piece falls apart into its own legs, boards, cushions and bottles, and stays like that until the next raid. A
   chandelier comes down on whoever stands below it (up to 170 damage), a locked door falls out of its frame and shows what the management
   has put behind it, red barrels do what red barrels do in every game, and a fire extinguisher flies round the room. The first of each kind gets
-  a remark ("Royal flush", "Now in B flat"), and the hotel writes a bill that nobody will ever pay.
+  a remark ("Royal flush", "Now in B flat"), and the hotel writes a bill that nobody will ever pay (chapter 3, the post).
 - **The valley answers, too.** Three cars, two lorries and the bus of line 42 can be shot, and are not happy about it. They sound their alarm, which lures up to
   four enemies who are near enough to hear it, and say what they think ("Please step away from the vehicle."). When they have had enough they burn, blow up
   (up to 210 damage, 9 m), fly five metres high, come down on whoever stands there, and have a last word when it is quiet again ("Door ajar."). Lamp posts

@@ -70,6 +70,8 @@ gone, but a free kit always waits at the station.
 - A stash, three traders with jobs, a workbench, a doctor and a second cable line the whole town is saving for.
 - **Grandma's album**: a sticker for everything you have ever carried home and for everybody you have caught, a dark shape with a hint for the
   rest, and a prize for every full page.
+- **48 outfits**: whoever you catch at their secret hobby leaves you their clothes. Rivals take you for somebody else in them, wave you over, and
+  then look twice.
 
 ## Controls on the phone
 

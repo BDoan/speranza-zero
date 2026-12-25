@@ -31,17 +31,16 @@ get wide (ADR-031).
    other 22 come next. After that more to throw (a whoopee cushion, a garden gnome whom everybody shoots at, a vacuum cleaner), and odd
    rounds: rubber that bounces, popcorn, honey.
 3. Menus, title and raid screen are new, on the phone and on a computer, somebody new is led through the first raid, there is a map with
-   every floor, and an album of everything one has ever carried home. Next come the hotel's bill, photographs of what one wears, and a look
-   back at the way one took.
+   every floor, an album of everything one has ever carried home, and post from everybody who had something broken. Next come fifteen new things
+   to find in the town below the station with two pages of their own, photographs of what one wears, and a look back at the way one took.
 4. Music, voices, sounds and effects are new, rooms sound like rooms, furniture answers when it is shot and falls apart when it has had
    enough, so do the cars, lamp posts and solar panels of the valley, and a storm carries the circus through it. Next come the crashed supply pod,
-   which takes off once more, a dam that leaks where it is shot, 103 more jokes that wait for their recordings, and the bill for all of it
-   on the page after a raid.
+   which takes off once more, a dam that leaks where it is shot, and 103 more jokes that wait for their recordings.
 5. Everybody has a look, a personality and a voice, and the town talks back. So do The Concierge and the Bellhop. A stranded
    circus lives round the station, talks to whoever taps it, and throws whoever comes home alive into the air, on the beat. The
    Foreman of the machine hall has his voice, too. When nobody is looking, all 48 rivals do what they love best, and can be caught at it.
-   A page in the album remembers whom one has met and caught, and brings them to the door. Next could come a look of one's own for the
-   lifter: the wardrobe can do it already.
+   A page in the album remembers whom one has met and caught, and brings them to the door. Whoever was caught leaves the player their clothes,
+   and rivals are fooled by them, once. Next could come people for the town below the station, and a word from the circus about what one wears.
 
 ## Then: more art
 - A second look for each Warden.

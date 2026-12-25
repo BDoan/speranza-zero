@@ -6,6 +6,7 @@ import { find, showGear } from '../finds';
 import { icon } from '../icons';
 import { SettingsActions } from '../settings';
 import type { CloseUp } from '../closeup';
+import type { Mail } from '../../systems/mail';
 
 export type Tab = 'raid' | 'gear' | 'stash' | 'town' | 'settings';
 
@@ -26,6 +27,8 @@ export interface HomeActions extends SettingsActions {
   view(v: LobbyView): void;
   weather(w: WeatherCondition): void;
   dress(l: LifterLoadout): void;
+  /** Puts on the clothes of somebody who was caught, who then has a word to say about it, or one's own. */
+  clothe(name?: string): void;
   drag(dx: number): void;
   portraits(): Record<TraderId, string>;
   /** Lets somebody at home say this line of theirs. Comes back when they begin, with the seconds it takes them, or with 0 when they were cut short. */
@@ -56,6 +59,8 @@ export interface Desk {
   toast(text: string, kind?: 'info' | 'good' | 'bad'): void;
   /** Shows something from close up, and the others of the list after it. */
   look(list: CloseUp[], at: number): void;
+  /** Unfolds a letter. `done`: it was torn up. */
+  letter(m: Mail, done: () => void): void;
   /** Opens the album at this page. */
   album(page: string): void;
   /** The part of the screen that no plate covers: there the figure stands. */

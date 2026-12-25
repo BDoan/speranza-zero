@@ -527,6 +527,29 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   `SORTS` in `src/fx/yard.ts` as well, or the car is a rock again. The search takes about a tenth of a second, once. The shadows and the light that were painted into the
   valley beforehand stay on the ground when a car is gone. Machines that talk have voices of their own; the player's lifter keeps his.
 
+## ADR-053: The bill is a joke, and it stays one
+- **Status:** Accepted (25 December 2026; the owner wants a full game, and loves the humour of Borderlands and Duke Nukem. The bill itself was our own idea).
+- **Context:** Hundreds of things can be broken in a raid, and the game has added up what they cost since ADR-047, but nobody saw it. A bill that takes tokens
+  would teach people to walk round the furniture. A line with a number on the page after a raid would be read once.
+- **Decision:** It comes as post. Whoever owns what was broken writes a letter: the hotel, the power company, the town. A house without a letterhead of its own
+  belongs to the town, so nothing is ever left out. The debt is added up for ever and kept with the save, and the letters know how many there were before: twelve headings
+  for the hotel, nine for the power company, seven for the town, and after that they are numbered. One can do one thing with a letter, and that is tearing it up, copies
+  included. No token is ever taken, no trader minds, and nothing gets harder. The dearest thing gets a remark by hand, so that two bills are seldom the same.
+- **Consequences:** Whoever adds a thing that can be broken gives it a price in `src/fx/bill.ts` and can give it a remark in `src/config/mail.ts`; without one it gets a general
+  one. The sum is a score for those who like to break things, and stands in the open for a joke that somebody may want to make with it later (a certificate for the first million).
+  Two numbers for each sender is all that is saved, because a save in the cloud has room for 8,000 characters.
+
+## ADR-054: Borrowed clothes fool everybody, once
+- **Status:** Accepted (25 December 2026; the owner wants people who each look unique, loves the wild ones, and loves the humour of Borderlands and Duke Nukem. Wearing their clothes was our own idea).
+- **Context:** There are 48 outfits in the game, from a bathrobe to a villain's coat, and the player, who is seen in every menu and on every ride, always wore the same jacket.
+  Whoever was caught at their hobby filled a place in an album, and that was all. A shop for clothes would have been one more list with prices.
+- **Decision:** Whoever is caught leaves the player their clothes, for nothing and for good; they are not lost with the gear. Body, face, hair and voice stay, so that it is always the
+  same person who has something silly on. Clothes protect nobody. They do one thing in the valley: rivals who mean harm take the player for the one they know. That is a joke with
+  a use. It gets one past them, or near enough to begin the fight, and it is over as soon as somebody has said hello and looks twice. It works once with every squad.
+- **Consequences:** Sneaking up on people pays twice, with a picture and with something to wear. Hearing 48 people fall for it needed 192 more lines. Armor and backpacks have to fit
+  over robes, capes and blankets, on a body they were not made for. A helmet takes the place of the hat, and heavy armor hides much of the shirt; in the closet one sees that before
+  one goes down. Whoever writes a new rival writes these four moments and one line about their clothes as well.
+
 ## ADR-055: The town continues the valley, and is a house without a roof
 - **Status:** Accepted (25 December 2026; the owner wants big maps, and agreed to have them packed with big buildings first).
 - **Context:** After the hotel and the hall, the valley was full. It could grow to the sides, to the north behind the dam, or to the south, behind the station where every raid
@@ -547,4 +570,3 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   does the same to everybody: what flattens machines flattens the player too, a little less. None of them needs a key or a menu, only curiosity.
 - **Consequences:** Machines can watch something (`watch()` in `wardens.ts`), and `Company` is shared by hotel, hall and town. Whoever lives far from the player is not there yet, and comes in out of sight.
   Whatever rolls uses one class for hitting people (`Crush`). Jokes about the festival are the town's thread through all signs, and none of them is needed to play.
-

@@ -91,6 +91,7 @@ SHOUT = (1.04, 1.06, 1.35)
 HOW = {
     **{k: SHOUT for k in ('fight', 'robot', 'hurt', 'load', 'boom', 'cross', 'mate', 'push', 'flank')},
     'caught': (1.05, 1.08, 1.3), 'mine': (1.04, 1.07, 1.3), 'slip': SHOUT, 'thaw': (1.0, 1.02, 1.1), 'dance': (1.03, 1.06, 1.25),
+    'twin': (1.03, 1.05, 1.2), 'fooled': (1.0, 1.02, 1.1), 'wise': (1.02, 1.04, 1.25),
     'lost': (1.0, 1.03, 1.15), 'meet': (0.98, 1.0, 1.1), 'last': (0.84, 0.94, 0.7), 'won': (0.94, 0.98, 1.0), 'chat': (0.97, 0.98, 0.85), 'back': (0.97, 0.98, 0.85), 'look': (1.0, 1.0, 0.8),
     **{f'{n}.alive': SHOUT for n in CIRCUS}, **{f'{n}.lost': (1.0, 1.0, 1.0) for n in CIRCUS}, 'Lupe.idle': (0.98, 1.04, 1.25), 'Kit.idle': (1.0, 1.04, 1.2), 'Henk.turn': (1.06, 1.06, 1.05),
     'The Foreman.idle': (0.97, 0.97, 0.9), 'hat': (0.96, 1.0, 1.05), 'bare': (1.02, 1.04, 1.35), 'count': (0.9, 0.96, 1.2), 'angry': (1.04, 1.08, 1.5), 'power': (1.02, 1.05, 1.25), 'vault': SHOUT, 'stray': SHOUT, 'The Foreman.last': (0.92, 0.96, 1.0),
@@ -103,11 +104,17 @@ BEHIND = {
     'chat1': 'Under the third pillar, one meter down.', 'back': 'Nonsense.', 'hurt': 'Mother of pearl!', 'load': 'One moment, please!', 'boom': 'Run!', 'yes': 'Come here, brother!', 'no': 'Not today.',
     'cross': 'You rotten, lousy, two faced turnip!', 'mate': 'Good night, sweet friend. You owed me nothing.', 'last': 'It is under... the third...', 'won': 'Better luck next time.', 'look': 'Who is there?', 'push': 'Here I come!', 'flank': 'Round we go!',
     'caught': 'Excuse me! This is a private concert!', 'mine': 'Give me back my gun, you thief!', 'slip': 'Who put that there?', 'thaw': 'So cold. So very, very cold.', 'dance': 'Da dee da da, dum dum!',
+    'wear': 'Keep your ears warm, my friend!', 'twin': 'Hello! What a handsome mirror!', 'fooled': 'How is your dear mother? Does she still weld?', 'wise': 'What was that? Say that again!',
 }
 # These lines are spoken with a full mouth, whoever says them.
 MOUTHFUL = {'Haru.caught'}
 # Where the model needs help with a word.
-SPELL = {'Mmf! Do': 'Umpf! Do', 'Brrr': 'Burr', 'purl': 'pearl', 'Mwah ha ha': 'Mwah, ha, ha', 'MWAH ha ha': 'Mwah, ha, ha', 'Mwah ha HA': 'Mwah, ha, haaa', 'Ssssh': 'Shhh', 'Hiii': 'Hiiii', 'ouuut': 'out', 'Boooring': 'Boring', 'Surpriiise': 'Surprise', 'Wooo': 'Woo', 'Mm-hm': 'Mm hmm', 'Co-op': 'Coe op', 'I AM the manager': 'I, am the manager', 'payroll': 'pay roll'}
+SPELL = {'Mmf! Do': 'Umpf! Do', 'Brrr': 'Burr', 'purl': 'pearl', 'Mwah ha ha': 'Mwah, ha, ha', 'MWAH ha ha': 'Mwah, ha, ha', 'Mwah ha HA': 'Mwah, ha, haaa', 'Ssssh': 'Shhh', 'ouuut': 'out', 'Boooring': 'Boring', 'Surpriiise': 'Surprise', 'Wooo': 'Woo', 'Co-op': 'Coe op', 'I AM the manager': 'I, am the manager', 'payroll': 'pay roll'}
+
+# Sounds that are not words. Espeak would spell them, so they are written down the way the model reads.
+NOISES = {'Mm-hm': 'mhˈʌm', 'Mmm': 'ˈmmm', 'Mm': 'ˈmmm', 'Hm': 'hˈəm', 'Mwah': 'mwˈɑ', 'Hiii': 'hˈII'}
+NOISE = re.compile(rf"\b({'|'.join(NOISES)})\b")
+SHUSH = re.compile(r'\bShh+\b[.!]*\s*')
 
 
 def lines(names):
@@ -140,6 +147,15 @@ class Speech:
         self.back = {}
 
     def sounds(self, text, british):
+        out = ''
+        for i, part in enumerate(NOISE.split(text)):
+            lead = re.match(r'[^A-Za-z0-9]*', part).group(0)
+            out += NOISES[part] if i % 2 else lead + self.read(part[len(lead):], british) + ' ' * (len(part) > len(lead) and part[-1] == ' ')
+        return out
+
+    def read(self, text, british):
+        if not text:
+            return ''
         from phonemizer.backend import EspeakBackend
         lang = 'en-gb' if british else 'en-us'
         if lang not in self.back:
@@ -188,8 +204,33 @@ def breath(a):
     return air[max(0, first - 20):first].sum()
 
 
+def shush(net, mix):
+    """There is no vowel in it, so the model makes a she out of it. This is noise with the sound of its own sh, as long as one likes."""
+    a = net.say('Fish. Fish.', mix, 0.85)
+    n = 960
+    b = a[:len(a) // n * n].reshape(-1, n)
+    loud = np.sqrt((b * b).mean(1))
+    hiss = np.sqrt((band(a, 'highpass', 1800, 4)[:len(b) * n].reshape(-1, n) ** 2).mean(1))
+    # Only where there is hardly anything but hiss.
+    best = np.argsort(np.where(hiss > 0.75 * loud, hiss, 0))[-4:]
+    tone = np.abs(np.fft.rfft(b[best] * np.hanning(n), axis=1)).mean(0)
+    long = int(RATE * 0.5)
+    x = np.fft.rfft(np.random.default_rng(5).standard_normal(long))
+    x = np.fft.irfft(x * np.interp(np.linspace(0, 1, len(x)), np.linspace(0, 1, len(tone)), tone), long)
+    t = np.arange(long) / RATE
+    x *= np.minimum(1, t / 0.07) * np.minimum(1, (0.5 - t) / 0.2) ** 1.5
+    return x * 0.55 * np.sort(loud)[-4:].mean() / np.sqrt((x * x).mean())
+
+
 def spoken(net, text, mix, speed):
     """Some voices swallow the first sound of a line, the s of a squad or the ch of a chat. After a pause they do not."""
+    parts = SHUSH.split(text)
+    if len(parts) > 1:
+        gap = np.zeros(int(RATE * 0.14))
+        out = []
+        for i, p in enumerate(parts):
+            out += [shush(net, mix), gap] * (i > 0) + ([trim(spoken(net, p.strip(), mix, speed)), gap] if p.strip() else [])
+        return np.concatenate(out[:-1])
     a = net.say(text, mix, speed)
     if net.sounds(text, mix.startswith('b')).lstrip('“"ˈˌ ')[0] not in 'sfhθʃʧptk':
         return a
@@ -346,7 +387,7 @@ def trim(a):
 def calm(a, text):
     """The model likes to breathe out an s after the last word. Only words that end in one keep it."""
     word = re.sub(r'[^a-z]', '', words(text).lower().split()[-1])
-    if re.search(r'(s|z|x|ce|se|ze|ge|ch|sh|f|fe|ph|gh|th|ve|c|st|sk|sp|xt|ft|sed|ced|xed|shed|ched|sked)$', word):
+    if re.search(r'(s|z|x|ce|se|ze|ge|ch|shh*|f|fe|ph|gh|th|ve|c|st|sk|sp|xt|ft|sed|ced|xed|shed|ched|sked)$', word):
         return a
     n = RATE // 100
     b = a[:len(a) // n * n].reshape(-1, n)
@@ -390,6 +431,8 @@ def main():
             key = [WHO[name], how(name, re.sub(r'\d', '', moment)), said, 3]
             if re.search(r"(^|[.!?…]['\"]? )I('[a-z]+)?(?= )", said):
                 key.append('I')
+            if name != 'Goran' and (NOISE.search(said) or SHUSH.search(said)):
+                key.append('noise')
             key = hashlib.sha1(json.dumps(key).encode()).hexdigest()[:16]
             f = keep / f'{slug(name)}-{moment}-{key}.npy'
             if not f.exists():

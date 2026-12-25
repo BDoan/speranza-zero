@@ -26,10 +26,19 @@ export class Overlay {
   private full = 9;
   private wasFull = false;
 
-  /** `gap` says from where to where the screen is free of buttons between two heights. */
+  /** How high above the lower edge the words end that belong to nobody in the picture, during a raid. */
+  public foot = 60;
+  /** Where those words begin. The points under the aim end above them. */
+  public words = Infinity;
+
+  /**
+   * `gap` says from where to where the screen is free of buttons between two heights, `room` where words at the
+   * bottom can be read: not under a thumb either.
+   */
   constructor(
     private input: Input,
-    private gap: (top: number, bottom: number) => [number, number]
+    private gap: (top: number, bottom: number) => [number, number],
+    private room: (top: number, bottom: number) => [number, number]
   ) {}
 
   public fit(w: number, h: number, dpr: number): void {
@@ -405,15 +414,18 @@ export class Overlay {
       write(g, c.name.toUpperCase(), x, y - tall - 8, 10, TEAM[c.team] ?? CREAM, { wide: true });
       lines.forEach((l, i) => write(g, l, x, y - tall + 13 + i * 17, 16, CREAM));
     }
-    if (rest.length) this.voices(rest);
+    this.words = rest.length ? this.voices(rest, h.phase) : Infinity;
     g.globalAlpha = 1;
   }
 
-  /** What the player says, and what comes from somebody who is not in the picture: one block below the middle. */
-  private voices(all: Caption[]): void {
+  /**
+   * What the player says, and what comes from somebody who is not in the picture: one block at the bottom, above the
+   * bars of health or below the name of the valley. Returns where it begins.
+   */
+  private voices(all: Caption[], phase: HudState['phase']): number {
     const g = this.g;
-    let low = this.h * 0.76;
-    const [from, to] = this.gap(low - 44 * all.length, low + 9);
+    let low = phase === 'raid' ? this.h - this.foot : phase === 'dead' ? this.h * 0.76 : this.h - 20;
+    const [from, to] = this.room(low - 44 * all.length, low + 9);
     // Between two thumbs two short lines are better than a long one.
     const max = Math.min(to - from < this.w ? 290 : 420, to - from - 36);
     const said = all.map((c) => split(g, c.team === 'player' ? c.text : `${c.name}: ${c.text}`, max));
@@ -431,6 +443,7 @@ export class Overlay {
       lines.reverse().forEach((l, i) => write(g, l, x, low - i * 18, 16, TEAM[c.team] ?? CREAM));
       low -= tall + 9;
     });
+    return low + 11;
   }
 }
 

@@ -16,6 +16,7 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 | Wide letters of headings | Archivo at width 125 and weight 800, cut down to 8 KB (`src/ui/fonts`), The Archivo Project Authors | SIL OFL 1.1 |
 | Letters on the hotel's signs, and on the papers and labels of what lies in cases (only inside the pictures `public/assets/hotel/signs.webp` and `public/assets/finds`) | Cinzel, The Cinzel Project Authors; Limelight, Nicole Fally and Sorkin Type; Caveat, The Caveat Project Authors; npm `@fontsource` | SIL OFL 1.1 |
 | Handwriting in Grandma's album | Caveat 700 as above, cut down to 41 KB: plain English letters, digits and signs, and `· × É é À à – ‘ ’ “ ” …` (`src/ui/fonts`) | SIL OFL 1.1 |
+| Letters of the letters after a raid, both cut down by `letters_mail.py` (`src/ui/fonts/mail-*.woff2`, 37 KB, fetched with the first letter) | Limelight as above for the hotel's letterhead; Special Elite, Brian J. Bonislawsky (Astigmatic), for the typewriter; npm `@fontsource` | SIL OFL 1.1; Special Elite Apache 2.0 |
 | Letters on the signs, posters and dials of the machine hall (in the picture `public/assets/power/signs.webp`) | Josefin Sans, The Josefin Sans Project Authors; Limelight as above, npm `@fontsource` | SIL OFL 1.1 |
 | Letters on painted guns (`src/entities/letters`), cut down by `letters.py` | Rye, Permanent Marker, Bangers, Press Start 2P, Special Elite, Lobster, Black Ops One, UnifrakturCook, Monoton, Limelight, Creepster, Rubik Wet Paint, Gochi Hand, Alfa Slab One, npm `@fontsource`; who made them: `public/licences.txt` | SIL OFL 1.1; Permanent Marker and Special Elite Apache 2.0 |
 | Most icons (`src/ui/icons.ts`) and the pictures on painted guns (`src/entities/motifs.ts`) | Phosphor Icons 2.1, npm `@phosphor-icons/core` | MIT |
@@ -87,5 +88,5 @@ not turned.
 | Triangles, 41 enemies in the valley | 430,000 to 770,000, of which 150,000 to 200,000 for the shadows | 1,000,000 |
 | The same in the machine hall, 59 enemies, 32 of them in the hall | up to 160 draw calls and 470,000 triangles | |
 | Download before the title | 23.4 MB | 25 MB |
-| Download after it | 6 MB of music, jokes and guns while one looks around at home. 0.5 MB for each unusual gun and 75 KB for each voice that is met | as little as possible |
+| Download after it | 6 MB of music, jokes and guns while one looks around at home. 0.5 MB for each unusual gun and 113 KB for each voice that is met | as little as possible |
 | Biggest picture | 2048² | 2048² |

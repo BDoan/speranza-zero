@@ -15,6 +15,7 @@ import { EntityLight } from '../world/materials';
 import type { Line } from '../config/lines';
 import { Arena } from './arena';
 import { angleBetween, Foe, Mode, rnd, turnTo } from './foe';
+import { Mixup, wave } from './mixup';
 import { around, Leisure, Nook, nook } from './pastime';
 import { Track } from './senses';
 
@@ -37,6 +38,8 @@ export class Squad {
   public betrayed = false;
   /** When they have time for themselves. */
   public readonly leisure = new Leisure();
+  /** Whether they take the player for somebody else. */
+  public readonly mixup = new Mixup(this);
   constructor(public team: Team) {}
 
   public alive(): Rival[] {
@@ -191,6 +194,9 @@ export class Rival extends Foe {
   private stare = 0;
   /** Has been caught before. Nobody makes the same excuse twice. */
   private excused = false;
+  /** Seconds that they still need for what they are saying, and how far the hand is up that says hello. */
+  public speaks = 0;
+  private hello = 0;
 
   constructor(
     arena: Arena,
@@ -334,12 +340,19 @@ export class Rival extends Foe {
   }
 
   public talk(seconds: number): void {
+    this.speaks = seconds;
     this.person.talk(seconds);
   }
 
   /** On the way through the valley, without a care. */
   public get idle(): boolean {
     return this.alive && this.mode === 'patrol';
+  }
+
+  /** Those are the clothes of somebody they know. Nobody who has just been caught at something says hello, though. */
+  protected mistakes(t: Track): boolean {
+    const { arena, squad } = this;
+    return t.target === arena.player && squad.mixup.begin(arena, t.visible && t.grudge < 1 && !this.absorbed && !this.who);
   }
 
   protected onMode(to: Mode, from: Mode): void {
@@ -401,7 +414,9 @@ export class Rival extends Foe {
     if (this.settled) return;
     const { leisure, members } = this.squad;
     if (this.squad.alive()[0] === this && (leisure.on || members.every((m) => !m.alive || (m.idle && !m.settled)))) leisure.update(dt, () => this.inView());
-    if (!this.play(dt)) this.wander(dt);
+    // Whoever is taken for a friend is looked at, unless there is something better to do.
+    if (this.squad.mixup.near && !this.absorbed) this.face(this.arena.player.pos, 6, dt);
+    else if (!this.play(dt)) this.wander(dt);
     // Patches up in quiet moments.
     if (this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + 4 * dt);
     this.shield = Math.min(this.maxShield, this.shield + 9 * dt);
@@ -409,7 +424,7 @@ export class Rival extends Foe {
   }
 
   /** Could the player see them now? */
-  private inView(): boolean {
+  public inView(): boolean {
     const { player, solids } = this.arena;
     const { x, y, z } = player.pos;
     this.eye(v0);
@@ -810,7 +825,7 @@ export class Rival extends Foe {
     // Whoever wears the reception's bell gets rung.
     if (d.zone === 'head' && this.person.outfit.dress.pieces.includes('bell')) A.sound.play('bell', this.pos, 0.9, 2.2);
     if (d.from === A.player && this.team === 'neutral') {
-      this.squad.betrayed = this.squad.truce;
+      this.squad.betrayed = this.squad.truce || this.squad.mixup.on;
       this.squad.turn('hostile');
       this.say(this.squad.betrayed ? 'cross' : 'fight');
       for (const m of this.squad.members) m.senses.know(A.player, A.player.pos, 40);
@@ -853,6 +868,8 @@ export class Rival extends Foe {
       }
     }
     if (this.mode !== 'fight') this.person.sprinting = false;
+    this.speaks -= dt;
+    if (this.squad.mixup.on && this.squad.alive()[0] === this) this.squad.mixup.update(dt, this.arena);
     // Whatever stops them ends it: a snowman does not knit.
     if (this.stunned > 0) this.startle();
     super.update(dt);
@@ -877,6 +894,11 @@ export class Rival extends Foe {
     this.aimPitch += (pitch - this.aimPitch) * (1 - Math.exp(-8 * dt));
     p.pitch = this.aimPitch;
     h?.before(dt, this.pos, this.yaw);
+    const hi = !h && this.alive && this.stunned <= 0 && this.squad.mixup.greets(this) ? 1 : 0;
+    if (hi || this.hello) {
+      this.hello = hi || this.hello > 0.02 ? this.hello + (hi - this.hello) * (1 - Math.exp(-8 * dt)) : 0;
+      wave(p, this.modeTime, this.hello);
+    }
     p.update(dt);
     h?.after(dt);
     if (h?.over) {
