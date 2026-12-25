@@ -31,7 +31,8 @@ the first version, "Speranza Zero", oldest first.
 ### Checked
 - Every act in pictures, on its way, shot at, and next to an explosion. In 150 places of the valley each finds room at one of eight looks
   in 95 cases of 100 or more, and half of the clown's rides last the full 26 seconds.
-- Whole raids of the bot in storms, one in clear weather and a fight in the hotel: no errors.
+- Whole raids of the bot in storms, one in frost, one in clear weather and a fight in the hotel: no errors. Both finished builds played
+  by touch: no errors.
 - 0.03 ms of a picture on average and up to eight draw calls more for one act, 17 for all nine at once.
 - **Not checked:** how it sounds to a person, and whether it is funny.
 
