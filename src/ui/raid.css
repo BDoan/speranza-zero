@@ -1053,12 +1053,20 @@
 }
 
 /* While a sheet is open the thumbs have nothing to do behind it. */
-.raid.busy .pad:not(.menu),
+.raid.busy .pad,
 .raid.busy .over,
+.raid.busy .top,
+.raid.busy .side,
 .raid.busy .pops,
 .raid.busy .work {
   opacity: 0;
   pointer-events: none;
+}
+
+/* The pause menu stands before a darker valley. */
+.raid.held::before {
+  height: 100%;
+  background: rgba(5, 11, 15, 0.46);
 }
 
 .raid.held .pad,
@@ -1115,7 +1123,7 @@
 
 .raid[data-shape='wide'] .time {
   position: absolute;
-  right: calc(100% + 6px);
+  left: calc(100% + 8px);
   top: 9px;
 }
 
@@ -1149,7 +1157,7 @@
 }
 
 .raid[data-shape='wide'] .pops {
-  top: 62%;
+  top: 65%;
 }
 
 .raid[data-shape='wide'] .work {
@@ -1171,7 +1179,7 @@
 }
 
 .raid[data-shape='tall'] .top {
-  top: 66px;
+  top: 74px;
 }
 
 .raid[data-shape='tall'] .lift {
@@ -1194,26 +1202,42 @@
 
 .raid[data-shape='tall'] .chips {
   position: absolute;
-  top: 34px;
+  grid-column: 1 / 3;
+  left: 0;
+  top: 35px;
   margin: 0;
   justify-content: flex-start;
 }
 
-.raid[data-shape='tall']::after {
+.raid[data-shape='tall'] .vitals::before {
   display: none;
 }
 
+/* Below the lift and the bar of whoever is being shot at. */
 .raid[data-shape='tall'] .side {
-  top: 142px;
+  top: 184px;
   width: 66vw;
+  transition: transform 0.3s var(--ease);
 }
 
-.raid[data-shape='tall'] .feed {
-  margin-top: 6px;
+.raid[data-shape='tall'].due .side {
+  transform: translateY(54px);
 }
 
 .raid[data-shape='tall'] .pops {
-  top: 62%;
+  left: 20px;
+  top: 55%;
+  width: 190px;
+  margin: 0;
+}
+
+.raid[data-shape='tall'] .pops div {
+  justify-content: flex-start;
+}
+
+.raid[data-shape='tall'].lefty .pops {
+  left: auto;
+  right: 20px;
 }
 
 .raid[data-shape='tall'] .work {

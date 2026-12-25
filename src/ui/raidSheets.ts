@@ -1,10 +1,11 @@
+import { options } from '../config/tuning';
 import { BAG_COLS, BAG_ROWS, Raid, VALLEY } from '../engine/raid';
 import { MED_INFO, MedId } from '../engine/player';
 import { cells, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
 import { LootItem } from '../types/game';
 import { LootBox } from '../world/loot';
 import { clock, el, esc, money } from './dom';
-import { icon, lootIcon } from './icons';
+import { icon } from './icons';
 import { button, fades, grid, row } from './parts';
 import { controlRows, SettingsActions, tunePanel } from './settings';
 
@@ -20,14 +21,14 @@ export interface SheetActions extends SettingsActions {
 }
 
 /**
- * The sheets over the raid. A case and the bag lie side by side, so that one sees what still fits. They hang from the
- * top: below them the left thumb can go on walking. The pause menu stops the valley.
+ * The sheets over the raid. The bag lies on the side of the walking thumb; beside it, under the other thumb, what there
+ * is to take or to use. They hang from the top, so that one can still walk. Only the pause menu stops the valley.
  */
 export class RaidSheets {
   private open: Open = null;
   private chosen: string | null = null;
   private seen = '';
-  /** Cases whose things have been shown one after the other. */
+  /** Cases whose things have come to light one after the other. */
   private known = new WeakSet<LootBox>();
   /** Something did not fit just now. */
   private refused = false;
@@ -36,7 +37,9 @@ export class RaidSheets {
     private host: HTMLElement,
     private raid: () => Raid | null,
     private act: SheetActions
-  ) {}
+  ) {
+    this.beside(host.parentElement!);
+  }
 
   public get isOpen(): boolean {
     return this.open !== null;
@@ -58,6 +61,7 @@ export class RaidSheets {
 
   public loot(box: LootBox): void {
     this.chosen = null;
+    this.refused = false;
     this.open = { kind: 'loot', box };
     this.draw(true);
   }
@@ -65,6 +69,7 @@ export class RaidSheets {
   public bag(): void {
     if (this.open?.kind === 'bag') return this.close();
     this.chosen = null;
+    this.refused = false;
     this.open = { kind: 'bag' };
     this.act.click();
     this.draw(true);
@@ -91,15 +96,37 @@ export class RaidSheets {
     }
   }
 
+  /** A short tap beside the bag shuts it. Walking and looking about go on. */
+  private beside(frame: HTMLElement): void {
+    let tap: { id: number; x: number; y: number; t: number } | null = null;
+    frame.addEventListener('pointerdown', (e) => {
+      const on = e.target as HTMLElement;
+      const free = this.open && !this.isPaused && !this.host.contains(on) && !on.closest('[data-b]');
+      tap = free ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+    });
+    frame.addEventListener('pointerup', (e) => {
+      if (tap?.id !== e.pointerId) return;
+      if (e.timeStamp - tap.t < 240 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10) this.close();
+      tap = null;
+    });
+  }
+
   /** `fresh`: the sheet has just been opened and slides in. */
   private draw(fresh = false): void {
     const r = this.raid();
     const o = this.open;
     if (!r || !o) return;
+    const at = this.host.querySelector('.rows')?.scrollTop ?? 0;
     const sheet = o.kind === 'loot' ? this.lootSheet(r, o.box) : o.kind === 'bag' ? this.bagSheet(r) : o.kind === 'pause' ? this.pauseSheet(r) : this.tuneSheet();
     sheet.classList.toggle('fresh', fresh);
     this.host.replaceChildren(sheet);
-    fades(this.host.querySelector<HTMLElement>('.rows'));
+    const list = this.host.querySelector<HTMLElement>('.rows');
+    if (list && !fresh) list.scrollTop = at;
+    fades(list);
+  }
+
+  private haul(r: Raid, cls: string, other: HTMLElement): HTMLElement {
+    return el(`section.panel.haul${cls}${options.leftHanded ? '.lefty' : ''}`, {}, this.bagHalf(r), other, button('', () => this.close(), '.x', 'x'));
   }
 
   // ------------------------------------------------------------------ the bag
@@ -112,11 +139,12 @@ export class RaidSheets {
     return s;
   }
 
-  /** The right half: what is in the bag and in the inner pocket, and what the chosen thing is. */
+  /** What is in the bag and in the inner pocket, and what the chosen thing is. */
   private bagHalf(r: Raid): HTMLElement {
     const item = [...r.bag, ...r.pouch].find((i) => i.id === this.chosen) ?? null;
     const tap = (i: LootItem): void => {
       this.chosen = this.chosen === i.id ? null : i.id;
+      this.refused = false;
       this.act.click();
       this.draw();
     };
@@ -124,33 +152,32 @@ export class RaidSheets {
     return el(
       'div.half.mine',
       {},
-      el('header', {}, el('h2', {}, 'BAG'), this.room(r), el('span.worth', {}, money(r.worth()))),
+      el('header', {}, el('i.mk'), el('h2', {}, 'BAG'), this.room(r), el('span.worth', {}, money(r.worth()))),
       el(
         'div.pack',
-        {},
+        { style: `--n:${BAG_COLS}` },
         grid(r.bag, BAG_COLS, BAG_ROWS, { ...opts, cls: this.refused ? '.full' : '' }),
         el('div.pocket', {}, el('h3', {}, 'INNER POCKET'), grid(r.pouch, POUCH_COLS, POUCH_ROWS, { ...opts, cls: '.safe' })),
-        item ? this.about(r, item) : el('p.tip', {}, this.refused ? 'No room for that. Drop something, or put it in your pocket.' : 'Your pocket comes home even if you do not. Tap a thing to move or drop it.')
+        item ? this.about(r, item) : el(`p.tip${this.refused ? '.warn' : ''}`, {}, this.refused ? 'No room for that. Drop something, or put it in your pocket.' : 'What is in the pocket comes home even if you do not. Tap a thing to move or drop it.')
       )
     );
   }
 
   private about(r: Raid, item: LootItem): HTMLElement {
     const inPouch = r.pouch.some((i) => i.id === item.id);
-    const info = el(`div.about.${item.rarity}`);
+    const info = el(`div.thing.${item.rarity}`);
     info.innerHTML = `<b>${esc(item.name)}</b><p>${esc(item.description)}</p>`;
     info.append(
       el(
         'div.acts',
         {},
         button(inPouch ? 'TO THE BAG' : 'TO THE POCKET', () => {
-          this.refused = !r.shift(item.id);
+          if (r.shift(item.id)) this.chosen = null;
           this.draw();
         }),
         button('DROP', () => {
           r.drop(item.id);
           this.chosen = null;
-          this.refused = false;
           this.draw();
         })
       )
@@ -181,22 +208,20 @@ export class RaidSheets {
     const rows = b.items.map((i, n) => {
       const e = row(i, take);
       e.style.setProperty('--i', String(n));
+      // How much room it takes, as a small drawing.
+      e.lastElementChild!.before(el('u', { style: `--w:${i.w};--h:${i.h}`, 'aria-label': `${i.w} by ${i.h}` }));
       return e;
     });
-    // Rare things ring when they come to light.
-    if (first) b.items.forEach((i, n) => (i.rarity === 'epic' || i.rarity === 'mythic') && setTimeout(() => this.open && this.act.click('rare'), 240 + n * 130));
-    return el(
-      'section.panel.haul',
-      {},
+    return this.haul(
+      r,
+      '',
       el(
         'div.half.theirs',
         {},
-        el('header', {}, el('i.mk'), el('h2', {}, b.label), button('', () => this.close(), '.x.near', 'x')),
+        el('header', {}, el('h2', {}, b.label)),
         el(`div.rows${first ? '.found' : ''}`, {}, ...(rows.length ? rows : [el('p.tip', {}, 'Empty.')])),
-        button('TAKE ALL', all, '.go.big', 'pack')
-      ),
-      this.bagHalf(r),
-      button('', () => this.close(), '.x.far', 'x')
+        rows.length ? button('TAKE ALL', all, '.go.big', 'pack') : null
+      )
     );
   }
 
@@ -205,7 +230,6 @@ export class RaidSheets {
   private bagSheet(r: Raid): HTMLElement {
     const p = r.player;
     const src = this.act.gun();
-    const gun = el('div.gun', {}, src ? el('img', { src, alt: '' }) : null, el('b', {}, p.stats.name), el('span', {}, `${p.mag} / ${p.reserve}`));
     const line = (ico: string, label: string, now: number, most: number, cls: string): HTMLElement => {
       const e = el(`div.stat.${cls}`);
       e.innerHTML = `${icon(ico)}<span>${label}</span><b>${Math.ceil(now)}</b><div class="bar"><i style="transform:scaleX(${(now / most).toFixed(3)})"></i></div>`;
@@ -213,7 +237,7 @@ export class RaidSheets {
     };
     const meds = (Object.keys(MEDS) as MedId[]).map((id) => {
       const n = p.meds[id];
-      const m = el(`button.med${n && p.helps(id) ? '.now' : ''}`, { 'data-med': id, 'aria-label': `${MED_INFO[id].label}, ${n}` });
+      const m = el(`button.dose${n && p.helps(id) ? '.now' : ''}`, { 'data-med': id, 'aria-label': `${MED_INFO[id].label}, ${n}` });
       m.innerHTML = `${icon(MEDS[id])}<b>${n}</b><small>${MED_INFO[id].label}</small>`;
       if (!n) m.setAttribute('disabled', '');
       m.addEventListener('click', () => {
@@ -223,21 +247,19 @@ export class RaidSheets {
       });
       return m;
     });
-    return el(
-      'section.panel.haul.bagsheet',
-      {},
+    return this.haul(
+      r,
+      '.bagsheet',
       el(
         'div.half.worn',
         {},
-        el('header', {}, el('i.mk'), el('h2', {}, 'ON YOU'), button('', () => this.close(), '.x.near', 'x')),
-        gun,
+        el('header', {}, el('h2', {}, 'ON YOU')),
+        el('div.arm', {}, src ? el('img', { src, alt: '' }) : null, el('b', {}, p.stats.name), el('span', {}, String(p.mag), el('i', {}, `/${p.reserve}`))),
         line('heal', 'Health', p.hp, p.maxHp, 'hp'),
         line('shield', 'Shield', p.shield, p.maxShield, 'sh'),
         el('h3', {}, 'MEDICINE'),
-        el('div.meds', {}, ...meds)
-      ),
-      this.bagHalf(r),
-      button('', () => this.close(), '.x.far', 'x')
+        el('div.doses', {}, ...meds)
+      )
     );
   }
 
@@ -263,7 +285,7 @@ export class RaidSheets {
         'div.menu',
         {},
         el('header', {}, el('i.mk'), el('h2', {}, 'PAUSED')),
-        el('div.facts', {}, fact('LAST LIFT', clock(r.left)), fact('IN THE BAG', money(r.worth())), fact('HEIGHT', `${money(VALLEY + Math.max(0, r.player.pos.y))} m`)),
+        el('div.told', {}, fact('LAST LIFT', clock(r.left)), fact('IN THE BAG', money(r.worth())), fact('HEIGHT', `${money(VALLEY + Math.max(0, r.player.pos.y))} m`)),
         button('GO ON', () => this.close(), '.go.big', 'play'),
         button('MOVE BUTTONS', () => {
           this.host.replaceChildren();
@@ -290,6 +312,6 @@ export class RaidSheets {
 
   /** Back from moving the buttons. */
   public again(): void {
-    if (this.open) this.draw();
+    if (this.open) this.draw(true);
   }
 }

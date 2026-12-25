@@ -28,7 +28,7 @@ export const SIZE: Record<PadId, number> = { fire: 94, aim: 70, reload: 64, crou
 
 /** From the right edge and the bottom edge; a negative second number counts from the top. */
 const PLACES: Record<Shape, Record<PadId, [number, number, number]>> = {
-  inner: { fire: [86, 158, 1], aim: [196, 128, 1], reload: [184, 218, 1], roll: [64, 264, 1], crouch: [62, 62, 1], heal: [280, 104, 1], use: [156, 314, 1], talk: [62, 346, 1], bag: [98, -36, 1], menu: [36, -36, 1] },
+  inner: { fire: [86, 158, 1], aim: [196, 128, 1], reload: [184, 218, 1], roll: [64, 264, 1], crouch: [62, 62, 1], heal: [280, 104, 1], use: [156, 314, 1], talk: [62, 374, 1], bag: [98, -36, 1], menu: [36, -36, 1] },
   wide: { fire: [92, 98, 0.92], aim: [196, 64, 0.92], reload: [188, 146, 0.9], roll: [62, 192, 0.9], crouch: [44, 36, 0.8], heal: [276, 44, 0.88], use: [282, 122, 0.9], talk: [130, 210, 0.85], bag: [92, -30, 0.86], menu: [34, -30, 0.9] },
   tall: { fire: [70, 208, 0.9], aim: [66, 312, 0.94], reload: [152, 268, 0.88], roll: [58, 112, 0.92], crouch: [138, 132, 0.9], heal: [58, 398, 0.9], use: [104, 474, 0.94], talk: [146, 356, 0.86], bag: [88, -34, 0.86], menu: [32, -34, 0.9] }
 };

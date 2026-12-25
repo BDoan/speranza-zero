@@ -1,4 +1,4 @@
-import { buzz } from '../../config/tuning';
+import { buzz, options } from '../../config/tuning';
 import { HudState } from '../../engine/hud';
 import { el, Live, money } from '../dom';
 import { icon } from '../icons';
@@ -73,6 +73,7 @@ export class PadLayer {
     this.w = w;
     this.h = h;
     this.place = loadPads(shape, w, h);
+    this.frame.classList.toggle('lefty', options.leftHanded);
     this.put();
   }
 

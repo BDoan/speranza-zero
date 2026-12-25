@@ -149,6 +149,7 @@ export class RaidHud {
     this.pads.update(h, this.input.controls.aim);
     if (h.news.length && this.cards.news(h.news.splice(0))) this.pads.packed();
     this.cards.update(h, dt);
+    this.root.classList.toggle('due', h.goal !== null);
     const on = h.phase === 'raid';
     if (on) {
       this.compass.draw(h.yaw, h.markers);
