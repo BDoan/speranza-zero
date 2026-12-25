@@ -363,11 +363,16 @@ export class Game {
       this.sound,
       this.stage,
       this.scene,
-      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own },
+      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, known: p.hideout.met },
       {
         onOpen: (b) => this.sheets.loot(b),
         onFeed: (t, k) => rehearsal || this.hud.feed(t, k),
         onHit: (k) => this.hud.hit(k),
+        onMeet: (name) => {
+          const all = new Set(p.hideout.met).add(name);
+          if (!rehearsal) p.hideout.met = [...all];
+          return all.size;
+        },
         onFinished: (s) => {
           this.finished = { s, wait: 0.35 };
           this.sheets.close();

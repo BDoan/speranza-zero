@@ -32,6 +32,14 @@ export const FILM = /* glsl */ `
           return clamp( B * c, 0.0, 1.0 );
         }`;
 
+/** A small picture inside the big one. */
+export interface Inset {
+  /** Draws it, before the big one is drawn. `wide` and `tall`: the dots of the whole screen. */
+  take(r: THREE.WebGLRenderer, scene: THREE.Scene, wide: number, tall: number): void;
+  /** Lays it over the finished screen. */
+  put(r: THREE.WebGLRenderer): void;
+}
+
 /** Draws the scene into a bright-light picture, adds glow and grades it like film. */
 export class Stage {
   public readonly renderer: THREE.WebGLRenderer;
@@ -46,6 +54,7 @@ export class Stage {
   public punch = 0;
   /** Waves of pressure that bend the picture. */
   public waves: readonly Wave[] = [];
+  public inset: Inset | null = null;
   /** Shrinks the picture when the phone cannot keep up. */
   public scale = 1;
   public detail: Detail = 'high';
@@ -235,6 +244,7 @@ export class Stage {
   public render(scene: THREE.Scene, camera: THREE.Camera, time: number): void {
     const r = this.renderer;
     r.info.reset();
+    this.inset?.take(r, scene, this.w, this.h);
     r.setRenderTarget(this.main);
     r.render(scene, camera);
     let src: THREE.WebGLRenderTarget = this.main;
@@ -267,6 +277,7 @@ export class Stage {
     g.uPunch.value = this.punch;
     this.bend(g.uWave.value, camera);
     this.pass(this.grade, null);
+    this.inset?.put(r);
   }
 
   /** Finds the pressure waves in the picture: middle, radius as a share of its height, how far they push. */

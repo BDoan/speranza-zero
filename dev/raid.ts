@@ -1,5 +1,6 @@
 // Runs a raid without the menus: npx vite, then /dev/raid.html. Time only moves when test.run() is called.
 import '../src/ui/style.css';
+import '../src/ui/raid.css';
 import * as THREE from 'three';
 import { Nav } from '../src/ai/nav';
 import { Rival } from '../src/ai/rival';
@@ -51,6 +52,8 @@ const test = {
   /** Decides what the thumbs do; called before every step. */
   brain: null as ((raid: Raid, c: Controls, dt: number) => void) | null,
   opened: null as unknown,
+  /** How many new faces there have been. */
+  met: 0,
   async load() {
     const t0 = performance.now();
     await Promise.all([Valley.load(stage.renderer).then((v) => (valley = v)), loadPeople(), GunRack.load().then((r) => (rack = r)), loadMachines(), loadProps(), loadFire()]);
@@ -79,6 +82,7 @@ const test = {
         if (test.screen) hud.feed(t, k);
       },
       onHit: (k) => test.screen && hud.hit(k),
+      onMeet: () => ++test.met,
       onFinished: (s) => (test.result = s)
     });
   },

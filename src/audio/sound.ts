@@ -7,6 +7,7 @@ import { ARSENAL_CLIPS, ARSENAL_REACH } from './arsenalClips';
 import { CLIPS, RATE } from './clips';
 import { Line, Quips } from './quips';
 import { Score } from './score';
+import { Speech, Voices } from './voices';
 
 /** How far a sound carries, in metres. Everything not listed: 34. */
 const REACH: Record<string, number> = {
@@ -15,6 +16,8 @@ const REACH: Record<string, number> = {
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
   dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20
 };
+/** Words have to be understood: they carry farther than such a throat would. */
+const VOICE_REACH = 95;
 
 const GUN_REACH: Record<WeaponBuild['platform'], number> = {
   carbine74: 130, vesper9: 105, ferro308: 190, kestrel12: 150, twiceshy: 180, bellringer: 180, sawtooth: 90, cloudburst: 100, livewire: 70, millrace: 150
@@ -66,6 +69,8 @@ export class Sound {
   private last = new Map<string, number>();
   public readonly score = new Score();
   public readonly quips = new Quips(this.score);
+  /** What everybody else says. */
+  public readonly cast = new Voices(this);
   /** Tells whether something solid is between the ear and a place. */
   public blocked: ((p: THREE.Vector3) => boolean) | null = null;
   private muted = false;
@@ -314,6 +319,54 @@ export class Sound {
     }
     src.start(0, take.at, take.long);
     this.voices.push({ gain: g, end: now + take.long / rate, src });
+  }
+
+  /** Somebody says something. The voice goes along with `p`, which may move; without a place they are right beside you. */
+  public speak(b: AudioBuffer, p: THREE.Vector3 | null, volume: number): Speech | null {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return null;
+    const src = c.createBufferSource();
+    src.buffer = b;
+    const tone = c.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.Q.value = 0.4;
+    const gain = c.createGain();
+    const pan = c.createStereoPanner();
+    const air = c.createGain();
+    src.connect(tone).connect(gain).connect(pan).connect(p ? this.world : this.master);
+    gain.connect(air).connect(this.hall);
+    let soon = 0;
+    const me = {
+      update: (): void => {
+        const a = p ? this.place(p, VOICE_REACH) : { g: 1, pan: 0, tone: 20000, far: 0 };
+        const wall = !!p && !!this.blocked?.(p);
+        const to = (x: AudioParam, v: number): unknown => (soon ? x.setTargetAtTime(v, c.currentTime, soon) : x.setValueAtTime(v, c.currentTime));
+        to(gain.gain, volume * a.g * (wall ? 0.75 : 1));
+        to(tone.frequency, Math.max(900, a.tone * (wall ? 0.3 : 1)));
+        to(pan.pan, a.pan);
+        // Hardly any answer from the mountains, or nobody would understand a word.
+        to(air.gain, a.far * 0.3 + (wall ? 0.12 : 0));
+        soon = 0.12;
+      }
+    };
+    me.update();
+    this.loops.add(me);
+    src.onended = () => this.loops.delete(me);
+    src.start();
+    this.score.duck(1 - 0.45 * Math.min(1, gain.gain.value * 1.6), b.duration - 0.1);
+    return {
+      stop: () => {
+        gain.gain.cancelScheduledValues(c.currentTime);
+        gain.gain.setTargetAtTime(0, c.currentTime, 0.03);
+        src.stop(c.currentTime + 0.15);
+        this.loops.delete(me);
+      }
+    };
+  }
+
+  /** Recordings are unpacked without a running player, because that needs a touch first. */
+  public unpack(file: ArrayBuffer): Promise<AudioBuffer> {
+    return unpack(file);
   }
 
   /** A gunshot. Without a place it is your own: full, close, with the valley's answer. */

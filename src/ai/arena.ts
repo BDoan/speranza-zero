@@ -4,10 +4,12 @@ import { Sound } from '../audio/sound';
 import type { Arsenal } from '../combat/arsenal';
 import { ShotSpec } from '../combat/shots';
 import { Target } from '../combat/targets';
+import type { Line } from '../config/lines';
 import type { Worn } from '../entities/worn';
 import { Effects } from '../fx/effects';
 import { Solids } from '../world/solids';
 import { Nav } from './nav';
+import type { Rival } from './rival';
 
 export type NoiseKind = 'shot' | 'quiet' | 'steps' | 'blast' | 'lift' | 'thing';
 
@@ -61,8 +63,8 @@ export interface Arena {
   blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push?: number, hop?: boolean): void;
   /** Tells friends nearby where the enemy is. */
   alarm(from: Target, about: Target, at: THREE.Vector3, radius: number): void;
-  /** A short line over someone's head. */
-  say(who: Target, text: string): void;
+  /** Somebody has something to say. Whether they get a word in, `Banter` decides. */
+  say(who: Rival, line: Line): void;
   /** Rations the search for ways, which is the most work an enemy makes. */
   mayPath(): boolean;
   killed(who: Target, by: Target | null): void;
