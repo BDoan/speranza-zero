@@ -141,7 +141,11 @@ export class Sound {
       this.dull.frequency.value = 20000;
       this.world = c.createGain();
       this.world.connect(this.dull).connect(this.master);
-      this.master.connect(limit).connect(c.destination);
+      const top = c.createWaveShaper();
+      top.curve = soft();
+      const half = c.createGain();
+      half.gain.value = 0.5;
+      this.master.connect(limit).connect(half).connect(top).connect(c.destination);
       this.hall = c.createGain();
       this.hall.gain.value = HALL;
       const room = c.createConvolver();
@@ -421,4 +425,16 @@ export class Sound {
 /** Recordings are unpacked without a running player, because that needs a touch first. */
 function unpack(file: ArrayBuffer): Promise<AudioBuffer> {
   return new OfflineAudioContext(1, 1, 48000).decodeAudioData(file.slice(0));
+}
+
+/** For whatever is still too loud after the limiter: it is pressed together instead of cut off. For half the signal, so up to 2. */
+function soft(): Float32Array<ArrayBuffer> {
+  const n = 1025;
+  const y = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 4 - 2;
+    const a = Math.abs(x);
+    y[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.39 * Math.tanh((a - 0.6) / 0.39));
+  }
+  return y;
 }

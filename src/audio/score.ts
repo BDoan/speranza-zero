@@ -124,8 +124,9 @@ export class Score {
     this.tone.frequency.value = 20000;
     this.dip = ctx.createGain();
     this.out = ctx.createGain();
-    this.out.gain.value = this.vol;
+    this.out.gain.value = 0;
     this.tone.connect(this.dip).connect(this.out).connect(to);
+    this.settle();
     this.need();
   }
 
@@ -141,7 +142,7 @@ export class Score {
   }
 
   private settle(): void {
-    if (this.ctx) this.out.gain.setTargetAtTime(this.vol * (this.away ? 0.45 : 1), this.ctx.currentTime, 0.12);
+    if (this.ctx) this.out.gain.setTargetAtTime(this.vol * (this.away ? 0.6 : 1.4), this.ctx.currentTime, 0.12);
   }
 
   /** Steps back for something louder. */
