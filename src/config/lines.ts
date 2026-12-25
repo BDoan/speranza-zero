@@ -30,6 +30,8 @@ export type Moment =
   | 'won'
   /** Somebody has seen what they do when they think nobody is looking: `src/entities/hobby`. */
   | 'caught'
+  /** The player walks about with the gun that is theirs alone. */
+  | 'mine'
   /** What the player's toys do to them: down on the ground after a banana peel, out of the snowman, their own legs dance. */
   | 'slip'
   | 'thaw'
@@ -38,12 +40,15 @@ export type Moment =
 export interface Voice extends Record<Exclude<Moment, 'chat'>, string> {
   /** Under the name, the first time one meets them. */
   tag: string;
+  /** What they were at when they were caught: "Mara, losing a duel against a mirror". */
+  deed: string;
   chat: [string, string];
 }
 
 export const VOICES: Record<string, Voice> = {
   Mara: {
     tag: 'Fastest hand in the valley. Slowest to pay.',
+    deed: 'losing a duel against a mirror',
     meet: "Don't move. I practiced this entrance all morning.",
     fight: 'Draw! No, the gun. Put the pencil away.',
     robot: 'Tin man at high noon! Well, ten past three.',
@@ -60,12 +65,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Tell them I paid my tab. Lie to them.',
     won: 'It was nothing personal. The backpack was personal.',
     caught: 'You saw nothing. The mirror started it.',
+    mine: "That's MY gun! It isn't even paid for!",
     slip: 'That was not part of the entrance!',
     thaw: 'Cold-blooded. I told everybody. Brrr.',
     dance: 'My boots have switched sides!'
   },
   Ilse: {
     tag: "Retired twice. It didn't stick.",
+    deed: 'having tea with a hand grenade',
     meet: "Oh, you're far too thin! Hands up, sweetheart.",
     fight: 'Grandma is going to count to three. Two!',
     robot: 'Shoo! Shoo, you big toaster!',
@@ -82,12 +89,14 @@ export const VOICES: Record<string, Voice> = {
     last: "I'm not angry. I'm disappointed.",
     won: 'There, there. I made you a sandwich for the way home.',
     caught: "Oh! Company! And I'm not even armed. Yes, I am.",
+    mine: "That's mine, dear. Give it back. One. Two.",
     slip: 'Who left THAT lying around?',
     thaw: 'And THAT is why one wears a scarf!',
     dance: 'Oh, I know this one! Clap along, dear!'
   },
   Bruno: {
     tag: 'Fixes everything. Breaks the rest.',
+    deed: 'fixing a pipe that was only dripping',
     meet: 'Right. Who did your armor? This is terrible work.',
     fight: "That'll be four hundred! Plus the call-out fee!",
     robot: 'I can fix that! With bullets!',
@@ -104,12 +113,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'The shelf... was supposed to lean...',
     won: "Well, there's the leak.",
     caught: 'It was already broken when I got here!',
+    mine: "That's MY tool! And you're holding it wrong!",
     slip: 'Who did this floor? Amateurs!',
     thaw: "There's your problem. Frozen pipes. Mine.",
     dance: 'Dancing costs extra!'
   },
   Tove: {
     tag: 'Carries the team. She has a strap for it.',
+    deed: 'counting to ten, and failing',
     meet: 'You skipped leg day. I can hear it.',
     fight: 'Cardio! My favorite!',
     robot: 'I can bench two of those!',
@@ -126,12 +137,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Worth it. Look at... these arms...',
     won: 'Good hustle. Bad everything else.',
     caught: 'I lost count! You made me lose COUNT!',
+    mine: "That's mine! Put it down! Lift with your LEGS!",
     slip: 'The splits! New personal best!',
     thaw: 'Ice bath! Great for the muscles!',
     dance: 'Cardio! Surprise cardio!'
   },
   Osk: {
     tag: 'Health and safety. Mostly safety. Never yours.',
+    deed: 'fencing off a very small step',
     meet: 'Stop. Where is your helmet? Where is my FORM?',
     fight: "That's nine violations! And you're running! Ten!",
     robot: 'Unlicensed machinery! On MY site!',
@@ -148,12 +161,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'This floor... is a slip hazard...',
     won: 'And THAT is why we wear a helmet.',
     caught: 'Mind the cones! MIND THE CONES!',
+    mine: "That's MY gun! Do you know how SLIPPERY that is?",
     slip: 'Where is the wet floor sign? WHERE?',
     thaw: 'I need a form for that. A warm one.',
     dance: 'These moves are not approved!'
   },
   Ludo: {
     tag: 'On holiday. Nobody has the heart to tell him.',
+    deed: 'swimming without any water',
     meet: 'Excuse me! Is this the way to the beach?',
     fight: 'The brochure said NOTHING about this!',
     robot: 'Ooh, a local! Does it do photos?',
@@ -170,12 +185,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Can I... still get... a refund?',
     won: "Smile! That's one for the album.",
     caught: 'Is this pool private? I have a ticket!',
+    mine: "That's my holiday gun! All my pictures are on it!",
     slip: 'Whee! Is this the water slide?',
     thaw: 'The minibar in this place is enormous!',
     dance: 'Evening entertainment! Finally!'
   },
   Petra: {
     tag: 'Drove a school bus for twenty years. Fears nothing.',
+    deed: 'driving three pumpkins to nowhere',
     meet: 'Sit down. Face forward. Hands where I can see them.',
     fight: "Don't make me turn this valley around!",
     robot: "I've driven third graders. You don't scare me.",
@@ -192,12 +209,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Somebody... take the wheel...',
     won: 'And that is why we stay in our seats.',
     caught: 'Sorry! This bus is FULL!',
+    mine: "That's my gun! You're off the bus! OFF!",
     slip: 'Who was eating on MY bus?',
     thaw: 'Snow day is over! Back to class!',
     dance: 'No dancing while the bus is moving!'
   },
   Anselm: {
     tag: 'Sees the future. About ten seconds late.',
+    deed: 'asking a crystal ball what is behind him',
     meet: 'I foresaw this meeting! Just now!',
     fight: 'I predict gunfire! See? SEE?',
     robot: 'A machine will come! Ah. There it is.',
@@ -214,12 +233,14 @@ export const VOICES: Record<string, Voice> = {
     last: "I see... a light... no, that's the sun...",
     won: 'I knew how this would end. You never asked.',
     caught: 'I did not see that coming. Give me ten seconds.',
+    mine: 'My gun! I knew this would happen. Just now.',
     slip: 'Beware of the banana! Ah. Too late.',
     thaw: 'I foresee... snow!',
     dance: 'The spirits want to boogie! I do not!'
   },
   Rike: {
     tag: "Lead singer. The band doesn't know yet.",
+    deed: 'giving a concert for nobody',
     meet: "Want to hear my new song? It's mostly screaming.",
     fight: "This one's called RUN! One, two, three, four!",
     robot: 'Finally! A drummer!',
@@ -236,12 +257,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'I always wanted... to fade out...',
     won: 'Thank you! You were a terrible audience!',
     caught: 'No autographs during rehearsal!',
+    mine: "That's MY solo you're holding!",
     slip: 'Stage dive! Catch me! Nobody? Ow!',
     thaw: "That's the cover of our next album!",
     dance: "I'm the SINGER! I don't do the dancing!"
   },
   Joss: {
     tag: 'Rides alone. Please ride with him.',
+    deed: 'riding a stick horse',
     meet: 'Joss works alone. Where are you going? Can Joss come?',
     fight: "Joss didn't want this! Joss wanted a picnic!",
     robot: 'Joss sees a robot! Everybody stay close to Joss!',
@@ -258,12 +281,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Joss rides on. Anyone... coming?',
     won: 'Joss wins. Joss eats alone again.',
     caught: "Whoa, boy! Whoa! It's a very small horse.",
+    mine: "That's my plus one! It came here with ME!",
     slip: 'Joss was thrown. There was no horse.',
     thaw: 'Joss was alone in there. It was great. It was awful.',
     dance: 'Joss dances alone. Unless you want to?'
   },
   Nico: {
     tag: 'Live to zero viewers since the network died.',
+    deed: 'filming for zero viewers',
     meet: 'Chat, look! A real person! Say hi to chat!',
     fight: "Chat, it's happening! Clip it! CLIP IT!",
     robot: 'Chat, do we fight the big robot? Chat says yes!',
@@ -280,12 +305,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'If you liked this... hit... subscribe...',
     won: 'And that was the tutorial.',
     caught: "Chat! CHAT! We've got a viewer!",
+    mine: "That's MY gun! Chat, clip it! CLIP IT!",
     slip: "Clip that, chat! No! DON'T clip that!",
     thaw: "And we're back! The stream froze. So did I.",
     dance: "New dance challenge! I can't stop!"
   },
   Hedda: {
     tag: "Cooks for everyone. Don't ask what.",
+    deed: 'cooking something that looks back',
     meet: 'You look tasty. TIRED. I said tired.',
     fight: 'Into the pot!',
     robot: 'Too crunchy! But good for stock!',
@@ -302,12 +329,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Turn off... the stove...',
     won: 'Twenty minutes on low heat.',
     caught: 'Get away from my soup! It bites!',
+    mine: 'My cooker! Did you stir it? You never stirred it!',
     slip: "THERE'S my banana. For the soup!",
     thaw: 'Never freeze the cook! Only the leftovers!',
     dance: 'What did I put in that soup?'
   },
   Vik: {
     tag: 'Two meters of rage and one knitting pattern.',
+    deed: 'knitting a scarf for his mother',
     meet: 'HELLO! I AM CALM! THIS IS MY CALM VOICE!',
     fight: 'YOU MADE ME DROP A STITCH!',
     robot: 'FINALLY! SOMETHING I CAN HUG!',
@@ -324,12 +353,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Finish... the scarf...',
     won: 'Shhh. Sleep now, tiny one.',
     caught: 'IT IS A SCARF! IT IS FOR MY MOTHER!',
+    mine: 'THAT IS MINE! DID YOU WASH IT HOT?',
     slip: 'I AM CALM! THE FLOOR STARTED IT!',
     thaw: 'THIS IS WHY I KNIT! THIS EXACT REASON!',
     dance: 'I AM FURIOUS! I AM GRACEFUL!'
   },
   Lenz: {
     tag: 'Birdwatcher. You just scared the bird.',
+    deed: 'looking for the bird on his hat',
     meet: "Ssssh! And it's gone. You owe me a heron.",
     fight: 'Large, loud, no feathers. Not on my list!',
     robot: 'That is NOT a native species!',
@@ -346,12 +377,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Is that... a heron? Typical.',
     won: 'Finally. Quiet.',
     caught: 'Shhh! There was almost a bird!',
+    mine: "That's my gun. Give it back. Quietly.",
     slip: 'I was looking UP!',
     thaw: 'No birds in there either.',
     dance: 'The crane does it like this! I read about it!'
   },
   Sanna: {
     tag: 'Crashed eleven planes. Proud of nine.',
+    deed: 'flying a cardboard box',
     meet: 'This is your captain speaking. Drop the bag.',
     fight: 'We are now expecting some turbulence!',
     robot: "Bandit at twelve o'clock! What time is it?",
@@ -368,12 +401,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Brace... brace...',
     won: 'We hope you enjoyed your flight.',
     caught: 'Mayday! Mayday! Bird strike!',
+    mine: "That's my gun! Careful! The plasters hold it together!",
     slip: 'We are expecting some turbulence!',
     thaw: 'Ice removed! Ready for takeoff!',
     dance: 'Autopilot! Who turned on the autopilot?'
   },
   Corin: {
     tag: 'Lumberjack. The trees started it.',
+    deed: 'losing an argument with a tree',
     meet: "You're not a tree, are you? You would tell me, right?",
     fight: 'You remind me of a birch! I HATE birches!',
     robot: 'Metal tree! WALKING metal tree!',
@@ -390,12 +425,14 @@ export const VOICES: Record<string, Voice> = {
     last: "Don't... plant... anything...",
     won: 'Count the rings. Yep. Finished.',
     caught: 'The tree saw everything! Ask the tree!',
+    mine: "That's my saw! The trees sent you, didn't they?",
     slip: "Fruit! Now they're throwing FRUIT!",
     thaw: 'I know who did this. It was the pine.',
     dance: "Don't let the trees see this!"
   },
   Amaya: {
     tag: 'Teaches inner peace. At gunpoint.',
+    deed: 'floating half a meter off the ground',
     meet: 'Breathe in. Breathe out. Empty your mind. And your pockets.',
     fight: 'Let go of your anger! Let go of your backpack!',
     robot: 'This one has a very blocked energy!',
@@ -412,12 +449,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Breathe out... and out... and...',
     won: 'Good. Now hold that pose.',
     caught: 'You broke my peace. I had just found it!',
+    mine: 'That is my inner peace! GIVE IT BACK!',
     slip: 'I accept the floor. I accept it... ow.',
     thaw: 'I was one with the snow. We broke up.',
     dance: 'Let the body move. HEY! Not like THAT!'
   },
   Zuri: {
     tag: 'DJ. No fight without a beat.',
+    deed: 'playing for an empty dance floor',
     meet: 'You can dance or you can duck. Pick one.',
     fight: 'Put your hands up! Both meanings!',
     robot: 'Somebody turn that thing down!',
@@ -434,12 +473,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'One more... song...',
     won: "And that's closing time.",
     caught: 'That scratch? That was on purpose!',
+    mine: "You took my bass! The party's been silent for DAYS!",
     slip: "That's not the drop I had in mind!",
     thaw: 'Coolest set I ever played.',
     dance: "Who's playing? This is GOOD! I hate it!"
   },
   Noor: {
     tag: 'Draws maps. Has never once arrived.',
+    deed: 'getting lost on a map',
     meet: 'Quick question. Which country is this?',
     fight: "You're not on my map! Hold still!",
     robot: 'I drew that as a HILL!',
@@ -456,12 +497,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'So THIS is where... I am...',
     won: "X marks the spot. That's you.",
     caught: 'Finally! Are you... here? Where is here?',
+    mine: "My gun! So THAT'S where I left it!",
     slip: "So THAT'S where down is!",
     thaw: 'I was at the North Pole! By accident!',
     dance: 'Left foot, right foot... which one is left?'
   },
   Yun: {
     tag: 'Small. Old. Undefeated.',
+    deed: 'chopping a stack of shelves',
     meet: "I'm seventy-two and my knees hurt. Let's make this quick.",
     fight: "I have a good hand. The other one's got a gun.",
     robot: "I've buried bigger appliances than you.",
@@ -478,12 +521,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Best... two out of three?',
     won: 'The house wins.',
     caught: "You're next. The boards were the warm-up.",
+    mine: "That's mine. Rule three: I always get it back.",
     slip: 'I meant to sit down.',
     thaw: 'Who put a carrot on my face? WHO?',
     dance: 'Fine. But I lead.'
   },
   Greta: {
     tag: 'Names every robot. Cries at every wreck.',
+    deed: 'burying a robot that still waves',
     meet: "Did you shoot Gerald? Tell me you didn't shoot Gerald.",
     fight: 'This is for GERALD!',
     robot: "Barbara, no! It's me! It's Greta!",
@@ -500,12 +545,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Can I be... a robot... next time?',
     won: 'Gerald sends his regards.',
     caught: "Not now! We're burying Gerald!",
+    mine: "Let go of it! It doesn't even know you!",
     slip: 'Gerald would have laughed at that.',
     thaw: "So THAT'S what standby feels like!",
     dance: "I'm malfunctioning! It's wonderful!"
   },
   Oona: {
     tag: 'The nicest person who ever robbed you.',
+    deed: 'giving names to soap bubbles',
     meet: "Hiii! I'm robbing you! Isn't that exciting?",
     fight: 'Yay! A gunfight!',
     robot: 'Aww! Look at its little murder legs!',
@@ -522,12 +569,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'You did... so good...',
     won: 'You were a wonderful victim! Five stars!',
     caught: 'Oops! You popped Barbara!',
+    mine: "That's my trophy! You didn't even take part!",
     slip: 'Wheee! Ten out of ten! Would fall again!',
     thaw: 'I was a snowman! I was a SNOWMAN!',
     dance: 'Best robbery EVER!'
   },
   Dalia: {
     tag: 'Fashion critic. Your outfit is a crime.',
+    deed: 'judging the outfit of a lamp',
     meet: 'Oh, honey. No. Who did this to you?',
     fight: "I'm not shooting you. I'm shooting that jacket.",
     robot: 'Rust? In THIS season?',
@@ -544,12 +593,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Bury me... in the other coat...',
     won: 'You wore THAT to die in? Brave.',
     caught: "Don't look! It isn't finished!",
+    mine: "That's mine! And it clashes with your boots!",
     slip: 'Yellow? On THIS floor?',
     thaw: 'White is SO last winter, darling.',
     dance: "Darling, I don't dance. I am being danced!"
   },
   Suri: {
     tag: "Invisible. Please don't look at her.",
+    deed: 'being a bush',
     meet: "You can't see me. Stop looking at me.",
     fight: "How did you see me? I'm a BUSH!",
     robot: "It can't see me. It can't see me. It can SEE me!",
@@ -566,12 +617,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Nobody... saw... that...',
     won: "You never saw me. No, really. You didn't.",
     caught: "I'm a bush. Bushes can't shoot. Usually.",
+    mine: "That's my branch! I mean gun! I mean, nobody's here!",
     slip: 'Nobody saw that. Right? NOBODY saw that.',
     thaw: 'Best disguise I ever had!',
     dance: 'Shadows are NOT supposed to do this!'
   },
   Imani: {
     tag: 'Commands a squad of one. Morale is mixed.',
+    deed: 'drilling an army of garden gnomes',
     meet: 'Halt! Who goes there? And why so slowly?',
     fight: "Squad, attack! That's me! I'm attacking!",
     robot: "Enemy armor! Squad, take cover! Yes, ma'am!",
@@ -588,12 +641,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Soldier... you are... dismissed...',
     won: 'Write that down, squad. Page one.',
     caught: 'Troops! ATTACK! ... Troops?',
+    mine: 'You have kidnapped my ENTIRE squad!',
     slip: "Soldier down! It's me! I'm the soldier!",
     thaw: 'The winter campaign is lost!',
     dance: 'Who gave the order to dance? WHO?'
   },
   Wanda: {
     tag: 'Says she owns the valley. Rent is due.',
+    deed: 'renting out a cardboard box',
     meet: "You're standing on my rock. That's nine fifty.",
     fight: 'Consider this your eviction notice!',
     robot: "No pets! It's in the lease!",
@@ -610,12 +665,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Water the plants... then charge them...',
     won: 'Vacant. Just how I like it.',
     caught: 'Viewings are by appointment only!',
+    mine: 'That gun was a RENTAL! You owe me two months!',
     slip: 'That peel is living here without a lease!',
     thaw: 'Heating is NOT included!',
     dance: "I'm filing a noise complaint! Against ME!"
   },
   Mei: {
     tag: 'Delivers anywhere. Mostly bullets.',
+    deed: 'carrying six parcels with two arms',
     meet: 'Package for: whoever is in the way. Is that you?',
     fight: 'Express delivery!',
     robot: 'Dog! Big dog! BIG METAL DOG!',
@@ -632,12 +689,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Return... to sender...',
     won: 'Delivered. Left with: the ground.',
     caught: 'Careful! Some of these tick!',
+    mine: "That's mine! Return to sender! Now!",
     slip: 'Express delivery! To the floor!',
     thaw: 'Delayed by weather! Sorry!',
     dance: 'This was NOT on my route!'
   },
   Carla: {
     tag: 'Knows everything about everyone. Shares it for free.',
+    deed: 'gossiping on a dead phone',
     meet: "Oh, it's YOU! I've heard so much. None of it good.",
     fight: 'Wait till I tell everyone about THIS!',
     robot: 'I know what you did to the generator, tin can!',
@@ -654,12 +713,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'I never told you... about Otto...',
     won: 'You will never guess who I just shot!',
     caught: "I have to hang up. They're HERE.",
+    mine: "That's MY gun! Wait until I tell EVERYBODY!",
     slip: "Don't you DARE tell anyone!",
     thaw: 'Five seconds in there! What did I miss?',
     dance: "Did you hear who can't dance? ME!"
   },
   Signe: {
     tag: 'Not a witch. Worse: an accountant.',
+    deed: 'counting every single bullet',
     meet: "For the last time, it's a hat. I do taxes.",
     fight: 'You are being AUDITED!',
     robot: 'Depreciating asset, straight ahead!',
@@ -676,12 +737,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'My books... are... balanced...',
     won: 'Filed. Under F. For flat.',
     caught: 'An audit? NOW?',
+    mine: 'Theft! I have a form for that. Stand still.',
     slip: "That's a loss. A total loss.",
     thaw: 'My assets were frozen!',
     dance: 'This is NOT deductible!'
   },
   Tamsin: {
     tag: 'Holds the record for falling off things.',
+    deed: 'sledding without any snow',
     meet: 'Watch this! No, wait. Watch THIS!',
     fight: "Let's do something really stupid!",
     robot: "I'm going to ride it! Don't tell me not to ride it!",
@@ -698,12 +761,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Did... did anyone film that?',
     won: 'Nine out of ten! You lost a point for crying.',
     caught: 'I meant to do that!',
+    mine: 'I said HOLD it! Not KEEP it!',
     slip: 'YES! New record!',
     thaw: 'Again! Again! Do it again!',
     dance: 'My legs are doing stunts without me!'
   },
   Ngozi: {
     tag: 'Retired judge. Kept the gavel.',
+    deed: 'putting a cactus on trial',
     meet: "Court is in session. You're already guilty.",
     fight: 'This court finds you within range!',
     robot: 'Objection! SEVERAL objections!',
@@ -720,12 +785,14 @@ export const VOICES: Record<string, Voice> = {
     last: "I'd like... to appeal...",
     won: 'Case dismissed.',
     caught: 'Contempt of court!',
+    mine: 'That is MY gun! Guilty! Next case!',
     slip: 'Order! Order on the floor!',
     thaw: 'Frozen! Without a trial!',
     dance: 'Objection! To my own knees!'
   },
   Runa: {
     tag: 'Thinks this is summer.',
+    deed: 'sunbathing in the frost',
     meet: "Phew! Hot today, isn't it? I can almost feel my face.",
     fight: 'Good! I was getting too warm!',
     robot: 'Ooh! Shade!',
@@ -742,12 +809,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Ooh. What a... nice breeze...',
     won: "Lie down in the snow. It's lovely.",
     caught: "Want some? It's melting! It isn't.",
+    mine: 'My gun! No wonder it got so chilly!',
     slip: 'Wheee! Banana split!',
     thaw: 'Ahh! Now THAT was refreshing!',
     dance: 'Beach party!'
   },
   Vesna: {
     tag: 'Knows the truth. All nine of them.',
+    deed: 'listening to whoever is listening',
     meet: "You're not real. That's fine. Neither is Tuesday.",
     fight: "THEY sent you! Who are they? EXACTLY!",
     robot: 'They work for the pigeons! ALL of them!',
@@ -764,12 +833,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'It was the ducks... all along...',
     won: 'Another one who knew too much. About pigeons.',
     caught: "They've found my frequency!",
+    mine: "My gun! I KNEW it was you! It's always you!",
     slip: 'The bananas are in on it!',
     thaw: 'They tried to preserve me! For a museum!',
     dance: "They've hacked my legs!"
   },
   Otto: {
     tag: 'Has a story about this. A long one.',
+    deed: 'telling rocks about a fish',
     meet: 'This reminds me of the winter of sixty-one. Sit down.',
     fight: 'In my day, people were shot PROPERLY!',
     robot: 'We had bigger ones! And they had manners!',
@@ -786,12 +857,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'And that... is how I...',
     won: "And THAT'S how I met you.",
     caught: "And you've just missed the best part!",
+    mine: "That's my gun! Now THAT is a story. Sit down.",
     slip: 'And THAT is how I lost the goat.',
     thaw: 'Colder than the winter of sixty-one!',
     dance: 'This reminds me of my wedding. Same panic.'
   },
   Kofi: {
     tag: 'Went for a jog nine years ago. Still going.',
+    deed: 'jogging to the sea, on the spot',
     meet: "Can't stop! Heart rate! What's your name? Too slow!",
     fight: 'Interval training! Go, go, GO!',
     robot: 'Follow that robot! It sets the pace!',
@@ -808,12 +881,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Is this... the finish line?',
     won: 'You really should stretch first.',
     caught: "Not now! I'm nearly there!",
+    mine: "That's mine! I've been running after you for MILES!",
     slip: 'Still moving! Technically, still moving!',
     thaw: 'My average! You ruined my average!',
     dance: 'Keep the heart rate up! Keep it UP!'
   },
   Haru: {
     tag: "It's a bathrobe. It's been a long morning.",
+    deed: 'using a bathroom without walls',
     meet: 'I went out to get the paper. That was four years ago.',
     fight: "I haven't even had my coffee!",
     robot: 'Is that my newspaper? That is NOT my newspaper.',
@@ -830,12 +905,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Somebody... turn off... the tap...',
     won: "I'm going back to bed.",
     caught: "Mmf! Do you MIND? I'm in the bathroom!",
+    mine: "That's my gun. It's not even nine o'clock. Give it back.",
     slip: 'Ah! THERE is the soap!',
     thaw: 'NOW I need a hot bath.',
     dance: 'Hold the robe! Somebody hold the ROBE!'
   },
   Emil: {
     tag: "Writing his thesis about this. You're in chapter four.",
+    deed: 'starting the same book again',
     meet: 'Quick survey! From one to ten, how robbed do you feel?',
     fight: 'Fascinating! The subject is hostile!',
     robot: 'Citation needed! CITATION needed!',
@@ -852,12 +929,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'I almost... had... a conclusion...',
     won: 'The results are conclusive.',
     caught: "I had a sentence! Now it's GONE!",
+    mine: "That's my gun! Stealing! Zero out of ten!",
     slip: 'Footnote: ow.',
     thaw: 'Chapter six: hypothermia.',
     dance: 'This goes in the appendix!'
   },
   Idris: {
     tag: "Narrates his own life. It's getting good.",
+    deed: 'acting with the head of a robot',
     meet: 'And then he met a stranger. The stranger had loot.',
     fight: 'The stranger reached for a gun. It was a mistake.',
     robot: 'Something large came round the corner. He sighed.',
@@ -874,12 +953,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'And so he died... To be continued.',
     won: 'The stranger lay down. The end. Sequel pending.',
     caught: 'Suddenly, the audience attacked!',
+    mine: 'The stolen gun returns! What a twist!',
     slip: 'He fell. The audience gasped.',
     thaw: 'He came back from the ice. Nobody had noticed.',
     dance: 'Against his will, he was magnificent.'
   },
   Tadeo: {
     tag: 'Restaurant critic. The valley gets one star.',
+    deed: 'sending back his own dinner',
     meet: 'Open your bag, please. I only want to see the menu.',
     fight: 'The service here is APPALLING!',
     robot: "Waiter! There's a robot in my soup!",
@@ -896,12 +977,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'The check... please...',
     won: 'Overdone.',
     caught: 'The service here is TERRIBLE!',
+    mine: "That's MY order! Who brought it to YOUR table?",
     slip: 'Overripe! And badly presented!',
     thaw: 'Served COLD! Send me back!',
     dance: 'Dinner AND a show? One and a half stars!'
   },
   Sven: {
     tag: 'Fears nothing. Except the small ones with legs.',
+    deed: 'hiding from a spider on a stool',
     meet: 'Is there a spider behind you? Check. CHECK NOW.',
     fight: 'Good! You only have two legs!',
     robot: 'Legs! It has SO MANY LEGS!',
@@ -918,12 +1001,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'No worms... tell them... no worms...',
     won: 'Stay down. And keep the ants off me.',
     caught: "Don't move! It's right behind you!",
+    mine: 'My spray! Do you know how many SPIDERS there are?',
     slip: 'Something soft! I stepped on something SOFT!',
     thaw: 'No spiders in there. Can I go back?',
     dance: "Get it OFF me! Oh. It's music."
   },
   Baptiste: {
     tag: 'Will sell you your own backpack.',
+    deed: 'selling watches that are nearly gold',
     meet: 'My friend! Today only: your life, half price!',
     fight: 'Everything must go! Especially you!',
     robot: 'One previous owner! Hardly any blood on it!',
@@ -940,12 +1025,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'My final... offer...',
     won: 'A pleasure doing business.',
     caught: 'A customer! No refunds!',
+    mine: "That's mine! I stole it fair and square!",
     slip: 'Banana peel! Hardly used! Make me an offer!',
     thaw: 'Fresh out of the freezer! Good as new!',
     dance: 'Dance lessons! Two for one! Help!'
   },
   Goran: {
     tag: 'Nobody has ever understood a word.',
+    deed: 'singing. Probably',
     meet: 'Mmmf! Mmf mmf mmmf? (He seems friendly.)',
     fight: 'MMMF! MMF! (He seems less friendly.)',
     robot: 'Mmf mmf MMMF! (Something about rust.)',
@@ -962,12 +1049,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Mmf... mmf... (Where the treasure is.)',
     won: 'Mmf mmf mmmf. (He says: nice try.)',
     caught: 'MMMF! (Loud, but still unclear.)',
+    mine: 'MMMF! MMMF MMF! (He wants it back.)',
     slip: "MMF! (You don't want to know.)",
     thaw: 'Mmm-mmf-mf. (His mumble is frozen.)',
     dance: 'Mmf mmf MMF! (That was the chorus.)'
   },
   Jin: {
     tag: 'Blames the lag. There is no lag.',
+    deed: 'stuck on pause',
     meet: 'Whoa. Nice graphics on this one.',
     fight: "First try! I'm getting this first try!",
     robot: "Boss fight! Where's its health bar?",
@@ -984,12 +1073,14 @@ export const VOICES: Record<string, Voice> = {
     last: "I didn't... save...",
     won: "Too easy. I'm turning up the difficulty.",
     caught: 'Whoa! Who un-paused you?',
+    mine: "You looted MY gun? That's cheating! Reported!",
     slip: 'Who put ice physics in this level?',
     thaw: 'The whole game froze! I TOLD you!',
     dance: "I didn't press that button!"
   },
   Mato: {
     tag: 'Was asleep. You will pay for that.',
+    deed: 'asleep in the middle of a raid',
     meet: 'You woke me up. Do you know what happened to the last one?',
     fight: 'Shhh! I was having the GOOD dream!',
     robot: 'Can somebody turn off that alarm clock?',
@@ -1006,12 +1097,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Finally...',
     won: 'Good night.',
     caught: 'Get out of my dream! I was winning!',
+    mine: "That's my gun. I'll take it back... in five minutes.",
     slip: 'Finally. Lying down.',
     thaw: 'Best nap of my life. Put me back.',
     dance: 'This is sleepwalking. With style.'
   },
   Ulf: {
     tag: 'Sells ice on a glacier. Business is slow.',
+    deed: 'selling ice on a glacier',
     meet: 'Ice! Fresh ice! Why does NOBODY want ice?',
     fight: 'Buy something or get out!',
     robot: "A customer! Oh. It's one of THOSE customers.",
@@ -1028,12 +1121,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Keep me... on ice...',
     won: "That's going to need some ice.",
     caught: "Wait! Don't go! Half price! FREE!",
+    mine: "My first shoplifter! I'm so proud! Give it back!",
     slip: 'On a BANANA! Ice, I would understand!',
     thaw: "You gave it away? For FREE? I'm ruined!",
     dance: 'Buy one dance, get one cube!'
   },
   Casimir: {
     tag: 'Villain. Has cards printed.',
+    deed: 'practicing his evil laugh on a cat',
     meet: 'At last we meet! I have prepared a short speech. Forty pages.',
     fight: 'So! You DARE! Hold on, I lost my page.',
     robot: "My mechanical army! It's not mine? Then shoot it!",
@@ -1050,12 +1145,14 @@ export const VOICES: Record<string, Voice> = {
     last: 'Curse you... whoever you are... page forty...',
     won: "Mwah ha ha! Yes. That's the one.",
     caught: 'You saw no cat. There is no cat!',
+    mine: "My doomsday weapon! It wasn't finished TALKING!",
     slip: 'All part of the plan! Page nine!',
     thaw: 'A villain is ALWAYS cold!',
     dance: 'Stop it! Evil does NOT shimmy!'
   },
   Dario: {
     tag: "It's his birthday. Again.",
+    deed: 'blowing out sticks of dynamite',
     meet: "It's my birthday! What did you bring me?",
     fight: 'Wooo! Surprise party!',
     robot: 'Who ordered the robot? Best party EVER!',
@@ -1072,12 +1169,14 @@ export const VOICES: Record<string, Voice> = {
     last: "I didn't... make... a wish...",
     won: 'Best present ever!',
     caught: "You'll spoil the wish!",
+    mine: 'That was a birthday present! From me! To ME!',
     slip: 'Worst present EVER!',
     thaw: 'An ice cake! I WAS the ice cake!',
     dance: "It's a party! It's MY party!"
   },
   Femi: {
     tag: "World famous. You've heard of him. No? Wow.",
+    deed: 'walking his own red carpet',
     meet: "Yes, it's me. THE Femi. Breathe. It's okay.",
     fight: 'No autographs during the gunfight!',
     robot: 'Paparazzi!',
@@ -1094,6 +1193,7 @@ export const VOICES: Record<string, Voice> = {
     last: 'Get me... a better... ending...',
     won: "You're welcome. It was an honor for you.",
     caught: 'No photos! Fine. One. This side.',
+    mine: "That's my gun! That's my FACE on it! Both sides!",
     slip: 'Cut! CUT! Use the other take!',
     thaw: 'A statue of me! Finally! Do another one!',
     dance: 'My choreographer will hear about this!'
@@ -1111,7 +1211,7 @@ export type Duty = 'hat' | 'bare' | 'count' | 'angry' | 'power' | 'vault' | 'str
 export type Line = Exclude<Moment, 'chat'> | 'chat0' | 'chat1' | Signal | Duty | 'idle0' | 'idle1' | 'idle2' | 'idle3';
 
 /** Those who never left the grand hotel. They come with the house, so they are not counted among the new faces. */
-export interface StaffVoice extends Omit<Voice, 'caught'>, Record<Signal, string> {
+export interface StaffVoice extends Omit<Voice, 'caught' | 'deed'>, Record<Signal, string> {
   /** What they are, on their card. */
   job: string;
 }
@@ -1134,6 +1234,7 @@ export const STAFF_VOICES: Record<string, StaffVoice> = {
     mate: 'And who carries the luggage now?',
     last: 'Please... rate... your stay...',
     won: 'Thank you for staying with us. Forever, it seems.',
+    mine: 'That item is hotel property. It will be on your bill.',
     slip: 'Housekeeping! HOUSEKEEPING!',
     thaw: 'The heating will be fixed by spring. Some spring.',
     dance: 'The ballroom is CLOSED! Tell my feet!',
@@ -1159,6 +1260,7 @@ export const STAFF_VOICES: Record<string, StaffVoice> = {
     mate: "Boss? Does this mean I'm the boss?",
     last: 'Tell them... I was... employee of the month...',
     won: 'Enjoy your stay! On the floor!',
+    mine: "That's mine! I only offered to CARRY yours!",
     slip: 'Going down! Ground floor!',
     thaw: 'Was that my break? Do I get another one?',
     dance: 'This is not in my contract!',
@@ -1348,6 +1450,73 @@ export const TROUPE_VOICES: Record<string, TroupeVoice> = {
   }
 };
 
+/**
+ * Grandma keeps an album. This is what she says about its pages, which are in the menus, and about everybody who has been
+ * caught at what they do when they think nobody is looking: `src/ui/pages/neighbors.ts`.
+ */
+export const ALBUM: Record<string, string | string[]> = {
+  hotel: 'Lovely hotel, dear. I still have their towels. All of them.',
+  dam: 'I said sorry about the lake, dear. Twice.',
+  machines: 'Everything has a heart, dear. Bring me theirs.',
+  valley: "One person's rubbish is my whole kitchen, dear.",
+  list: 'Bram and the doctor need these. And I need a microwave, dear.',
+  neighbors: 'I know what they do when nobody is looking, dear. Go and see.',
+  /** A page is full, and all of them are. */
+  approves: 'Grandma approves!',
+  prize: 'Buy something nice, dear. Something with a fuse.',
+  /** Somebody the player has met, but never caught, and somebody they have never met. */
+  sneak: ["We've said hello. Now sneak, dear. On your toes.", "That's only the face, dear. Creep up and see the rest.", "Walk quietly, dear. Wait until they think they're alone."],
+  dark: ["Haven't met that one. Go and say hello. Then duck.", 'An empty page, dear. Get out there and make friends. Or targets.'],
+  mara: 'The mirror draws first, dear. Eleven to nothing.',
+  ilse: "We have tea on Thursdays. Don't touch the sugar, dear. It's live.",
+  bruno: 'It was only dripping, dear. Now it has a tide.',
+  tove: "It's been her last set since Tuesday.",
+  osk: 'Six cones for one little step. He trips over the cones, dear.',
+  ludo: "Don't tell him there's no water, dear. He'd drown.",
+  petra: "That bus goes nowhere, dear. And it's still late.",
+  anselm: "He told me I'd win a microwave. Still waiting, dear.",
+  rike: "I had a seat in the front row. I can't hear a thing now. Lovely.",
+  joss: "That horse was my broom, dear. It's much happier now.",
+  nico: "I'm his only viewer, dear. I was looking for the weather.",
+  hedda: "That's my recipe, dear. For glue.",
+  vik: 'Lovely stitches, lovely threats. Same needles.',
+  lenz: "Thirty years he's looked for that bird. It's on his hat, dear.",
+  sanna: "Cardboard, tape and no brakes. I'd fly with her, dear.",
+  corin: 'They argue every morning. The tree is winning.',
+  amaya: 'Floating takes years of practice. Or one land mine, dear.',
+  zuri: 'Louder, dear! I can still hear the gunfire!',
+  noor: "I gave her that map, dear. It's a tablecloth.",
+  yun: "So THAT'S where my shelves went.",
+  greta: 'A beautiful funeral, dear. The deceased waved.',
+  oona: 'We lost Barbara, dear. A wonderful bubble.',
+  dalia: 'She gave my cardigan zero points, dear. The grenades got nine.',
+  suri: 'What a lovely bush, dear. It just sneezed.',
+  imani: 'The best army in the valley. It has never once run away.',
+  wanda: "It's a box, dear. With a deposit.",
+  mei: "One of those parcels is from me, dear. Don't shake it.",
+  carla: "That phone's been dead for years, dear. She still hears everything first.",
+  signe: 'She sent me a bill for the lake. I paid in matches, dear.',
+  tamsin: 'No snow, no hill, no brakes. I taught her that, dear.',
+  ngozi: 'Oh, the cactus did it, dear. I know that look.',
+  runa: 'She came home with a tan, dear. It was a flamethrower.',
+  vesna: "Of course somebody's listening to her, dear. Me.",
+  otto: 'That fish grows every night. Yesterday it had legs, dear.',
+  kofi: 'To the sea and back, every morning. On the spot, dear.',
+  haru: "I would have knocked, dear. There's no door.",
+  emil: "I've read his book, dear. Both words.",
+  idris: "I saw the play, dear. The robot's head was very good.",
+  tadeo: 'He sent my pie back. So I sent it back. Lit.',
+  sven: 'Two meters of courage, dear. All of it on a stool.',
+  baptiste: "I bought a watch from him. It's right twice a week, dear.",
+  goran: "I understood every word, dear. I'm not telling you.",
+  jin: "He's stuck again. Switch him off and on, dear.",
+  mato: "Shhh. He's sleeping. He'll rob us after breakfast.",
+  ulf: "I'm his best customer. Dynamite keeps better cold, dear.",
+  casimir: "The laugh needs work, dear. The cat's is much better.",
+  dario: "Those aren't candles, dear. I should know. I sold them.",
+  femi: 'Lovely red carpet. It used to be a white one, dear.',
+};
+
 /** The names of the three, by which the save and the jobs know them. */
 export const TOWNSFOLK: Record<TraderId, string> = { shani: 'Odile', vittore: 'Bram', dottore: 'Dr. Seva' };
 
@@ -1401,9 +1570,9 @@ export const WELCOMES: Record<'alive' | 'lost' | 'mourn', Said[][]> = {
 /** Every line somebody has, by the name it is recorded under. */
 export function script(name: string): Record<string, string> {
   const out: Record<string, string> = {};
-  const all: object = VOICES[name] ? { ...VOICES[name], look: signal(name, 'look'), push: signal(name, 'push'), flank: signal(name, 'flank') } : STAFF_VOICES[name] ?? WORKS_VOICES[name] ?? TOWN_VOICES[name] ?? TROUPE_VOICES[name] ?? {};
+  const all: object = VOICES[name] ? { ...VOICES[name], look: signal(name, 'look'), push: signal(name, 'push'), flank: signal(name, 'flank') } : STAFF_VOICES[name] ?? WORKS_VOICES[name] ?? TOWN_VOICES[name] ?? TROUPE_VOICES[name] ?? (name === 'Album' ? ALBUM : {});
   for (const [id, text] of Object.entries(all)) {
-    if (id === 'tag' || id === 'job') continue;
+    if (id === 'tag' || id === 'deed' || id === 'job') continue;
     if (typeof text === 'string') out[id] = text;
     else (text as string[]).forEach((t, i) => (out[`${id}${i}`] = t));
   }

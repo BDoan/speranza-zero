@@ -5,6 +5,38 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #039: They want their guns back
+- **Date:** 25 December 2026
+- **What it is:** whoever walks about with somebody's own gun (#038) meets the owner. They are always on the next lift, the raid begins with
+  "Vik is down here, and wants FAMILY TIES back.", and when they see it they say so, each in their own words. Nobody is peaceful any more then. After a
+  minute they come looking for the player. The game also remembers now who was ever caught at their hobby (#035), and what at.
+- **What comes next:** a page for them in Grandma's album. Her voice for it is recorded already.
+
+### Where things are
+- `src/config/lines.ts`: `mine` is what each of the 50 says when they see their gun, `deed` is what they were at when they were caught
+  ("riding a stick horse"), written so that it fits behind a name and a comma. `ALBUM` holds what Grandma says about the pages of her album and
+  about each of the 48.
+- `src/ai/chatter.ts`: `say()` makes `mine` out of `meet` for whoever is owed a gun, and `fight` out of it the second time. `Ties` is what the talk has to
+  know about the player and everybody.
+- `src/engine/raid.ts`: `owes(name)` looks at both guns the player carries, `busted(who)` counts whoever is caught.
+- `src/ai/rival.ts`: `HUNT` says after how many seconds they come, and how near. `claim()` is the end of peace with somebody who meant no harm.
+- `src/engine/game.ts`: `deploy()` puts the owner to the front of the line. `hideout.caught` holds the names, beside `met`.
+
+### Good to know
+- Somebody who is caught at their hobby by a player with their gun says both: the excuse first, and then "that is mine".
+- With somebody owed there is no truce, whatever one says to them, not even in a raid with peaceful lifters. But there they do not shoot either: they only complain.
+- The voices swallowed the word "I" at the beginning of a sentence ("Said sorry about the lake"). espeak gives it no stress there, and the voice then
+  leaves it out. `Speech.sounds()` in `tools/audio/voices.py` puts a light stress on it now. 310 lines were recorded again.
+- To record only some people: put their names behind the folders, see the top of `voices.py`. `voices.json` is written at the very end, so while it runs
+  the game reads the new sounds in the wrong places.
+
+### Checked
+- Hostile, peaceful and caught ones with the player holding their gun: what they say, in which order, and what they do then. How they come nearer
+  from 60 metres when nobody sees anybody. No errors.
+- The card, the points and the notes in 728 × 656, 360 × 840 and 840 × 330.
+- A speech recognizer understands the new lines. Nobody has heard them yet.
+- **Not checked:** the real phone, and whether it is too much when somebody comes who is angry anyway.
+
 ## Handoff #038: Take it off them
 - **Date:** 25 December 2026
 - **What it is:** the guns there is only one of (#034) can be taken off their owners and kept, and any gun one finds can be used at once, with
