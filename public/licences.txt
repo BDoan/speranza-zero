@@ -102,20 +102,22 @@ FLUID R3 GM (the disco band, the music box, harp, celesta, sleigh bells)
 Copyright (c) 2000-2002, 2008 Frank Wen
 MIT License, the same text as above.
 
-==============================================================================
-LETTERS: BARLOW, BARLOW CONDENSED, ARCHIVO, CINZEL, JOSEFIN SANS AND LIMELIGHT
-==============================================================================
+======================================================================================
+LETTERS: BARLOW, BARLOW CONDENSED, ARCHIVO, CAVEAT, CINZEL, JOSEFIN SANS AND LIMELIGHT
+======================================================================================
 
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
 Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
 Copyright 2010 The Josefin Sans Project Authors (https://github.com/ThomasJockin/JosefinSansFont-master),
 with Reserved Font Name "Josefin Sans"
 Copyright (c) 2010 by Sorkin Type Co with Reserved Font Name Limelight
 
 "Archivo Wide" in this game is Archivo at its widest and at weight 800, cut down to
-the letters the game needs. Cinzel, Josefin Sans and Limelight are only in the pictures of
-the signs on the walls.
+the letters the game needs. Caveat, the handwriting in Grandma's album, is cut down too.
+Cinzel, Josefin Sans and Limelight are only in the pictures of the signs on the walls and of
+what lies in cases.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

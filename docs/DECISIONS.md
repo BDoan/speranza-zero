@@ -478,3 +478,15 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Who somebody is matters now for what one gets from them, and a page with fifty shadows is a reason to go down again. A gun that
   nobody can lose for good needs no protection against bad luck. Whoever has all fifty meets fifty people with plain guns. Everything that
   remembers the gun of the player must cope with another one in the middle of a raid.
+
+## ADR-049: The album pays once, and tells where to look
+- **Status:** Accepted (25 December 2026; the owner wants a full game with menus that feel like similar games, and loves jokes).
+- **Context:** Whatever one carried home was sold a minute later and forgotten, with its picture and its joke. After a few raids only the price counted, and a tin of
+  seeds stayed in its case. Extraction games make people come back with tasks and lists. A plain list of what is missing feels like work.
+- **Decision:** An album that belongs to somebody: Grandma. It fills by itself with everything that comes home once, and nobody has to give anything
+  away or keep it for that. What is missing shows its outline and a hint in her words about where to look, so that a hole on a page is a
+  plan for the next raid. A first time gives a little experience, a full page pays once and gives a name to wear. During a raid the word NEW
+  stands on everything that is not in it yet. One can look at everything from close up, because the jokes are on the labels.
+- **Consequences:** Common things matter for a while, and that is all they have to do. Prizes are small beside what a good raid brings (28,500 tokens for
+  all five pages together), so nobody has to care about it. Every new thing in the game needs a place, a hint and a large picture. The hints have to be kept true when
+  somebody moves things about in `src/world/loot.ts`.

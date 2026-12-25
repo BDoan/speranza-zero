@@ -99,7 +99,8 @@ beside it.
   the pylon and through the station.
 - **RAID**: your lifter beside the crate. Weather, free kit or own gear, peaceful lifters, GO DOWN.
 - **GEAR**: your gun on the crate, or your lifter while you pick what to wear. What you touch is on them at once.
-- **STASH**: the grid, what a thing is worth and to whom. What you choose stands large on a plate, with who pays the most for it.
+- **STASH**: the grid, what a thing is worth and to whom. What you choose stands large on a plate, with who pays the most for it. Beside
+  it, as a second view of the same page, lies Grandma's album.
 - **TOWN**: Odile, Bram and Dr. Seva under the station roof with their jobs, the workbench, and the new cable line.
 - **Settings**: the cog in the corner.
 
@@ -108,6 +109,16 @@ over the whole screen, the metres count down from 2,140, and the doors open on t
 doors bring you home. After a raid the town stands there to greet you, or your crate stands there without you. The page beside it begins
 with the best thing you brought, large, with turning rays behind it if it is rare. All the rest stands on a shelf below: tap a thing, and it
 tells you about itself. What was sold on the way in carries a stamp. Whoever stayed below sees what is still safe in the pocket.
+
+**Grandma's album** remembers everything you have ever carried home, whether you sold it or not. Each thing is a sticker, on the colour of how
+rare it is; what you never had is a dark shape with a few words in Grandma's handwriting about where to look. There are five pages: the hotel, the
+dam, the machines, the old valley, and her shopping list. A new thing is slapped onto its place while you watch, and teaches
+you something (40 to 320 experience). A full page pays tokens once and gives you a name that stands beside your level: TOWEL THIEF, DAM GOOD LIFTER,
+HEARTBREAKER, TRASH ROYALTY, ERRAND HERO. A microwave stands on the list as well, and nobody has ever seen one. In the valley, whatever
+is not in the album yet carries a small NEW, so that a tin of seeds can be worth more to you than a gold bar.
+
+**From close up**: tap the picture of a thing, in the album, in the stash or after a raid, and it fills the screen under a lamp. It leans the way your
+finger or the mouse pushes it, and one can read what is written on it. A swipe to the side goes on to the next one, a swipe down puts it away.
 
 ## 4. Fighting
 

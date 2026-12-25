@@ -1,0 +1,831 @@
+/* Grandma's scrapbook: old paper in a dark room. What was found sticks in it, for the rest there is a place. */
+
+/* The shelves and the scrapbook are two views of one page. */
+.home .views {
+  position: relative;
+  gap: 10px;
+}
+
+.home .views button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  margin: -4px 0;
+  padding: 0 7px;
+}
+
+.home .views h2 {
+  color: var(--dim);
+  opacity: 0.72;
+  transition: opacity 0.15s;
+}
+
+.home .views .on h2 {
+  color: var(--paper);
+  opacity: 1;
+}
+
+.home .views button::after {
+  content: '';
+  position: absolute;
+  inset: auto 7px 1px;
+  height: 3px;
+  background: var(--orange);
+  transform: skewX(-22deg) scaleX(0);
+  transition: transform 0.3s var(--ease);
+}
+
+.home .views .on::after {
+  transform: skewX(-22deg);
+}
+
+.home .views .room {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.home .views u,
+.home .marks u {
+  position: absolute;
+  top: 5px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--amber);
+}
+
+.home .page.out .views {
+  visibility: hidden;
+}
+
+.home .page.in .still .mk,
+.home .page.in .still h2 span {
+  animation: none;
+}
+
+/* ---------------------------------------------------------------- the book */
+
+.home .book {
+  --sheet: #e9dfc8;
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.home .marks {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding-top: 16px;
+}
+
+.home .marks button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px auto;
+  align-content: center;
+  align-items: center;
+  gap: 3px 10px;
+  height: 56px;
+  margin-right: 6px;
+  padding: 0 15px 0 13px;
+  border-radius: 8px 0 0 8px;
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--f2);
+  color: var(--dim);
+  font: 700 15px/1 var(--head);
+  letter-spacing: 0.05em;
+  text-align: left;
+}
+
+.home .marks .ic {
+  grid-row: 1 / 3;
+  width: 25px;
+  height: 25px;
+}
+
+.home .marks small {
+  font: 800 11px/1 var(--wide);
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+
+/* The open one is of the same paper as the page. */
+.home .marks .on {
+  margin-right: 0;
+  background: var(--sheet);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.home .marks .on .ic {
+  color: #c4460f;
+}
+
+.home .marks u {
+  top: 7px;
+  right: 7px;
+}
+
+.home .paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  padding: 14px 15px 13px 21px;
+  border-radius: 3px 9px 9px 3px;
+  background:
+    linear-gradient(90deg, rgba(70, 48, 14, 0.34), rgba(70, 48, 14, 0) 26px),
+    radial-gradient(rgba(82, 62, 24, 0.2) 0.9px, transparent 1.3px) 0 0 / 13px 13px,
+    radial-gradient(110% 90% at 42% 18%, rgba(255, 252, 240, 0.72), rgba(255, 252, 240, 0) 72%),
+    var(--sheet);
+  box-shadow:
+    3px 3px 0 #c9bb9b,
+    6px 6px 0 #a89a7c,
+    0 14px 34px rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+  touch-action: pan-y;
+}
+
+.home .paper > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 18px;
+}
+
+.home .paper h2 {
+  flex: none;
+  font-size: 21px;
+}
+
+.home .hand {
+  max-width: 21em;
+  color: #2a4a92;
+  font: 700 22px/0.94 var(--hand);
+  text-align: right;
+  text-wrap: balance;
+  transform: rotate(-1.2deg);
+}
+
+/* ---------------------------------------------------------------- places */
+
+.home .places {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: repeat(var(--across, 4), minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--least, 100px), 1fr);
+  gap: 9px;
+  min-height: 0;
+  margin: -5px -7px;
+  padding: 5px 7px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.home .sticker {
+  position: relative;
+  text-align: center;
+  transition: transform 0.14s;
+}
+
+.home .sticker:active {
+  transform: scale(0.96);
+}
+
+.home .sticker > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  border-radius: 7px;
+}
+
+.home .sticker i {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.home .sticker .shot {
+  position: absolute;
+  inset: 5%;
+  width: 90%;
+  height: 90%;
+}
+
+.home .sticker .ic {
+  width: 34px;
+  height: 34px;
+}
+
+/* Nothing there yet: its outline, and where to look. */
+.home .sticker .hole {
+  inset: 1px;
+  padding: 3px 5px 5px;
+  border: 2px dashed rgba(74, 56, 22, 0.4);
+  background: rgba(92, 70, 28, 0.08);
+}
+
+.home .sticker .hole i {
+  filter: brightness(0);
+  opacity: 0.8;
+}
+
+.home .sticker em {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  color: #2a4a92;
+  font: 700 17px/0.86 var(--hand);
+  text-wrap: balance;
+}
+
+/* A sticker with a white edge, on the color of how rare the thing is. */
+.home .sticker .glossy {
+  padding: 4px 4px 0;
+  overflow: hidden;
+  background: #fffdf7;
+  box-shadow:
+    0 1px 2px rgba(48, 32, 4, 0.5),
+    0 5px 10px rgba(48, 32, 4, 0.24);
+  transform: rotate(var(--tilt));
+}
+
+.home .sticker .glossy i {
+  overflow: hidden;
+  border-radius: 4px;
+  background: radial-gradient(66% 62% at 50% 44%, color-mix(in srgb, var(--r) 34%, #fff), color-mix(in srgb, var(--r) 78%, #33434a));
+}
+
+.home .sticker b {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  padding: 0 2px;
+  font: 700 14.5px/0.98 var(--head);
+  text-wrap: balance;
+}
+
+.home .sticker small {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 3px 6px 2px;
+  border-radius: 4px 0;
+  background: rgba(10, 15, 18, 0.72);
+  color: var(--paper);
+  font: 800 11px/1 var(--wide);
+}
+
+.home .sticker .new {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 4px 8px 3px 7px;
+  border-radius: 0 0 6px;
+}
+
+/* The rare ones glitter. */
+.home .sticker:is(.epic, .mythic) .glossy i::after {
+  content: '';
+  position: absolute;
+  inset: 0 -40%;
+  background: linear-gradient(112deg, transparent 42%, rgba(255, 255, 255, 0.62) 50%, transparent 58%);
+  transform: translateX(-100%);
+  animation: shine 6s calc(var(--late, 0s) + 1.2s) ease-in-out infinite;
+}
+
+@keyframes shine {
+  26%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.home .sticker.mythic .glossy {
+  background: linear-gradient(120deg, #ffe9b0, #fffdf7 30%, #ffd98a 52%, #fffdf7 74%, #ffe3a0);
+}
+
+/* A new one is slapped onto its place. */
+.home .slap .glossy {
+  animation: stuck 0.34s var(--late) cubic-bezier(0.3, 0.1, 0.3, 1) backwards;
+}
+
+@keyframes stuck {
+  0% {
+    opacity: 0;
+    transform: rotate(-19deg) scale(2.3);
+  }
+  30% {
+    opacity: 1;
+  }
+  62% {
+    transform: rotate(var(--tilt)) scale(0.94);
+  }
+}
+
+/* ---------------------------------------------------------------- the prize */
+
+.home .coupon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 5px 13px 5px 11px;
+  overflow: hidden;
+  border: 2px dashed rgba(74, 56, 22, 0.42);
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(255, 106, 43, 0.3) calc(var(--share) * 100%), rgba(255, 255, 255, 0.34) 0);
+  font: 600 16px/1.1 var(--head);
+}
+
+.home .coupon b {
+  font: 800 13.5px/1 var(--wide);
+}
+
+.home .coupon .ic {
+  width: 20px;
+  height: 20px;
+}
+
+.home .coupon.paid {
+  border-style: solid;
+  border-color: transparent;
+  background: none;
+}
+
+.home .coupon.paid .ic {
+  color: #3f7d22;
+}
+
+.home .claim {
+  min-height: 52px;
+  animation: claimed 0.5s var(--late) cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+
+@keyframes claimed {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.home .approved {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  padding: 7px 11px 6px;
+  border: 3px solid;
+  border-radius: 7px;
+  color: #c02a16;
+  font: 800 15px/1 var(--wide);
+  opacity: 0.86;
+  transform: rotate(-7deg);
+  pointer-events: none;
+}
+
+.home .places > .approved {
+  display: none;
+}
+
+.home .paper:has(.approved) {
+  animation: none;
+}
+
+/* ---------------------------------------------------------------- turning over */
+
+.home .page.scrapbook.turns.in .head .mk,
+.home .page.scrapbook.turns.in .head h2 span {
+  animation: none;
+}
+
+.home main:has(> .turns) > .scrapbook.out {
+  animation: none;
+}
+
+.home .page.out .marks {
+  visibility: hidden;
+}
+
+.home .paper {
+  transform-origin: 0 50%;
+}
+
+/* On to the next: the old leaf goes over to the left and shows the one below it. */
+.home main:has(> .next) > .scrapbook.out {
+  z-index: 1;
+}
+
+.home main:has(> .next) > .out .paper {
+  animation: over 0.42s cubic-bezier(0.5, 0.05, 0.75, 0.6) forwards;
+}
+
+/* And back: the one before comes down on it from there. */
+.home .prev.in .paper {
+  animation: over 0.42s cubic-bezier(0.25, 0.4, 0.5, 0.95) reverse;
+}
+
+@keyframes over {
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(1700px) rotateY(-94deg);
+  }
+}
+
+/* ---------------------------------------------------------------- with somebody beside it */
+
+/* The title stays where it always is, and the paper makes room. */
+.home .beside .views {
+  position: fixed;
+  inset: calc(var(--bar) + var(--safe-t) + 6px) var(--side) auto;
+}
+
+.home .beside .views h2 {
+  color: var(--paper);
+  text-shadow: 0 1px 12px #06090b, 0 0 3px #06090b;
+}
+
+.home .beside .paper > header {
+  display: grid;
+  justify-content: stretch;
+}
+
+.home .beside .hand {
+  text-align: left;
+}
+
+.home .beside .approved {
+  inset: 12px 14px auto auto;
+  width: min-content;
+  font-size: 13px;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.home .beside .places {
+  --across: 3;
+  --least: 104px;
+}
+
+/* ---------------------------------------------------------------- after a raid */
+
+/* A strip of the same paper: what has got its place in the book. */
+.home .clipping {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 4px;
+  background:
+    radial-gradient(rgba(82, 62, 24, 0.2) 0.9px, transparent 1.3px) 0 0 / 13px 13px,
+    linear-gradient(100deg, #f3ecdb, #e2d6bb);
+  box-shadow: 0 3px 0 #a89a7c;
+  color: var(--ink);
+  text-align: left;
+}
+
+.home .clipping:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #a89a7c;
+}
+
+.home .clipping > span:not(.minis) {
+  flex: 1;
+  min-width: 0;
+}
+
+.home .clipping b,
+.home .clipping small {
+  display: block;
+}
+
+.home .clipping b {
+  font: 700 17px/1.1 var(--head);
+}
+
+.home .clipping small {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 1px;
+  padding-bottom: 2px;
+  color: #2a4a92;
+  font: 700 18px/0.92 var(--hand);
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.home .clipping em {
+  display: inline-block;
+  margin-left: 3px;
+  color: #b23c08;
+  font: 800 12px/1 var(--wide);
+}
+
+.home .clipping > .ic {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.home .minis {
+  flex: none;
+  display: flex;
+  padding: 0 4px;
+}
+
+.home .minis i {
+  width: 42px;
+  height: 42px;
+  border: 2.5px solid #fffdf7;
+  border-radius: 5px;
+  background: radial-gradient(66% 62% at 50% 44%, color-mix(in srgb, var(--r) 34%, #fff), color-mix(in srgb, var(--r) 78%, #33434a));
+  box-shadow: 0 1px 4px rgba(48, 32, 4, 0.5);
+  transform: rotate(-7deg);
+}
+
+.home .minis i + i {
+  margin-left: -12px;
+  transform: rotate(5deg);
+}
+
+.home .minis i + i + i {
+  transform: rotate(-3deg);
+}
+
+.home .minis .shot,
+.home .minis .ic {
+  width: 100%;
+  height: 100%;
+}
+
+.home .clipping.fresh i {
+  animation: slapped 0.32s 1.5s cubic-bezier(0.3, 0.1, 0.3, 1) backwards;
+}
+
+.home .clipping.fresh i + i {
+  animation-delay: 1.72s;
+}
+
+.home .clipping.fresh i + i + i {
+  animation-delay: 1.94s;
+}
+
+@keyframes slapped {
+  from {
+    opacity: 0;
+    transform: rotate(-24deg) scale(2.2);
+  }
+}
+
+/* ---------------------------------------------------------------- the phone held upright and folded */
+
+@media (max-width: 519px) and (max-aspect-ratio: 1/1) {
+  .home .book {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .home .marks {
+    grid-template-columns: repeat(var(--all), minmax(0, 1fr));
+    gap: 5px;
+    padding: 0 8px;
+  }
+
+  .home .marks button {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 5px;
+    height: 52px;
+    margin: 0 0 5px;
+    padding: 0;
+    border-radius: 7px 7px 0 0;
+  }
+
+  .home .marks .on {
+    height: 57px;
+    margin: 0;
+    padding-bottom: 5px;
+  }
+
+  .home .marks span {
+    display: none;
+  }
+
+  .home .marks .ic {
+    grid-row: auto;
+    width: 23px;
+    height: 23px;
+  }
+
+  .home .marks u {
+    top: 5px;
+    right: 5px;
+  }
+
+  .home .paper {
+    padding: 14px 13px 13px 17px;
+    border-radius: 5px 5px 9px 9px;
+  }
+
+  .home .paper > header {
+    display: grid;
+    justify-content: stretch;
+  }
+
+  .home .hand {
+    text-align: left;
+  }
+
+  .home .places {
+    --across: 3;
+    --least: 112px;
+  }
+
+  .home .views {
+    gap: 4px;
+  }
+
+  /* Three in a row leave the ninth place free. */
+  .home .full .paper > .approved {
+    display: none;
+  }
+
+  .home .full .places > .approved {
+    position: static;
+    display: block;
+    grid-column: 3;
+    place-self: center;
+    width: min-content;
+    padding: 7px 7px 6px;
+    font-size: 10.5px;
+    line-height: 1.2;
+    text-align: center;
+    transform: rotate(-9deg);
+  }
+}
+
+/* ---------------------------------------------------------------- the phone on its side and folded */
+
+@media (max-height: 519px) and (min-aspect-ratio: 1/1) {
+  .home .marks {
+    gap: 4px;
+    padding-top: 4px;
+  }
+
+  .home .marks button {
+    grid-template-columns: 21px auto auto;
+    height: 38px;
+    padding: 0 11px 0 10px;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .home .marks .ic {
+    grid-row: auto;
+    width: 20px;
+    height: 20px;
+  }
+
+  .home .marks small {
+    justify-self: end;
+    font-size: 10px;
+  }
+
+  .home .paper {
+    gap: 5px;
+    padding: 8px 12px 8px 18px;
+  }
+
+  .home .paper h2 {
+    font-size: 16px;
+  }
+
+  .home .hand {
+    max-width: none;
+    font-size: 18px;
+    transform: none;
+  }
+
+  .home .places {
+    --across: 8;
+    --least: 100px;
+    gap: 7px;
+  }
+
+  .home .sticker b {
+    min-height: 28px;
+    font-size: 13px;
+  }
+
+  .home .sticker em {
+    font-size: 14.5px;
+  }
+
+  .home .coupon {
+    min-height: 28px;
+    padding: 2px 10px;
+    border-width: 1.5px;
+    font-size: 14.5px;
+  }
+
+  .home .claim {
+    min-height: 40px;
+  }
+
+  .home .approved {
+    bottom: 7px;
+    padding: 5px 9px 4px;
+    font-size: 12px;
+    transform: rotate(-3deg);
+  }
+}
+
+/* On the upright cover screen whoever it is about stands above the page. Everywhere else the tabs stay at the left, and there is room between them and the paper. */
+@media not all and (max-width: 519px) and (max-aspect-ratio: 1/1) {
+  .home .beside .book {
+    display: flex;
+    margin-top: 42px;
+  }
+
+  .home .beside .paper {
+    flex: 1;
+    border-radius: 9px;
+  }
+
+  .home .beside .marks {
+    position: fixed;
+    left: var(--side);
+    top: calc(var(--bar) + var(--safe-t) + 46px);
+  }
+
+  .home .beside .marks .on {
+    margin-right: 6px;
+    border-radius: 8px;
+  }
+
+  .home .beside .marks button {
+    border-radius: 8px;
+  }
+}
+
+/* ---------------------------------------------------------------- a big window */
+
+@container (min-width: 820px) and (min-height: 520px) {
+  .desk .home .marks button {
+    height: 62px;
+    padding: 0 24px 0 18px;
+    font-size: 17px;
+  }
+
+  .desk .home .paper {
+    gap: 14px;
+    padding: 20px 24px 18px 32px;
+  }
+
+  .desk .home .paper h2 {
+    font-size: 26px;
+  }
+
+  .desk .home .hand {
+    font-size: 28px;
+  }
+
+  .desk .home .places {
+    gap: 16px;
+  }
+
+  .desk .home .sticker b {
+    min-height: 38px;
+    font-size: 18px;
+  }
+
+  .desk .home .sticker em {
+    font-size: 22px;
+  }
+}
+
+.desk .home .views button:not(.on):hover h2 {
+  opacity: 1;
+}
+
+.desk .home .marks button:not(.on):hover {
+  background: var(--f3);
+  color: var(--paper);
+}
+
+.desk .home .sticker:hover {
+  z-index: 1;
+  transform: scale(1.05);
+}
