@@ -32,6 +32,18 @@ interface Rule {
   everywhere?: boolean;
 }
 
+/** What the raid knows about those who talk, and what it does about it. */
+export interface Ties {
+  /** Those who have been met in earlier raids. */
+  known: ReadonlySet<string>;
+  /** Somebody new has come along. Returns how many that makes. */
+  onMeet(name: string): number;
+  /** The player walks about with the gun that is this one's alone. */
+  owes(name: string): boolean;
+  /** They have seen that, and need so many seconds to say so. */
+  onMine(who: Talker, seconds: number): void;
+}
+
 const ONCE = Infinity;
 const RULES: Record<Line, Rule> = {
   won: { weight: 8, rest: ONCE, late: 1, rude: true },
@@ -41,6 +53,7 @@ const RULES: Record<Line, Rule> = {
   cross: { weight: 6, rest: ONCE, late: 1.5, rude: true },
   boom: { weight: 5, rest: 9, late: 0.6, rude: true },
   caught: { weight: 5.5, rest: ONCE, late: 3.5 },
+  mine: { weight: 5.4, rest: ONCE, late: 5 },
   slip: { weight: 5.2, rest: ONCE, late: 2.5 },
   thaw: { weight: 5.2, rest: ONCE, late: 3 },
   dance: { weight: 5, rest: ONCE, late: 5 },
@@ -116,14 +129,13 @@ export class Chatter {
     private hud: HudState,
     private solids: Solids,
     private ear: THREE.Vector3,
-    /** Those who have been met in earlier raids, and what to do when somebody new comes along. */
-    private known: ReadonlySet<string>,
-    private onMeet: (name: string) => number
+    private ties: Ties
   ) {}
 
   public say(who: Talker, line: Line): void {
+    if (line === 'meet' && this.ties.owes(who.call)) line = 'mine';
     // "Who are you?" makes sense once. After that they get to the point.
-    if (line === 'meet' && this.ago(who, 'meet') < ONCE) line = 'fight';
+    if ((line === 'meet' || line === 'mine') && this.ago(who, line) < ONCE) line = 'fight';
     const rule = RULES[line];
     if (this.ago(who, line) < rule.rest || !script(who.call)[line]) return;
     if (line !== 'won' && !rule.everywhere && who.pos.distanceTo(this.ear) > EARSHOT) return;
@@ -181,7 +193,8 @@ export class Chatter {
     if (near || above) this.sound.quips.hush(long);
     who.talk?.(long);
     this.hud.caption(who, text, long);
-    if (line === 'meet' && this.watched(who)) this.card(who);
+    if ((line === 'meet' || line === 'mine') && this.watched(who)) this.card(who);
+    if (line === 'mine') this.ties.onMine(who, long);
   }
 
   private hush(t: { who: Talker; speech: Speech | null }): void {
@@ -280,12 +293,12 @@ export class Chatter {
     if (this.shown.has(who) || !card) return;
     this.shown.add(who);
     const { tag, job } = card;
-    const first = !job && !this.known.has(who.call);
-    const n = first ? this.onMeet(who.call) : 0;
+    const first = !job && !this.ties.known.has(who.call);
+    const n = first ? this.ties.onMeet(who.call) : 0;
     const long = first || job ? 4 : 2.8;
     this.cardWait = long + 0.5;
     const gun = (who instanceof Rival && who.own?.name) || '';
-    this.hud.meeting = { who, name: who.call, tag, gun, note: job ?? (first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : 'YOU AGAIN'), age: 0, long, room: null };
+    this.hud.meeting = { who, name: who.call, tag, gun, note: job ?? (first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : this.ties.owes(who.call) ? 'WANTS THAT GUN BACK' : 'YOU AGAIN'), age: 0, long, room: null };
   }
 
   public dispose(): void {

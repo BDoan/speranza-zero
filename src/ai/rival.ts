@@ -141,6 +141,8 @@ const FRIGHT = 0.65;
 const PLAIN = 34;
 /** How far a shout carries: metres. */
 const SHOUTED = 46;
+/** Whoever was robbed of their gun comes looking for the player: after so many seconds, and how near they come at first (metres). */
+const HUNT = { after: 60, near: 12, far: 22 };
 
 type Act = 'none' | 'cover' | 'hide' | 'peek' | 'flank' | 'push' | 'retreat' | 'heal' | 'throw';
 
@@ -372,6 +374,17 @@ export class Rival extends Foe {
     if (this.excused) return;
     this.excused = true;
     this.say('caught');
+    this.arena.busted(this);
+    // And then there is this gun.
+    if (this.arena.owes(this.call)) this.say('meet');
+  }
+
+  /** The player has their gun. Whoever meant no harm until now thinks again. */
+  public claim(): void {
+    if (!this.alive || this.team !== 'neutral') return;
+    const { player } = this.arena;
+    this.squad.turn('hostile');
+    for (const m of this.squad.alive()) m.senses.know(player, player.pos, 40);
   }
 
   /** The player calls out to them. So they have been seen, and those who mean harm know where to look. */
@@ -494,7 +507,9 @@ export class Rival extends Foe {
         this.timer -= dt;
         this.yaw += Math.sin(this.modeTime * 0.8 + this.id) * 0.7 * dt;
         if (this.timer <= 0) {
-          this.goalSpot = this.stroll(this.pos, 14, this.roam, this.post ? 0.6 : 0.8);
+          const { time, player } = this.arena;
+          const hunts = time > HUNT.after && player.alive && this.squad.alive().some((m) => this.arena.owes(m.call));
+          this.goalSpot = hunts ? this.stroll(player.pos, HUNT.near, HUNT.far, 0.8) : this.stroll(this.pos, 14, this.roam, this.post ? 0.6 : 0.8);
           this.timer = rnd(2, 6);
         }
       } else if (this.walkTo(dt, this.goalSpot, 2.3)) this.goalSpot = null;
