@@ -172,6 +172,11 @@
   transform: rotate(-1.2deg);
 }
 
+/* Word by word. */
+.home .writes span {
+  animation: appear 0.16s calc(0.1s + var(--n) * 0.07s) backwards;
+}
+
 /* ---------------------------------------------------------------- places */
 
 .home .places {
@@ -686,7 +691,7 @@
 
   .home .marks button {
     grid-template-columns: 21px auto auto;
-    height: 38px;
+    height: min(38px, calc((100cqh - 102px) / var(--all) - 4px));
     padding: 0 11px 0 10px;
     gap: 8px;
     font-size: 14px;

@@ -5,6 +5,44 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #043: The Neighbors
+- **Date:** 25 December 2026
+- **What it is:** the last page of Grandma's album has a place for each of the 48 rivals. Whoever was never met is a dark outline with a hint. Whoever
+  was met shows the face, and whoever was caught at their hobby (#035) shows that as well. A tap on one of them, and they come out of a little cloud in
+  front of the station, beside the page: a shadow with crossed arms, somebody with a gun who says hello, or somebody at their hobby who jumps up when the
+  player taps them. Grandma has a remark about everybody who was caught. She also reads aloud what she wrote on the other pages, once each.
+  Why like this: ADR-051.
+- **What comes next:** nothing has to. Nice would be: more than one remark about each of them, or a nod from Grandma, who juggles in the background while her
+  voice speaks.
+
+### Where things are
+- `src/config/neighbors.ts`: the page itself, its prize, and a hint for each of the 48 (`HINTS`).
+- `src/ui/pages/neighbors.ts`: the chapter of the album, and `newcomers()`, the strip on the page after a raid that says who has a new picture.
+- `src/engine/guest.ts`: whoever stands beside the page (`Guest`). `call()` dresses somebody bit by bit, 5 ms in every picture, so that nothing stops.
+  `poke()` is the finger. `src/engine/lobby.ts` has the place for them (`GUEST`) and a view of its own, `guest`, which looks from as far away as they need room.
+- `tools/art/neighbors.mjs`: photographs everybody. Its two files are `public/assets/people/neighbors.webp` (96 pictures, 0.8 MB, fetched when the page is
+  opened for the first time) and `src/config/neighbors.json` (which colour lies behind them, from which side one sees best what they do, and how much room that takes).
+- `src/systems/scrapbook.ts`: `has()` counts whoever was caught, `pinUp()` marks somebody as new.
+- `src/ui/pages/scrapbook.ts`: a `Chapter` can do three more things. `says()` is what stands in her handwriting instead of the note of the page, `note()` is a
+  label below whoever stands beside the paper, and `enter()` may give back a line that she says to that. `say()` speaks it.
+
+### Good to know
+- **Somebody has new clothes, another hobby, or is new:** run `tools/art/neighbors.mjs` again, with their names behind it. Two minutes for all.
+- Words may only begin when the page is there: the camera moves then, and that hushes everybody. `say()` waits 0.6 s for it.
+- Her advice about somebody who was not caught yet is spoken only the first time. Written it is always there.
+- Whoever has lost their own gun to the player stands there without it.
+- A guest is one more person in the picture of the town: 91 to 156 draw calls and up to 640,000 triangles with the whole circus behind them.
+- Those the player never met are black all over (`SHADOW`), whatever the light. Only that they are there is given away.
+- The paper is narrow beside a guest, and the tabs are only signs on both screens of the phone.
+
+### Checked
+- All 48 beside the page, one after the other, and looked at. No errors.
+- Being caught by a tap: stare, fright, the line, and beginning again. A shadow and somebody who was only met.
+- The page in 728 × 656, 360 × 840, 840 × 330 and 1280 × 720: new people being stuck in, the full page, the prize and the stamp.
+- From a raid to the page of whoever was caught there, with one and with five new people. In and out of the page while somebody comes, and while somebody is
+  being caught: nobody stays behind, and the graphics memory does not grow the second time.
+- **Not checked:** how it sounds, and speed on the phone.
+
 ## Handoff #042: Tricks for the guns there is only one of
 - **Date:** 25 December 2026
 - **What it is:** 28 of the fifty guns that belong to somebody (#034, #038) do something now that no other gun does, and say so in comic words over whoever
