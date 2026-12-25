@@ -43,8 +43,8 @@ the first version, "Speranza Zero", oldest first.
 - **Tearing:** three taps in one breath tear the first copy, then the second, and then the yellow one stays.
 - **The map** in a raid, in the valley and in the town, at 728 × 656, 384 × 780 and 840 × 330: no two names of places lie on each other. On the smallest screen the name of the machine hall
   still touches the signs of the lifts beside it.
-- **The finished version** (`npm run build`, 728 × 656, by touch) from the title over stash and album, with a find from close up, down into a raid, to the map with a mark: no errors. That was
-  before the last changes to the map.
+- **The finished version** (`npm run build`, 728 × 656, by touch), together with the tricks of #049: from the title over stash and album, with a find from close up, down into a raid, to the map
+  with a mark. No errors.
 - **Not tried:** the real phone, and a raid in which somebody carries one of them home from the town.
 
 ## Handoff #049: All fifty have a trick
