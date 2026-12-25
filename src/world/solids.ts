@@ -56,6 +56,8 @@ interface Floor {
   sin: number;
   y0: number;
   y1: number;
+  /** False while it is not there, like the floor of a cabin that is away. */
+  on?: boolean;
 }
 
 /** A floor or a flight of stairs inside a building: people walk on it and under it. */
@@ -69,6 +71,13 @@ interface Storey extends Floor {
 export interface Level {
   y: number;
   under: number;
+}
+
+/** How many solid things there were at some moment. */
+export interface Mark {
+  boxes: number;
+  cyls: number;
+  floors: number;
 }
 
 export interface RayHit {
@@ -120,8 +129,8 @@ export class Solids {
     data.floors.forEach((f) => this.addFloor(f));
   }
 
-  /** Adds a raised floor or ramp or, when the row also tells how thick it is, a storey. */
-  public addFloor([x, z, hx, hz, yaw, y0, y1, thick, kind]: number[]): void {
+  /** Adds a raised floor or ramp or, when the row also tells how thick it is, a storey. Returns the number of the floor. */
+  public addFloor([x, z, hx, hz, yaw, y0, y1, thick, kind]: number[]): number {
     const cos = Math.cos(yaw);
     const sin = Math.sin(yaw);
     const floor: Floor = { x, z, hx, hz, cos, sin, y0, y1 };
@@ -131,6 +140,12 @@ export class Solids {
     const ex = Math.abs(cos) * hx + Math.abs(sin) * hz;
     const ez = Math.abs(sin) * hx + Math.abs(cos) * hz;
     this.cover(x - ex, x + ex, z - ez, z + ez, (c) => cells[c].push(i));
+    return i;
+  }
+
+  /** Lays or lifts a raised floor (not a storey). */
+  public setFloor(index: number, on: boolean): void {
+    if (this.floors[index]) this.floors[index].on = on;
   }
 
   private cover(x0: number, x1: number, z0: number, z1: number, put: (cell: number) => void): void {
@@ -166,16 +181,18 @@ export class Solids {
   }
 
   /** Remembers what is solid now, so that a raid can take its own things away again. */
-  public mark(): { boxes: number; cyls: number } {
-    return { boxes: this.boxes.length, cyls: this.cyls.length };
+  public mark(): Mark {
+    return { boxes: this.boxes.length, cyls: this.cyls.length, floors: this.floors.length };
   }
 
-  public release(m: { boxes: number; cyls: number }): void {
+  public release(m: Mark): void {
     this.boxes.length = Math.min(this.boxes.length, m.boxes);
     this.cyls.length = Math.min(this.cyls.length, m.cyls);
+    this.floors.length = Math.min(this.floors.length, m.floors);
     for (let i = 0; i < this.boxCells.length; i++) {
       this.boxCells[i] = this.boxCells[i].filter((b) => b < m.boxes);
       this.cylCells[i] = this.cylCells[i].filter((b) => b < m.cyls);
+      this.floorCells[i] = this.floorCells[i].filter((b) => b < m.floors);
     }
   }
 
@@ -203,6 +220,7 @@ export class Solids {
 
   /** Height of a floor at a spot, or minus infinity beside it. */
   private static over(f: Floor, x: number, z: number): number {
+    if (f.on === false) return -Infinity;
     const dx = x - f.x;
     const dz = z - f.z;
     const u = dx * f.cos - dz * f.sin;
