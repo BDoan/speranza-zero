@@ -37,9 +37,11 @@ export interface Lent {
 }
 
 /** How high that is: pixels of the interface. */
-const SAID = 58;
+const SAID = 62;
 /** How far words go up while they are there: a share of the picture's height. */
 const RISE = 0.035;
+/** Seconds after which the next words begin at the bottom again, and seconds until all of them are gone. */
+const PILE = { fresh: 0.6, gone: 1.8 };
 
 const c = new THREE.Vector3();
 const e = new THREE.Vector3();
@@ -59,8 +61,8 @@ export class Knacks {
   private readonly end = new THREE.Vector3();
   private timers: { left: number; fn: () => void }[] = [];
   private last = new Map<string, number>();
-  /** Words over the same head do not lie on top of each other: when the last one came, and how high they are by now. */
-  private piles = new Map<Target, { at: number; high: number; pops: Pop[] }>();
+  /** Words over the same head do not lie on top of each other: when the last one came, how high they are by now, and whether they stand above something that is being said. */
+  private piles = new Map<Target, { at: number; high: number; said: boolean; pops: Pop[] }>();
   private told = new Set<string>();
 
   constructor(
@@ -141,6 +143,8 @@ export class Knacks {
   }
 
   public killed(t: Target): void {
+    // Last words are written where the words of the hits still are.
+    if (personOf(t)) this.wipe(t);
     this.now?.killed?.(t);
   }
 
@@ -201,26 +205,55 @@ export class Knacks {
   /** Writes something over somebody's head. More than one thing at a time goes up in a pile, unless it wants to be `alone`. */
   public over(t: Target, name: string, size = 0.05, long = 0.95, alone = false): void {
     const { comic } = this;
-    const { time, fx } = this.arena;
+    const { time } = this.arena;
     const tall = comic.tall(name, size);
-    this.head(t, c);
-    const all = 2 * Math.max(0.6, fx.eye.distanceTo(c)) * this.lent.wide();
-    const room = (high: number): boolean => comic.fits(name, e.copy(c).setY(c.y + all * (high + tall / 2 + RISE)), size);
+    const all = this.span(this.head(t, c));
+    const room = (high: number): boolean => comic.fits(e.copy(c).setY(c.y + all * (high + tall / 2 + RISE)), tall);
     // Whoever goes down has something to say about that.
-    const from = this.lent.talks(t) || (!t.alive && personOf(t)) ? SAID / ui.h : 0;
+    const said = this.lent.talks(t) || (!t.alive && !!personOf(t));
     let pile = this.piles.get(t);
-    const late = !pile || time - pile.at > 0.6;
-    if (!pile || alone || late || !room(pile.high)) {
-      if (!late) pile!.pops.forEach((p) => comic.hush(p));
-      this.piles.set(t, (pile = { at: 0, high: from, pops: [] }));
+    if (!pile || alone || time - pile.at > PILE.fresh || !room(pile.high)) {
+      this.wipe(t);
+      this.piles.set(t, (pile = { at: 0, high: said ? SAID / ui.h : 0, said, pops: [] }));
     }
-    // No room up there: beside the head then.
-    if (room(from)) c.y += all * (pile.high + tall / 2);
-    else this.aside(c, all * (comic.wide(name, size) / 2 + 0.035)).y -= all * 0.05;
+    if (room(pile.high)) c.y += all * (pile.high + tall / 2);
+    else this.beside(c, all, comic.wide(name, size), said ? tall : 0);
     const pop = comic.pop(name, this.aside(c, rnd(-0.6, 0.6) * all * size), size, long, rnd(-0.15, 0.15), all * RISE);
     pile.at = time;
     pile.high += tall * 0.8;
     if (pop) pile.pops.push(pop);
+  }
+
+  /** Something that stays over somebody's head: in every picture. */
+  public badge(t: Target, name: string, size = 0.04, tilt = 0): void {
+    this.head(t, c);
+    if (this.lent.talks(t)) c.y += (this.span(c) * (SAID + 16)) / ui.h;
+    this.comic.mark(name, c, size, tilt);
+  }
+
+  /** What is over somebody's head makes room. */
+  private wipe(t: Target): void {
+    this.piles.get(t)?.pops.forEach((p) => this.comic.hush(p));
+    this.piles.delete(t);
+  }
+
+  /** Whoever begins to talk gets that place: the words go up, or the last of them to the side. */
+  private makeWay(): void {
+    this.piles.forEach((pile, t) => {
+      if (this.arena.time - pile.at > PILE.gone) return void this.piles.delete(t);
+      if (pile.said || !this.lent.talks(t)) return;
+      pile.said = true;
+      const all = this.span(this.head(t, c));
+      const up = (all * SAID) / ui.h;
+      const top = pile.pops[pile.pops.length - 1];
+      if (!top) return;
+      if (this.comic.fits(e.copy(top.at).setY(top.at.y + up + all * RISE), top.cell.h * top.size)) for (const p of pile.pops) p.to = p.at.clone().setY(p.at.y + up);
+      else {
+        for (const p of pile.pops) if (p !== top) this.comic.hush(p);
+        top.to = this.beside(c, all, top.cell.w * top.size, top.cell.h * top.size).clone();
+      }
+      pile.high += SAID / ui.h;
+    });
   }
 
   /** Writes something beside the gun, out of the way of whoever one aims at. */
@@ -229,9 +262,20 @@ export class Knacks {
     p.person.muzzle(c);
     p.person.gun?.magazine(e);
     c.lerp(e, 0.4);
-    const all = 2 * Math.max(0.6, this.arena.fx.eye.distanceTo(c)) * this.lent.wide();
+    const all = this.span(c);
     const pop = this.comic.pop(name, this.aside(c, all * (this.comic.wide(name, size) / 2 + 0.03)), size, long, rnd(-0.08, 0.08), all * 0.017);
     if (pop) pop.low = true;
+  }
+
+  /** How much of the world is in the picture there, from top to bottom. */
+  private span(at: THREE.Vector3): number {
+    return 2 * Math.max(0.6, this.arena.fx.eye.distanceTo(at)) * this.lent.wide();
+  }
+
+  /** Where something so wide goes when there is no room above a head: next to it. If it is so high, it stays below what is being said. */
+  private beside(head: THREE.Vector3, all: number, wide: number, tall: number): THREE.Vector3 {
+    this.aside(head, all * (wide / 2 + 0.035)).y -= all * Math.max(0.05, tall / 2 + 0.01);
+    return head;
   }
 
   /** So far to the right in the picture. */
@@ -309,7 +353,7 @@ export class Knacks {
     const p = this.me;
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].left -= dt) <= 0) this.timers.splice(i, 1)[0].fn();
     for (const k of this.all.values()) k.update?.(dt, k === this.now && p.alive && !p.car);
-    if (this.piles.size > 40) this.piles.clear();
+    this.makeWay();
     this.bits.update(dt, p.yaw, p.pitch);
     this.comic.update(dt, this.arena.fx.eye, p.yaw, p.pitch, this.lent.wide());
   }

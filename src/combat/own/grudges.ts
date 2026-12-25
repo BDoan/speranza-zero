@@ -16,8 +16,8 @@ const TREE = { r: 4.8, hurts: 42 };
 const HUG = { pull: 9, up: 3.4, from: 2.4 };
 /** Rough Landing: every so many hits somebody flies, and coming down hurts. */
 const FLIGHT = { every: 5, push: 6, up: 13, hurts: 46 };
-/** Déjà Vu: seconds until a hit comes back, and how much of it does. */
-const AGAIN = { after: 2.4, share: 0.4 };
+/** Déjà Vu: seconds until a hit comes back, how much of it does, and how long before that one hears it coming. */
+const AGAIN = { after: 2.4, share: 0.4, swell: 0.4 };
 /** Lag: seconds until it arrives, how much harder, and how often they jump back to where they were. */
 const LAG = { late: 1.3, force: 1.35, back: 0.4, step: 0.07 };
 /** Slow Cooker: seconds until they are done, damage a second meanwhile, and how much the bell hurts. */
@@ -61,7 +61,7 @@ export const GRUDGES: Record<string, Make> = {
 
   // TIMBER!
   corin: (K) => ({
-    cuts: [['TIMBER!', INK.boom], ['ANOTHER ONE!', INK.gold]],
+    cuts: [['TIMBER!', INK.boom], ['ANOTHER|ONE!', INK.gold]],
     killed(t) {
       const at = t.center(new THREE.Vector3());
       K.over(t, 'TIMBER!', 0.075, 1.5);
@@ -72,7 +72,7 @@ export const GRUDGES: Record<string, Make> = {
           w.subVectors(f.pos, at).setY(0);
           K.trip(f, w.clone());
           K.deal(f, TREE.hurts, w);
-          if (f.alive) K.over(f, 'ANOTHER ONE!', 0.045);
+          if (f.alive) K.over(f, 'ANOTHER|ONE!', 0.045);
         }
       });
     }
@@ -80,7 +80,7 @@ export const GRUDGES: Record<string, Make> = {
 
   // PLUS ONE
   joss: (K) => ({
-    cuts: [['COME HERE!', INK.pink], ['PLUS ONE!', INK.gold], ['BRING IT IN!', INK.pink]],
+    cuts: [['COME|HERE!', INK.pink], ['PLUS|ONE!', INK.gold], ['BRING|IT IN!', INK.pink]],
     hit({ t, killed }) {
       const me = K.me;
       w.subVectors(me.pos, t.pos).setY(0);
@@ -88,7 +88,7 @@ export const GRUDGES: Record<string, Make> = {
       // Not through the player, but nearly.
       K.shove(t, w, HUG.pull * Math.min(1, (w.length() - 1.2) / 5), HUG.up, 0.4);
       K.play('swing', 0.5, 0.75);
-      if (K.may('hug', 1)) K.over(t, K.pick(['COME HERE!', 'PLUS ONE!', 'BRING IT IN!']), 0.05);
+      if (K.may('hug', 1)) K.over(t, K.pick(['COME|HERE!', 'PLUS|ONE!', 'BRING|IT IN!']), 0.05);
       const start = t.center(new THREE.Vector3());
       K.arena.arsenal.arc((o) => o.copy(start), (o) => t.center(o), 0.16, 0.25, '#ff8ad0');
     }
@@ -132,12 +132,13 @@ export const GRUDGES: Record<string, Make> = {
   anselm: (K) => {
     const from = new THREE.Vector3();
     return {
-      cuts: [['AGAIN!', INK.violet], ['HAVE WE MET?', INK.violet], ['THIS AGAIN?', INK.milk], ['TWICE!', INK.violet]],
+      cuts: [['AGAIN!', INK.violet], ['HAVE WE|MET?', INK.violet], ['THIS|AGAIN?', INK.milk], ['TWICE!', INK.violet]],
       hit({ t, dir, amount, zone, killed }) {
         if (killed) return;
         K.me.person.muzzle(from);
         const start = from.clone();
         const way = dir.clone();
+        K.after(AGAIN.after - AGAIN.swell, () => void (t.alive && K.play('again', 0.6, 1)));
         K.after(AGAIN.after, () => {
           if (!t.alive) return;
           const at = t.aimAt(new THREE.Vector3());
@@ -145,8 +146,7 @@ export const GRUDGES: Record<string, Make> = {
           fx.tracer(start, at, '#c79bff', 4);
           fx.star(at, 0.9, '#c79bff', 0.22);
           fx.ring(at, 1.1, '#a45cff', 0.35, 1.6);
-          K.play('again', 0.6, rnd(0.95, 1.08));
-          if (K.may('again', 0.9)) K.over(t, K.pick(['AGAIN!', 'HAVE WE MET?', 'THIS AGAIN?', 'TWICE!']), 0.048);
+          if (K.may('again', 0.9)) K.over(t, K.pick(['AGAIN!', 'HAVE WE|MET?', 'THIS|AGAIN?', 'TWICE!']), 0.048);
           const st = K.me.stats;
           K.pass({ amount: amount * AGAIN.share, dir: way, point: at, zone, from: K.me, kind: 'melee', pen: st.penPower, shield: 1, armor: 1 }, t);
         });
@@ -181,7 +181,7 @@ export const GRUDGES: Record<string, Make> = {
         late.forEach((x, t) => {
           if (!t.alive) return void late.delete(t);
           if ((x.left -= dt) <= 0) return land(t);
-          K.comic.mark('BUFFERING...', K.head(t, v), 0.028 + 0.002 * Math.sin(x.left * 30));
+          K.badge(t, 'BUFFERING...', 0.028 + 0.002 * Math.sin(x.left * 30));
           if (!(t instanceof Foe) || isGiant(t) || t.stunned > 0) return;
           // Two steps ahead, one step back.
           if ((x.step -= dt) <= 0) {
@@ -223,10 +223,10 @@ export const GRUDGES: Record<string, Make> = {
             K.deal(t, COOK.done, UP, 'fire');
             return;
           }
-          K.comic.mark(STEPS[Math.floor((x.age / COOK.long) * 3)], K.head(t, v), 0.028);
+          K.badge(t, STEPS[Math.floor((x.age / COOK.long) * 3)], 0.028);
           if ((x.bite -= dt) > 0) return;
           x.bite = COOK.bite;
-          steam(K.arena.fx, v.setY(v.y - 0.25));
+          steam(K.arena.fx, K.head(t, v).setY(v.y - 0.25));
           K.play('sizzle', 0.4, rnd(0.9, 1.1), v.clone());
           K.deal(t, COOK.heat * COOK.bite, UP, 'fire', true);
         });
@@ -240,8 +240,8 @@ export const GRUDGES: Record<string, Make> = {
     return {
       cuts: [['A BUG!', INK.mint], ['EWWW!', INK.mint], ['SPLAT!', INK.boom]],
       aim: (d, t) => void (bug(t) && (d.amount *= SPRAY)),
-      hit({ t }) {
-        if (bug(t) && K.may('bug', 1.4)) K.over(t, K.pick(['A BUG!', 'EWWW!']), 0.05);
+      hit({ t, killed }) {
+        if (!killed && bug(t) && K.may('bug', 1.4)) K.over(t, K.pick(['A BUG!', 'EWWW!']), 0.05);
       },
       killed(t) {
         if (!bug(t)) return;
@@ -256,14 +256,14 @@ export const GRUDGES: Record<string, Make> = {
   lenz: (K) => {
     let hushed = false;
     return {
-      cuts: [['SHHH!', INK.violet], ['SLEEP TIGHT', INK.violet]],
+      cuts: [['SHHH!', INK.violet], ['SLEEP|TIGHT', INK.violet]],
       aim(d, t) {
         hushed = t instanceof Foe && t.notice() < 1;
         if (hushed) d.amount *= SLEEP.force;
       },
       hit({ t, killed }) {
         if (!hushed) return;
-        K.over(t, killed ? 'SLEEP TIGHT' : 'SHHH!', 0.05, 1.3);
+        K.over(t, killed ? 'SLEEP|TIGHT' : 'SHHH!', 0.05, 1.3);
         K.play('shush', 0.7);
         if (killed) for (const f of K.near(t.pos, SLEEP.r, t)) f.senses.forget(K.me.id);
       }
@@ -272,11 +272,11 @@ export const GRUDGES: Record<string, Make> = {
 
   // LATE CHECKOUT
   concierge: (K) => ({
-    cuts: [['CHECKED OUT', { ...INK.red, edge: '#fff4dc' }], ['PLEASE LEAVE', INK.gold]],
+    cuts: [['CHECKED|OUT', INK.stamp], ['PLEASE|LEAVE', INK.gold]],
     hit({ t, dir, killed }) {
       if (killed || !(t instanceof Foe)) return;
       if (t.hp > t.maxHp * (isGiant(t) ? CHECKOUT.giant : CHECKOUT.guest)) {
-        if (K.may('please', 2.5)) K.over(t, 'PLEASE LEAVE', 0.045);
+        if (K.may('please', 2.5)) K.over(t, 'PLEASE|LEAVE', 0.045);
         return;
       }
       t.shield = 0;
@@ -284,7 +284,7 @@ export const GRUDGES: Record<string, Make> = {
       K.deal(t, t.hp * 3 + 50, dir);
     },
     killed(t) {
-      K.over(t, 'CHECKED OUT', 0.065, 1.6);
+      K.over(t, 'CHECKED|OUT', 0.065, 1.6);
       K.play('stamp', 1);
       K.play('bell', 0.7, 1.4);
     }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Cut, INK, Ink } from '../../fx/comic';
+import { Cut, INK } from '../../fx/comic';
 import { Tile } from '../../fx/sprites';
 import type { Make } from '../knack';
 import type { Target } from '../targets';
@@ -49,15 +49,12 @@ const tally = (n: number): Cut => ({
   }
 });
 
-/** Red pencil on white paper. */
-const TEACHER: Ink = { top: '#ff5b44', low: '#d3141c', edge: '#fff9ec' };
-
 export const SCORES: Record<string, Make> = {
   // UNPAID TAB
   mara: (K) => {
     const owes = new Map<Target, { n: number; left: number; new: number }>();
     return {
-      cuts: [...[1, 2, 3, 4, 5].map(tally), ['WITH INTEREST!', INK.gold], ['PAID IN FULL!', INK.boom]],
+      cuts: [...[1, 2, 3, 4, 5].map(tally), ['WITH|INTEREST!', INK.gold], ['PAID|IN FULL!', INK.boom]],
       aim: (d, t) => void (d.amount *= 1 + TAB.step * (owes.get(t)?.n ?? 0)),
       hit({ t, killed }) {
         if (killed) return;
@@ -68,10 +65,10 @@ export const SCORES: Record<string, Make> = {
         x.n++;
         x.new = 1;
         K.play('on-wood', 0.22, 1.5 + 0.12 * x.n);
-        if (x.n === TAB.most) K.over(t, 'WITH INTEREST!');
+        if (x.n === TAB.most) K.over(t, 'WITH|INTEREST!');
       },
       killed(t) {
-        if ((owes.get(t)?.n ?? 0) > 1) K.over(t, 'PAID IN FULL!', 0.06, 1.2);
+        if ((owes.get(t)?.n ?? 0) > 1) K.over(t, 'PAID|IN FULL!', 0.06, 1.2);
         owes.delete(t);
       },
       update(dt) {
@@ -81,7 +78,7 @@ export const SCORES: Record<string, Make> = {
             return;
           }
           x.new = Math.max(0, x.new - 6 * dt);
-          K.comic.mark(`tab-${x.n}`, K.head(t, v), 0.042 * (1 + 0.5 * x.new), 0.06);
+          K.badge(t, `tab-${x.n}`, 0.042 * (1 + 0.5 * x.new), 0.06);
         });
       }
     };
@@ -117,7 +114,7 @@ export const SCORES: Record<string, Make> = {
 
   // GOING VIRAL
   nico: (K) => {
-    const NEWS = ['+1 FOLLOWER', '+8 FOLLOWERS', '+64 FOLLOWERS', '+512 FOLLOWERS', '+4,096 FOLLOWERS', 'TRENDING!', '+1 MILLION', 'FAMOUS!', 'VERIFIED!', 'GONE VIRAL!'];
+    const NEWS = ['+1|FOLLOWER', '+8|FOLLOWERS', '+64|FOLLOWERS', '+512|FOLLOWERS', '+4,096|FOLLOWERS', 'TRENDING!', '+1|MILLION', 'FAMOUS!', 'VERIFIED!', 'GONE|VIRAL!'];
     let fans = 0;
     return {
       cuts: NEWS.map((x, i): Cut => [x, i > 4 ? { ...INK.pink, star: '#5a2bd8' } : INK.pink]),
@@ -169,7 +166,7 @@ export const SCORES: Record<string, Make> = {
     let grade = 5;
     const roll = (): void => void (grade = 1 + Math.floor(Math.random() * 10));
     return {
-      cuts: GRADES.map((_, i): Cut => [`${i + 1}/10`, i < 9 ? TEACHER : INK.prize]),
+      cuts: GRADES.map((_, i): Cut => [`${i + 1}/10`, i < 9 ? INK.pencil : INK.prize]),
       aim: (d) => void (d.amount *= GRADES[grade - 1]),
       hit({ t, dir }) {
         K.over(t, `${grade}/10`, 0.045 + 0.003 * grade, 1, true);
@@ -210,7 +207,7 @@ export const SCORES: Record<string, Make> = {
     let wait = 0;
     const share = (): number => THREE.MathUtils.clamp((wait - SPEECH.starts) / SPEECH.long, 0, 1);
     return {
-      cuts: [['AHEM...', INK.milk], ['AS I WAS SAYING:', INK.violet], ['WHERE WAS I?', INK.violet], ['AND ANOTHER THING!', INK.violet]],
+      cuts: [['AHEM...', INK.milk], ['AS I WAS|SAYING:', INK.violet], ['WHERE|WAS I?', INK.violet], ['AND ANOTHER|THING!', INK.violet]],
       get gauge() {
         const k = share();
         return k ? { kind: 'charge' as const, v: k } : null;
@@ -218,7 +215,7 @@ export const SCORES: Record<string, Make> = {
       aim: (d) => void (d.amount *= 1 + SPEECH.force * share()),
       hit({ t, point }) {
         if (share() < 0.9) return;
-        K.over(t, K.pick(['AS I WAS SAYING:', 'WHERE WAS I?', 'AND ANOTHER THING!']), 0.05, 1.4);
+        K.over(t, K.pick(['AS I WAS|SAYING:', 'WHERE|WAS I?', 'AND ANOTHER|THING!']), 0.05, 1.4);
         K.arena.fx.star(point, 1.2, '#c9a0ff', 0.22);
       },
       fired: () => void (wait = 0),

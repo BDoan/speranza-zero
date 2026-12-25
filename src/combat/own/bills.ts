@@ -61,7 +61,7 @@ export const BILLS: Record<string, Make> = {
     let had = 0;
     let sum = 0;
     return {
-      cuts: [['TAXED!', INK.ice], ['FINAL|NOTICE!', INK.red], ['CLOSED', INK.red]],
+      cuts: [['TAXED!', INK.ice], ['FINAL|NOTICE!', INK.stamp], ['CLOSED', INK.stamp]],
       aim: (_, t) => void (had = shieldOf(t)),
       hit({ t, dealt, killed }) {
         const took = Math.max(0, had - shieldOf(t));
@@ -72,7 +72,7 @@ export const BILLS: Record<string, Make> = {
         }
         if ((sum += got) > 14) {
           sum = 0;
-          K.over(t, 'TAXED!', 0.044);
+          if (!killed) K.over(t, 'TAXED!', 0.044);
           K.play('shieldup', 0.35, 1.3);
         }
         if (took && !shieldOf(t) && !killed) {
@@ -107,14 +107,14 @@ export const BILLS: Record<string, Make> = {
 
   // EXCESS BAGGAGE
   bellhop: (K) => ({
-    cuts: [['OVERWEIGHT!', INK.red], ['HEAVY!', INK.gold], ['FRAGILE!', INK.red], ['THIS SIDE UP', INK.milk], ['HAND LUGGAGE', INK.ice]],
+    cuts: [['OVERWEIGHT!', INK.stamp], ['HEAVY!', INK.label], ['FRAGILE!', INK.stamp], ['THIS|SIDE UP', INK.label], ['HAND|LUGGAGE', INK.label]],
     get sign() {
       return Math.min(1, K.packed);
     },
     aim: (d) => void (d.amount *= 1 + HEAVY * Math.min(1, K.packed)),
     hit({ t }) {
       if (!K.may('bag', 1.1)) return;
-      K.over(t, K.packed < 0.15 ? 'HAND LUGGAGE' : K.packed > 0.8 ? 'OVERWEIGHT!' : K.pick(['HEAVY!', 'FRAGILE!', 'THIS SIDE UP']), 0.044);
+      K.over(t, K.packed < 0.15 ? 'HAND|LUGGAGE' : K.packed > 0.8 ? 'OVERWEIGHT!' : K.pick(['HEAVY!', 'FRAGILE!', 'THIS|SIDE UP']), 0.044);
       if (K.packed > 0.5) K.play('land-soft', 0.7, 0.8);
     }
   })

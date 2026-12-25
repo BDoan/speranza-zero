@@ -25,13 +25,13 @@ export const MOODS: Record<string, Make> = {
     let calm = 0;
     let breath = 0;
     return {
-      cuts: [['OMMM...', INK.ice], ['BREATHE OUT', INK.mint]],
+      cuts: [['OMMM...', INK.ice], ['BREATHE|OUT', INK.mint]],
       get gauge() {
         return calm > 0.02 ? { kind: 'charge' as const, v: calm } : null;
       },
       aim: (d) => void (d.amount *= 1 + PEACE.force * calm),
       killed(t) {
-        if (calm > 0.9) K.over(t, 'BREATHE OUT', 0.05, 1.4);
+        if (calm > 0.9) K.over(t, 'BREATHE|OUT', 0.05, 1.4);
       },
       update(dt, held) {
         const p = K.me;
@@ -58,7 +58,7 @@ export const MOODS: Record<string, Make> = {
   oona: (K) => {
     const CHEERS = ['GOOD TRY!', 'SO CLOSE!', 'ALMOST!', 'NICE EFFORT!'];
     return {
-      cuts: [...CHEERS.map((x, i): [string, typeof INK.gold] => [x, [INK.gold, INK.mint, INK.pink, INK.ice][i]]), ['EVERYBODY WINS!', INK.prize]],
+      cuts: [...CHEERS.map((x, i): [string, typeof INK.gold] => [x, [INK.gold, INK.mint, INK.pink, INK.ice][i]]), ['EVERYBODY|WINS!', INK.prize]],
       fired(met, end) {
         const p = K.me;
         if (met) return;
@@ -68,7 +68,7 @@ export const MOODS: Record<string, Make> = {
         K.play('toot', 0.16, 1.7);
       },
       killed(t) {
-        K.over(t, 'EVERYBODY WINS!', 0.052, 1.4);
+        K.over(t, 'EVERYBODY|WINS!', 0.052, 1.4);
         K.play('applause', 0.4, 1.1);
         for (let i = 0; i < 12; i++) K.arena.fx.chip(t.center(v), w.set(rnd(-3, 3), rnd(3, 6), rnd(-3, 3)), 0.06, 0.004, 0.05, ['#ffd23a', '#ff5a9a', '#4ac8ff', '#7ce86a'][i % 4], rnd(1.4, 2.4));
       }
@@ -79,13 +79,13 @@ export const MOODS: Record<string, Make> = {
   tamsin: (K) => {
     const dare = (): number => 1 - K.me.hp / K.me.maxHp;
     return {
-      cuts: [['HOLD MY SOUP!', INK.boom], ['WATCH THIS!', INK.gold], ['SPLASH!', INK.red]],
+      cuts: [['HOLD|MY SOUP!', INK.boom], ['WATCH|THIS!', INK.gold], ['SPLASH!', INK.red]],
       get sign() {
         return dare();
       },
       aim: (d) => void (d.amount *= 1 + DARE * dare()),
       hit({ t }) {
-        if (dare() > 0.55 && K.may('soup', 3)) K.over(t, K.pick(['HOLD MY SOUP!', 'WATCH THIS!']), 0.06, 1.3);
+        if (dare() > 0.55 && K.may('soup', 3)) K.over(t, K.pick(['HOLD|MY SOUP!', 'WATCH|THIS!']), 0.06, 1.3);
         else if (K.may('splash', 1.2)) K.over(t, 'SPLASH!', 0.042);
       },
       fired() {
@@ -148,7 +148,7 @@ export const MOODS: Record<string, Make> = {
 
   // ZERO STARS
   tadeo: (K) => {
-    const REVIEWS = ['ZERO STARS', 'TOO SALTY', 'OVERCOOKED', 'BIT DRY', 'MY COMPLIMENTS|TO NOBODY', 'WOULD NOT|EAT AGAIN'];
+    const REVIEWS = ['ZERO|STARS', 'TOO|SALTY', 'OVERCOOKED', 'BIT DRY', 'MY|COMPLIMENTS|TO NOBODY', 'WOULD NOT|EAT AGAIN'];
     let n = 0;
     return {
       cuts: REVIEWS.map((x, i): [string, typeof INK.gold] => [x, i ? INK.milk : INK.red]),
