@@ -145,7 +145,9 @@
         stroke-dashoffset: -1 !important;
         transition: stroke-dashoffset 0.7s cubic-bezier(0.6, 0, 0.8, 0.6);
       }
+      /* The words and the button need more room under the letters than TAP TO START. */
       .title-page[data-state='broken'] {
+        --low: 176px;
         cursor: default;
       }
       .title-page[data-state='broken'] p {
@@ -154,6 +156,8 @@
       .title-page[data-state='broken'] .foot {
         flex-direction: column;
         align-items: flex-start;
+        gap: 6px;
+        bottom: var(--in);
       }
       .title-page[data-state='broken'] small {
         opacity: 1;

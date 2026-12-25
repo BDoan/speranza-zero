@@ -2,8 +2,10 @@ import { GAME } from '../config/names';
 import { FreeArea } from '../engine/lobby';
 import { freeKit } from '../systems/armory';
 import { Homecoming } from '../systems/saveGame';
+import { BOOK, calls } from '../systems/scrapbook';
 import { cells, STASH_COLS, STASH_ROWS } from '../systems/stashGrid';
 import { menuKey } from './caps';
+import { CloseUp, CloseUps } from './closeup';
 import { el, esc, money } from './dom';
 import { icon } from './icons';
 import { count, replay, swap } from './motion';
@@ -62,7 +64,9 @@ export class Home implements Desk {
   private shownTokens = -1;
   private pages: Record<Tab, Page>;
   private raid: RaidPage;
+  private stash = new StashPage(this);
   private after_: AfterPage;
+  private near: CloseUps;
   private isAfter = false;
 
   constructor(
@@ -77,9 +81,10 @@ export class Home implements Desk {
       this.isAfter = false;
       a.deploy(this.raid.weather, this.raid.mode);
     });
-    this.pages = { raid: this.raid, gear: new GearPage(this), stash: new StashPage(this), town: new TownPage(this), settings: new OptionsPage(this) };
+    this.pages = { raid: this.raid, gear: new GearPage(this), stash: this.stash, town: new TownPage(this), settings: new OptionsPage(this) };
+    this.near = new CloseUps((kind) => a.click(kind));
     this.frame();
-    this.root.append(this.touch, el('div.scrim'), this.main, this.bar, this.nav, this.toastBox);
+    this.root.append(this.touch, el('div.scrim'), this.main, this.bar, this.nav, this.toastBox, this.near.root);
     parent.append(this.root);
     let last: number | null = null;
     this.touch.addEventListener('pointerdown', (e) => {
@@ -101,9 +106,9 @@ export class Home implements Desk {
     window.addEventListener('keydown', (e) => this.key(e));
   }
 
-  /** The menus with a keyboard: Q and E go from tab to tab, Esc goes back, and Enter presses the big button. */
+  /** The menus with a keyboard: Q and E go from tab to tab, the arrows from leaf to leaf, Esc goes back, and Enter presses the big button. */
   private key(e: KeyboardEvent): void {
-    if (!this.visible || this.root.matches('.waiting') || e.repeat || e.ctrlKey || e.altKey || e.metaKey || this.root.querySelector('.asking')) return;
+    if (!this.visible || this.root.matches('.waiting') || e.repeat || e.ctrlKey || e.altKey || e.metaKey || this.root.querySelector('.asking') || this.near.key(e)) return;
     const press = (what: string): boolean => {
       const b = this.main.querySelector<HTMLElement>(`.page:not(.out) ${what}`);
       b?.click();
@@ -117,9 +122,11 @@ export class Home implements Desk {
       this.go(this.tab === 'settings' ? 'raid' : TABS[(at + TABS.length) % TABS.length][0]);
     } else if (e.code === 'Escape') {
       // First out of a page inside a page, or a thing is let go. After a raid one of them is always chosen.
-      if (press('.back') || (!this.isAfter && press('.tile.chosen'))) return;
+      if (press('.back, [data-back]') || (!this.isAfter && press('.tile.chosen'))) return;
       this.a.click('back');
       this.go(this.tab === 'raid' && !this.isAfter ? 'settings' : 'raid');
+    } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      if (!this.isAfter) this.pages[this.tab].arrow?.(e.code === 'ArrowRight' ? 1 : -1);
     } else if (e.code === 'Enter' && document.activeElement === document.body) press('.btn.enter');
   }
 
@@ -154,6 +161,17 @@ export class Home implements Desk {
     this.a.click();
     this.pages[id].enter?.();
     this.draw();
+  }
+
+  public look(list: CloseUp[], at: number): void {
+    this.near.open(list, at);
+  }
+
+  public album(page: string): void {
+    this.a.click();
+    this.stash.wants(page);
+    if (this.isAfter) this.show('stash');
+    else this.go('stash');
   }
 
   /** Comes up over the picture. */
@@ -250,7 +268,8 @@ export class Home implements Desk {
   public free(): FreeArea {
     const { w, h } = ui;
     const page = this.main.querySelector<HTMLElement>('.page:not(.out)');
-    const top = this.bar.offsetHeight;
+    // A narrow page of the album leaves its title above whoever stands there.
+    const top = this.bar.offsetHeight + (page?.querySelector<HTMLElement>('.beside > .views')?.offsetHeight ?? 0);
     const low = this.nav.hidden ? h : Math.max(h * 0.5, this.nav.offsetTop || h);
     if (!page) return { x: 0, y: top, w, h: low - top };
     // Its place on the page, not where it is while it slides in.
@@ -258,7 +277,7 @@ export class Home implements Desk {
     const y = page.offsetTop;
     if (page.classList.contains('full')) return { x: 0, y: top, w, h: low - top };
     if (page.offsetWidth > w * 0.8) return { x: 0, y: top, w, h: Math.max(90, y - top) };
-    const rail = page.querySelector<HTMLElement>('.doorplates');
+    const rail = page.querySelector<HTMLElement>('.doorplates, .marks');
     const from = rail ? rail.offsetLeft + rail.offsetWidth : 0;
     return { x: from, y: top, w: Math.max(80, x - from), h: low - top };
   }
@@ -294,7 +313,7 @@ export class Home implements Desk {
     this.bar.querySelector('.dials')!.classList.toggle('on', this.tab === 'settings' && !this.isAfter);
     this.nav.hidden = this.isAfter;
     if (this.isAfter) return;
-    const dots: Partial<Record<Tab, boolean>> = { stash: cells(p.stash) >= STASH_COLS * STASH_ROWS, town: ready(p) > 0 };
+    const dots: Partial<Record<Tab, boolean>> = { stash: cells(p.stash) >= STASH_COLS * STASH_ROWS || BOOK.some((x) => calls(p, x)), town: ready(p) > 0 };
     let to: HTMLElement | null = null;
     this.turns.forEach((t, n) => (t.innerHTML = menuKey(TURN[n])));
     for (const b of this.nav.querySelectorAll<HTMLElement>('button')) {

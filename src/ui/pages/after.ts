@@ -4,16 +4,18 @@ import { giveBack } from '../../config/ownguns';
 import { equip, Gear, isGear, rebuy, rebuyPrice } from '../../systems/armory';
 import { CATEGORY_NAME, offerFor, sell } from '../../systems/hideoutData';
 import { Homecoming, levelOf, levelShare } from '../../systems/saveGame';
+import { pageOf } from '../../systems/scrapbook';
 import { pack } from '../../systems/stashGrid';
-import { LootItem } from '../../types/game';
+import { LOOT_TEMPLATES, LootItem } from '../../types/game';
 import { keyed, menuKey } from '../caps';
 import { clock, el, esc, money } from '../dom';
-import { show, showGear } from '../finds';
+import { find, showGear } from '../finds';
 import { icon } from '../icons';
 import { count } from '../motion';
 import { howMany, only } from '../only';
-import { button, grid, progress } from '../parts';
+import { button, grid, picture, progress } from '../parts';
 import { Desk, Page, Tab } from './desk';
+import { showAll } from './scrapbook';
 import { Talk } from './talk';
 
 const FATES: Record<string, string> = {
@@ -81,6 +83,7 @@ export class AfterPage implements Page {
         {},
         ...rare.map((g) => this.trophy(g)),
         h.won && h.loot.length ? this.haul(h.loot, worth <= 0) : null,
+        h.fresh.length ? this.clipping(h) : null,
         this.facts(h),
         this.level(h),
         safe.length ? el('h3', {}, 'SAFE IN YOUR POCKET') : null,
@@ -145,9 +148,21 @@ export class AfterPage implements Page {
     const best = loot.reduce((a, b) => (b.value > a.value ? b : a));
     const it = loot.find((i) => i.id === this.chosen) ?? best;
     const prize = el(`div.prize.${it.rarity}`);
-    prize.innerHTML = `<i></i><small>${it === best ? 'BEST FIND' : esc(CATEGORY_NAME[it.category].toUpperCase())}</small><b>${esc(it.name)}</b><p>${esc(it.description)}</p>`;
-    show(prize.querySelector('i')!, it);
+    prize.innerHTML = `<small>${it === best ? 'BEST FIND' : esc(CATEGORY_NAME[it.category].toUpperCase())}</small><b>${esc(it.name)}</b><p>${esc(it.description)}</p>`;
+    prize.prepend(picture(it, () => showAll(this.d, loot, it)));
     return el(`div.prizes${sold ? '.sold' : ''}${this.told ? '' : '.fresh'}`, {}, prize, this.shelf(loot, it.id), sold ? el('span.sale', {}, 'SOLD') : null);
+  }
+
+  /** What got its place in the album with this raid. A tap opens it there. */
+  private clipping(h: Homecoming): HTMLElement {
+    const list = h.fresh.map((id) => LOOT_TEMPLATES.find((t) => t.templateId === id)!).sort((a, b) => b.value - a.value);
+    const learned = h.xpAfter - h.xpBefore - h.summary.xpEarned;
+    const b = el(`button.clipping${this.told ? '' : '.fresh'}`, { click: () => this.d.album(pageOf(list[0].templateId)!.id) });
+    b.innerHTML =
+      `<span class="minis">${list.slice(0, 3).map((t) => `<i class="${t.rarity}">${find(t.templateId)}</i>`).join('')}</span>` +
+      `<span><b>${list.length > 1 ? `${list.length} ` : ''}NEW IN THE ALBUM${learned > 0 ? ` <em>+${money(learned)} XP</em>` : ''}</b><small>${esc(list.map((t) => t.name).join(', '))}</small></span>` +
+      icon('right');
+    return b;
   }
 
   /** Things side by side, each as large as it is in the bag. */
@@ -159,7 +174,8 @@ export class AfterPage implements Page {
       this.chosen = i.id;
       this.d.draw();
     };
-    const g = grid(laid, SHELF, rows, chosen ? { chosen, onTap } : {});
+    const first = this.home!.fresh.map((id) => laid.find((i) => i.templateId === id)?.id);
+    const g = grid(laid, SHELF, rows, { ...(chosen ? { chosen, onTap } : {}), fresh: (i) => first.includes(i.id) });
     [...g.children].forEach((t, n) => (t as HTMLElement).style.setProperty('--n', String(n)));
     return el('div.shelf', {}, g);
   }
@@ -206,8 +222,9 @@ export class AfterPage implements Page {
         fill.style.transform = now;
       }, 500);
     }
-    const gain = el('b', {}, `+${money(h.summary.xpEarned)}`);
-    if (!this.told) count(gain, 0, h.summary.xpEarned, 1200, (n) => `+${money(n)}`);
+    const earned = h.xpAfter - h.xpBefore;
+    const gain = el('b', {}, `+${money(earned)}`);
+    if (!this.told) count(gain, 0, earned, 1200, (n) => `+${money(n)}`);
     return el('div.xp', {}, el('span', {}, `LEVEL ${levelOf(h.xpAfter)}`), bar, gain, up > 0 ? el('p', {}, `You reached level ${levelOf(h.xpAfter)}. The valley will send more after you.`) : null);
   }
 }
