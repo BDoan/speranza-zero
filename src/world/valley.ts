@@ -48,11 +48,13 @@ export class Valley {
   public readonly sun = new THREE.DirectionalLight('#ffe0b0', 4.2);
   public readonly environment: THREE.Texture;
   public plants: Plants | null = null;
-  /** The grand hotel, and the machine hall inside the dam. */
+  /** The grand hotel, the machine hall inside the dam, and the town below the station. */
   public house!: House;
   public works!: House;
+  public town!: House;
+  /** All three: whatever has furniture. */
   public houses: House[] = [];
-  /** Fetches what nobody sees before the first raid: the inside of the dam. */
+  /** Fetches what nobody sees before the first raid: the furniture of the hotel, and the inside of the dam. */
   public rest!: () => Promise<unknown>;
   /** What is in the way while a gate in the dam is shut, by its name: which of the solid boxes. */
   public gates: Record<string, number> = {};
@@ -87,7 +89,7 @@ export class Valley {
     const L = 'level/';
     const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const stack = new SurfaceStack(renderer, aniso);
-    const [heights, data, far, probe, env, skyTex, levelLight, levelSun, groundLight, groundSun, splat, splatPixels, model, decals, house, works] = await Promise.all([
+    const [heights, data, far, probe, env, skyTex, levelLight, levelSun, groundLight, groundSun, splat, splatPixels, model, decals, house, town, works] = await Promise.all([
       assets.binary(`${L}ground.bin`),
       assets.json<LevelData>(`${L}level.json`),
       assets.binary(`${L}far.bin`),
@@ -102,9 +104,10 @@ export class Valley {
       assets.pixels(`${L}splat.webp`),
       assets.model(`${L}level.glb`),
       assets.texture('tex/decals_c.webp', { srgb: true, aniso }),
-      House.load('hotel').then((h) => h.build(stack, aniso)),
+      House.load('hotel').then((h) => h.wall(stack, aniso)),
+      House.load('town').then((h) => h.build(stack, aniso)),
       House.load('power'),
-      stack.load([...OUTDOORS, ...INDOORS])
+      stack.load(OUTDOORS)
     ]);
     const h16 = new Int16Array(heights);
     const h = new Float32Array(h16.length);
@@ -114,12 +117,16 @@ export class Valley {
     v.addBuildings(model.scene, stack, { light: levelLight, sun: levelSun }, decals);
     v.house = house;
     v.works = works;
-    v.houses = [house, works];
-    v.rest = () => works.build(stack, aniso);
+    v.town = town;
+    v.houses = [house, works, town];
+    v.rest = async () => {
+      await stack.load(INDOORS);
+      await Promise.all([house.dress(stack), works.build(stack, aniso)]);
+    };
     for (const [name, [x, y, z, hx, hy, hz, yaw, kind, block]] of Object.entries(works.data.shut ?? {})) v.gates[name] = v.solids.addBox(x, y, z, hx, hy, hz, yaw, kind, block);
     // The strong room will be open one day, so the ways lead there.
     v.solids.setBox(v.gates.vault, 0);
-    v.outdoors.add(house.group);
+    v.outdoors.add(house.group, town.group);
     v.group.add(works.group);
     v.addGround(groundMaterial(stack, (['soil', 'grass', 'gravel', 'asphalt', 'cliff', 'cobble'] as const).map(layerOf), splat, { light: groundLight, sun: groundSun }));
     v.addBackdrop(far, backdropMaterial(stack, layerOf('grass'), layerOf('cliff')));
@@ -158,9 +165,19 @@ export class Valley {
     };
   }
 
-  /** The house somebody is in, if any. */
+  /** The house somebody is in, if any. The town is none: it lies under the sky. */
   public inside(p: THREE.Vector3): House | null {
-    return this.houses.find((h) => h.bounds.containsPoint(p)) ?? null;
+    return this.houses.find((h) => !h.data.open && h.bounds.containsPoint(p)) ?? null;
+  }
+
+  /** Is everything there that comes after the title? */
+  public get complete(): boolean {
+    return this.house.built && this.works.built;
+  }
+
+  /** Shows the inside of the houses at once for as long as `render` takes, so that the graphics chip knows it before somebody walks in. */
+  public display(render: () => void): void {
+    this.house.display(() => this.works.display(render));
   }
 
   /** Call after every rendered frame. */
@@ -185,7 +202,7 @@ export class Valley {
     await detailReady;
     // What stands far away (piece 5 of the valley) throws no live shadows.
     const solid = (g: THREE.Group, not = '') => g.children.filter((m): m is THREE.Mesh => m.name.startsWith('solid') && m.name !== not);
-    for (const m of [...solid(this.outdoors, 'solid_5'), ...solid(this.house.group)]) {
+    for (const m of [...solid(this.outdoors, 'solid_5'), ...solid(this.house.group), ...solid(this.town.group)]) {
       this.group.add(shade(rough([m.geometry], 1, 0.03, m.matrix, seeThrough)));
       await new Promise((ok) => setTimeout(ok));
     }
@@ -418,6 +435,7 @@ export class Valley {
     if (!this.outdoors.visible) return;
     this.plants?.update(focus, camera);
     this.house.update(camera);
+    this.town.update(camera);
   }
 
   private static sky = new THREE.Color();

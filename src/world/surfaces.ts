@@ -58,8 +58,10 @@ const SHEET_FROM = KINDS.indexOf('fittings');
 const TILE_STEP = 1 / 512;
 const SHEET_STEP = 1 / 16384;
 
-export const OUTDOORS: readonly (Kind | Earth)[] = [...KINDS.slice(0, KINDS.indexOf('marble')), 'brick', ...EARTH];
-export const INDOORS: readonly (Kind | Earth)[] = KINDS.slice(KINDS.indexOf('marble'), KINDS.indexOf('plain'));
+/** What one sees under the sky: walls, ground, and the wood, cloth and leather of the stalls and benches in the town. */
+export const OUTDOORS: readonly (Kind | Earth)[] = [...KINDS.slice(0, KINDS.indexOf('marble')), 'fittings', 'brick', ...EARTH];
+/** The rest is only needed inside the houses. */
+export const INDOORS: readonly (Kind | Earth)[] = KINDS.filter((k) => !BARE.includes(k) && !OUTDOORS.includes(k));
 
 /** Where a surface lies in the stack. */
 export const layerOf = (k: Kind | Earth): number => PILE.indexOf(BARE.includes(k as Kind) ? 'plain' : k);

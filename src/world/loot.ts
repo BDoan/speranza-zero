@@ -184,10 +184,11 @@ const NAMES: Partial<Record<BoxKind, string>> = { safe: 'SAFE', wardrobe: 'WARDR
 /** What the loose cases of a house are. */
 const CASES: Record<string, string[]> = {
   hotel: ['SUITCASE', 'HAT BOX', 'TRAVEL CASE', "PORTER'S CASE"],
-  power: ['TOOL BOX', 'SPARE PARTS', 'FIRST AID BOX', "PLUMBER'S CASE"]
+  power: ['TOOL BOX', 'SPARE PARTS', 'FIRST AID BOX', "PLUMBER'S CASE"],
+  town: ['LOST LUGGAGE', 'PICNIC BASKET', "TOURIST'S CASE", 'SHOPPING']
 };
 /** The harder it is to get to a floor, the more is left there: in the hotel from the lobby to the roof garden, in the dam from the cellar to the gallery. */
-const RICHER: Record<string, number[]> = { hotel: [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2], power: [1.5, 1.15, 1.3] };
+const RICHER: Record<string, number[]> = { hotel: [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2], power: [1.5, 1.15, 1.3], town: [1.1] };
 
 /** Everything in a house that can be searched. Somebody has been at some of it before. */
 export function searchable(house: House, arena: Arena, rich: number): LootBox[] {

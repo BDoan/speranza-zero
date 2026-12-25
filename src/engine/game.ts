@@ -540,7 +540,7 @@ export class Game {
       this.home.hide();
       this.lobby.leave(this.camera);
       this.raid = this.makeRaid(weather, mode);
-      if (!this.seenAll && this.valley.works.built) this.display();
+      if (!this.seenAll && this.valley.complete) this.display();
       // The doors open on a cabin that still hangs above the valley.
       trip.to = this.raid.height ?? VALLEY;
       this.mode = 'raid';
@@ -554,13 +554,13 @@ export class Game {
     }, { need, patience: 20_000 });
   }
 
-  /** Behind the shut doors the graphics chip gets to know the inside of the dam, or it would stop for that at the first look through a gate. */
+  /** Behind the shut doors the graphics chip gets to know the inside of the hotel and the dam, or it would stop for that at the first look through a door. */
   private display(): void {
     this.seenAll = true;
     const { scale } = this.stage;
     this.stage.scale = 0.25;
     this.stage.resize();
-    this.valley.works.display(() => this.stage.render(this.scene, this.camera, 0));
+    this.valley.display(() => this.stage.render(this.scene, this.camera, 0));
     this.valley.afterRender();
     this.stage.scale = scale;
     this.stage.resize();
