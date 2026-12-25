@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { outfitFor, Outfit, Person } from '../entities/people';
 import { Gun, GunRack } from '../entities/guns';
+import { wornOf } from '../entities/worn';
 import { LifterLoadout, TraderId, WeatherCondition } from '../types/game';
 import { newEntityLight } from '../world/materials';
 import { Prop, PropKind } from '../world/props';
@@ -11,7 +12,7 @@ import { Stage } from './stage';
  * Places the camera can be at between raids: the ride on the rope behind the title, the lifter with the valley
  * behind, the gun on its case, the people under the station roof, and coming home.
  */
-export type LobbyView = 'title' | 'person' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'alive' | 'lost';
+export type LobbyView = 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'alive' | 'lost';
 
 /** The part of the screen that no plate covers, in CSS pixels. */
 export interface FreeArea {
@@ -21,13 +22,17 @@ export interface FreeArea {
   h: number;
 }
 
+/** A closer look at one thing the lifter wears: height of the middle, metres that have to fit, how far the lifter turns round. */
+const CLOSE = { helmet: [1.6, 0.98, 0.82, 0.1], vest: [1.2, 1.36, 0.96, 0], pack: [1.25, 1.5, 1.06, 2.5] } as const;
+const closeUp = (v: LobbyView): (typeof CLOSE)[keyof typeof CLOSE] | undefined => (CLOSE as Partial<Record<LobbyView, (typeof CLOSE)[keyof typeof CLOSE]>>)[v];
+
 const STAND = new THREE.Vector3(-0.6, 0, 56.5);
 const CASE = new THREE.Vector3(0.82, 0, 56.0);
 
 const FOLK: Record<TraderId, Outfit> = {
-  shani: { pieces: ['body', 'goggles', 'scarf', 'hood'], worn: { vest: 'harness' }, jacket: '#b5563c', pack: '#6d7a68', head: '#e6d3ad' },
-  vittore: { pieces: ['body', 'mask', 'goggles', 'scarf'], worn: { helmet: 'helmet', vest: 'pads' }, jacket: '#6c7466', pack: '#a8763e', head: '#8d9a8c' },
-  dottore: { pieces: ['body', 'mask', 'scarf', 'hood'], worn: { vest: 'harness' }, jacket: '#d9d6c8', pack: '#4f8f86', head: '#cfe0dc' }
+  shani: { pieces: ['body', 'goggles', 'scarf', 'hood'], worn: { vest: 'padded' }, jacket: '#b5563c', pack: '#6d7a68', head: '#e6d3ad' },
+  vittore: { pieces: ['body', 'mask', 'goggles', 'scarf'], worn: { helmet: 'slag', vest: 'plates' }, jacket: '#6c7466', pack: '#a8763e', head: '#8d9a8c' },
+  dottore: { pieces: ['body', 'mask', 'scarf', 'hood'], worn: { vest: 'doctor' }, jacket: '#d9d6c8', pack: '#4f8f86', head: '#cfe0dc' }
 };
 
 /** Where they stand under the station roof, and which way they look (0 = away from the valley). */
@@ -234,12 +239,12 @@ export class Lobby {
   }
 
   private put(l: LifterLoadout): void {
-    const key = JSON.stringify([l.weapon, l.armorClass]);
+    const key = JSON.stringify([l.weapon, l.armorClass, l.helmet, l.vest, l.pack]);
     if (key === this.worn) return;
     const gunKey = JSON.stringify(l.weapon);
     if (this.worn && !this.worn.startsWith(`[${gunKey}`)) this.drop = 1;
     this.worn = key;
-    this.person.wear(outfitFor(l.armorClass));
+    this.person.wear(outfitFor(l.armorClass, { worn: wornOf(l) }));
     this.person.hold(this.rack.assemble(l.weapon, this.person.light));
     this.gun?.group.removeFromParent();
     this.gun = this.rack.assemble(l.weapon, this.gunLight);
@@ -251,6 +256,8 @@ export class Lobby {
 
   public show(view: LobbyView): void {
     if (view === this.view) return;
+    // The lifter turns to where the thing in question is.
+    if (closeUp(view) || closeUp(this.view)) this.spin = closeUp(view)?.[3] ?? 0;
     this.view = view;
     this.since = 0;
     if (TOWN.has(view)) for (const [id, p] of this.folk) this.stand(p, (view === 'alive' ? WELCOME : PLACE)[id]);
@@ -381,6 +388,11 @@ export class Lobby {
       const far = view === 'lost' ? 1.4 : 1;
       this.spot(s.at, far).x += sway * far;
       look.set(STAND.x + 0.05, g + 1.02, STAND.z);
+      const close = closeUp(view);
+      if (close) {
+        look.y = g + close[0];
+        [, tall, wide] = close;
+      }
     }
     const d = s.at.distanceTo(look);
     // The figure from head to boots, with some air.
@@ -410,7 +422,7 @@ export class Lobby {
     if (r.root.visible) {
       if (this.kit && this.riderWorn !== this.worn) {
         this.riderWorn = this.worn;
-        r.wear(outfitFor(this.kit.armorClass));
+        r.wear(outfitFor(this.kit.armorClass, { worn: wornOf(this.kit) }));
         r.hold(this.rack.assemble(this.kit.weapon, r.light));
       }
       if (v === 'alive') {
@@ -447,7 +459,7 @@ export class Lobby {
     this.since += dt;
     this.spin += this.spinSpeed * dt;
     this.spinSpeed *= Math.exp(-4 * dt);
-    if (this.view !== 'gun') this.turn += (this.spin - this.turn) * (1 - Math.exp(-14 * dt));
+    if (this.view !== 'gun') this.turn += (this.spin - this.turn) * (1 - Math.exp(-(closeUp(this.view) && this.since < 1 ? 5 : 14) * dt));
     if (this.view === 'title') {
       this.ride -= RIDE.speed * dt;
       if (this.ride < RIDE.to) {

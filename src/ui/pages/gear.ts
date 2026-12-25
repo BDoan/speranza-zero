@@ -17,8 +17,8 @@ const PLACES: Record<string, [string, string]> = {
   ammo: ['ROUNDS', 'round'],
   armor: ['VEST', 'vest'],
   shield: ['SHIELD', 'shield'],
-  head: ['HELMET', 'helmet'],
-  back: ['BACKPACK', 'pack'],
+  helmet: ['HELMET', 'helmet'],
+  pack: ['BACKPACK', 'pack'],
   gadget: ['GADGET', 'bomb']
 };
 const PARTS: string[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'] satisfies PartKind[];
@@ -49,6 +49,8 @@ export class GearPage implements Page {
   }
 
   public view(): LobbyView {
+    if (this.slot === 'helmet' || this.slot === 'pack') return this.slot;
+    if (this.slot === 'armor') return 'vest';
     return this.slot && this.slot !== 'gun' && !PARTS.includes(this.slot) ? 'person' : 'gun';
   }
 
