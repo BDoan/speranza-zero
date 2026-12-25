@@ -229,7 +229,16 @@ export const LOOT_TEMPLATES: Omit<LootItem, 'id'>[] = [
   { templateId: 'orbital_blackbox', name: 'Telemetry Tape', category: 'intel', rarity: 'mythic', w: 1, h: 2, value: 3600, description: "Where the machines come down, and when." },
   { templateId: 'line_drawings', name: 'First Line Drawings', category: 'intel', rarity: 'mythic', w: 2, h: 1, value: 4200, description: "How the first cable was hung. Cresta would build a second one." },
   { templateId: 'leaper_gyro_core', name: 'Mauler Heart', category: 'arc_core', rarity: 'mythic', w: 2, h: 2, value: 3800, description: "Leans into every turn, even on a table." },
-  { templateId: 'bastion_reactor', name: 'Bulwark Reactor', category: 'arc_core', rarity: 'mythic', w: 2, h: 2, value: 9500, description: "Would light Cresta until your grandchildren are old." }
+  { templateId: 'bastion_reactor', name: 'Bulwark Reactor', category: 'arc_core', rarity: 'mythic', w: 2, h: 2, value: 9500, description: "Would light Cresta until your grandchildren are old." },
+  // Out of the Grand Hotel.
+  { templateId: 'guest_soap', name: 'Guest Soap', category: 'valuable', rarity: 'common', w: 1, h: 1, value: 150, description: "Never opened. Smells of lemon and other people's holidays." },
+  { templateId: 'room_key', name: 'Key to Room 407', category: 'intel', rarity: 'common', w: 1, h: 1, value: 210, description: "The room fell off the building. The deposit still stands." },
+  { templateId: 'bathrobe', name: 'Hotel Bathrobe', category: 'valuable', rarity: 'common', w: 2, h: 2, value: 580, description: "With a monogram. Not yours, but whose was it ever." },
+  { templateId: 'hotel_bell', name: 'Reception Bell', category: 'valuable', rarity: 'rare', w: 1, h: 1, value: 680, description: "Ring once for service, twice for a complaint. The machines hate both." },
+  { templateId: 'guest_book', name: 'Guest Book', category: 'intel', rarity: 'rare', w: 2, h: 1, value: 740, description: "Last entry: \"Lovely view! Should the dam be making that noise?\"" },
+  { templateId: 'champagne', name: 'Champagne', category: 'valuable', rarity: 'rare', w: 1, h: 2, value: 860, description: "Older than the war, and in a much better mood." },
+  { templateId: 'gold_bar', name: 'Gold Bar', category: 'valuable', rarity: 'epic', w: 2, h: 1, value: 2300, description: "You can't eat it, burn it or shoot it. Everybody wants it anyway." },
+  { templateId: 'ledger', name: "Concierge's Ledger", category: 'intel', rarity: 'mythic', w: 1, h: 2, value: 4100, description: "Who stayed, who paid, and who left by the kitchen. Half of Cresta would like it burnt." }
 ];
 
 export const template = (id: string): Omit<LootItem, 'id'> => LOOT_TEMPLATES.find((t) => t.templateId === id) ?? LOOT_TEMPLATES[0];

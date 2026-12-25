@@ -20,6 +20,8 @@ const FAR = 6;
 const SLIM = 0.6;
 /** Ways close to walls count this much longer. */
 const NARROW = 1.35;
+/** And through a fire. */
+const HOT = 8;
 /** From how many far corners the ways are measured. */
 const CORNERS = 5;
 /** Someone standing needs this much room above the floor. */
@@ -31,8 +33,27 @@ interface Cover {
   high: number;
 }
 
+/** The way from a narrow corner to the first square with room. */
+interface Crawl {
+  to: number;
+  corners: THREE.Vector3[];
+}
+/** Its steps, in metres, how many of them at most to each side, and how wide a body it is measured with. */
+const STEP = 0.15;
+const STEPS = 24;
+const BODY = 0.3;
+
 /** What the search needs to know about a place: any vector will do. */
 type Spot = { x: number; y: number; z: number };
+
+/** A rectangle on one storey: least and greatest x and z, and the height of its floor. */
+export interface Area {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  y: number;
+}
 
 /**
  * Where feet can go: one place per square metre, and in buildings one more for every storey, with
@@ -61,8 +82,12 @@ export class Nav {
   private readonly stamp: Uint32Array;
   private readonly done: Uint32Array;
   private run = 0;
+  /** Ways out of narrow corners that have been found already. */
+  private readonly crawls = new Map<string, Crawl | null>();
   private heap: number[] = [];
   private readonly key: Float32Array;
+  /** Places where something burns. */
+  private readonly hot: Uint8Array;
 
   constructor(private solids: Solids) {
     const square: number[] = [];
@@ -99,7 +124,18 @@ export class Nav {
     this.stamp = new Uint32Array(n);
     this.done = new Uint32Array(n);
     this.key = new Float32Array(n);
+    this.hot = new Uint8Array(n);
     this.build();
+  }
+
+  /** Something burns there: ways lead round it wherever there is room. */
+  public shun(p: THREE.Vector3, r: number): void {
+    for (let k = 0; k < this.count; k++) {
+      const c = this.square[k];
+      const x = X0 + (c % W) + 0.5 - p.x;
+      const z = Z0 + Math.floor(c / W) + 0.5 - p.z;
+      if (x * x + z * z < r * r && Math.abs(this.high[k] - p.y) < 1) this.hot[k] = 1;
+    }
   }
 
   private inner(k: number): boolean {
@@ -355,21 +391,82 @@ export class Nav {
     return k;
   }
 
-  /** The square to set out from: the nearest one that is not behind a wall. */
+  /** The square to set out from: the nearest one that is not behind a wall, or -1. */
   private stand(p: THREE.Vector3, wide: number): number {
     const k = this.at(p);
-    if (this.room[k] >= wide) return k;
+    const land = this.land(wide);
+    if (land[k]) return k;
+    // Things to search are in the way themselves: it is enough to get close.
+    const close = this.solids.free(p.x, p.z, 0.15, p.y) ? 0 : 0.75;
     let best = -1;
     let near = Infinity;
     this.around(p, 4, (o) => {
-      if (this.room[o] < wide) return;
+      if (!land[o]) return;
       const q = this.place(o, Nav.q);
       const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 + (q.y - p.y) ** 2;
-      if (d >= near || !this.reach(p, q, 0.15)) return;
+      if (d >= near || !this.reach(q, p, 0.15, close)) return;
       near = d;
       best = o;
     });
-    return best >= 0 ? best : this.nearest(p, wide);
+    return best;
+  }
+
+  /** Bathrooms and the corners behind sofas are too narrow for squares of a metre: out of them it goes in small steps. */
+  private crawl(p: THREE.Vector3, wide: number): Crawl | null {
+    const key = `${Math.round(p.x * 2)},${Math.round(p.y)},${Math.round(p.z * 2)},${wide}`;
+    const known = this.crawls.get(key);
+    if (known !== undefined) return known;
+    const s = this.solids;
+    const land = this.land(wide);
+    const N = STEPS * 2 + 1;
+    const from = new Int16Array(N * N).fill(-1);
+    const high = new Float32Array(N * N);
+    const spot = (k: number, out: THREE.Vector3) => out.set(p.x + ((k % N) - STEPS) * STEP, high[k], p.z + (Math.floor(k / N) - STEPS) * STEP);
+    const queue = [STEPS * N + STEPS];
+    from[queue[0]] = queue[0];
+    high[queue[0]] = p.y;
+    let found: Crawl | null = null;
+    for (let q = 0; q < queue.length && !found; q++) {
+      const k = queue[q];
+      const here = spot(k, Nav.p);
+      const o = this.at(here);
+      if (land[o] && this.reach(here, this.place(o, Nav.q), BODY)) {
+        const steps = [this.place(o, new THREE.Vector3())];
+        for (let c = k; from[c] !== c; c = from[c]) steps.push(spot(c, new THREE.Vector3()));
+        steps.push(p.clone());
+        steps.reverse();
+        // Only the corners that matter.
+        const corners: THREE.Vector3[] = [];
+        for (let i = 0; i < steps.length - 1; ) {
+          let j = steps.length - 1;
+          while (j > i + 1 && !this.reach(steps[i], steps[j], BODY)) j--;
+          corners.push(steps[j]);
+          i = j;
+        }
+        found = { to: o, corners };
+        break;
+      }
+      for (let d = 0; d < 4; d++) {
+        const i = (k % N) + DX[d];
+        const j = Math.floor(k / N) + DZ[d];
+        const n = j * N + i;
+        if (i < 0 || j < 0 || i >= N || j >= N || from[n] >= 0) continue;
+        const x = here.x + DX[d] * STEP;
+        const z = here.z + DZ[d] * STEP;
+        const y = s.height(x, z, here.y);
+        if (Math.abs(y - here.y) > 0.45 || !s.free(x, z, BODY, here.y)) continue;
+        from[n] = k;
+        high[n] = y;
+        queue.push(n);
+      }
+    }
+    this.crawls.set(key, found);
+    return found;
+  }
+
+  /** Whoever stands there can walk on, to the rest of the valley. */
+  public leads(p: THREE.Vector3): boolean {
+    return this.stand(p, SLIM) >= 0;
   }
 
   public snap(p: THREE.Vector3, wide = 0.7): THREE.Vector3 {
@@ -417,8 +514,14 @@ export class Nav {
    */
   public path(a: THREE.Vector3, b: THREE.Vector3, wide: number, out: THREE.Vector3[], avoid?: { p: THREE.Vector3; r: number; cost: number }): boolean {
     out.length = 0;
-    const start = this.stand(a, wide);
-    const goal = this.nearest(b, wide);
+    const slim = wide <= SLIM;
+    let start = this.stand(a, wide);
+    const first = start < 0 && slim ? this.crawl(a, wide) : null;
+    if (start < 0) start = first ? first.to : this.nearest(a, wide);
+    // Whoever hides in a narrow corner is not looked for on the other side of its wall.
+    let goal = slim ? this.stand(b, wide) : this.nearest(b, wide);
+    const last = goal < 0 ? this.crawl(b, wide) : null;
+    if (goal < 0) goal = last ? last.to : this.nearest(b, wide);
     const run = ++this.run;
     const gi = this.square[goal] % W;
     const gj = Math.floor(this.square[goal] / W);
@@ -465,6 +568,7 @@ export class Nav {
         if (d > 3 && (this.roomBeside(k, BESIDE[d - 4][0]) < wide * 0.7 || this.roomBeside(k, BESIDE[d - 4][1]) < wide * 0.7)) continue;
         let cost = d > 3 ? 1.414 : 1;
         if (room < wide + 0.8) cost *= NARROW;
+        if (this.hot[o]) cost *= HOT;
         if (avoid) {
           const p = this.place(o, Nav.p);
           const r = Math.hypot(p.x - avoid.p.x, p.z - avoid.p.z);
@@ -493,7 +597,12 @@ export class Nav {
     if (best === goal && out.length && this.at(b) === goal) out[out.length - 1].set(b.x, this.solids.height(b.x, b.z, gy), b.z);
     if (!out.length) out.push(this.place(best, new THREE.Vector3()));
     // Whoever stands beside the first square steps into it before turning a corner.
-    if (cells.length > 1 && !this.reach(a, out[0])) out.unshift(this.place(cells[0], new THREE.Vector3()));
+    if (first) out.unshift(...first.corners.map((c) => c.clone()));
+    else if (cells.length > 1 && !this.reach(a, out[0])) out.unshift(this.place(cells[0], new THREE.Vector3()));
+    if (last && best === goal) {
+      for (let k = last.corners.length - 2; k >= 0; k--) out.push(last.corners[k].clone());
+      out.push(new THREE.Vector3(b.x, b.y, b.z));
+    }
     return best === goal;
   }
 
@@ -517,7 +626,7 @@ export class Nav {
       const d = WAY[(nz - z + 1) * 3 + nx - x + 1];
       if (d === 8) continue;
       k = this.next[k * 8 + d];
-      if (k < 0 || this.room[k] < wide) return false;
+      if (k < 0 || this.room[k] < wide || (this.hot[k] && !this.hot[a] && !this.hot[b])) return false;
       x = nx;
       z = nz;
     }
@@ -529,18 +638,18 @@ export class Nav {
     return this.reach(this.place(a, Nav.p), this.place(b, Nav.q));
   }
 
-  /** Does a body get from p to q without touching anything or falling? */
-  public reach(p: THREE.Vector3, q: THREE.Vector3, body = 0.36): boolean {
+  /** Does a body get from p to q, or as close as this, without touching anything or falling? */
+  public reach(p: THREE.Vector3, q: THREE.Vector3, body = 0.36, close = 0): boolean {
     const s = this.solids;
     const far = Math.hypot(q.x - p.x, q.z - p.z);
-    const n = Math.ceil(far * 2.5);
+    const n = Math.ceil(far * (close ? 5 : 2.5));
     const dx = (q.x - p.x) / n;
     const dz = (q.z - p.z) / n;
     // A little to the left and right, to stay clear of edges.
     const ex = (-dz * n * 0.3) / far;
     const ez = (dx * n * 0.3) / far;
     let y = p.y;
-    for (let i = 1; i < n; i++) {
+    for (let i = 1; i < n && far * (1 - i / n) >= close; i++) {
       const x = p.x + dx * i;
       const z = p.z + dz * i;
       if (!s.free(x, z, body, y)) return false;
@@ -618,6 +727,18 @@ export class Nav {
       }
     });
     return best;
+  }
+
+  /** A random place to walk to inside a rectangle, on its own storey. */
+  public within(r: Area, wide: number): THREE.Vector3 {
+    const p = new THREE.Vector3();
+    const land = this.land(wide);
+    for (let i = 0; i < 24; i++) {
+      p.set(r.x0 + Math.random() * (r.x1 - r.x0), r.y, r.z0 + Math.random() * (r.z1 - r.z0));
+      const k = this.at(p);
+      if (land[k] && Math.abs(this.high[k] - r.y) < STOREY) return this.place(k, p);
+    }
+    return this.snap(p.set((r.x0 + r.x1) / 2, r.y, (r.z0 + r.z1) / 2), wide);
   }
 
   /** A random place to walk to: in buildings now and then on another storey. */

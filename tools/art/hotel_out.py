@@ -44,7 +44,7 @@ def corners(ob, uv1=None):
     return c, names[get(me.polygons, 'material_index', len(me.polygons), np.int32)[poly]], poly
 
 
-STEPS = {'position': 2000, 'normal': 100, 'uv': 4096, 'uv1': 16384, 'color': 127, 'open': 63}
+STEPS = {'position': 2000, 'normal': 100, 'uv': 1, 'uv1': 16384, 'color': 127, 'open': 63}
 
 
 def welded(c, pick):
@@ -57,38 +57,57 @@ def welded(c, pick):
     return g
 
 
+SHEETS = ('fittings', 'furniture0', 'furniture1', *STICKERS)     # pictures where every spot is a different thing
+
+
 def numbered(c, name):
-    """Puts the number of the surface into the fourth part of the colour, and halves of the furniture sheet into their own surface."""
+    """Puts the number of the surface into the fourth part of the colour, and the place on its picture into short
+    numbers: 512 steps for a tile (TILE_STEP in src/world/surfaces.ts), 16384 for a sheet of different things."""
     name = np.repeat(name, 3).astype(object)
+    uv = c['uv'].astype(float)
     f = name == 'furniture'
     # A piece keeps to one half of the sheet, and its texels may touch the middle.
-    half = np.repeat(c['uv'][:, 0].reshape(-1, 3).mean(1) >= .5, 3)
+    half = np.repeat(uv[:, 0].reshape(-1, 3).mean(1) >= .5, 3)
     name[f & ~half], name[f & half] = 'furniture0', 'furniture1'
-    c['uv'][f, 0] = c['uv'][f, 0] * 2 - half[f]
+    uv[f, 0] = uv[f, 0] * 2 - half[f]
+    sheet = np.isin(name, SHEETS)
+    # A tile looks the same any whole number further on. Sixteens, so that slow changes over many tiles fit too.
+    mid = np.repeat(uv.reshape(-1, 3, 2).mean(1), 3, 0)
+    uv -= np.where(sheet[:, None], 0, np.round(mid / 16) * 16)
+    uv[np.isin(name, ('plain', 'lamp', 'glass'))] = 0
+    c['uv'] = np.round(uv * np.where(sheet[:, None], 16384, 512))
+    assert np.abs(c['uv']).max() < 32768, np.abs(c['uv']).max()
     k = np.array([KINDS.index(n) if n in KINDS else 0 for n in name])
     c['color'] = np.concatenate([c['color'], k[:, None] / 255], 1)
     return name
 
 
+def prim(G, g, mat):
+    p = G.prim({k: v for k, v in g.items() if k != 'uv'}, mat)
+    p['attributes']['TEXCOORD_0'] = G.acc(g['uv'].astype(np.int16), 'VEC2', 34962)
+    return p
+
+
+def write(c, name, zone, path):
+    """A building in pieces that can be hidden: the walls of each zone (`solid_0` …), and what is stuck on them."""
+    numbered(c, name)
+    G = gltf_out.Out()
+    mat = G.material('building', rough=1, metal=0)
+    n = 0
+    parts = {f'solid_{z}': (zone == z) & ~np.isin(name, STICKERS) for z in np.unique(zone)}
+    parts.update({k: name == k for k in STICKERS})
+    for k, pick in parts.items():
+        if pick.any():
+            G.node(k, None, mesh=G.mesh(k, [prim(G, welded(c, pick), mat)]))
+            n += int(pick.sum())
+    G.save(path)
+    print(path, n, 'triangles', os.path.getsize(path) // 1024, 'KB', flush=True)
+
+
 def shell(work, out):
     ob = bpy.data.objects['hotel']
-    zone = get(ob.data.attributes['zone'].data, 'value', len(ob.data.polygons), np.int32)
     c, name, poly = corners(ob, 'light')
-    zone = zone[poly]
-    numbered(c, name)
-    # The picture may start anywhere: small numbers keep their exactness when they get packed.
-    G = gltf_out.Out()
-    mat = G.material('hotel', rough=1, metal=0)
-    n = 0
-    for z in np.unique(zone):
-        for part in ('solid', *STICKERS):
-            pick = (zone == z) & ((name == part) if part in STICKERS else ~np.isin(name, STICKERS))
-            if pick.any():
-                g = welded(c, pick)
-                G.node(f'{part}_{z}', None, mesh=G.mesh(f'{part}_{z}', [G.prim(g, mat)]))
-                n += int(pick.sum())
-    G.save(f'{out}/shell.raw.glb')
-    print('shell', n, 'triangles', os.path.getsize(f'{out}/shell.raw.glb') // 1024, 'KB', flush=True)
+    write(c, name, get(ob.data.attributes['zone'].data, 'value', len(ob.data.polygons), np.int32)[poly], f'{out}/shell.raw.glb')
 
 
 def dome(n):
@@ -135,10 +154,10 @@ def kit(names, out):
         numbered(c, name)
         c['open'] = openness(c)
         g = welded(c, np.ones(len(name), bool))
-        prim = G.prim(g, mat)
+        one = prim(G, g, mat)
         o = (np.clip(g['open'], 0, 1) * 255 + .5).astype(np.uint8)
-        prim['attributes']['_OPEN'] = G.acc(np.repeat(o, 4, 1), 'VEC4', 34962, True)
-        G.node(k, None, mesh=G.mesh(k, [prim]))
+        one['attributes']['_OPEN'] = G.acc(np.concatenate([o, np.zeros((len(o), 3), np.uint8)], 1), 'VEC4', 34962, True)
+        G.node(k, None, mesh=G.mesh(k, [one]))
         n += len(name)
     G.save(f'{out}/kit.raw.glb')
     print('kit', len(names), 'pieces', n, 'triangles', os.path.getsize(f'{out}/kit.raw.glb') // 1024, 'KB', flush=True)

@@ -17,6 +17,7 @@ and the lift came ten seconds too late. Three rules follow from that.
 - **Cresta**: the town on the mountain. Grey stone, warm windows, a lift station with enamel signs.
 - **Stillwater Dam**: the valley. The dam, a broken road bridge, the turbine hall, the relay house, a hamlet, a container
   yard, solar panels, pines and three lift stations.
+- **The Grand Hotel Acquaferma**: seven floors on the west side of the valley, all of them open. See below.
 - **Lifters**: people who ride down for a living. You are one. So are your rivals.
 - **Wardens**: machines that once guarded the dam and still do. White shells over dark joints, orange where they are
   dangerous. They speak in tones: a rising one means "I saw something".
@@ -27,6 +28,24 @@ and the lift came ten seconds too late. Three rules follow from that.
 The look: late afternoon sun, concrete and rust, teal and orange paint on everything that belongs to the lift, so that
 the way home can be seen from everywhere. Menus belong to the cable railway: night-dark glass, cream letters, wide
 headings, orange for whatever you do next, and the double stripe from the side of the cabin.
+
+**The Grand Hotel** is a place of its own: a hall five storeys high under a glass roof, grand stairs, a ballroom, a bar, a kitchen,
+two suites and a garden on the roof with an empty pool. A corner has fallen off, so one can look into its rooms from outside, and
+climb in over the rubble. Every floor has its own light, its own story and its own company:
+
+| Floor | What happened there | Who is there now |
+| :--- | :--- | :--- |
+| Lobby and gallery | The guests left in a hurry | Changes each raid: a sleeping Mauler, a Wrecker with Skitters, two lifters on the gallery, or it only seems empty |
+| 1, the camp | Lifters have settled in | Two sit over a map and see nothing but their cards, a third stands guard (from level 2), a fourth makes the rounds (from level 5). Now and then they are friendly |
+| 2, burnt out | It still burns | A Cinder, two from level 4, and Skitters. Fires hurt whoever stands in them |
+| 3, the nest | Machines have carried scrap together | Six to nine Skitters, asleep. Tread softly |
+| 4, the suites | The best rooms | **The Concierge**, who has not noticed that everybody left, and his **Bellhop** |
+| Roof garden | Vines, a pool, the big red letters | One Shrike, two from level 3. They can be seen from the lift |
+
+- The higher, the better the things and the worse the company. Three safes, seven wardrobes, a fridge and a locker can be opened,
+  next to 19 cases. Eight things are only found here, from guest soap to a gold bar, and the ledger only on the Concierge himself.
+- Those who live there come in one after the other while the player walks towards the house, always out of sight.
+- The fire stairs outside and the rubble at the fallen corner are other ways in, and faster ways out.
 
 All names the player reads are in `src/config/names.ts`. Names from other games are not used. Ids inside the code and in
 saves (`leaper_gyro_core`, `shani`, `arcKills`) are from the first version and stay, so that old saves load.
@@ -68,6 +87,9 @@ doors bring you home. After a raid the town stands there to greet you, or your c
 - **Damage**: the shield takes hits first and comes back by itself after a while; then the vest takes its share, then health.
   A hard hit can cause bleeding, a slowed leg or an unsteady arm. HEAL uses the right thing first, one button for all.
 - **Rolling** avoids what touches the ground and puts out fire.
+- **Over things**: run or roll against a low wall, a fence, a sofa or a ledge up to 1.3 m, and the lifter dives over it.
+- **Edges**: whoever walks stops at a drop that would hurt. Running or rolling goes over it. Falls hurt from 3.7 m on,
+  and a fall of four storeys kills. Rolling when the feet touch the ground takes half of it.
 - **Blasts** throw whoever stands near into the air: people and light machines far, heavy ones hardly. Walls hold them off,
   the plates of the big machines do not.
 - **Aim help** (`src/combat/aimAssist.ts`): slows the thumb over a target, follows it a little, turns to it when AIM is
@@ -262,6 +284,8 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 - **They never hide the player for long.** A blast right in front of the lens bursts open to the sides instead of filling the
   screen, and what glows on the ground stays on the ground, below everybody's knees.
 - Goals for the Fold 7: 60 pictures a second, up to 200 draw calls, up to about 900,000 triangles in the biggest fight.
+- **Indoors** it is dark, and the eyes get used to it: the picture gets brighter after a moment, as in life. A lamp on the lifter's
+  strap helps. The settings have a slider for the brightness, for playing in daylight.
 - **Auto** lowers the number of dots first, then grass and shadow, and tries again after a while of smooth running
   (`Stage.pace`). 120 pictures a second can be switched on.
 

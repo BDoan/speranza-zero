@@ -81,6 +81,7 @@ export function moreRows(a: SettingsActions): HTMLElement[] {
     slider('Music', () => options.music, set('music'), 0, 1, 0.05, pct),
     toggle('Wisecracks', () => options.quips, set('quips'), 'Your lifter has something to say about everything'),
     el('div.field', {}, el('span', {}, 'Picture'), choice([{ id: 'auto', label: 'AUTO' }, { id: 'low', label: 'LOW' }, { id: 'medium', label: 'MIDDLE' }, { id: 'high', label: 'HIGH' }], () => options.detail, set('detail'))),
+    slider('Brightness', () => options.bright, set('bright'), 0.7, 1.6, 0.05, pct),
     ...(thumbs ? [toggle('120 pictures a second', () => options.fast, set('fast'), 'Smoother, but the phone gets warmer')] : []),
     toggle('Show speed numbers', () => options.speed, set('speed'), 'A small line at the top of the screen'),
     copyButton('COPY A SPEED REPORT', a)

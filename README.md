@@ -17,6 +17,8 @@ plays on a computer, with keyboard and mouse or with a gamepad.
 | A case and your bag | The lift is coming | Every button can be moved |
 | ![A helmet with a bird cage on it](docs/pictures/gear.jpg) | ![A telephone as a backpack](docs/pictures/pack.jpg) | ![Leaping over the road on steam](docs/pictures/leap.jpg) |
 | Helmets | Backpacks | A leap with the Kettle |
+| ![The Grand Hotel seen from the road, one corner torn open](docs/pictures/hotel.jpg) | ![The hall of the hotel: pillars, a red carpet, a machine on the grand stairs](docs/pictures/hall.jpg) | ![Two lifters sit at a table under a lamp](docs/pictures/camp.jpg) |
+| The Grand Hotel | Its hall | The camp on floor 1 |
 | ![A golden statuette on a small stage, behind a bus](docs/pictures/stage.jpg) | ![Notes fly from a trombone on a rifle](docs/pictures/trombone.jpg) | ![A clown springs out of the magazine](docs/pictures/clown.jpg) |
 | Good Seats: seen through a bus | The Trombone | The Jack-in-the-box |
 
@@ -32,6 +34,8 @@ that nobody turned off: the Wardens. You ride the cable lift down, search cases 
 call a lift, hold out until it comes and ride home. What you carry up is yours. If you go down, the gear you brought is
 gone, but a free kit always waits at the station.
 
+- **The Grand Hotel**: seven floors to walk through, from the ballroom to a garden on the roof, with one corner torn open. Lifters play
+  cards on floor 1, floor 2 still burns, machines sleep on floor 3, and in the suites somebody still takes his job very seriously.
 - **Six Wardens** that see, hear, warn and then attack, each in its own way: Skitter, Shrike, Cinder, Wrecker, Mauler
   and Bulwark. Rotors, legs, pods and tanks can be shot off.
 - **Rival lifters**, run by the computer: they search, take cover, flank, throw grenades, patch themselves up and fight
@@ -57,6 +61,7 @@ gone, but a free kit always waits at the station.
 | Aim | Tap AIM once; tap again to stop, or hold it |
 | Shoot | FIRE (drag while holding to keep aiming) |
 | Heal, open, talk, call the lift | A button appears when there is something to do |
+| Over a wall, a fence, a sofa | Sprint against it, or roll |
 | Search a case | LOOK INSIDE, then tap what you want, or TAKE ALL. Your left thumb still walks; a tap beside the sheet shuts it |
 | Bag | Top right: tap a medicine to use it, tap a thing to drop it or to put it into the inner pocket, which always comes home |
 
@@ -94,9 +99,9 @@ npm run build:page   # dist-page/: runs from any folder, without the cloud save
 | Folder | What is in it |
 | :--- | :--- |
 | `src/engine` | The raid from start to finish, the player, the camera, picture and quality, home scene |
-| `src/ai` | Senses, path finding, the six Wardens, rivals, who appears when |
+| `src/ai` | Senses, ways through the valley and up the stairs, the six Wardens, rivals, who appears when, who lives in the hotel |
 | `src/combat` | Guns, bullets, what gets hit, aim help |
-| `src/world` | The valley, plants, weather, lifts, loot |
+| `src/world` | The valley, the hotel with its furniture, all surfaces, plants, weather, lifts, loot |
 | `src/entities` | People, robots and guns as models that move |
 | `src/ui`, `src/controls` | Title, menus (`src/ui/pages`), raid screen, thumbs, gamepad, keyboard |
 | `src/audio` | The band that follows the raid, the wisecracks, every sound |

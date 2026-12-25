@@ -167,7 +167,7 @@ export class Shots {
       s.t += dt;
       if (s.mesh && this.lightWait <= 0) {
         this.lightWait = 0.08;
-        A.light(s.p, this.light.uAmb.value);
+        A.light(s.p, this.light);
       }
       let gone = false;
       if (s.kind === 'grenade') gone = this.grenade(s, dt);

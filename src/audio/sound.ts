@@ -100,13 +100,14 @@ export class Sound {
         t = performance.now();
       }
     }
-    await recorded;
+    // Last, because a recorded sound takes the place of a made one with the same name.
+    for (const [id, all] of (await recorded) ?? []) this.bank.set(id, all);
   }
 
-  private async recorded(): Promise<void> {
+  private async recorded(): Promise<[string, Take[]][]> {
     const [places, file] = await Promise.all([assets.json<Places>('audio/sounds.json'), assets.binary('audio/sounds.ogg')]);
     const b = await unpack(file);
-    for (const [id, all] of Object.entries(places.clips)) this.bank.set(id, all.map(([at, long]) => ({ b, at, long })));
+    return Object.entries(places.clips).map(([id, all]) => [id, all.map(([at, long]) => ({ b, at, long }))]);
   }
 
   /** What may come later: the music, and what the player's lifter says. */

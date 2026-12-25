@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { isShade } from '../engine/detail';
 import { Effects } from './effects';
 import { Film } from './sheet';
 import { Tile } from './sprites';
@@ -410,12 +411,14 @@ export class Curtains {
   }
 
   private enter(x: Act): void {
+    // Whoever is out of sight is not drawn: on this stage they are.
+    x.body.visible = true;
     let list = this.gold.get(x.id);
     if (!list) {
       const found: THREE.Mesh[] = [];
       x.body.traverse((o) => {
         const m = o as THREE.Mesh;
-        if (m.isMesh && !Array.isArray(m.material) && !m.material.transparent) found.push(m);
+        if (m.isMesh && !isShade(m) && !Array.isArray(m.material) && !m.material.transparent) found.push(m);
       });
       const paint = this.shine(x.deep);
       list = found.map((of) => {

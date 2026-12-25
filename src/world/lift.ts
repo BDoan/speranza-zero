@@ -281,7 +281,7 @@ export class Lift {
       this.lightWait = 0.2;
       // Out on the rope the cabin hangs in the open; in the station it stands under a roof with lamps.
       if (this.s > 8) this.prop.light.uAmb.value.setRGB(1, 1, 1);
-      else this.arena.light(this.dock, this.prop.light.uAmb.value);
+      else this.arena.light(this.dock, this.prop.light);
     }
   }
 
