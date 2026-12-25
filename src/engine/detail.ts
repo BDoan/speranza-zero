@@ -105,6 +105,8 @@ export function shade(shape: THREE.BufferGeometry, bones?: THREE.Skeleton): THRE
   return m;
 }
 
+export const isShade = (o: THREE.Object3D): boolean => o.layers.isEnabled(SHADES);
+
 /** Called just before the picture of the shadows is drawn, and after everything is. */
 export function showShades(camera: THREE.Camera, on: boolean): void {
   if (on) camera.layers.enable(SHADES);
