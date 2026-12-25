@@ -68,6 +68,63 @@ export const LINES = {
   honk: 'Honk, honk! Coming through!',
   future: 'I see scrap in your future!',
   cheers: 'Cheers!',
+  kaching: 'Ka-ching!',
+  donation: 'Thank you for your donation!',
+  boat: 'One step closer to a boat!',
+  askfish: 'How many was that? Ask the fish!',
+  forgot: 'Wait. Who are we shooting?',
+  goodfish: 'Good fish! Keep forgetting!',
+  quietbird: 'Quiet, bird! Oh. Behind me?',
+  toosoon: "Bird! It's not even morning!",
+  doodle: 'Cock-a-doodle who?',
+  breakaleg: 'Break a leg! Oh. You did.',
+  bravo: 'Bravo! What a death scene!',
+  review: 'I laughed. I cried. I reloaded.',
+  garlic: 'Sorry! Garlic!',
+  morningbreath: 'Morning breath!',
+  honest: 'Is it my breath? Be honest!',
+  wish: 'Make a wish!',
+  fallforme: 'I lit candles! Now fall for me!',
+  seconddate: 'This is going great! Second date?',
+  space: 'Personal space, please!',
+  requests: 'Any requests?',
+  clowns: 'I hate clowns. I love this one!',
+  sawthat: "I saw that coming! You didn't!",
+  breathe: 'Let it breathe!',
+  eating: "Cover me! I'm eating!",
+  mustard: 'Mmm. Needs mustard.',
+  contract: "Lunch break! It's in my contract!",
+  grandmahi: 'Shh. Grandma says hi.',
+  nobodyheard: 'Nobody heard that. Not even me.',
+  knit: 'Knit one. Drop one.',
+  whee: 'Wheee! Again!',
+  notempty: 'Still not empty!',
+  farcall: 'Long distance call!',
+  sign: "Hey! Can't you read the sign?",
+  dressed: "Trust me! I'm dressed as a doctor!",
+  // Things from around the house that somebody has turned into guns.
+  lullaby: "Hush, little robot, don't say a word.",
+  carried: 'Some people get carried away.',
+  postcard: 'Bye-bye. Send a postcard.',
+  umbrella: "Excuse me. That's my umbrella.",
+  complaint: "I'd like to file a complaint!",
+  another: 'And another thing!',
+  waitforit: 'Wait for it...',
+  email: 'That could have been an email!',
+  meeting: 'Meeting adjourned!',
+  riveting: "Riveting, isn't it?",
+  cook: 'Kiss the cook!',
+  welldone: 'Rare? Medium? Well done!',
+  hotinhere: 'Is it hot in here, or are you on fire?',
+  stopdrop: 'Stop, drop and roll! No? Okay.',
+  toasted: 'I just toasted a toaster!',
+  crispy: 'Mmm! Crispy outside, gooey inside!',
+  marshmallow: 'My marshmallow! You monsters!',
+  thelight: 'Look into the light!',
+  captain: 'Aye aye, Captain!',
+  lightsout: 'Lights out!',
+  lineup: 'Thanks for lining up!',
+  wall: 'Was that wall important?',
   // Other people.
   backpack: 'Dibs on the backpack!',
   hat: 'Nothing personal! I just like your hat!',
@@ -167,7 +224,55 @@ export const LINES = {
   bomb: "Careful with that. It's mostly a bomb.",
   treat: 'Treat yourself.',
   junkout: 'Junk out. Money in.',
-  discount: 'Is there a discount for heroes?'
+  discount: 'Is there a discount for heroes?',
+  // The first time he puts something on.
+  oldfaithful: 'Old Faithful. Mostly old.',
+  relate: 'Small, loud and angry. I can relate.',
+  onesize: 'One size fits all.',
+  shy: "I'm shy. This helps.",
+  shoulder: 'Bye, shoulder. It was nice.',
+  dingdong: 'Ding dong! Guess who!',
+  fingers: "Eight, nine, ten fingers. Let's keep it that way.",
+  forecast: "Today's forecast: loud.",
+  lick: "Don't lick it. Okay, once.",
+  itsastart: "A hundred and twenty bullets. It's a start.",
+  sock: 'Silent but deadly. Mostly the sock.',
+  office: 'Look, Grandma! I got an office job!',
+  barbecue: "It's always barbecue season.",
+  oceanfront: "That's not a gun. That's oceanfront property.",
+  higrandma: 'I can see Grandma from here. Hi, Grandma!',
+  earlybird: 'The early bird gets the robot.',
+  frontrow: 'Front row seats! Who brought popcorn?',
+  blurry: "It says I'll be rich. Or dead. It's blurry.",
+  louder: 'Finally! Somebody louder than me!',
+  mint: 'Anybody got a mint?',
+  neverknow: 'Grandma must never know.',
+  lessons: "I never took lessons. You'll notice.",
+  redorwhite: 'Red or white?',
+  mood: 'Mood lighting. For a bad mood.',
+  piggy: 'This little piggy went to war.',
+  mysandwich: 'My sandwich! You were here all along!',
+  glass: 'Nobody tap the glass.',
+  looking: 'Why is it looking at me?',
+  gravity: 'Gravity. We need to talk.',
+  cantsee: "I can't see a thing. Perfect.",
+  hearsnacks: 'I can hear everything. Even the snacks.',
+  blub: 'Blub. Blub blub.',
+  borrowed: "It's not stolen. It's borrowed. Forever.",
+  gerald: "Gerald, you're hired.",
+  pajamas: 'Combat pajamas!',
+  itsasign: "It's a sign!",
+  bathroom: "I'm wearing a bathroom. And I look great.",
+  castiron: "That's not a belly. That's cast iron.",
+  andaone: 'And a one, and a two...',
+  donttouch: 'Nobody touch me. Seriously.',
+  duck: 'If I break, duck!',
+  onions: "I'm not crying. It's the onions.",
+  lightbag: 'Light bag. Fast legs. Bad plan.',
+  robbery: 'Hello? Yes, this is robbery.',
+  sink: 'Everything. And the kitchen sink.',
+  rainyday: 'For a rainy day. So, today.',
+  whistle: "Stand back. I'm about to whistle."
 } satisfies Record<string, string>;
 
 export type Line = keyof typeof LINES;
@@ -183,6 +288,8 @@ interface Moment {
   odds?: number;
   /** Can wait until he has finished talking to himself. */
   calm?: boolean;
+  /** How many other things he has to say before one of these comes again, even a short one. Otherwise only long ones are kept back. */
+  others?: number;
 }
 
 /** What he has an opinion on. */
@@ -232,11 +339,43 @@ export const MOMENTS = {
   canary: { lines: ['birdie'], weight: 5, rest: 0 },
   masked: { lines: ['beep'], weight: 1, rest: 120, odds: 0.7 },
   hair: { lines: ['hair'], weight: 1, rest: 80, odds: 0.3 },
-  pop: { lines: ['pop'], weight: 2, rest: 40 },
-  tada: { lines: ['tada'], weight: 3, rest: 40 },
-  honk: { lines: ['honk'], weight: 2, rest: 60 },
-  crystal: { lines: ['future'], weight: 1, rest: 80, odds: 0.5 },
-  cork: { lines: ['cheers'], weight: 2, rest: 50 },
+  whee: { lines: ['whee'], weight: 2, rest: 60, odds: 0.6 },
+  belt: { lines: ['notempty'], weight: 2, rest: 90 },
+  far: { lines: ['farcall'], weight: 2, rest: 90, odds: 0.8 },
+  sign: { lines: ['sign'], weight: 3, rest: 60, odds: 0.8 },
+  doctor: { lines: ['dressed', 'used', 'expired'], weight: 2, rest: 45, odds: 0.7 },
+  // Odd parts of a gun.
+  pop: { lines: ['pop', 'clowns'], weight: 2, rest: 40 },
+  tada: { lines: ['tada', 'requests'], weight: 3, rest: 40 },
+  honk: { lines: ['honk', 'space'], weight: 2, rest: 60 },
+  crystal: { lines: ['sawthat', 'future'], weight: 1, rest: 80, odds: 0.5 },
+  cork: { lines: ['cheers', 'breathe'], weight: 2, rest: 50 },
+  pig: { lines: ['donation', 'kaching', 'boat'], weight: 3, rest: 45, odds: 0.7 },
+  lunch: { lines: ['eating', 'contract', 'mustard'], weight: 2, rest: 50, odds: 0.8 },
+  bowl: { lines: ['askfish', 'forgot', 'goodfish'], weight: 2, rest: 60, odds: 0.5 },
+  cock: { lines: ['quietbird', 'doodle', 'toosoon'], weight: 3, rest: 30 },
+  bravo: { lines: ['breakaleg', 'bravo', 'review'], weight: 3, rest: 40, odds: 0.8 },
+  breath: { lines: ['garlic', 'honest', 'morningbreath'], weight: 2, rest: 60 },
+  candles: { lines: ['fallforme', 'wish', 'seconddate'], weight: 2, rest: 60 },
+  cosy: { lines: ['grandmahi', 'nobodyheard', 'knit'], weight: 2, rest: 40, odds: 0.8 },
+  // Hush, the coat hanger that shoots little umbrellas. Whispered.
+  hushed: { lines: ['lullaby'], weight: 1, rest: 90, odds: 0.7 },
+  carried: { lines: ['postcard', 'carried'], weight: 2, rest: 40, odds: 0.8 },
+  plucked: { lines: ['umbrella'], weight: 1, rest: 80, odds: 0.6, calm: true },
+  // Riveter, the office stapler with an alarm clock.
+  rivet: { lines: ['complaint', 'another'], weight: 1, rest: 40, odds: 0.5 },
+  fuse: { lines: ['waitforit'], weight: 1, rest: 50, odds: 0.6 },
+  rivets: { lines: ['email', 'meeting', 'riveting'], weight: 3, rest: 30, odds: 0.8 },
+  // Stoker, the barbecue.
+  stoked: { lines: ['welldone', 'cook', 'stopdrop', 'hotinhere'], weight: 2, rest: 40, odds: 0.7 },
+  toasted: { lines: ['toasted'], weight: 3, rest: 90 },
+  mallow: { lines: ['crispy'], weight: 2, rest: 90 },
+  burnt: { lines: ['marshmallow'], weight: 3, rest: 120 },
+  // Breakwater, the lighthouse with a seagull on it.
+  surge: { lines: ['captain', 'thelight'], weight: 2, rest: 60, odds: 0.6 },
+  beamed: { lines: ['lightsout'], weight: 2, rest: 60, odds: 0.7 },
+  lined: { lines: ['lineup'], weight: 3, rest: 60 },
+  breached: { lines: ['wall'], weight: 2, rest: 80, odds: 0.7 },
   // Trouble.
   reload: { lines: ['thought', 'refill', 'commercial', 'designed'], weight: 1, rest: 35, odds: 0.4 },
   dry: { lines: ['click', 'throwit'], weight: 3, rest: 30 },
@@ -268,6 +407,7 @@ export const MOMENTS = {
   leave: { lines: ['onemore', 'stove', 'twosandwiches', 'snacks'], weight: 4, rest: 0, odds: 0.6 },
   back: { lines: ['imhome', 'back', 'tomorrow', 'thanks'], weight: 4, rest: 0, odds: 0.8 },
   level: { lines: ['taller'], weight: 5, rest: 0 },
+  first: { lines: [], weight: 3, rest: 3, others: 120 },
   bought: { lines: ['newtoy', 'treat', 'bomb', 'tape'], weight: 2, rest: 20, odds: 0.7 },
   fit: { lines: ['look', 'fashion', 'outfit'], weight: 1, rest: 45, odds: 0.4 },
   sold: { lines: ['junkout'], weight: 1, rest: 120, odds: 0.4 },
@@ -276,6 +416,58 @@ export const MOMENTS = {
 } satisfies Record<string, Moment>;
 
 export type About = keyof typeof MOMENTS;
+
+/** What he says when he puts a piece on for the first time, by its key in the armory. */
+export const FIRST: Record<string, Line> = {
+  'gun:carbine74': 'oldfaithful',
+  'gun:vesper9': 'relate',
+  'gun:kestrel12': 'onesize',
+  'gun:ferro308': 'shy',
+  'gun:twiceshy': 'shoulder',
+  'gun:bellringer': 'dingdong',
+  'gun:sawtooth': 'fingers',
+  'gun:cloudburst': 'forecast',
+  'gun:livewire': 'lick',
+  'gun:millrace': 'itsastart',
+  'gun:hush': 'sock',
+  'gun:riveter': 'office',
+  'gun:stoker': 'barbecue',
+  'gun:breakwater': 'oceanfront',
+  'optic:scope4x': 'higrandma',
+  'optic:weathercock': 'earlybird',
+  'optic:seats': 'frontrow',
+  'optic:orb': 'blurry',
+  'muzzle:loud': 'louder',
+  'muzzle:breath': 'mint',
+  'muzzle:cosy': 'neverknow',
+  'barrel:trombone': 'lessons',
+  'barrel:corkscrew': 'redorwhite',
+  'barrel:candles': 'mood',
+  'mag:pig': 'piggy',
+  'mag:lunch': 'mysandwich',
+  'mag:bowl': 'glass',
+  'mag:jack': 'looking',
+  'helmet:crag': 'gravity',
+  'helmet:slag': 'cantsee',
+  'helmet:ears': 'hearsnacks',
+  'helmet:deep': 'blub',
+  'helmet:borrowed': 'borrowed',
+  'helmet:canary': 'gerald',
+  'armor:2': 'pajamas',
+  'armor:3': 'itsasign',
+  'armor:4': 'bathroom',
+  'armor:5': 'castiron',
+  'armor:doctor': 'dressed',
+  'armor:band': 'andaone',
+  'armor:coils': 'donttouch',
+  'armor:blast': 'duck',
+  'pack:ruck': 'onions',
+  'pack:trip': 'lightbag',
+  'pack:party': 'robbery',
+  'pack:sink': 'sink',
+  'pack:rainy': 'rainyday',
+  'pack:kettle': 'whistle'
+};
 
 /** Seconds of quiet that he keeps before he says something that has no more weight than the last thing, by weight. */
 const BREATH = [20, 9, 5, 2.5, 1.5, 0, 0, 0];
@@ -343,9 +535,9 @@ export class Quips {
   public say(about: About, after = 0, lines: Line[] = MOMENTS[about].lines): number {
     const c = this.ctx;
     if (!c || !options.quips) return 0;
-    const { weight, rest, odds = 1, calm }: Moment = MOMENTS[about];
+    const { weight, rest, odds = 1, calm, others }: Moment = MOMENTS[about];
     let at = c.currentTime + after;
-    if ((this.next && this.next.weight > weight) || this.ago(about) < rest || Math.random() >= odds) return 0;
+    if ((this.next && this.next.weight >= weight) || this.ago(about) < rest || Math.random() >= odds) return 0;
     if (weight < 4 && at < this.heed) return 0;
     const old = this.now;
     if (old && weight < URGENT) {
@@ -356,7 +548,7 @@ export class Quips {
         at = old.end + 0.05;
       }
     }
-    const id = this.choose(lines, weight < URGENT);
+    const id = this.choose(lines, others ?? (weight < URGENT ? OTHERS : 0), !!others);
     if (!id) return 0;
     const { long, open } = this.known.get(id)!;
     const next = (this.next = { id, about, weight, at, b: null as AudioBuffer | null });
@@ -367,13 +559,16 @@ export class Quips {
     return at - c.currentTime + long;
   }
 
-  /** First what he has never told, the best first. After that one of those that he told longest ago. `picky`: rather nothing than the same joke again. */
-  private choose(lines: Line[], picky: boolean): Line | undefined {
+  /**
+   * First what he has never told, the best first. After that one of those that he told longest ago. Rather nothing than the same joke
+   * again before he has told so many `others`. `short`: that goes for short ones as well.
+   */
+  private choose(lines: Line[], others: number, short: boolean): Line | undefined {
     const age = new Map(lines.map((x) => [x, this.told.indexOf(x)]));
     const free = lines.filter((x) => {
       const long = this.known.get(x)?.long;
       if (!long) return false;
-      return picky && long > JOKE ? age.get(x)! < Math.max(0, this.told.length - OTHERS) : lines.length < 2 || this.ago(x) > STALE;
+      return others && (short || long > JOKE) ? age.get(x)! < Math.max(0, this.told.length - others) : lines.length < 2 || this.ago(x) > STALE;
     });
     const fresh = free.find((x) => age.get(x)! < 0);
     if (fresh) return fresh;

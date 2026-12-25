@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Nav } from '../ai/nav';
 import { assets } from '../assets/loader';
-import type { About } from '../audio/quips';
+import { About, FIRST } from '../audio/quips';
 import { Sound } from '../audio/sound';
 import { loadOptions, loadTuning, options, saveOptions, tuningText } from '../config/tuning';
 import { Input } from '../controls/input';
@@ -9,7 +9,7 @@ import { filesOf, GunRack, UNUSUAL } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
 import { loadFire } from '../fx/sheet';
-import { freeKit, insurePrice } from '../systems/armory';
+import { freeKit, insurePrice, worn } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
 import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
@@ -54,8 +54,9 @@ export class Game {
   public mode: Mode = 'loading';
   public raid: Raid | null = null;
   public profile: LifterProfile;
-  /** Tokens at the last tap at home. */
+  /** Tokens and gear at the last tap at home. */
   private purse = 0;
+  private wore: string[] = [];
   /** Test pages step the clock themselves. */
   public manual = false;
   private touched = false;
@@ -169,6 +170,11 @@ export class Game {
     // The lifter has something to say about what is bought, put on and sold, and about prices.
     const spent = this.profile.credits < this.purse;
     this.purse = this.profile.credits;
+    const { wore } = this;
+    this.wore = Object.values(worn(this.profile.loadout));
+    // The first time he puts something on, it gets a remark of its own.
+    const fresh = kind === 'equip' && !!wore.length && this.wore.find((x) => FIRST[x] && !wore.includes(x));
+    if (fresh && this.sound.quips.say('first', 0.25, [FIRST[fresh]])) return;
     const about: About | null = kind === 'equip' ? (spent ? 'bought' : 'fit') : kind === 'scrap' ? 'sold' : kind === 'rare' ? 'paid' : kind === 'poor' ? 'denied' : null;
     if (about) this.sound.quips.say(about, 0.25);
   }

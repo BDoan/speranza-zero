@@ -1,12 +1,13 @@
+import type { Vector3 } from 'three';
 import type { Foe } from '../ai/foe';
 import { Rival } from '../ai/rival';
 import { isGiant, Warden } from '../ai/wardens';
 import type { Target } from '../combat/targets';
 import type { Raid } from '../engine/raid';
 import type { MachineKind } from '../entities/robots';
-import { gearKey, isGear } from '../systems/armory';
+import { gearKey, isGear, worn } from '../systems/armory';
 import type { LootItem, WeaponPlatformId } from '../types/game';
-import type { About, Line } from './quips';
+import { About, Line, MOMENTS } from './quips';
 
 /** What he calls them once they lie there. */
 const BEATEN: Partial<Record<MachineKind, About>> = { skitter: 'spider', shrike: 'flier', cinder: 'flier', wrecker: 'ball' };
@@ -48,6 +49,10 @@ const FINDS: [RegExp, Line][] = [
 /** What a good trip is worth, and what is really a lot. */
 const RENT = 2500;
 const RICH = 6000;
+/** Metres to somebody who had no idea. */
+const FAR = 55;
+/** Rounds out of one belt without a break. */
+const BELT = 60;
 
 /** Finds the moments in a raid that are worth a word. What he says then: quips.ts. */
 export class Banter {
@@ -62,6 +67,8 @@ export class Banter {
   private streak = { n: 0, at: -99, told: 0 };
   /** He has already run after this lift. */
   private begged = false;
+  /** Shots without a break, and when the last one was. */
+  private burst = { n: 0, at: -99 };
   private was: ReturnType<Banter['look']>;
 
   constructor(private raid: Raid) {
@@ -91,10 +98,10 @@ export class Banter {
     this.company(dt);
     // Trouble.
     if (was.shield > 0 && is.shield <= 0) this.say('broke', 0.3);
-    if (was.hp - is.hp > 18) this.say('pain', 0.25);
+    if (was.hp - is.hp > 18 && !(worn(p.loadout).armor === 'armor:3' && this.say('sign', 0.3))) this.say('pain', 0.25);
     if (was.hp >= 30 && is.hp < 30) this.say('low', 1.1);
     if (!was.bleed && is.bleed) this.say('bleeding', 0.9);
-    if (is.hp > was.hp + 9) this.say('healed', 0.5);
+    if (is.hp > was.hp + 9 && !(p.loadout.vest === 'doctor' && this.say('doctor', 0.5))) this.say('healed', 0.5);
     if (was.frost <= 50 && is.frost > 50) this.say('numb', 0.2);
     if (is.reloading && !was.reloading && this.hunted && p.mag < p.stats.magCapacity * 0.35) this.say('reload', 0.15);
     // Good news.
@@ -148,7 +155,8 @@ export class Banter {
     this.thought -= dt;
     if (this.thought > 0 || this.peace < 14 || p.calm < 10) return;
     this.thought = 16 + Math.random() * 22;
-    this.say('idle');
+    // Whoever carries a lunchbox has found the sandwich.
+    this.say('idle', 0, p.loadout.weapon.mag === 'lunch' ? MOMENTS.idle.lines.filter((x) => x !== 'lostsandwich') : undefined);
   }
 
   // ------------------------------------------------------------------ told by the raid
@@ -172,6 +180,7 @@ export class Banter {
       return;
     }
     if (isGiant(who)) return;
+    if (who.pos.distanceTo(this.raid.player.pos) > FAR && this.say('far')) return;
     const gun = CREDIT[this.raid.player.loadout.weapon.platform];
     const kind = who instanceof Warden ? BEATEN[who.kind] : 'raider';
     if (gun && Math.random() < 0.4 && this.say(gun)) return;
@@ -189,9 +198,17 @@ export class Banter {
     else this.say('junk', 0.5);
   }
 
-  /** The player has pulled the trigger. */
-  public fired(): void {
-    if (this.raid.hud.shelter === 'LIBRARY') this.say('library', 0.3);
-    if (this.raid.player.loadout.weapon.platform === 'cloudburst') this.say('lob', 0.1);
+  /** The player has pulled the trigger and aimed that way. */
+  public fired(dir: Vector3): void {
+    const { hud, player: p, time } = this.raid;
+    if (hud.shelter === 'LIBRARY') this.say('library', 0.3);
+    const b = this.burst;
+    b.n = time - b.at < 0.5 ? b.n + 1 : 1;
+    b.at = time;
+    const gun = p.loadout.weapon.platform;
+    if (gun === 'cloudburst') this.say('lob', 0.1);
+    // Both barrels at the floor: see Arsenal.fired.
+    else if (gun === 'twiceshy' && dir.y < -0.8) this.say('whee', 0.2);
+    else if (gun === 'millrace' && b.n === BELT) this.say('belt');
   }
 }
