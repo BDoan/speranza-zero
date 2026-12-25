@@ -13,59 +13,116 @@ export function makeItem(templateId: string): LootItem {
   return { ...t, id: `raid_${Date.now().toString(36)}_${serial++}` };
 }
 
-const CHANCE: Record<'case' | 'pod' | 'bag', Record<LootRarity, number>> = {
-  case: { common: 0.6, rare: 0.31, epic: 0.08, mythic: 0.01 },
-  pod: { common: 0.05, rare: 0.45, epic: 0.4, mythic: 0.1 },
-  bag: { common: 0.48, rare: 0.4, epic: 0.11, mythic: 0.01 }
-};
-/** How often a thing is a piece of gear. */
-const GEAR = { case: 0.09, pod: 0.34, bag: 0.06 } as const;
+/** What holds things. The last four are furniture that belongs to a house. */
+export type BoxKind = 'case' | 'pod' | 'bag' | 'safe' | 'wardrobe' | 'fridge' | 'locker';
 
+interface Table {
+  odds: Record<LootRarity, number>;
+  /** How often a thing is a piece of gear. */
+  gear: number;
+  /** At least so many things, and fewer than `least + more`. */
+  least: number;
+  more: number;
+  /** Nothing but these. */
+  only?: string[];
+}
+
+const TABLES: Record<BoxKind, Table> = {
+  case: { odds: { common: 0.6, rare: 0.31, epic: 0.08, mythic: 0.01 }, gear: 0.09, least: 1, more: 2.2 },
+  pod: { odds: { common: 0.05, rare: 0.45, epic: 0.4, mythic: 0.1 }, gear: 0.34, least: 4, more: 1 },
+  bag: { odds: { common: 0.48, rare: 0.4, epic: 0.11, mythic: 0.01 }, gear: 0.06, least: 1, more: 2 },
+  safe: {
+    odds: { common: 0, rare: 0.4, epic: 0.46, mythic: 0.14 },
+    gear: 0,
+    least: 2,
+    more: 2,
+    only: ['silver_set', 'survey_map', 'gold_bar', 'gold_chronograph', 'gate_plans', 'ledger', 'line_drawings', 'orbital_blackbox']
+  },
+  wardrobe: { odds: { common: 0.56, rare: 0.34, epic: 0.1, mythic: 0 }, gear: 0.3, least: 1, more: 2, only: ['bathrobe', 'guest_soap', 'polymer_plates', 'silver_set', 'gold_chronograph'] },
+  fridge: { odds: { common: 0.5, rare: 0.38, epic: 0.12, mythic: 0 }, gear: 0, least: 1, more: 3, only: ['seed_tin', 'field_dressing', 'antibiotics', 'champagne', 'isotope_vial'] },
+  locker: {
+    odds: { common: 0.5, rare: 0.38, epic: 0.12, mythic: 0 },
+    gear: 0.34,
+    least: 1,
+    more: 2.4,
+    only: ['cable_clamp', 'radio_valve', 'polymer_plates', 'suppressor_baffle', 'ion_battery', 'optic_prism']
+  }
+};
+
+/** Only lie in the hotel. */
+const HOTEL = ['guest_soap', 'room_key', 'bathrobe', 'hotel_bell', 'guest_book', 'champagne', 'gold_bar', 'ledger'];
 /** Machine hearts only come out of machines. */
 const NOT_IN_BOXES = ['leaper_gyro_core', 'bastion_reactor', 'firefly_fuel_cell', 'warden_eye'];
 
-function draw(kind: 'case' | 'pod' | 'bag'): LootItem {
-  if (Math.random() < GEAR[kind]) return findGear();
+function draw(kind: BoxKind, indoors: boolean): LootItem {
+  const table = TABLES[kind];
+  if (Math.random() < table.gear) return findGear();
   let r = Math.random();
   let rarity: LootRarity = 'common';
   for (const k of ['mythic', 'epic', 'rare', 'common'] as const) {
-    r -= CHANCE[kind][k];
+    r -= table.odds[k];
     if (r <= 0) {
       rarity = k;
       break;
     }
   }
-  const pool = LOOT_TEMPLATES.filter((t) => t.rarity === rarity && !NOT_IN_BOXES.includes(t.templateId));
+  const fits = (id: string): boolean => (table.only ? table.only.includes(id) : !NOT_IN_BOXES.includes(id) && (indoors || !HOTEL.includes(id)));
+  const pool = LOOT_TEMPLATES.filter((t) => t.rarity === rarity && fits(t.templateId));
   return makeItem(pool[Math.floor(Math.random() * pool.length)].templateId);
 }
 
-/** Something with things in it: a case, the pod's crate, a dead rival's pack. */
+/** Furniture of a house that can be searched. */
+export interface Furniture {
+  /** Where hands and eyes go: before its doors. */
+  front: THREE.Vector3;
+  open: () => void;
+}
+
+/** Something with things in it: a case, the pod's crate, a dead rival's pack, a wardrobe. */
 export class LootBox {
   public readonly id = `box${serial++}`;
   public readonly pos = new THREE.Vector3();
+  /** Where its sign hangs on the screen. */
+  public readonly sign = new THREE.Vector3();
   public items: LootItem[] = [];
-  public opened = false;
-  public readonly prop: Prop;
+  /** Furniture has no body of its own. */
+  private readonly prop: Prop | null = null;
+  private done = false;
   private lid = 0;
   private twinkle = Math.random();
   private lit = false;
 
   constructor(
-    public readonly kind: 'case' | 'pod' | 'bag',
+    public readonly kind: BoxKind,
     public readonly label: string,
     p: THREE.Vector3,
     yaw: number,
     private arena: Arena,
-    rich: number
+    rich: number,
+    private readonly furniture: Furniture | null = null,
+    indoors = false
   ) {
-    const model: PropKind = kind === 'pod' ? 'crate' : kind;
-    this.prop = new Prop(model);
     this.pos.copy(p);
-    this.prop.root.position.copy(p);
-    this.prop.root.rotation.y = yaw;
-    arena.scene.add(this.prop.root);
-    const n = kind === 'pod' ? 4 : kind === 'bag' ? 1 + Math.round(Math.random()) : 1 + Math.floor(Math.random() * 2.2);
-    for (let i = 0; i < n + (Math.random() < rich - 1 ? 1 : 0); i++) this.items.push(draw(kind));
+    if (furniture) this.sign.copy(furniture.front);
+    else {
+      this.sign.copy(p).setY(p.y + (kind === 'bag' ? 0.3 : 0.55));
+      this.prop = new Prop(kind === 'pod' ? 'crate' : (kind as PropKind));
+      this.prop.root.position.copy(p);
+      this.prop.root.rotation.y = yaw;
+      arena.scene.add(this.prop.root);
+    }
+    const { least, more } = TABLES[kind];
+    const n = least + Math.floor(Math.random() * more) + Math.floor(Math.max(0, rich - 1) + Math.random());
+    for (let i = 0; i < n; i++) this.items.push(draw(kind, indoors || !!furniture));
+  }
+
+  public get opened(): boolean {
+    return this.done;
+  }
+
+  public set opened(on: boolean) {
+    if (on && !this.done) this.furniture?.open();
+    this.done = on;
   }
 
   public get empty(): boolean {
@@ -74,29 +131,34 @@ export class LootBox {
 
   public update(dt: number, eye: THREE.Vector3): void {
     const d = this.pos.distanceTo(eye);
-    this.prop.root.visible = d < 95;
-    if (!this.lit) {
-      this.lit = true;
-      this.arena.light(this.pos, this.prop.light);
+    const { prop } = this;
+    if (prop) {
+      prop.root.visible = d < 95;
+      if (!this.lit) {
+        this.lit = true;
+        this.arena.light(this.pos, prop.light);
+      }
+      if (this.opened && this.lid < 1) {
+        this.lid = Math.min(1, this.lid + dt * 1.9);
+        const k = this.lid * this.lid * (3 - 2 * this.lid);
+        const part = prop.parts.get('lid');
+        if (part) part.rotation.x = -1.85 * k;
+      }
     }
-    if (this.opened && this.lid < 1) {
-      this.lid = Math.min(1, this.lid + dt * 1.9);
-      const k = this.lid * this.lid * (3 - 2 * this.lid);
-      const part = this.prop.parts.get('lid');
-      if (part) part.rotation.x = -1.85 * k;
-    }
-    if (!this.opened && d < 30) {
+    // Shut ones glitter now and then. Not through ceilings.
+    if (!this.opened && d < 30 && Math.abs(this.pos.y - eye.y) < 2.8) {
       this.twinkle -= dt;
       if (this.twinkle <= 0) {
         this.twinkle = 1.5;
-        const y = this.kind === 'bag' ? 0.42 : 0.72;
-        this.arena.fx.star(v.copy(this.pos).setY(this.pos.y + y), 0.5, this.kind === 'pod' ? '#ffb45a' : '#ffe2a8', 0.42);
+        v.copy(this.furniture ? this.sign : this.pos);
+        if (!this.furniture) v.y += this.kind === 'bag' ? 0.42 : 0.72;
+        this.arena.fx.star(v, 0.5, this.kind === 'pod' || this.kind === 'safe' ? '#ffb45a' : '#ffe2a8', 0.42);
       }
     }
   }
 
   public dispose(): void {
-    this.prop.dispose();
+    this.prop?.dispose();
   }
 }
 
