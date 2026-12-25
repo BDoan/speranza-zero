@@ -48,7 +48,9 @@ the first version, "Speranza Zero", oldest first.
 - **Who lives there:** 27 machines and rivals at rank 1, 30 at rank 3, 33 at rank 5, counted. The queue, the fans before the stage and the sleeper by the pot stay peaceful until they are disturbed.
 - **Train:** flattens a Skitter, a Mauler and a Bulwark; rivals jump aside or fly; stops 23 seconds after the lever, opens its doors, its luggage opens, and it takes the player home. **Wheel:** down the ramp, over a parked
   car and two machines, into the mill, and leaves the FIRST PRIZE behind. **Bell and band:** stun and dance, and end again.
-MORE- **Not checked:** the real phone (speed, heat, brightness), how anything sounds to a person, milk that leaks from the wagon, and machines inside a car of the train.
+- With the final light and the other threads' work: six more raids from the station (rank 1 and 3), all of which found their way down into the town; five got home. Draw calls 141 to 222, up to 860,000 triangles
+  (1,010,000 at the worst place). 26.4 MB up to the title, 41.1 MB in a raid.
+- **Not checked:** the real phone (speed, heat, brightness), how anything sounds to a person, milk that leaks from the wagon, and machines inside a car of the train.
 
 ## Handoff #047: In somebody else's clothes
 - **Date:** 25 December 2026

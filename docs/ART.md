@@ -84,9 +84,9 @@ not turned.
 
 | | Now | Goal for the Fold 7 |
 | :--- | ---: | ---: |
-| Draw calls, 41 enemies in the valley | 105 (relay house) to 228 (in front of the hotel) | 200 to 300 |
-| Triangles, 41 enemies in the valley | 430,000 to 770,000, of which 150,000 to 200,000 for the shadows | 1,000,000 |
+| Draw calls, about 40 enemies in the valley | 105 (relay house) to 228 (in front of the hotel), 141 to 222 in the town | 200 to 300 |
+| Triangles, about 40 enemies in the valley | 430,000 to 860,000, of which 150,000 to 200,000 for the shadows; 1,010,000 at the worst place of the town, looking along all of Main Street | 1,000,000 |
 | The same in the machine hall, 59 enemies, 32 of them in the hall | up to 160 draw calls and 470,000 triangles | |
-| Download before the title | 23.4 MB | 25 MB |
-| Download after it | 6 MB of music, jokes and guns while one looks around at home. 0.5 MB for each unusual gun and 113 KB for each voice that is met | as little as possible |
+| Download before the title | 26.4 MB, 2.6 MB of it the town | 25 to 30 MB |
+| Download after it | 13 MB while one looks around at home: hotel, machine hall, music, jokes and guns. 41.1 MB in all in a raid. 0.5 MB for each unusual gun and 113 KB for each voice that is met | as little as possible |
 | Biggest picture | 2048² | 2048² |
