@@ -129,9 +129,9 @@ export class Raid implements Arena {
   private met = new Set<Foe>();
   private circus = 0;
   private bled = 0;
-  /** Rockets let off on the way home, and where the view turns by itself. */
+  /** Rockets let off on the way home, and whether the view turns by itself. */
   private cheers = 0;
-  private turn: { to: number; on: boolean } | null = null;
+  private turns = true;
 
   constructor(
     private valley: Valley,
@@ -798,13 +798,13 @@ export class Raid implements Arena {
       return;
     }
     const t = r.lift.time;
-    // Home alive: a last look over the valley, unless the player looks somewhere else, and somebody has rockets left.
+    // Home alive: a last look back over the valley through the doors, unless the player looks somewhere else, and somebody has rockets left.
     if (t > 0.9) {
-      this.turn ??= { to: this.widest(camera.position), on: true };
-      if (c.lookX || c.lookY) this.turn.on = false;
-      if (this.turn.on) {
+      if (c.lookX || c.lookY) this.turns = false;
+      if (this.turns) {
         const k = 1 - Math.exp(-2.8 * dt);
-        p.yaw += Math.atan2(Math.sin(this.turn.to - p.yaw), Math.cos(this.turn.to - p.yaw)) * k;
+        const off = r.lift.car.rotation.y + Math.PI - p.yaw;
+        p.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * k;
         p.pitch += (-0.06 - p.pitch) * k;
       }
     }
@@ -819,22 +819,6 @@ export class Raid implements Arena {
       p.frozen = true;
       this.finish('EXTRACTED');
     }
-  }
-
-  /** The direction in which one sees the farthest, without turning round for nothing. */
-  private widest(eye: THREE.Vector3): number {
-    const { yaw } = this.player;
-    let best = yaw;
-    let top = -Infinity;
-    for (let i = 0; i < 16; i++) {
-      const a = yaw + (i * Math.PI) / 8;
-      let far = -30 * (1 - Math.cos(a - yaw));
-      for (const s of [-0.36, -0.12, 0.12, 0.36]) far += this.fx.sight(eye, v0.set(-Math.sin(a + s) * 0.98, 0.2, -Math.cos(a + s) * 0.98), 80);
-      if (far <= top) continue;
-      top = far;
-      best = a;
-    }
-    return best;
   }
 
   private interact(dt: number, c: Controls): void {
