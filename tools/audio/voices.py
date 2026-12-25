@@ -20,6 +20,7 @@ RATE = 24000
 
 # Who sounds like what: a mix of voices, speed, pitch, and what else there is about them.
 # age: a tremble. mask: speaks through something. radio: speaks into a headset. rough: hoarse. soft: never loud.
+# crack: a boy's voice that still jumps up now and then.
 WHO = {
     'Mara': ('af_sky*.5+af_kore*.5', 0.98, 0.95, {}),
     'Ilse': ('bf_emma', 0.94, 1.0, {'age': 0.016}),
@@ -69,6 +70,8 @@ WHO = {
     'Casimir': ('bm_fable*.6+bm_george*.4', 0.98, 0.95, {}),
     'Dario': ('am_puck*.6+em_alex*.4', 1.15, 1.08, {}),
     'Femi': ('am_michael*.5+am_onyx*.5', 1.02, 0.97, {}),
+    'The Concierge': ('bm_george*.7+bm_daniel*.3', 0.95, 1.07, {}),
+    'Bellhop': ('bm_fable*.6+am_liam*.4', 1.1, 1.2, {'crack': 0.34}),
     'Odile': ('bf_emma*.5+af_river*.5', 1.02, 0.97, {}),
     'Bram': ('bm_lewis*.6+am_santa*.4', 0.98, 0.86, {'age': 0.012}),
     'Dr. Seva': ('af_sarah*.5+bf_isabella*.5', 1.0, 0.93, {}),
@@ -88,14 +91,14 @@ BEHIND = {
     'cross': 'You rotten, lousy, two faced turnip!', 'mate': 'Good night, sweet friend. You owed me nothing.', 'last': 'It is under... the third...', 'won': 'Better luck next time.', 'look': 'Who is there?', 'push': 'Here I come!', 'flank': 'Round we go!',
 }
 # Where the model needs help with a word.
-SPELL = {'purl': 'pearl', 'Mwah ha ha': 'Mwah, ha, ha', 'MWAH ha ha': 'Mwah, ha, ha', 'Mwah ha HA': 'Mwah, ha, haaa', 'Ssssh': 'Shhh', 'Hiii': 'Hiiii', 'ouuut': 'out', 'Boooring': 'Boring', 'Surpriiise': 'Surprise', 'Wooo': 'Woo', 'Mm-hm': 'Mm hmm', 'Co-op': 'Coe op'}
+SPELL = {'purl': 'pearl', 'Mwah ha ha': 'Mwah, ha, ha', 'MWAH ha ha': 'Mwah, ha, ha', 'Mwah ha HA': 'Mwah, ha, haaa', 'Ssssh': 'Shhh', 'Hiii': 'Hiiii', 'ouuut': 'out', 'Boooring': 'Boring', 'Surpriiise': 'Surprise', 'Wooo': 'Woo', 'Mm-hm': 'Mm hmm', 'Co-op': 'Coe op', 'I AM the manager': 'I, am the manager'}
 
 
 def lines(names):
     """The words of these people, out of the game's own file."""
     with tempfile.TemporaryDirectory() as d:
         subprocess.run(['npx', 'esbuild', 'src/config/lines.ts', '--bundle', '--format=esm', f'--outfile={d}/lines.mjs', '--log-level=error'], cwd=REPO, check=True)
-        code = f"import('{d}/lines.mjs').then((m) => console.log(JSON.stringify(Object.fromEntries([...Object.keys(m.VOICES), ...Object.keys(m.TOWN_VOICES)].map((n) => [n, m.script(n)])))))"
+        code = f"import('{d}/lines.mjs').then((m) => console.log(JSON.stringify(Object.fromEntries([...Object.keys(m.VOICES), ...Object.keys(m.STAFF_VOICES), ...Object.keys(m.TOWN_VOICES)].map((n) => [n, m.script(n)])))))"
         all_ = json.loads(subprocess.run(['node', '-e', code], capture_output=True, text=True, check=True).stdout)
     return {n: s for n, s in all_.items() if not names or n in names}
 
@@ -176,6 +179,16 @@ def take(net, name, moment, text):
         rng = np.random.default_rng(len(text))
         wobble = np.sin(2 * np.pi * 5.1 * t + 1.7 * np.sin(2 * np.pi * 0.7 * t)) * what['age'] / (2 * np.pi * 5.1)
         a = np.interp(t + wobble, t, a) * (1 + 0.10 * np.sin(2 * np.pi * 4.3 * t + rng.random() * 6))
+    if what.get('crack'):
+        # Once a second or so, on a loud vowel, for a tenth of a second.
+        rng = np.random.default_rng(len(text) * 7 + 1)
+        e = np.convolve(np.abs(a), np.ones(1200) / 1200, 'same')
+        spots = np.flatnonzero(e > e.max() * 0.55)
+        faster = np.ones(len(a))
+        for c in rng.choice(spots, max(1, round(len(a) / RATE / 1.2)), replace=False):
+            faster += what['crack'] * np.exp(-((np.arange(len(a)) - c) / (0.055 * RATE)) ** 4)
+        at = np.cumsum(np.minimum(faster, 1 + what['crack']))
+        a = np.interp(at[at < len(a) - 1], np.arange(len(a)), a)
     a = band(a, 'highpass', 90)
     rough = what.get('rough', 0) + (0.15 if kind in ('fight', 'hurt', 'cross') else 0)
     a /= np.abs(a).max() + 1e-9

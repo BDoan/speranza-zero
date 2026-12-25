@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Sound } from '../audio/sound';
 import type { Speech } from '../audio/voices';
-import { Line, script, VOICES } from '../config/lines';
+import { Line, script, STAFF_VOICES, voiceOf, VOICES } from '../config/lines';
 import { nextNames } from '../config/names';
 import type { HudState } from '../engine/hud';
 import type { Solids } from '../world/solids';
@@ -233,13 +233,15 @@ export class Chatter {
   }
 
   private card(who: Rival): void {
-    if (this.shown.has(who) || !VOICES[who.call]) return;
+    const voice = voiceOf(who.call);
+    if (this.shown.has(who) || !voice) return;
     this.shown.add(who);
-    const first = !this.known.has(who.call);
+    const job = STAFF_VOICES[who.call]?.job;
+    const first = !job && !this.known.has(who.call);
     const n = first ? this.onMeet(who.call) : 0;
-    const long = first ? 4 : 2.8;
+    const long = first || job ? 4 : 2.8;
     this.cardWait = long + 0.5;
-    this.hud.meeting = { who, name: who.call, tag: VOICES[who.call].tag, note: first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : 'YOU AGAIN', age: 0, long, room: null };
+    this.hud.meeting = { who, name: who.call, tag: voice.tag, note: job ?? (first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : 'YOU AGAIN'), age: 0, long, room: null };
   }
 
   public dispose(): void {
