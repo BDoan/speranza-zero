@@ -282,7 +282,23 @@ export const LOOT_TEMPLATES: Omit<LootItem, 'id'>[] = [
   { templateId: 'foreman_whistle', name: "Foreman's Whistle", category: 'valuable', rarity: 'rare', w: 1, h: 1, value: 700, description: "One blast: back to work. Two blasts: run. Three: too late." },
   { templateId: 'crew_photo', name: 'Employee of the Month', category: 'intel', rarity: 'rare', w: 1, h: 2, value: 760, description: "Framed. It is the same turbine, eleven years running." },
   { templateId: 'copper_bar', name: 'Copper Bar', category: 'valuable', rarity: 'rare', w: 2, h: 1, value: 840, description: "Stamped, weighed and signed for by three people who did not trust each other." },
-  { templateId: 'last_bulb', name: 'The Last Bulb', category: 'valuable', rarity: 'mythic', w: 1, h: 1, value: 4400, description: "Has burned since the day the dam was opened. Nobody ever found out what it is plugged into." }
+  { templateId: 'last_bulb', name: 'The Last Bulb', category: 'valuable', rarity: 'mythic', w: 1, h: 1, value: 4400, description: "Has burned since the day the dam was opened. Nobody ever found out what it is plugged into." },
+  // Out of the town of Stillwater, below the station.
+  { templateId: 'popcorn', name: 'Popcorn', category: 'valuable', rarity: 'common', w: 1, h: 1, value: 140, description: "From the Lux. It is still warm, and that is the worst thing about it." },
+  { templateId: 'odd_shoe', name: 'Left Shoe', category: 'valuable', rarity: 'common', w: 1, h: 1, value: 180, description: "The shop only had left ones. The right ones have walked out." },
+  { templateId: 'mannequin_hand', name: "Mannequin's Hand", category: 'valuable', rarity: 'common', w: 1, h: 2, value: 340, description: "Second in line since that Friday. It will not let go of the ticket." },
+  { templateId: 'fondue_fork', name: 'Fondue Fork', category: 'valuable', rarity: 'rare', w: 2, h: 1, value: 720, description: "Whoever loses the bread does the dishes. Somebody has held on for forty years." },
+  { templateId: 'police_badge', name: 'Police Badge', category: 'intel', rarity: 'rare', w: 1, h: 1, value: 740, description: "The police of Stillwater lost it. They never solved the case." },
+  { templateId: 'perfume', name: 'Eau de Stillwater', category: 'valuable', rarity: 'rare', w: 1, h: 1, value: 790, description: "Notes of lake, diesel and regret." },
+  { templateId: 'film_reel', name: 'The Last Reel', category: 'intel', rarity: 'epic', w: 1, h: 1, value: 1650, description: "The end of \"Hearts of Tin\". Everybody who knows it is sworn to silence, or tin." },
+  { templateId: 'tin_robot', name: 'Tin Robot', category: 'valuable', rarity: 'epic', w: 1, h: 2, value: 1750, description: "Wind it up and it walks. It also walks when nobody has wound it up." },
+  { templateId: 'cuckoo_clock', name: 'Cuckoo Clock', category: 'valuable', rarity: 'epic', w: 1, h: 2, value: 1800, description: "The cuckoo has moved out. Cozy, one room, loud every hour." },
+  { templateId: 'cow_bell', name: "Soloist's Bell", category: 'valuable', rarity: 'epic', w: 1, h: 2, value: 1900, description: "She played the last festival. Her solo ended when the power did." },
+  { templateId: 'station_watch', name: 'Railway Watch', category: 'valuable', rarity: 'epic', w: 1, h: 1, value: 2000, description: "Always on time. That is easy if you never move." },
+  { templateId: 'festival_cheese', name: 'Festival Cheese', category: 'valuable', rarity: 'epic', w: 1, h: 1, value: 2100, description: "Forty years old. It counts as a weapon in three valleys." },
+  { templateId: 'train_ticket', name: 'Night Train Ticket', category: 'intel', rarity: 'mythic', w: 2, h: 1, value: 3900, description: "One way. The conductor punched it right where it said where to." },
+  { templateId: 'microwave', name: 'The Microwave', category: 'valuable', rarity: 'mythic', w: 2, h: 2, value: 4600, description: "The last one there is. A line of robots and one grandmother want it." },
+  { templateId: 'rolling_trophy', name: 'Cheese Rolling Cup', category: 'valuable', rarity: 'mythic', w: 2, h: 2, value: 5200, description: "For whoever is down the hill before the cheese. A goat won it, twice." }
 ];
 
 export const template = (id: string): Omit<LootItem, 'id'> => LOOT_TEMPLATES.find((t) => t.templateId === id) ?? LOOT_TEMPLATES[0];

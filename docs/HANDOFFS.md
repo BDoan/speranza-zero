@@ -5,6 +5,48 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #050: What the town left lying about
+- **Date:** 25 December 2026
+- **What it is:** fifteen new things to find in the town below the station, from popcorn that is still warm to the cup of the cheese rolling. Each has a small model of its own, a
+  picture, a text and a hint. Grandma's album has two more pages for them: MAIN STREET (6,000 tokens, WINDOW SHOPPER) and THE LAST FESTIVAL (9,000 tokens, BIG CHEESE). Her
+  microwave exists now, too. Whoever brings it home is thanked for it on the shopping list. In the same change: a letter that is torn up very fast tears the right copy, and the map in a raid can be read
+  again now that the place is twice as long.
+- **What comes next:** photographs of what one wears in the slots of MY GEAR. Nice to have here: Grandma's voice for the two pages (see below).
+
+### Where things are
+- `LOOT_TEMPLATES` in `src/types/game.ts`: names, sizes, worth and texts, at the end of the list. Which case holds what is up to `src/world/loot.ts`.
+- `src/config/scrapbook.ts`: the pages, and in `WHERE` a hint for each thing. `Leaf.thanks` is what Grandma writes instead as soon as one certain thing is on the page. `DREAMS`,
+  the list of things that did not exist yet, is gone.
+- `tools/art/finds.py`: the models. `disc`, `round_ring` and `cheese` are new helpers for whoever builds something round. `finds_paper.py`: all that is written on them.
+- `src/ui/icons.ts`: a sign for each of them until its picture is there.
+- `src/ui/map/chart.ts`, `part()`: the map opens on the part of the place where the player is, at most twice as large as the whole. Two fingers or the wheel show the rest.
+  `src/ui/map/paint.ts`: names of places that find no room are left out until one comes closer. The big buildings come first. Houses with floors are always written.
+
+### Good to know
+- **They belong to the town.** Without its lists in `src/world/loot.ts` (`AT_HOME.town`, `SURE`, `NOT_IN_BOXES`) they would lie in every case of the valley. If a case changes, look
+  at its hint in `WHERE`.
+- Grandma says nothing yet about the two pages and the microwave, her words only stand there. The lines would be called `street`, `festival` and `list-thanks`: add them to `ALBUM` in
+  `src/config/lines.ts` and record them with `tools/audio/voices.py`, name `Album`. They are played as soon as they exist.
+- The glow round a thing now ends before its picture does. It had been cut off at the edge of the cow bell.
+- The marks of the album's pages share the height of the book (on the upright, folded phone its width) and get lower when there are more of them. Eight fit everywhere, down to 24 pixels on
+  a screen of 840 × 330. Two or three more would need another way.
+- `station_watch` is called Railway Watch. "Stationmaster's" did not fit on a sticker of the folded phone.
+- The insides of the big buildings are still missing, so the hints speak of what stands outside: the microwave waits at the doors of the department store. When there is an inside, the hint moves in.
+
+### Checked
+- **What lies where:** the town's 31 cases filled 2,000 times with the game's own tables. Per raid: microwave, popcorn and left shoe always, hand 97 %, badge 94 %, watch and fork 93 %, clock 87 %,
+  robot, bell and perfume 85 %, cheese 71 %, film reel 27 %. Ticket and cup come from the night train and the rolling cheese only. None of the fifteen turned up in 3,000 cases of the hotel and
+  3,000 of the valley. All cases of the town together are worth about 55,900 tokens (hotel 58,700, power hall 51,300 by the same count).
+- **The album** at 728 × 656, 656 × 608, 728 × 536, 384 × 780, 360 × 640, 840 × 330 and 823 × 390, and on a PC at 1366 × 768 and 900 × 700: no mark runs under the navigation, no name or hint is
+  cut. Five faults were found and repaired there: marks taller than the book on the unfolded phone and beside THE NEIGHBORS, two on the low screen, a name that was too long, a dot on a number.
+- **Pictures:** all 28 looked at, no glow is cut at an edge.
+- **Tearing:** three taps in one breath tear the first copy, then the second, and then the yellow one stays.
+- **The map** in a raid, in the valley and in the town, at 728 × 656, 384 × 780 and 840 × 330: no two names of places lie on each other. On the smallest screen the name of the machine hall
+  still touches the signs of the lifts beside it.
+- **The finished version** (`npm run build`, 728 × 656, by touch), together with the tricks of #049: from the title over stash and album, with a find from close up, down into a raid, to the map
+  with a mark. No errors.
+- **Not tried:** the real phone, and a raid in which somebody carries one of them home from the town.
+
 ## Handoff #049: All fifty have a trick
 - **Date:** 25 December 2026
 - **What it is:** the 22 guns that belong to somebody and had no trick yet (#042) have one now. They bring something along (a ghost bus, a judge's gavel, parcels from above, a wet floor, a cardboard

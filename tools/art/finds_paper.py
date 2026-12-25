@@ -458,12 +458,245 @@ def label_forks(w=512, h=256):
     return im
 
 
+# ---------------------------------------------------------------- the town below the station
+
+def around(im, at, r, t, name, size, fill, middle=90, inside=False, gap=0.0):
+    """Letters on a circle, `middle` degrees from the right, counted up. inside: their feet point outwards, for the lower half."""
+    f = font(name, size)
+    wide = [f.getlength(c) + gap for c in t]
+    a = sum(wide) / 2 / r
+    big = int(size * 2.2)
+    for c, w in zip(t, wide):
+        q = a - w / 2 / r
+        a -= w / r
+        deg = math.radians(middle) + (q if not inside else -q)
+        layer = Image.new('RGBA', (big, big), (*fill[:3], 0))
+        ImageDraw.Draw(layer).text((big / 2, big / 2), c, font=f, fill=(*fill[:3], 255), anchor='mm')
+        layer = layer.rotate(math.degrees(deg) + (90 if inside else -90), resample=Image.BICUBIC)
+        im.paste(layer, (round(at[0] + math.cos(deg) * r - big / 2), round(at[1] - math.sin(deg) * r - big / 2)), layer)
+
+
+def star(d, cx, cy, r, inner, n, fill, turn=0):
+    d.polygon([(cx + math.sin(math.radians(turn + q * 180 / n)) * (inner if q % 2 else r), cy - math.cos(math.radians(turn + q * 180 / n)) * (inner if q % 2 else r)) for q in range(2 * n)], fill=fill)
+
+
+def carton(w=512, h=640):
+    """The cinema's popcorn. It promises a lot."""
+    red, cream = (204, 32, 30), (252, 244, 224)
+    im = Image.new('RGB', (w, h), cream)
+    d = ImageDraw.Draw(im)
+    for i in range(0, 7, 2):
+        d.rectangle([w * i / 7, 0, w * (i + 1) / 7 - 1, h], fill=red)
+    c, y = w / 2, h * .46
+    for r, f in ((178, (40, 24, 40)), (168, (250, 196, 52)), (150, (40, 24, 40))):
+        d.ellipse([c - r, y - r, c + r, y + r], fill=f)
+    for i in range(20):
+        a = math.radians(i * 18)
+        px, py = c + math.cos(a) * 159, y + math.sin(a) * 159
+        d.ellipse([px - 6, py - 6, px + 6, py + 6], fill=(255, 250, 220))
+    text(d, (c, y - 22), 'LUX', 'limelight', 138, (255, 214, 84))
+    text(d, (c, y + 72), 'POPCORN', 'barlow700', 58, cream)
+    d.rectangle([0, h * .80, w, h * .93], fill=(40, 24, 40))
+    text(d, (c, h * .865), 'STILL WARM. WHY?', 'barlow700', 62, (255, 214, 84))
+    return im
+
+
+def tag_half(w=256, h=352):
+    """A pair costs twice as much. There are no pairs."""
+    im = aged(w, h, 81, (252, 244, 220), (206, 176, 120), .2)
+    d = ImageDraw.Draw(im)
+    d.ellipse([w / 2 - 26, 18, w / 2 + 26, 70], fill=(188, 56, 40))
+    d.ellipse([w / 2 - 13, 31, w / 2 + 13, 57], fill=(40, 30, 26))
+    text(d, (w / 2, 134), 'HALF', 'barlow700', 104, RED)
+    text(d, (w / 2, 222), 'PRICE', 'barlow700', 92, RED)
+    text(d, (w / 2, 302), '(half a pair)', 'caveat700', 48, (40, 50, 120), turn=3, im=im)
+    return im
+
+
+def queue(w=256, h=352):
+    """Whoever is number two still hopes."""
+    im = aged(w, h, 82, (252, 206, 66), (206, 150, 40), .12)
+    d = ImageDraw.Draw(im)
+    text(d, (w / 2, 46), 'BLACK FRIDAY', 'barlow700', 46, INK)
+    d.rectangle([20, 76, w - 21, 84], fill=INK)
+    text(d, (w / 2, 178), '2', 'barlow700', 220, INK)
+    d.rectangle([20, 268, w - 21, 276], fill=INK)
+    text(d, (w / 2, 314), 'PLEASE WAIT', 'barlow700', 50, INK)
+    return im
+
+
+def label_perfume(w=384, h=288):
+    im = Image.new('RGB', (w, h), (250, 240, 216))
+    d = ImageDraw.Draw(im)
+    d.rectangle([12, 12, w - 13, h - 13], outline=GOLD, width=7)
+    text(d, (w / 2, 70), 'EAU DE', 'cinzel800', 44, (36, 74, 86))
+    text(d, (w / 2, 142), 'Stillwater', 'caveat700', 84, (20, 60, 78))
+    d.line([(90, 196), (w - 90, 196)], fill=GOLD, width=4)
+    text(d, (w / 2, 236), 'PARFUM DU LAC', 'cinzel800', 28, (36, 74, 86))
+    return im
+
+
+def enamel(w=512, h=512):
+    """The middle of the badge."""
+    im = Image.new('RGB', (w, h), (226, 170, 60))
+    d = ImageDraw.Draw(im)
+    c = w / 2
+    d.ellipse([10, 10, w - 11, h - 11], fill=(24, 62, 128))
+    d.ellipse([104, 104, w - 105, h - 105], fill=(226, 170, 60))
+    d.ellipse([116, 116, w - 117, h - 117], fill=(246, 240, 222))
+    around(im, (c, c), 196, 'STILLWATER', 'barlow700', 74, (255, 236, 176), 90, gap=5)
+    around(im, (c, c), 200, 'POLICE', 'barlow700', 74, (255, 236, 176), 270, True, gap=9)
+    for q in (-1, 1):
+        star(d, c + q * 199, c + 10, 21, 9, 5, (255, 236, 176))
+    # Their case so far: a question mark.
+    text(d, (c, c + 4), '?', 'cinzel800', 236, (24, 62, 128))
+    return im
+
+
+def label_reel(w=512, h=512):
+    im = aged(w, h, 84, (246, 232, 196), (196, 156, 96), .15)
+    d = ImageDraw.Draw(im)
+    c = w / 2
+    d.ellipse([22, 22, w - 23, h - 23], outline=(150, 34, 30), width=10)
+    # The pin of the reel goes through the middle.
+    around(im, (c, c), 176, 'HEARTS OF TIN', 'limelight', 70, (150, 34, 30), 90, gap=3)
+    text(d, (c, 340), 'LAST REEL', 'barlow700', 74, INK)
+    text(d, (c, 412), 'the end?', 'caveat700', 72, (40, 50, 120), turn=4, im=im)
+    return im
+
+
+def film(w=2048, h=144):
+    """He loves her. He is made of tin."""
+    im = Image.new('RGB', (w, h), (34, 22, 20))
+    d = ImageDraw.Draw(im)
+    n = 14
+    for i in range(n):
+        x0, x1 = w * i / n + 6, w * (i + 1) / n - 6
+        cx, cy = (x0 + x1) / 2, h / 2
+        d.rectangle([x0, 26, x1, h - 27], fill=(232, 190, 118) if i % 3 else (214, 162, 96))
+        dark = (62, 36, 28)
+        near = i / (n - 1)
+        # He comes closer in every picture.
+        a, b = cx - 40 + near * 14, cx + 40 - near * 14
+        d.rounded_rectangle([a - 15, cy - 20, a + 15, cy + 6], 4, fill=dark)
+        d.line([(a, cy - 20), (a, cy - 32)], fill=dark, width=4)
+        d.rectangle([a - 11, cy + 9, a + 11, cy + 40], fill=dark)
+        for q in (-6, 6):
+            d.ellipse([a + q - 4, cy - 12, a + q + 4, cy - 4], fill=(255, 236, 180))
+        d.ellipse([b - 13, cy - 22, b + 13, cy + 6], fill=dark)
+        d.polygon([(b, cy), (b + 20, cy + 40), (b - 20, cy + 40)], fill=dark)
+        if i > n * .55:
+            for q in (-1, 1):
+                d.ellipse([cx + q * 6 - 7, 34, cx + q * 6 + 7, 48], fill=RED)
+            d.polygon([(cx - 13, 43), (cx + 13, 43), (cx, 58)], fill=RED)
+    for i in range(w // 32):
+        for y in (12, h - 13):
+            d.rounded_rectangle([i * 32 + 8, y - 6, i * 32 + 24, y + 6], 3, fill=(244, 238, 224))
+    return im
+
+
+def dial_cuckoo(w=512, h=512):
+    im = Image.new('RGB', (w, h), (58, 32, 20))
+    d = ImageDraw.Draw(im)
+    c = w / 2
+    d.ellipse([8, 8, w - 9, h - 9], fill=(92, 52, 28), outline=(230, 196, 130), width=8)
+    d.ellipse([128, 128, w - 129, h - 129], fill=(72, 40, 24), outline=(230, 196, 130), width=5)
+    for i, t in enumerate(('XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI')):
+        a = math.radians(90 - i * 30)
+        text(d, (c + math.cos(a) * 184, c - math.sin(a) * 184), t, 'cinzel800', 54, (252, 238, 206), turn=-i * 30 if i not in (4, 5, 6, 7, 8) else 180 - i * 30, im=im)
+    return im
+
+
+def rent(w=320, h=192):
+    im = Image.new('RGB', (w, h), (252, 246, 230))
+    d = ImageDraw.Draw(im)
+    d.rectangle([8, 8, w - 9, h - 9], outline=RED, width=10)
+    text(d, (w / 2, 66), 'FOR', 'barlow700', 84, RED)
+    text(d, (w / 2, 134), 'RENT', 'barlow700', 96, RED)
+    return im
+
+
+def dial_station(w=640, h=640):
+    """The station's own time."""
+    im = Image.new('RGB', (w, h), (252, 251, 246))
+    d = ImageDraw.Draw(im)
+    c = w / 2
+    for i in range(60):
+        a = math.radians(i * 6)
+        big = i % 5 == 0
+        x0, x1 = (.60 if big else .82) * c, .92 * c
+        d.line([(c + math.sin(a) * x0, c - math.cos(a) * x0), (c + math.sin(a) * x1, c - math.cos(a) * x1)], fill=(20, 22, 28), width=17 if big else 6)
+    text(d, (c, c + 74), 'NIGHT TRAIN', 'barlow700', 42, (150, 34, 30))
+    return im
+
+
+def belt(w=1280, h=160):
+    """Embroidered for the festival: a flower for each year she won."""
+    im = Image.new('RGB', (w, h), (182, 28, 34))
+    d = ImageDraw.Draw(im)
+    for y in (12, h - 13):
+        d.line([(0, y), (w, y)], fill=(250, 200, 70), width=9)
+    zig = [(i * 20, 34 if i % 2 else 24) for i in range(w // 20 + 1)]
+    d.line(zig, fill=(250, 240, 214), width=5)
+    d.line([(x, h - y) for x, y in zig], fill=(250, 240, 214), width=5)
+    n = 9
+    for i in range(n):
+        x, y = w * (i + .5) / n, h / 2
+        for q in (-1, 1):
+            d.polygon([(x + q * 30, y), (x + q * 54, y - 17), (x + q * 68, y), (x + q * 54, y + 17)], fill=(56, 142, 66))
+        star(d, x, y, 36, 15, 7, (252, 250, 240), i * 9)
+        for a in range(6):
+            px, py = x + math.cos(a * 1.047) * 8, y + math.sin(a * 1.047) * 8
+            d.ellipse([px - 4, py - 4, px + 4, py + 4], fill=(246, 190, 44))
+    return im
+
+
+def label_cheese(w=512, h=512):
+    im = aged(w, h, 88, (252, 240, 206), (214, 176, 112), .1)
+    d = ImageDraw.Draw(im)
+    c, red = w / 2, (182, 28, 34)
+    d.ellipse([6, 6, w - 7, h - 7], fill=red)
+    d.ellipse([110, 110, w - 111, h - 111], fill=(252, 240, 206))
+    around(im, (c, c), 194, 'CHEESE FESTIVAL', 'barlow700', 72, (255, 240, 200), 90, gap=3)
+    around(im, (c, c), 200, 'STILLWATER', 'barlow700', 62, (255, 214, 96), 270, True, gap=5)
+    text(d, (c, c - 24), '87th', 'cinzel800', 94, red)
+    text(d, (c, c + 62), 'AND LAST', 'barlow700', 52, INK)
+    return im
+
+
+def ticket(w=1024, h=512):
+    """Somebody has punched it exactly where it said where to."""
+    im = aged(w, h, 89, (240, 206, 140), (176, 120, 62), .22)
+    d = ImageDraw.Draw(im)
+    green = (24, 84, 74)
+    d.rectangle([22, 22, w - 23, h - 23], outline=green, width=9)
+    d.rectangle([22, 22, w - 23, 130], fill=green)
+    text(d, (w / 2, 78), 'NIGHT TRAIN', 'limelight', 92, (252, 236, 196))
+    text(d, (70, 178), 'FROM', 'barlow700', 40, green, 'lm')
+    text(d, (70, 238), 'STILLWATER', 'barlow700', 84, INK, 'lm')
+    text(d, (560, 178), 'TO', 'barlow700', 40, green, 'lm')
+    d.line([(560, 268), (w - 70, 268)], fill=INK, width=4)
+    d.rectangle([22, 300, w - 23, 308], fill=green)
+    text(d, (70, 390), 'ONE WAY', 'barlow700', 146, RED, 'lm')
+    text(d, (w - 66, 356), 'No. 00042', 'barlow700', 54, INK, 'rm')
+    text(d, (w - 66, 428), 'NO QUESTIONS', 'barlow700', 46, green, 'rm')
+    # What is left of the place: a bit of its first letter and a bit of its last.
+    text(d, (612, 232), 'S', 'barlow700', 84, INK)
+    text(d, (906, 232), 'E', 'barlow700', 84, INK)
+    for x, y in ((676, 228), (760, 214), (842, 230)):
+        d.ellipse([x - 51, y - 51, x + 51, y + 51], fill=(126, 84, 44))
+        d.ellipse([x - 46, y - 46, x + 46, y + 46], fill=(26, 20, 20))
+    return im
+
+
 DRAWN = {
     'survey': survey, 'plans': plans, 'cableway': cableway, 'page0': lambda: page(0), 'page1': lambda: page(1), 'seed': label_seed, 'oil': label_oil,
     'bottle': label_bottle, 'pills': label_pills, 'soap': label_soap, 'tape': label_tape, 'dressing': label_dressing, 'battery': label_battery,
     'lunch': label_lunch, 'memo': memo, 'portrait': portrait, 'month': label_month, 'tag0': lambda: tag(0), 'tag1': lambda: tag(1), 'tag2': lambda: tag(2),
     'plaster0': lambda: plaster(0), 'plaster1': lambda: plaster(1), 'time': label_time, 'ruler': ruler, 'kit': label_kit,
-    'forks': label_forks
+    'forks': label_forks,
+    'carton': carton, 'half': tag_half, 'queue': queue, 'perfume': label_perfume, 'enamel': enamel, 'reel': label_reel, 'film': film,
+    'cuckoo': dial_cuckoo, 'rent': rent, 'station': dial_station, 'belt': belt, 'cheese': label_cheese, 'ticket': ticket
 }
 
 

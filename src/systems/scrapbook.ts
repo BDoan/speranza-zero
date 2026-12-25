@@ -1,5 +1,5 @@
 import { NEIGHBORS } from '../config/neighbors';
-import { BEST_TITLE, DREAMS, Leaf, LOOSE, PAGES } from '../config/scrapbook';
+import { BEST_TITLE, Leaf, LOOSE, PAGES } from '../config/scrapbook';
 import { LifterProfile, LOOT_TEMPLATES, LootItem, LootRarity, Scrapbook } from '../types/game';
 
 /** Experience for carrying a thing home for the first time. */
@@ -11,8 +11,6 @@ const loose = LOOT_TEMPLATES.map((t) => t.templateId).filter((id) => !placed.inc
 
 /** The pages as the game stands today: only things that exist, and none left out. The people come last. */
 export const BOOK: Leaf[] = [...PAGES.map((p) => ({ ...p, things: p.things.filter(real) })), ...(loose.length ? [{ ...LOOSE, things: loose }] : []), NEIGHBORS];
-/** Places on a page for things that nobody can find yet. */
-export const dreams = (page: Leaf): string[] => PAGES.find((x) => x.id === page.id)?.things.filter((id) => !real(id) && id in DREAMS) ?? [];
 /** How many things there are to find, and people to catch. */
 export const ALL = BOOK.reduce((n, x) => n + x.things.length, 0);
 
