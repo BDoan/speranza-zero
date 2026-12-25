@@ -7,6 +7,7 @@ import { ARSENAL_CLIPS, ARSENAL_REACH } from './arsenalClips';
 import { CLIPS, RATE } from './clips';
 import { Line, Quips } from './quips';
 import { Score } from './score';
+import { Speech, Voices } from './voices';
 
 /** How far a sound carries, in metres. Everything not listed: 34. */
 const REACH: Record<string, number> = {
@@ -15,6 +16,9 @@ const REACH: Record<string, number> = {
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
   dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20
 };
+/** Words have to be understood: they carry farther than such a throat would, and are half as loud after so many metres. */
+const VOICE_REACH = 95;
+const VOICE_HALF = 28;
 
 const GUN_REACH: Record<WeaponBuild['platform'], number> = {
   carbine74: 130, vesper9: 105, ferro308: 190, kestrel12: 150, twiceshy: 180, bellringer: 180, sawtooth: 90, cloudburst: 100, livewire: 70, millrace: 150
@@ -53,6 +57,10 @@ export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private world!: GainNode;
+  /** Steps back while somebody speaks. */
+  private behind!: GainNode;
+  /** What people say out there. */
+  private words!: GainNode;
   private dull!: BiquadFilterNode;
   private hall!: GainNode;
   private bank = new Map<string, Take[]>();
@@ -67,6 +75,8 @@ export class Sound {
   private last = new Map<string, number>();
   public readonly score = new Score();
   public readonly quips = new Quips(this.score);
+  /** What everybody else says. */
+  public readonly cast = new Voices(this);
   /** Tells whether something solid is between the ear and a place. */
   public blocked: ((p: THREE.Vector3) => boolean) | null = null;
   private muted = false;
@@ -139,7 +149,10 @@ export class Sound {
       this.dull.type = 'lowpass';
       this.dull.frequency.value = 20000;
       this.world = c.createGain();
-      this.world.connect(this.dull).connect(this.master);
+      this.behind = c.createGain();
+      this.world.connect(this.behind).connect(this.dull).connect(this.master);
+      this.words = c.createGain();
+      this.words.connect(this.dull);
       const top = c.createWaveShaper();
       top.curve = soft();
       const half = c.createGain();
@@ -168,6 +181,7 @@ export class Sound {
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(options.volume, t, 0.04);
     this.world.gain.setTargetAtTime(this.muted ? 0 : 1, t, 0.04);
+    this.words.gain.setTargetAtTime(this.muted ? 0 : 1, t, 0.04);
     this.hall.gain.setTargetAtTime(this.muted ? 0 : HALL, t, 0.04);
     this.score.volume(options.music);
     this.score.aside(this.muted);
@@ -314,6 +328,66 @@ export class Sound {
     }
     src.start(0, take.at, take.long);
     this.voices.push({ gain: g, end: now + take.long / rate, src });
+  }
+
+  /** Somebody says something. The voice goes along with `p`, which may move; without a place they are right beside you. */
+  public speak(b: AudioBuffer, p: THREE.Vector3 | null, volume: number): Speech | null {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return null;
+    const src = c.createBufferSource();
+    src.buffer = b;
+    const tone = c.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.Q.value = 0.4;
+    // More of what makes words clear, so that they get through a band and a gunfight.
+    const clear = c.createBiquadFilter();
+    clear.type = 'peaking';
+    clear.frequency.value = 2600;
+    clear.Q.value = 0.8;
+    clear.gain.value = p ? 5 : 0;
+    const gain = c.createGain();
+    const pan = c.createStereoPanner();
+    const air = c.createGain();
+    src.connect(clear).connect(tone).connect(gain).connect(pan).connect(p ? this.words : this.master);
+    gain.connect(air).connect(this.hall);
+    let soon = 0;
+    const me = {
+      update: (): void => {
+        const a = p ? this.place(p, VOICE_REACH) : { pan: 0, tone: 20000, far: 0 };
+        const g = p ? 1 / (1 + (p.distanceTo(this.ear) / VOICE_HALF) ** 2) : 1;
+        const wall = !!p && !!this.blocked?.(p);
+        const to = (x: AudioParam, v: number): unknown => (soon ? x.setTargetAtTime(v, c.currentTime, soon) : x.setValueAtTime(v, c.currentTime));
+        to(gain.gain, volume * g * (wall ? 0.75 : 1));
+        to(tone.frequency, Math.max(900, a.tone * (wall ? 0.3 : 1)));
+        to(pan.pan, a.pan);
+        // Hardly any answer from the mountains, or nobody would understand a word.
+        to(air.gain, a.far * 0.12 + (wall ? 0.08 : 0));
+        soon = 0.12;
+      }
+    };
+    me.update();
+    this.loops.add(me);
+    src.onended = () => this.loops.delete(me);
+    src.start();
+    // The band and the valley step back, the nearer the more.
+    const near = Math.min(1, gain.gain.value);
+    this.score.duck(1 - 0.7 * near, b.duration - 0.1);
+    this.behind.gain.cancelScheduledValues(c.currentTime);
+    this.behind.gain.setTargetAtTime(1 - 0.35 * near, c.currentTime, 0.03);
+    this.behind.gain.setTargetAtTime(1, c.currentTime + b.duration - 0.1, 0.2);
+    return {
+      stop: () => {
+        gain.gain.cancelScheduledValues(c.currentTime);
+        gain.gain.setTargetAtTime(0, c.currentTime, 0.03);
+        src.stop(c.currentTime + 0.15);
+        this.loops.delete(me);
+      }
+    };
+  }
+
+  /** Recordings are unpacked without a running player, because that needs a touch first. */
+  public unpack(file: ArrayBuffer): Promise<AudioBuffer> {
+    return unpack(file);
   }
 
   /** A gunshot. Without a place it is your own: full, close, with the valley's answer. */

@@ -86,6 +86,16 @@ each other and carry real loot. TALK offers a truce to those who are not shootin
 name, body, face and clothes of their own, so the same name is always the same person. A band on the left arm tells the
 squad's mood: red shoots, green is friendly.
 
+**Every one of them is somebody.** Bruno repairs things while he robs you, Signe is an accountant and not a witch, Kofi has
+been jogging for nine years. Each has a voice and 19 lines of their own (`src/config/lines.ts`): for meeting you, fighting,
+reloading, being hurt, a grenade, losing sight of you, a mate who falls, a truce, winning, and the last word. Pairs pass the
+time while they feel unwatched, so whoever sneaks up hears them before seeing them. Peaceful ones say hello first. Nobody
+tells the same joke twice in a raid (`src/ai/chatter.ts`).
+
+- The jokes are our own, none from other games, films or real people, and none about where somebody is from, how old they
+  are, or whether they are a man or a woman. They are about what somebody wants, thinks of themselves, or gets wrong.
+- A line has at most twelve words. In a fight it is over before it gets in the way.
+
 **Difficulty** follows the player's level: enemies aim a little better, hit a little harder and there are more of them
 (bigger groups from levels 2, 3, 4 and 6). With the free kit a careful player comes home nearly always at level 1, and about every
 second time at level 6. Better gear moves that line.
@@ -169,6 +179,9 @@ The middle stays free, and what matters most is where the eyes are already.
   what the last hit took in red. A thin yellow line shows your breath while it is not full. BLEEDING, LEG and COLD stand
   above it. Held upright, all of this is at the top left.
 - **Left:** the name of the place you walk into, and a card for everything you pick up, with its worth.
+- **Top left:** a card with the living face of a rival the first time you see them in a raid, their name and what one should know about
+  them. New faces are counted, up to 48; after that it only says YOU AGAIN. Orange shoots, green is friendly.
+- **Over their heads:** what they say, for as long as they speak.
 - **Round the aim:** hits, where a shot came from (red), who is noticing you (yellow, red when they have), grenades, RELOAD
   before the magazine is empty, and what an unusual gun has built up. What earned you experience is told below it.
 - **In the valley:** a dot on every case that nobody has opened, and a sign on the thing within reach.
@@ -205,6 +218,8 @@ A rowdy party band plays along with the raid. Changes come on the beat.
   toaster and wants Grandma to be proud. He never swears, and never makes fun of the player. Dry and close, no echo.
 - He tells all his jokes before he starts again, and a long one never twice in the same raid. The words are on the screen too.
   "Wisecracks" in the settings turns him off.
+- **Rivals speak** from where they stand. They are understood up to about 40 metres, never more than two at once unless it
+  cannot wait. The band steps back for them, and your lifter lets them finish.
 - The guns, blasts and voices of the machines are recordings, made for this game. Everything in the valley has direction,
   distance and echo, and walls make it duller. How it is made: [SOUND.md](SOUND.md).
 

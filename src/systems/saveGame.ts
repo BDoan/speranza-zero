@@ -1,3 +1,4 @@
+import { LIFTERS } from '../config/names';
 import { createDefaultProfile, DEFAULT_HIDEOUT, LootItem, LOOT_TEMPLATES, LifterProfile, RaidResultSummary } from '../types/game';
 import { add, checkWorn, Gear, gear, gearKey, giveWorn, isGear, loseKit } from './armory';
 import { applyRaidSummaryToContracts } from './hideoutData';
@@ -37,6 +38,7 @@ export function repair(p: LifterProfile): LifterProfile {
   giveWorn(out);
   checkWorn(out);
   out.hideout.kit ??= 'free';
+  out.hideout.met = [...new Set(p.hideout?.met ?? [])].filter((n) => LIFTERS.includes(n));
   return out;
 }
 

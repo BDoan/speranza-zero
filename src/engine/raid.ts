@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Arena, NoiseKind, Tokens } from '../ai/arena';
+import { Chatter } from '../ai/chatter';
 import { Director } from '../ai/director';
 import { Foe, rnd } from '../ai/foe';
 import { Nav } from '../ai/nav';
@@ -13,6 +14,7 @@ import { fits, GUNS } from '../combat/ballistics';
 import { Kit } from '../combat/kit';
 import { Shots, ShotSpec } from '../combat/shots';
 import { Damage, enemies, firstTarget, HitResult, Target } from '../combat/targets';
+import type { Line } from '../config/lines';
 import { GAME, WARDEN } from '../config/names';
 import { options, T } from '../config/tuning';
 import { GunRack } from '../entities/guns';
@@ -28,6 +30,7 @@ import { Mark, Solids, Surface } from '../world/solids';
 import { Valley } from '../world/valley';
 import { HudState } from './hud';
 import { Controls, MED_INFO, Player } from './player';
+import { Portrait } from './portrait';
 import { Stage } from './stage';
 
 export const RAID_SECONDS = 720;
@@ -46,12 +49,16 @@ export interface RaidSetup {
   /** Brought nothing of value: nothing to lose. */
   free: boolean;
   dyes?: { jacket?: string; pack?: string; head?: string };
+  /** The rivals whose faces are not new to the player. */
+  known?: readonly string[];
 }
 
 export interface RaidEvents {
   onOpen(box: LootBox): void;
   onFeed(text: string, kind: 'info' | 'good' | 'bad'): void;
   onHit(kind: 'hit' | 'weak' | 'shield' | 'plate' | 'kill'): void;
+  /** Somebody has been met for the first time ever. Returns how many that makes. */
+  onMeet(name: string): number;
   onFinished(s: RaidResultSummary): void;
 }
 
@@ -99,6 +106,8 @@ export class Raid implements Arena {
   private dropped = new Scrap(this);
   private director: Director;
   private squads: Squad[] = [];
+  private readonly chatter: Chatter;
+  private readonly portrait: Portrait;
   private paths = 0;
   private stop = 0;
   private slow = 1;
@@ -159,6 +168,8 @@ export class Raid implements Arena {
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
     this.arsenal = new Arsenal(this, (d, t, r) => this.seenHit(d, t, r));
     this.kit = new Kit(this, (text, kind) => this.events.onFeed(text, kind));
+    this.chatter = new Chatter(sound, this.hud, this.solids, this.player.pos, new Set(setup.known), (name) => events.onMeet(name));
+    this.portrait = new Portrait(valley.sun);
     this.wirePlayer();
     this.banter = new Banter(this);
     sound.quips.onSay = (text, long) => this.hud.caption(this.player, text, long);
@@ -354,12 +365,8 @@ export class Raid implements Arena {
     }
   }
 
-  public say(who: Target, text: string): void {
-    const d = who.pos.distanceTo(this.player.pos);
-    // Too far away, or a mate is saying just that.
-    if (d > 38 || this.hud.captions.some((c) => c.who !== who && c.text === text)) return;
-    this.sound.play('radio', who.pos, 0.6, rnd(0.85, 1.15));
-    this.hud.caption(who, text);
+  public say(who: Rival, line: Line): void {
+    this.chatter.say(who, line);
   }
 
   public killed(who: Target, by: Target | null): void {
@@ -475,6 +482,7 @@ export class Raid implements Arena {
       this.sound.play('fallen', null, 0.7);
       this.sound.play('backspin', null, 0.7);
       this.later(0.4, () => this.sound.play('lose', null, 0.8));
+      if (by instanceof Rival && by.alive) this.later(0.2, () => this.say(by, 'won'));
       this.events.onFeed(by ? `Taken down by ${by.name}` : `Lost to ${how}`, 'bad');
       this.hud.closeAll = true;
     };
@@ -664,7 +672,7 @@ export class Raid implements Arena {
     // Without the voice the words are at least on the screen.
     if (!words) this.hud.caption(p, b.squad.truce ? LINES.close : LINES.easy);
     // They make up their minds at once, but they let the player finish.
-    const answer = (text: string): void => this.later(Math.max(0, words - 0.8), () => b.alive && this.say(b, text));
+    const answer = (line: Line): void => this.later(Math.max(0, words - 0.8), () => b.alive && this.say(b, line));
     this.later(0.9, () => {
       const q = b.squad;
       if (!b.alive || q.truce) return;
@@ -672,16 +680,16 @@ export class Raid implements Arena {
         q.truce = true;
         this.metrics.trucesFormed++;
         this.earn(90, 'Truce');
-        answer('All right. We watch your back.');
+        answer('yes');
         this.events.onFeed('TRUCE: they fight beside you', 'good');
       } else if (!q.betrayed && Math.random() < (b.hp < b.maxHp * 0.6 ? 0.6 : 0.34)) {
         q.turn('neutral');
         q.truce = true;
         this.metrics.trucesFormed++;
         this.earn(90, 'Truce');
-        answer('Fine. Not worth dying for.');
+        answer('yes');
         this.events.onFeed('TRUCE: they let you go', 'good');
-      } else answer(['Not today!', 'Nice try.', 'Drop your pack, then we talk.'][Math.floor(Math.random() * 3)]);
+      } else answer('no');
       q.betrayed = q.betrayed || q.team === 'hostile';
     });
   }
@@ -740,6 +748,8 @@ export class Raid implements Arena {
     this.stage.faint = p.alive ? Math.max(0, 1 - p.hp / 38) : 1;
     this.stage.frost = Math.min(1, this.frost / 90);
     this.sound.listener(camera.position, camera.getWorldDirection(v0));
+    this.chatter.update(Math.min(0.25, real), this.squads, camera, this.began && p.alive && !this.ride);
+    this.stage.inset = this.portrait.show(p.alive && !this.ride ? this.hud.meeting : null) ? this.portrait : null;
     this.music();
     this.report(real, camera);
     this.banter.update(dt);
@@ -1182,6 +1192,9 @@ export class Raid implements Arena {
     this.arsenal.dispose();
     this.kit.dispose();
     this.player.dispose();
+    this.chatter.dispose();
+    this.portrait.dispose();
+    this.stage.inset = null;
     this.fx.dispose();
     this.wind.stop();
     this.rain?.stop();

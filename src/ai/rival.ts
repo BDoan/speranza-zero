@@ -10,6 +10,7 @@ import { Shape } from '../entities/robots';
 import { cutAhead } from '../entities/wardrobe';
 import { ComputedWeaponStats, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight } from '../world/materials';
+import type { Line } from '../config/lines';
 import { Arena } from './arena';
 import { angleBetween, Foe, Mode, rnd, turnTo } from './foe';
 import { Track } from './senses';
@@ -115,7 +116,6 @@ export class Rival extends Foe {
   private scared = 0;
   private aimPitch = 0;
   private steps = 0;
-  private spoke = -9;
   private goalSpot: THREE.Vector3 | null = null;
   private skill = rnd(0.9, 1.25);
 
@@ -177,21 +177,23 @@ export class Rival extends Foe {
     this.stop();
   }
 
-  private say(text: string, always = false): void {
-    if (!always && this.arena.time - this.spoke < 4) return;
-    this.spoke = this.arena.time;
-    this.arena.say(this, text);
+  private say(line: Line): void {
+    this.arena.say(this, line);
+  }
+
+  /** On the way through the valley, without a care. */
+  public get idle(): boolean {
+    return this.alive && this.mode === 'patrol';
   }
 
   protected onMode(to: Mode, from: Mode): void {
     this.setAct('none');
     this.aim = to === 'fight';
     if (to === 'fight' && from !== 'search') {
-      const warden = this.track?.target.team === 'wardens';
-      this.say(warden ? pick(['Warden!', 'Machine, over there!', 'Light it up!']) : pick(['Contact!', 'Someone is here!', 'There! Get them!']), true);
-    } else if (to === 'look') this.say(pick(['You hear that?', 'What was that?', 'Hold on...']));
-    else if (to === 'search') this.say(pick(['Where did they go?', 'Lost them.', 'Spread out.']));
-    else if (to === 'patrol' && from !== 'look') this.say(pick(['Nothing. Keep moving.', 'All clear.']));
+      const about = this.track?.target;
+      this.say(about?.team === 'wardens' ? 'robot' : about === this.arena.player ? 'meet' : 'fight');
+    } else if (to === 'look') this.say('look');
+    else if (to === 'search') this.say('lost');
     if (to !== 'fight') {
       this.crouch = 0;
       this.arena.tokens.drop(this.id);
@@ -228,7 +230,7 @@ export class Rival extends Foe {
     if (this.reloading > 0) return;
     this.reloading = this.stats.reloadSec * 1.15;
     this.arena.sound.play('reload', this.pos, 0.5);
-    if (this.mode === 'fight') this.say(pick(['Reloading!', 'Changing mags!', 'Cover me!']));
+    if (this.mode === 'fight') this.say('load');
   }
 
   private decide(t: Track): void {
@@ -242,20 +244,20 @@ export class Rival extends Foe {
       const c = nav.findCover(this.pos, t.last, 20, Math.min(26, d + 3), taken);
       if (c) {
         this.spot.copy(c);
-        this.say(pick(['I am hit!', 'Falling back!', 'Patching up!']));
+        this.say('hurt');
         this.setAct('retreat');
         return;
       }
     }
     if (this.grenadeWait <= 0 && !t.visible && t.unseen > 0.8 && t.unseen < 7 && d > 8 && d < 26 && (t.target !== A.player || A.tokens.take('grenade', this.id, 6, A.time))) {
       this.setAct('throw');
-      this.say(pick(['Grenade out!', 'Flush them out!']), true);
+      this.say('boom');
       return;
     }
     const holding = mates.some((m) => m.act === 'peek' || m.act === 'hide');
     const weak = t.target === A.player && (A.player as Target & { busy?: boolean }).busy;
     if ((weak && d < 24 && Math.random() < 0.7) || (t.unseen > 2.4 && Math.random() < 0.6)) {
-      this.say(pick(['Pushing!', 'Moving in!']));
+      this.say('push');
       this.setAct('push');
       return;
     }
@@ -264,7 +266,7 @@ export class Rival extends Foe {
       const r = Math.min(15, Math.max(8, d));
       this.spot.set(t.last.x + Math.sin(a) * r, t.last.y, t.last.z + Math.cos(a) * r);
       nav.snap(this.spot, 0.7);
-      this.say(pick(['Going round!', 'Flanking!', 'On their side!']));
+      this.say('flank');
       this.setAct('flank');
       return;
     }
@@ -494,7 +496,7 @@ export class Rival extends Foe {
     if (d.from === A.player && this.team === 'neutral') {
       this.squad.betrayed = this.squad.truce;
       this.squad.turn('hostile');
-      this.say(this.squad.betrayed ? pick(['You said truce!', 'Traitor!']) : pick(['Wrong move!', 'They are shooting at us!']), true);
+      this.say(this.squad.betrayed ? 'cross' : 'fight');
       for (const m of this.squad.members) m.senses.know(A.player, A.player.pos, 40);
     }
     for (const m of this.squad.alive()) if (d.from && m !== this) m.senses.know(d.from, d.from.pos, 5);
@@ -512,7 +514,8 @@ export class Rival extends Foe {
     A.sound.play('fallen', this.pos, 0.8);
     A.bagAt(this.pos.clone(), this.call, this.person.gun!.build, this.person.outfit.worn);
     const mate = this.squad.alive()[0];
-    if (mate) mate.say(pick([`${this.call} is down!`, `They got ${this.call}!`]), true);
+    this.say('last');
+    mate?.say('mate');
     void by;
   }
 
