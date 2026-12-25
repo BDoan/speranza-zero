@@ -64,6 +64,9 @@ export abstract class Foe implements Target {
   public deadFor = 0;
   /** When something of it could last be seen. */
   public glimpsed = -1;
+  /** Which part that was, and whether it was where the camera looks. */
+  public inSight = 0;
+  public watched = false;
   /** How simple it is drawn: 0 with every triangle. */
   public step = 0;
   public stunned = 0;

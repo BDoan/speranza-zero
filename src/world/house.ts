@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { assets } from '../assets/loader';
+import { detailReady, draw, refine } from '../engine/detail';
 import { LIGHT_TOP } from './materials';
 import { Baked, buildingMaterial, decalMaterial, ironMaterial, pieceMaterial, SurfaceStack } from './surfaces';
 
@@ -38,15 +39,23 @@ interface Kit {
 const OUT = 0;
 const HALL = 1;
 const TORN = 7;
+/** Up to where furniture is drawn: how far off, and how many metres above and below, for eyes in front of the house and inside. */
 interface Range {
-  /** How far off (metres) furniture is still drawn. */
-  far: number;
-  /** How many metres above and below: seen from outside, and from inside, where one only looks into the rooms of the same floor. */
-  rise: number;
-  inside: number;
+  front: [number, number];
+  inside: [number, number];
 }
-const RANGE: Record<number, Range> = { [OUT]: { far: 75, rise: 99, inside: 99 }, [HALL]: { far: 36, rise: 99, inside: 99 }, [TORN]: { far: 21, rise: 5.2, inside: 5.2 } };
-const ROOMS: Range = { far: 21, rise: 5.2, inside: 1.3 };
+const RANGE: Record<number, Range> = {
+  [OUT]: { front: [75, 99], inside: [75, 99] },
+  [HALL]: { front: [36, 99], inside: [36, 99] },
+  [TORN]: { front: [90, 99], inside: [21, 5.2] }
+};
+/** From inside one only looks into the rooms of the same floor. */
+const ROOMS: Range = { front: [36, 8.8], inside: [21, 1.3] };
+/** What stands in the corridors shows across the open hall, from other floors too. */
+const CORRIDORS: Range = { front: [36, 8.8], inside: [36, 5.2] };
+
+/** From here on (metres) furniture is drawn with fewer triangles. */
+const SIMPLE = [9, 20];
 
 /** Furniture that is drawn in one go: a room, or a corner of the hall on one floor. */
 interface Cell extends Range {
@@ -110,6 +119,7 @@ export class House {
     const lit = decode(light);
     for (const c of this.data.cases) for (const row of c.slice(5) as number[]) this.swaps.set(row, { corners: null!, first: 0, at: null! });
     const cells = new Map<string, number[]>();
+    await detailReady;
     rows.forEach((r, i) => {
       const floor = Math.round((r[2] - y0 - 0.6) / step);
       const room = r[9] > HALL && r[9] !== TORN ? this.data.rooms.findIndex(([a, b, c, d]) => r[1] > a && r[1] < c && r[3] > b && r[3] < d) : -1;
@@ -118,12 +128,15 @@ export class House {
       cells.set(key, [...(cells.get(key) ?? []), i]);
     });
     for (const [key, list] of cells) {
+      const [zone, , where] = key.split('|');
       const mesh = new THREE.Mesh(this.join(kit, boxes, list, lit, n), mat);
       for (const row of list) if (this.swaps.has(row)) this.swaps.get(row)!.corners = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      // While everything that opens still stands there both open and shut.
+      while (!refine(mesh.geometry));
       mesh.name = `rooms_${key}`;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
-      this.cells.push({ mesh, box: mesh.geometry.boundingBox!, ...(RANGE[Number(key.split('|')[0])] ?? ROOMS) });
+      this.cells.push({ mesh, box: mesh.geometry.boundingBox!, ...(RANGE[Number(zone)] ?? (Number(where) >= 0 ? ROOMS : CORRIDORS)) });
       this.group.add(mesh);
       await new Promise((ok) => setTimeout(ok));
     }
@@ -278,8 +291,10 @@ export class House {
   public update(eye: THREE.Vector3): void {
     const inside = this.bounds.containsPoint(eye);
     for (const c of this.cells) {
-      const rise = Math.max(c.box.min.y - eye.y, eye.y - c.box.max.y);
-      c.mesh.visible = rise < (inside ? c.inside : c.rise) && c.box.distanceToPoint(eye) < c.far;
+      const [far, rise] = inside ? c.inside : c.front;
+      const off = c.box.distanceToPoint(eye);
+      c.mesh.visible = Math.max(c.box.min.y - eye.y, eye.y - c.box.max.y) < rise && off < far;
+      if (c.mesh.visible) draw(c.mesh, SIMPLE.filter((d) => off > d).length);
     }
   }
 
