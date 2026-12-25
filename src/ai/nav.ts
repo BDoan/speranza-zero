@@ -498,6 +498,8 @@ export class Nav {
     const queue = [STEPS * N + STEPS];
     from[queue[0]] = queue[0];
     high[queue[0]] = p.y;
+    // Whoever has squeezed into a gap that is too narrow has to get out of there first.
+    const squeezed = new Set<number>(s.free(p.x, p.z, BODY, p.y) ? [] : queue);
     let found: Crawl | null = null;
     for (let q = 0; q < queue.length && !found; q++) {
       const k = queue[q];
@@ -527,7 +529,11 @@ export class Nav {
         const x = here.x + DX[d] * STEP;
         const z = here.z + DZ[d] * STEP;
         const y = s.height(x, z, here.y);
-        if (Math.abs(y - here.y) > 0.45 || !s.free(x, z, BODY, here.y)) continue;
+        if (Math.abs(y - here.y) > 0.45) continue;
+        if (!s.free(x, z, BODY, here.y)) {
+          if (!squeezed.has(k) || Math.hypot(x - p.x, z - p.z) > 0.9 || !s.free(x, z, 0.12, here.y)) continue;
+          squeezed.add(n);
+        }
         from[n] = k;
         high[n] = y;
         queue.push(n);
