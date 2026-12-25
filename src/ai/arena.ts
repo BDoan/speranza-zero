@@ -79,8 +79,8 @@ export interface Arena {
   owes(name: string): boolean;
   /** Whose clothes the player wears, if not their own. */
   readonly guise: string | null;
-  /** A squad falls for it, or does not any more. */
-  mistaken(on: boolean): void;
+  /** A squad falls for it, from far away or close by, or does not any more. */
+  mistaken(from: 'far' | 'near' | null): void;
   /** The player has seen what somebody does when they think that nobody is looking. */
   busted(who: Talker): void;
   /** Rations the search for ways, which is the most work an enemy makes. */

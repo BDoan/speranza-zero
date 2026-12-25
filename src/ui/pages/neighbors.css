@@ -147,6 +147,11 @@
   min-height: 1.9em;
 }
 
+/* The page is narrower here, and the prize is still one line. */
+.home .scrapbook.beside .claim {
+  font-size: 15px;
+}
+
 /* The stamp goes next to the prize, because her remarks need the room up there. */
 .home .scrapbook.beside .approved {
   inset: auto 14px 13px auto;

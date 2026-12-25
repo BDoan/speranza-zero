@@ -213,7 +213,7 @@ export class Chatter {
     if (near || above) this.sound.quips.hush(long);
     who.talk?.(long);
     this.hud.caption(who, text, long);
-    if (hello && this.watched(who)) this.card(who);
+    if (hello && this.watched(who)) this.card(who, line === 'fooled');
     if (line === 'mine') this.ties.onMine(who, long);
   }
 
@@ -309,12 +309,14 @@ export class Chatter {
     return this.solids.clear(from.x, from.y, from.z, v0.x, v0.y, v0.z);
   }
 
-  private card(who: Talker): void {
+  /** `twice`: also if theirs has been shown, because they are somebody else to the player now. */
+  private card(who: Talker, twice = false): void {
     const card = cardOf(who.call);
-    if (this.shown.has(who) || !card) return;
+    const old = this.shown.has(who);
+    if (!card || (old && !twice)) return;
     this.shown.add(who);
     const { tag, job } = card;
-    const first = !job && !this.ties.known.has(who.call);
+    const first = !job && !old && !this.ties.known.has(who.call);
     const n = first ? this.ties.onMeet(who.call) : 0;
     const long = first || job ? 4 : 2.8;
     this.cardWait = long + 0.5;

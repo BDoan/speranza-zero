@@ -21,6 +21,7 @@ export class Mixup {
   /** They believe it. */
   public on = false;
   private spent = false;
+  private told = false;
   private left = LONG;
   /** Whoever says hello, seconds until that has to have begun, and whether it has. */
   private host: Rival | null = null;
@@ -39,7 +40,6 @@ export class Mixup {
     if (spent || !calm || !guise || squad.team !== 'hostile' || squad.members.some((m) => m.call === guise || !VOICES[m.call] || A.owes(m.call))) return false;
     this.on = true;
     squad.turn('neutral');
-    A.mistaken(true);
     return true;
   }
 
@@ -70,6 +70,10 @@ export class Mixup {
     }
     const { seer } = this;
     const d = seer ? seer.pos.distanceTo(pos) : Infinity;
+    if (!this.told) {
+      this.told = true;
+      A.mistaken(d < GREET ? 'near' : 'far');
+    }
     // Whoever is out of sight is still believed.
     if (!seer || d > PLAIN) return;
     if (host?.alive) {
@@ -94,7 +98,7 @@ export class Mixup {
     if (who) A.say(who, 'wise');
     this.squad.turn('hostile');
     for (const m of all) m.senses.know(A.player, A.player.pos, 40);
-    A.mistaken(false);
+    A.mistaken(null);
   }
 }
 

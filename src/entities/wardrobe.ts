@@ -47,6 +47,8 @@ export interface Dress {
   /** A helmet from the gear lies over the hair, a vest over the chest. */
   helmet?: boolean;
   vest?: boolean;
+  /** Shin guards, which need tight trousers under them. */
+  guards?: boolean;
   /** Dust and mud from the ground up, 0..1. */
   dirt?: number;
 }
@@ -519,7 +521,7 @@ export function beneath(d: Dress, covers: Set<Cover>, helmet: boolean, vest: boo
   const gone = new Set([...covers].flatMap((c) => (c === 'hair' ? [...folk!.meta.hair, ...COVERED.hair] : COVERED[c])));
   if (helmet) HATS.forEach((h) => gone.add(h));
   if (guards) gone.add('shafts');
-  return { ...d, helmet, vest, raised: d.raised && !helmet, pieces: d.pieces.filter((p) => !gone.has(p)) };
+  return { ...d, helmet, vest, guards, raised: d.raised && !helmet, pieces: d.pieces.filter((p) => !gone.has(p)) };
 }
 
 /** Clothes that are being cut before anybody asks for them. */
@@ -604,7 +606,7 @@ function* cut(d: Dress): Generator<void, Made> {
   }
   for (const [name, below, gap] of OUTSIDE) {
     const s = shaped.get(name);
-    if (!s) continue;
+    if (!s || (d.guards && name === 'cargo')) continue;
     const ground = new Ground();
     for (const n of below.flatMap((x) => (x === 'hats' ? HATS.concat(meta.hair) : x === 'hair' ? meta.hair : [x]))) {
       const b = shaped.get(n);

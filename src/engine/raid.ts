@@ -488,9 +488,10 @@ export class Raid implements Arena {
     return this.setup.outfit ?? null;
   }
 
-  public mistaken(on: boolean): void {
-    if (on) this.earn(30, 'Good disguise');
-    this.events.onFeed(on ? 'They take you for somebody else. Act natural.' : 'They have looked twice.', on ? 'good' : 'bad');
+  public mistaken(from: 'far' | 'near' | null): void {
+    if (from) this.earn(30, 'Good disguise');
+    // Close by they say hello at once, and that explains it.
+    if (from !== 'near') this.events.onFeed(from ? 'They take you for somebody else. Act natural.' : 'They have looked twice.', from ? 'good' : 'bad');
   }
 
   public busted(who: Talker): void {
