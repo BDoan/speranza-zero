@@ -64,6 +64,8 @@ export abstract class Foe implements Target {
   public deadFor = 0;
   /** When something of it could last be seen. */
   public glimpsed = -1;
+  /** How simple it is drawn: 0 with every triangle. */
+  public step = 0;
   public stunned = 0;
   /** While this lasts it slides on, and its own feet do little. */
   private thrown = 0;
@@ -107,6 +109,8 @@ export abstract class Foe implements Target {
   public abstract shapes(): Shape[];
   /** The looks: move the model to where the enemy is. */
   public abstract draw(dt: number): void;
+  /** How it is drawn: higher steps with fewer triangles; `hidden` leaves out all but its shadow. */
+  public abstract detail(step: number, hidden: boolean): void;
   protected abstract fight(dt: number, t: Track): void;
   protected abstract patrol(dt: number): void;
   protected abstract entityLight(): EntityLight;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assets } from '../assets/loader';
 import { fits, fitted } from '../combat/ballistics';
+import { refine, rough, shade } from '../engine/detail';
 import { WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight, entityShading } from '../world/materials';
 
@@ -87,10 +88,12 @@ export class Gun {
       // Whoever throws the gun away only knows its body.
       (body.material as THREE.Material).addEventListener('dispose', () => (extra.material as THREE.Material).dispose());
     }
-    this.group.traverse((o) => {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    });
+    for (const m of this.meshes) m.receiveShadow = true;
+    this.group.add(shade(darkOf(body.geometry)));
+  }
+
+  public get meshes(): THREE.Mesh[] {
+    return this.extra ? [this.body, this.bolt, this.mag, this.extra] : [this.body, this.bolt, this.mag];
   }
 
   public fired(): void {
@@ -198,6 +201,14 @@ function shelf(scene: THREE.Object3D): Shelf {
 }
 
 const pictures = (m: THREE.MeshStandardMaterial): THREE.Texture[] => [...new Set([m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.emissiveMap])].filter((t) => t !== null);
+
+/** What throws the shadow of a gun, for every shape that has been put together. */
+const darks = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function darkOf(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  let d = darks.get(g);
+  if (!d) darks.set(g, (d = rough([g], 400, 0.02)));
+  return d;
+}
 
 const NONE = new THREE.BufferGeometry();
 const vec = (a: V3): THREE.Vector3 => new THREE.Vector3(...a);
@@ -322,6 +333,7 @@ export class GunRack {
       const extras = own ? [] : outfit();
       const tip = extras.length && fits(id, 'muzzle') ? tipOf(extras[extras.length - 1]) : end.z - (s.tip ?? 0);
       body = { geometry: mergeGeometries([...list, ...extras])!, tip };
+      while (!refine(body.geometry));
       this.bodies.set(key, body);
     }
     let extra: { geometry: THREE.BufferGeometry; tip: number } | undefined;
@@ -330,6 +342,7 @@ export class GunRack {
       if (!extra) {
         const list = outfit();
         extra = { geometry: mergeGeometries(list)!, tip: fits(id, 'muzzle') ? tipOf(list[list.length - 1]) : body.tip };
+        while (!refine(extra.geometry));
         this.bodies.set(`${key}/extra`, extra);
       }
     }

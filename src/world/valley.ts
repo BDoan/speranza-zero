@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { assets } from '../assets/loader';
+import { detailReady, rough, shade, showShades } from '../engine/detail';
 import { WeatherCondition } from '../types/game';
 import { House, standing } from './house';
 import { SolidData, Solids, Surface } from './solids';
 import { backdropMaterial, EntityLight, groundMaterial, installHaze, LIGHT_TOP, SUN_DIR, weatherUniforms } from './materials';
 import { buildPlants, Plants } from './plants';
-import { Baked, buildingMaterial, decalMaterial, INDOORS, layerOf, OUTDOORS, shadeDepthMaterial, shadeMaterial, SurfaceStack } from './surfaces';
+import { Baked, buildingMaterial, decalMaterial, INDOORS, layerOf, OUTDOORS, seeThrough, SurfaceStack } from './surfaces';
 
 export interface StationData {
   sign: string;
@@ -40,7 +41,8 @@ export class Valley {
   public readonly environment: THREE.Texture;
   public plants: Plants | null = null;
   public house!: House;
-  private casters = new THREE.Group();
+  /** Who looks at it. */
+  private camera: THREE.Camera | null = null;
   private sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private water: THREE.Mesh | null = null;
   private probe: { size: number; rgb: Float32Array; open: number };
@@ -96,7 +98,6 @@ export class Valley {
     v.addBuildings(model.scene, stack, { light: levelLight, sun: levelSun }, decals);
     v.house = house;
     v.group.add(house.group);
-    v.addShades(house.shades, house.group.children.find((m) => m.name.startsWith('solid'))!.matrix);
     v.addGround(groundMaterial(stack, (['soil', 'grass', 'gravel', 'asphalt', 'cliff'] as const).map(layerOf), splat, { light: groundLight, sun: groundSun }));
     v.addBackdrop(far, backdropMaterial(stack, layerOf('grass'), layerOf('cliff')));
     v.addWater(stack);
@@ -105,6 +106,7 @@ export class Valley {
     }
     // Nothing grows inside containers and under roofs.
     data.bushes = data.bushes.filter((b) => !v.solids.ray(b[0], b[1] + 0.3, b[2], 0, 1, 0, 3.2) && v.solids.free(b[0], b[2], 0.12, b[1]));
+    await v.addShades();
     v.plants = await buildPlants(data, v.solids, { splat: splatPixels, light: groundLight, sun: groundSun }, aniso);
     v.group.add(v.plants.group);
     v.setWeather('clear', new THREE.Scene());
@@ -124,20 +126,17 @@ export class Valley {
     s.shadow.normalBias = 0.035;
     s.shadow.radius = 2.2;
     this.group.add(s, s.target);
-    // The valley's own shapes only show up while the shadow picture is drawn.
-    const g = this.casters;
-    g.visible = false;
-    this.group.add(g);
+    // The rough shapes only show up while the picture of the shadows is drawn.
     const update = s.shadow.updateMatrices.bind(s.shadow);
     s.shadow.updateMatrices = (light: THREE.Light) => {
       update(light);
-      g.visible = true;
+      if (this.camera) showShades(this.camera, true);
     };
   }
 
   /** Call after every rendered frame. */
   public afterRender(): void {
-    this.casters.visible = false;
+    if (this.camera) showShades(this.camera, false);
   }
 
   private addBuildings(scene: THREE.Object3D, stack: SurfaceStack, baked: Baked, signs: THREE.Texture): void {
@@ -149,22 +148,17 @@ export class Valley {
       m.receiveShadow = true;
       if (decal) m.renderOrder = 1;
       this.group.add(m);
-      // What stands far away (piece 5) throws no live shadows.
-      if (!decal && m.name !== 'solid_5') this.addShades([m.geometry], m.matrix);
     }
   }
 
-  private shade = shadeMaterial();
-  private shadeDepth = shadeDepthMaterial();
-
-  private addShades(list: THREE.BufferGeometry[], place: THREE.Matrix4): void {
-    for (const g of list) {
-      const m = new THREE.Mesh(g, this.shade);
-      m.customDepthMaterial = this.shadeDepth;
-      m.castShadow = true;
-      m.matrixAutoUpdate = false;
-      m.matrix.copy(place);
-      this.casters.add(m);
+  /** Buildings throw their shadows with rough shapes, a few centimetres off at most. Made one at a time so that nothing on the screen stops. */
+  private async addShades(): Promise<void> {
+    await detailReady;
+    // What stands far away (piece 5 of the valley) throws no live shadows.
+    const solid = (g: THREE.Group, not = '') => g.children.filter((m): m is THREE.Mesh => m.name.startsWith('solid') && m.name !== not);
+    for (const m of [...solid(this.group, 'solid_5'), ...solid(this.house.group)]) {
+      this.group.add(shade(rough([m.geometry], 1, 0.03, m.matrix, seeThrough)));
+      await new Promise((ok) => setTimeout(ok));
     }
   }
 
@@ -355,6 +349,7 @@ export class Valley {
   public update(dt: number, focus: THREE.Vector3, camera: THREE.Camera, wind: number): void {
     const t = (weatherUniforms.uTime.value += dt);
     const s = this.sun;
+    this.camera = camera;
     // Whole steps of one shadow dot, or edges would crawl while walking.
     const texel = 72 / s.shadow.mapSize.x;
     const f = Valley.f.copy(focus);

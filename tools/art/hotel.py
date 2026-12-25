@@ -111,8 +111,15 @@ PLACES = [
     *[(k, (0, 0, W, H), name) for k, name in enumerate(('HOTEL LOBBY', 'GALLERY', 'FLOOR 1 · THE CAMP', 'FLOOR 2 · BURNT OUT', 'FLOOR 3 · THE NEST', 'FLOOR 4 · THE SUITES', 'ROOF GARDEN'))]]
 
 
+def rooms():
+    """The rooms beside the open hall, the same on every floor: least and greatest x and z in the game. Their furniture is drawn room by room."""
+    return [[X0 + x0, -Y0 - y1, X0 + x1, -Y0 - y0] for x0, y0, x1, y1 in ROOMS.values()]
+
+
 def places():
     return [[X0 + x0, -Y0 - y1, X0 + x1, -Y0 - y0, round(BASE + S * k, 2), name] for k, (x0, y0, x1, y1), name in PLACES]
+
+
 BATHS = {'A': (0, 30, 3, 33), 'B': (10, 30, 13, 32), 'C': (18, 33, 20, 36), 'D': (3, 24, 5, 27), 'F': (15, 21, 17, 24), 'G': (3, 18, 5, 21), 'H': (15, 15, 17, 18),
          'I': (3, 15, 5, 18), 'J': (15, 9, 17, 12), 'L': (0, 6, 3, 9), 'M': (11, 6, 14, 9)}
 # Doors to the corridor and to the bath: axis, line, middle.
@@ -611,7 +618,7 @@ def main():
     print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles; by zone',
           [sum(size[names[r[0]]] for r in rows if r[9] == z) for z in range(8)], flush=True)
-    write_json(f'{out}/hotel.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'cases': d.cases, 'fires': d.fires, 'places': places()})
+    write_json(f'{out}/hotel.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'cases': d.cases, 'fires': d.fires, 'places': places(), 'rooms': rooms()})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/hotel.raw.blend', compress=False, relative_remap=False)
 

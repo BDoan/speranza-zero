@@ -75,6 +75,8 @@ const n0 = new THREE.Vector3();
 const blowing = new THREE.Vector2();
 /** How near a fire of this size one gets burnt. */
 const burns = (size: number): number => 0.3 + size * 0.55;
+/** Those who take up less of the picture than this (half their size against half its height) are drawn with fewer triangles. */
+const NEAR = [0.2, 0.065];
 /** The light over what is worth a walk. */
 const GLEAM: Partial<Record<LootRarity, string>> = { epic: '#c07cff', mythic: '#ffb13d' };
 const finest = (items: LootItem[]): LootRarity => (['mythic', 'epic', 'rare'] as const).find((r) => items.some((i) => i.rarity === r)) ?? 'common';
@@ -116,6 +118,8 @@ export class Raid implements Arena {
   private stop = 0;
   private slow = 1;
   private frame = 0;
+  /** Half the picture's height, one metre away. */
+  private wide = 0.6;
   private ride: { lift: Lift; up: boolean } | null = null;
   private boarded: Lift | null = null;
   private kills = { arc: 0, rival: 0 };
@@ -792,6 +796,7 @@ export class Raid implements Arena {
   private effects(dt: number, camera: THREE.PerspectiveCamera): void {
     const { fx, stage } = this;
     fx.eye.copy(camera.position);
+    this.wide = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     fx.much = { low: 0.45, medium: 0.75, high: 1 }[stage.detail];
     fx.update(dt);
     const k = options.shakeOff ? 0.25 : 1;
@@ -835,16 +840,37 @@ export class Raid implements Arena {
     this.sound.quips.say(isGiant(f) && f.kind === 'bulwark' ? 'bulwark' : 'giant', 1.6);
   }
 
-  /** On another floor of the hotel, with nothing of it in sight: need not be drawn. */
-  private behind(f: Foe): boolean {
+  /** Is there anything of them in sight? Looks for the middle, the head, the feet, both sides, and where they will be in a moment. */
+  private sees(f: Foe, at: THREE.Vector3): boolean {
     const e = this.fx.eye;
-    if (Math.abs(f.pos.y + 1 - e.y) < 2.7 || !this.valley.house.bounds.containsPoint(f.pos)) return false;
-    if ((this.frame + f.id) % 8 === 0) {
-      f.center(v0);
-      const sees = (y: number) => this.solids.clear(e.x, e.y, e.z, v0.x, y, v0.z);
-      if (sees(v0.y) || sees(f.pos.y + 0.25) || sees(v0.y + 0.55)) f.glimpsed = this.time;
-    }
-    return this.time - f.glimpsed > 0.6;
+    const clear = (x: number, y: number, z: number) => this.solids.clear(e.x, e.y, e.z, x, y, z);
+    const person = f instanceof Rival;
+    const side = (person ? 0.32 : f.reach * 0.65) / Math.max(0.1, Math.hypot(at.x - e.x, at.z - e.z));
+    const x = (at.z - e.z) * side;
+    const z = (e.x - at.x) * side;
+    return (
+      clear(at.x, at.y, at.z) ||
+      clear(at.x, at.y + (person ? 0.55 : f.reach * 0.6), at.z) ||
+      clear(at.x + x, at.y, at.z + z) ||
+      clear(at.x - x, at.y, at.z - z) ||
+      clear(at.x, Math.min(at.y, f.pos.y + 0.2), at.z) ||
+      clear(at.x + f.vel.x * 0.25, at.y, at.z + f.vel.z * 0.25)
+    );
+  }
+
+  /** Draws only what can be seen of somebody, and few triangles from far away. Returns whether walls hide them. */
+  private show(f: Foe): boolean {
+    f.center(v0);
+    const far = v0.distanceTo(this.fx.eye);
+    if ((this.frame + f.id) % (far < 30 ? 3 : 8) === 0 && this.sees(f, v0)) f.glimpsed = this.time;
+    const lost = this.time - f.glimpsed > 0.5;
+    // In the sun one can see the shadow of somebody round the corner.
+    f.body.visible = !lost || (far < 26 && !this.valley.house.bounds.containsPoint(f.pos));
+    const size = f.reach / (Math.max(0.5, far) * this.wide);
+    if (f.step < NEAR.length && size < NEAR[f.step] * 0.92) f.step++;
+    else if (f.step > 0 && size > NEAR[f.step - 1] * 1.08) f.step--;
+    f.detail(f.step, lost);
+    return lost;
   }
 
   private enemies(dt: number): void {
@@ -863,11 +889,11 @@ export class Raid implements Arena {
       } else if (d > 76) {
         // Far away nobody moves until somebody is near enough to notice.
         f.draw(0);
+        this.show(f);
         continue;
       }
-      const behind = this.behind(f);
-      f.body.visible = !behind;
-      if (behind && f.alive && f.post && f.mode === 'patrol' && apart(f.pos, p) > 24) continue;
+      const lost = this.show(f);
+      if (lost && f.alive && f.post && f.mode === 'patrol' && apart(f.pos, p) > 24) continue;
       // Far ones think half as often.
       if (d > 48) {
         if ((this.frame + f.id) % 2) f.update(dt * 2);

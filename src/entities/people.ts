@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { assets } from '../assets/loader';
 import { EntityLight, entityShading, newEntityLight } from '../world/materials';
 import { Gun } from './guns';
+import { detailReady, draw, hide, refine, rough, shade } from '../engine/detail';
 import { Shape } from './robots';
 import { beneath, Dress, fitGear, Figure, folkMaterial, Ground, loadWardrobe, skeletonOf, tailor, warmUp } from './wardrobe';
 import { bends, covered, Worn, wornNodes } from './worn';
@@ -54,7 +55,7 @@ let shared: Shared | null = null;
 
 export async function loadPeople(): Promise<void> {
   if (shared) return;
-  const [moves, near, far] = await Promise.all([assets.model('people/moves.glb'), assets.model('gear/worn.glb'), assets.model('gear/worn_lo.glb'), loadWardrobe()]);
+  const [moves, near, far] = await Promise.all([assets.model('people/moves.glb'), assets.model('gear/worn.glb'), assets.model('gear/worn_lo.glb'), loadWardrobe(), detailReady]);
   const find = (root: THREE.Object3D) => {
     const out = new Map<string, THREE.SkinnedMesh>();
     root.traverse((o) => {
@@ -206,6 +207,8 @@ export class Person {
   /** Pieces of gear that still have to be put on, and those that are ready. */
   private toFit: THREE.SkinnedMesh[] = [];
   private fitted: THREE.BufferGeometry[] = [];
+  /** A rough figure that throws the shadow. */
+  private shade: THREE.Mesh | null = null;
   private uniforms = { uDyeA: { value: new THREE.Color() }, uDyeB: { value: new THREE.Color() }, uDyeC: { value: new THREE.Color() } };
 
   /** `slowly`: the gear is put on piece by piece with `fit()`. */
@@ -272,7 +275,6 @@ export class Person {
     const m = new THREE.SkinnedMesh(undefined, material);
     m.bind(skeleton, new THREE.Matrix4());
     m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.5);
-    m.castShadow = true;
     m.receiveShadow = true;
     return m;
   }
@@ -302,7 +304,10 @@ export class Person {
     this.uniforms.uDyeC.value.set(this.outfit.head);
   }
 
-  /** Bends the next piece of gear to this body and lays it over these clothes. Says whether everything is on. */
+  /**
+   * Bends the next piece of gear to this body and lays it over these clothes. Then makes what is drawn of others from
+   * far away, and what throws the shadow. Says whether everything is ready.
+   */
   public fit(): boolean {
     const next = this.toFit.shift();
     if (next) {
@@ -315,8 +320,30 @@ export class Person {
       this.gear.visible = true;
       this.fitted = [];
     }
-    if (!this.fine) this.ground = undefined;
+    if (!this.fine) {
+      this.ground = undefined;
+      if (!refine(this.mesh.geometry) || !refine(this.gear.geometry)) return false;
+    }
+    if (!this.shade) {
+      this.shade = shade(rough([this.mesh.geometry, this.gear.geometry], 2200, 0.02), this.mesh.skeleton);
+      (this.shade as THREE.SkinnedMesh).boundingSphere = this.mesh.boundingSphere;
+      this.root.add(this.shade);
+    }
     return true;
+  }
+
+  private unshade(): void {
+    this.shade?.geometry.dispose();
+    this.shade?.removeFromParent();
+    this.shade = null;
+  }
+
+  /** How they are drawn: 0 with every triangle, higher steps with fewer; `hidden` leaves out all but their shadow. */
+  public detail(step: number, hidden = false): void {
+    for (const m of [this.mesh, this.gear, ...(this.gun?.meshes ?? [])]) {
+      draw(m, step);
+      hide(m, hidden);
+    }
   }
 
   /** Changes the gear. Body, face and clothes stay as they were made, but hair and hats make room for a helmet. */
@@ -336,6 +363,7 @@ export class Person {
       .filter((m): m is THREE.SkinnedMesh => !!m);
     this.fitted = [];
     this.gear.visible = false;
+    this.unshade();
     while (!slowly && !this.fit());
     this.dye();
   }
@@ -834,6 +862,7 @@ export class Person {
 
   public dispose(): void {
     this.root.removeFromParent();
+    this.unshade();
     this.mesh.geometry.dispose();
     this.gear.geometry?.dispose();
     (this.mesh.material as THREE.Material).dispose();

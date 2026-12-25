@@ -620,6 +620,10 @@ export class Rival extends Foe {
     return this.person.root;
   }
 
+  public detail(step: number, hidden: boolean): void {
+    this.person.detail(step, hidden);
+  }
+
   public dispose(): void {
     this.person.dispose();
   }

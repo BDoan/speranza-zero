@@ -325,20 +325,5 @@ export function ironMaterial(sheet: THREE.Texture, baked: Baked): THREE.MeshStan
   return m;
 }
 
-/** What buildings look like to the sun: lamps and window glass let it through. */
-export function shadeMaterial(): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  m.shadowSide = THREE.DoubleSide;
-  return m;
-}
-
-export function shadeDepthMaterial(): THREE.MeshDepthMaterial {
-  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
-  m.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 color;')
-      .replace('#include <project_vertex>', `if ( color.a * 255.0 > ${(WHITE + 0.5).toFixed(1)} ) transformed = vec3( 0.0 );\n#include <project_vertex>`);
-  };
-  m.customProgramCacheKey = () => 'building shade';
-  return m;
-}
+/** Water, glass and lamps throw no shadow: which corners belong to them. */
+export const seeThrough = (g: THREE.BufferGeometry, corner: number): boolean => g.getAttribute('color').getW(corner) * 255 > WHITE + 0.5;

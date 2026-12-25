@@ -460,7 +460,7 @@ def dressed(work, house):
             rows.append(e)
         out.append(np.concatenate(rows, 0))
     save_light(np.concatenate(out, 1), f'{house}/people.png')
-    json.dump({'pieces': d['pieces'], 'boxes': d['boxes_of'], 'rows': d['rows'], 'lamps': d['lamps'], 'fires': d['fires'], 'cases': d['cases'], 'places': d['places'],
+    json.dump({'pieces': d['pieces'], 'boxes': d['boxes_of'], 'rows': d['rows'], 'lamps': d['lamps'], 'fires': d['fires'], 'cases': d['cases'], 'places': d['places'], 'rooms': d['rooms'],
                'people': [g['x0'], -g['y0'] - g['ny'], g['nx'], g['ny'], g['levels'], g['z0'], g['step']]}, open(f'{house}/hotel.json', 'w'), separators=(',', ':'))
     log('furniture', n, 'dark points', int(dark.sum()), 'people', shape, 'inside walls', int(inside.sum()))
 

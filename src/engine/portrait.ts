@@ -92,6 +92,10 @@ export class Portrait implements Inset {
     const h = Math.max(8, Math.round(room.h * tall));
     if (this.shot.width !== w || this.shot.height !== h) this.shot.setSize(w, h);
     const { person } = m.who as Rival;
+    // They may have gone behind a wall, or far away, since the card came up.
+    const shown = person.root.visible;
+    person.root.visible = true;
+    person.detail(0);
     person.root.updateMatrixWorld(true);
     person.bone('Head', head);
     const yaw = person.root.rotation.y;
@@ -144,6 +148,7 @@ export class Portrait implements Inset {
 
     person.mesh.layers.disable(LAYER);
     person.gear.layers.disable(LAYER);
+    person.root.visible = shown;
     if (gun) gun.visible = gunSeen;
     sun.position.copy(old.at);
     sun.color.copy(old.color);

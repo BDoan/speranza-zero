@@ -205,6 +205,10 @@ export abstract class Warden extends Foe {
     return this.machine.root;
   }
 
+  public detail(step: number, hidden: boolean): void {
+    this.machine.detail(step, hidden);
+  }
+
   public dispose(): void {
     this.machine.dispose();
   }

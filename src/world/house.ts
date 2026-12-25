@@ -16,6 +16,8 @@ interface HouseData {
   cases: [number, number, number, number, string, number?, number?][];
   /** Rooms with a name, the special ones first: least and greatest x and z, height of the floor, name. */
   places: [number, number, number, number, number, string][];
+  /** The rooms beside the open hall, the same on every floor: least and greatest x and z. */
+  rooms: [number, number, number, number][];
   /** Light round people: least x and z, squares along x and z, floors, height of the lowest, height of a storey. */
   people: [number, number, number, number, number, number, number];
 }
@@ -32,18 +34,24 @@ interface Kit {
   parts: [number, number, number, number][];
 }
 
-/** Parts of the hotel (tools/art/hotel.py): outside, the open hall, the side rooms, guest rooms, the torn corner. */
+/** Parts of the hotel (tools/art/hotel.py): outside, the open hall, then those with rooms, and the torn corner. */
 const OUT = 0;
 const HALL = 1;
-/** How far off (metres) furniture of each part is still drawn, and how many metres above and below. */
-const RANGE: Record<number, [number, number]> = { [OUT]: [75, 99], [HALL]: [36, 99] };
-const ROOMS: [number, number] = [21, 5.2];
+const TORN = 7;
+interface Range {
+  /** How far off (metres) furniture is still drawn. */
+  far: number;
+  /** How many metres above and below: seen from outside, and from inside, where one only looks into the rooms of the same floor. */
+  rise: number;
+  inside: number;
+}
+const RANGE: Record<number, Range> = { [OUT]: { far: 75, rise: 99, inside: 99 }, [HALL]: { far: 36, rise: 99, inside: 99 }, [TORN]: { far: 21, rise: 5.2, inside: 5.2 } };
+const ROOMS: Range = { far: 21, rise: 5.2, inside: 1.3 };
 
-interface Cell {
+/** Furniture that is drawn in one go: a room, or a corner of the hall on one floor. */
+interface Cell extends Range {
   mesh: THREE.Mesh;
   box: THREE.Box3;
-  far: number;
-  rise: number;
 }
 
 /** A piece that can be there or not: its corners in the mesh it belongs to, and where they are when it is there. */
@@ -58,8 +66,6 @@ export class House {
   public readonly group = new THREE.Group();
   /** From the hall to the air over the roof garden. */
   public readonly bounds = new THREE.Box3();
-  /** Walls for the shadow picture of the sun. */
-  public readonly shades: THREE.BufferGeometry[] = [];
   private cells: Cell[] = [];
   /** Furniture that opens, by row. */
   private swaps = new Map<number, Swap>();
@@ -90,7 +96,6 @@ export class House {
       m.material = looks[kind] ?? wall;
       m.receiveShadow = true;
       if (kind === 'decal') m.renderOrder = 1;
-      if (kind === 'solid') h.shades.push(m.geometry);
       h.group.add(m);
     }
     await h.furnish(readKit(kit.scene), pieces, pieceMaterial(stack));
@@ -100,14 +105,16 @@ export class House {
   /** Joins the copies of furniture that stand together, a few at a time so that nothing on the screen stops. */
   private async furnish(kit: Kit, light: ImageData, mat: THREE.Material): Promise<void> {
     const { rows, boxes, people } = this.data;
-    const [, z0, , nz, , y0, step] = people;
+    const [x0, z0, nx, nz, , y0, step] = people;
     const n = rows.length;
     const lit = decode(light);
     for (const c of this.data.cases) for (const row of c.slice(5) as number[]) this.swaps.set(row, { corners: null!, first: 0, at: null! });
     const cells = new Map<string, number[]>();
     rows.forEach((r, i) => {
       const floor = Math.round((r[2] - y0 - 0.6) / step);
-      const key = `${r[9]}|${r[9] === OUT ? Math.min(floor, 5) : floor}|${r[3] < z0 + nz / 2 ? 0 : 1}`;
+      const room = r[9] > HALL && r[9] !== TORN ? this.data.rooms.findIndex(([a, b, c, d]) => r[1] > a && r[1] < c && r[3] > b && r[3] < d) : -1;
+      const where = room >= 0 ? room : `${r[1] < x0 + nx / 2 ? 'w' : 'e'}${r[3] < z0 + nz / 2 ? 'n' : 's'}`;
+      const key = `${r[9]}|${r[9] === OUT ? Math.min(floor, 5) : floor}|${where}`;
       cells.set(key, [...(cells.get(key) ?? []), i]);
     });
     for (const [key, list] of cells) {
@@ -116,8 +123,7 @@ export class House {
       mesh.name = `rooms_${key}`;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
-      const [far, rise] = RANGE[Number(key.split('|')[0])] ?? ROOMS;
-      this.cells.push({ mesh, box: mesh.geometry.boundingBox!, far, rise });
+      this.cells.push({ mesh, box: mesh.geometry.boundingBox!, ...(RANGE[Number(key.split('|')[0])] ?? ROOMS) });
       this.group.add(mesh);
       await new Promise((ok) => setTimeout(ok));
     }
@@ -270,9 +276,10 @@ export class House {
 
   /** Hides the rooms nobody can look into. */
   public update(eye: THREE.Vector3): void {
+    const inside = this.bounds.containsPoint(eye);
     for (const c of this.cells) {
       const rise = Math.max(c.box.min.y - eye.y, eye.y - c.box.max.y);
-      c.mesh.visible = rise < c.rise && c.box.distanceToPoint(eye) < c.far;
+      c.mesh.visible = rise < (inside ? c.inside : c.rise) && c.box.distanceToPoint(eye) < c.far;
     }
   }
 
