@@ -1,0 +1,21 @@
+/* CLOTHES, a place of the kit: whose they are, and what they have to say about it. */
+
+.home .garb > i.pic {
+  position: relative;
+  overflow: hidden;
+  width: 54px;
+  height: 54px;
+  margin: -1px 1px -1px 0;
+  border-radius: 5px;
+}
+
+.home .garb > i.pic .photo,
+.home .garb > i.pic .rays {
+  display: block;
+  margin: 0;
+}
+
+.home .garb > i.pic .ic {
+  width: 32px;
+  height: 32px;
+}

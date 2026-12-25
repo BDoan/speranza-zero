@@ -32,6 +32,12 @@ export type Moment =
   | 'caught'
   /** The player walks about with the gun that is theirs alone. */
   | 'mine'
+  /** The player puts on their clothes at home, and they hear of it. Later, face to face, they have the same thing on. */
+  | 'wear'
+  | 'twin'
+  /** Takes the player for whoever the clothes belong to. Then looks again. */
+  | 'fooled'
+  | 'wise'
   /** What the player's toys do to them: down on the ground after a banana peel, out of the snowman, their own legs dance. */
   | 'slip'
   | 'thaw'
@@ -66,6 +72,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'It was nothing personal. The backpack was personal.',
     caught: 'You saw nothing. The mirror started it.',
     mine: "That's MY gun! It isn't even paid for!",
+    wear: 'That coat has a bounty on it. Wear it well, partner.',
+    twin: "That's MY coat! Draw! No. Take it off first. Then draw.",
+    fooled: "Oh, it's you. You'll get your money on Friday. Promise.",
+    wise: "Hold on. You didn't ask for your money. IMPOSTOR!",
     slip: 'That was not part of the entrance!',
     thaw: 'Cold-blooded. I told everybody. Brrr.',
     dance: 'My boots have switched sides!'
@@ -90,6 +100,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'There, there. I made you a sandwich for the way home.',
     caught: "Oh! Company! And I'm not even armed. Yes, I am.",
     mine: "That's mine, dear. Give it back. One. Two.",
+    wear: "Keep it, dear. But don't pull the loose thread. It's a fuse.",
+    twin: 'Oh, that suits you, dear! It had fewer holes. It will have more.',
+    fooled: "There you are, sweetheart! Did you eat? You didn't eat.",
+    wise: "Wait. You didn't wipe your feet. You're not one of mine!",
     slip: 'Who left THAT lying around?',
     thaw: 'And THAT is why one wears a scarf!',
     dance: 'Oh, I know this one! Clap along, dear!'
@@ -114,6 +128,10 @@ export const VOICES: Record<string, Voice> = {
     won: "Well, there's the leak.",
     caught: 'It was already broken when I got here!',
     mine: "That's MY tool! And you're holding it wrong!",
+    wear: 'Fine. But whoever wears the overalls fixes the toilet.',
+    twin: "A colleague! Good. Hold this pipe. Don't ask which one.",
+    fooled: "My apprentice! Finally! You're only three years late!",
+    wise: 'An apprentice who shows up? Nice try, impostor!',
     slip: 'Who did this floor? Amateurs!',
     thaw: "There's your problem. Frozen pipes. Mine.",
     dance: 'Dancing costs extra!'
@@ -138,6 +156,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Good hustle. Bad everything else.',
     caught: 'I lost count! You made me lose COUNT!',
     mine: "That's mine! Put it down! Lift with your LEGS!",
+    wear: "My gym clothes! You can't just wear those! You have to EARN those!",
+    twin: 'Same shirt? Then the same workout! Down! Give me fifty!',
+    fooled: "There's my gym buddy! You're late! Twenty push-ups!",
+    wise: "Wait. You're out of breath. From WAVING. Who ARE you?",
     slip: 'The splits! New personal best!',
     thaw: 'Ice bath! Great for the muscles!',
     dance: 'Cardio! Surprise cardio!'
@@ -162,6 +184,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'And THAT is why we wear a helmet.',
     caught: 'Mind the cones! MIND THE CONES!',
     mine: "That's MY gun! Do you know how SLIPPERY that is?",
+    wear: 'Zip it up to the top! The TOP! A zipper is not a decoration!',
+    twin: 'Finally! Somebody who is dressed CORRECTLY! Is that MY name on it?',
+    fooled: "Ah! The inspector! Everything is safe! Don't touch the railing.",
+    wise: "Wait. An inspector without a clipboard? That's a violation!",
     slip: 'Where is the wet floor sign? WHERE?',
     thaw: 'I need a form for that. A warm one.',
     dance: 'These moves are not approved!'
@@ -186,6 +212,10 @@ export const VOICES: Record<string, Voice> = {
     won: "Smile! That's one for the album.",
     caught: 'Is this pool private? I have a ticket!',
     mine: "That's my holiday gun! All my pictures are on it!",
+    wear: 'Are you going to the beach? Send me a postcard! And the beach!',
+    twin: 'Hello there! Are you with the tour group, too?',
+    fooled: 'Ah, the waiter! Two coconuts, please! With little umbrellas!',
+    wise: "Where are my coconuts? You're not a waiter at ALL!",
     slip: 'Whee! Is this the water slide?',
     thaw: 'The minibar in this place is enormous!',
     dance: 'Evening entertainment! Finally!'
@@ -210,6 +240,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'And that is why we stay in our seats.',
     caught: 'Sorry! This bus is FULL!',
     mine: "That's my gun! You're off the bus! OFF!",
+    wear: 'Wear the jacket, drive the bus. The brakes are only painted on.',
+    twin: 'Two drivers, one bus. I steer. You do the singing.',
+    fooled: 'There you are! The whole bus waited for you! Sit down!',
+    wise: 'Wait. I know all my kids. None of them had a BEARD.',
     slip: 'Who was eating on MY bus?',
     thaw: 'Snow day is over! Back to class!',
     dance: 'No dancing while the bus is moving!'
@@ -234,6 +268,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'I knew how this would end. You never asked.',
     caught: 'I did not see that coming. Give me ten seconds.',
     mine: 'My gun! I knew this would happen. Just now.',
+    wear: 'I knew it would be stolen! I noticed right afterwards!',
+    twin: "I see myself! In the future! I've really let myself go.",
+    fooled: "Ah! I knew it would be you! Don't tell me who you are.",
+    wise: 'I foresee that you are an impostor! Ten seconds ago!',
     slip: 'Beware of the banana! Ah. Too late.',
     thaw: 'I foresee... snow!',
     dance: 'The spirits want to boogie! I do not!'
@@ -258,6 +296,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Thank you! You were a terrible audience!',
     caught: 'No autographs during rehearsal!',
     mine: "That's MY solo you're holding!",
+    wear: "You took the jacket? Then you're in the band. There's no way out.",
+    twin: "A cover band! We've got a COVER BAND!",
+    fooled: "Our drummer! You're only four years late for the show!",
+    wise: "Wait. You can keep a beat. You're NOT our drummer!",
     slip: 'Stage dive! Catch me! Nobody? Ow!',
     thaw: "That's the cover of our next album!",
     dance: "I'm the SINGER! I don't do the dancing!"
@@ -282,6 +324,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Joss wins. Joss eats alone again.',
     caught: "Whoa, boy! Whoa! It's a very small horse.",
     mine: "That's my plus one! It came here with ME!",
+    wear: 'Joss gives. Joss freezes. Joss is fine. Joss is not fine.',
+    twin: 'A twin! Joss always wanted a twin! Which one is Joss?',
+    fooled: 'You came back! Nobody ever comes back to Joss!',
+    wise: "You're not who Joss thought. It's never who Joss thought.",
     slip: 'Joss was thrown. There was no horse.',
     thaw: 'Joss was alone in there. It was great. It was awful.',
     dance: 'Joss dances alone. Unless you want to?'
@@ -306,6 +352,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'And that was the tutorial.',
     caught: "Chat! CHAT! We've got a viewer!",
     mine: "That's MY gun! Chat, clip it! CLIP IT!",
+    wear: "Chat, somebody's wearing my merch! We sold ONE!",
+    twin: 'Chat! A fan! In the shirt! Best day of my LIFE!',
+    fooled: "Chat, it's a special guest! Say something funny! No, funnier!",
+    wise: "Chat says you're a fake. Chat is me. YOU'RE A FAKE!",
     slip: "Clip that, chat! No! DON'T clip that!",
     thaw: "And we're back! The stream froze. So did I.",
     dance: "New dance challenge! I can't stop!"
@@ -330,6 +380,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Twenty minutes on low heat.',
     caught: 'Get away from my soup! It bites!',
     mine: 'My cooker! Did you stir it? You never stirred it!',
+    wear: "Don't wash it! The left sleeve is tomorrow's soup!",
+    twin: 'Two cooks? You know what that does to the soup, dumpling.',
+    fooled: 'Ah, my best customer! You survived the last one!',
+    wise: "Wait. You didn't ask what's in it. They ALWAYS ask what's in it!",
     slip: "THERE'S my banana. For the soup!",
     thaw: 'Never freeze the cook! Only the leftovers!',
     dance: 'What did I put in that soup?'
@@ -354,6 +408,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Shhh. Sleep now, tiny one.',
     caught: 'IT IS A SCARF! IT IS FOR MY MOTHER!',
     mine: 'THAT IS MINE! DID YOU WASH IT HOT?',
+    wear: 'IT IS MUCH TOO BIG FOR YOU! YOU LOOK ADORABLE!',
+    twin: 'THE SAME SHIRT! NOW WE ARE BROTHERS! I CRY ON YOU!',
+    fooled: 'FRIEND! YOU ARE EARLY FOR KNITTING CLUB! SIT!',
+    wise: 'YOU HOLD THE NEEDLES WRONG! YOU ARE NOT IN THE CLUB!',
     slip: 'I AM CALM! THE FLOOR STARTED IT!',
     thaw: 'THIS IS WHY I KNIT! THIS EXACT REASON!',
     dance: 'I AM FURIOUS! I AM GRACEFUL!'
@@ -378,6 +436,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Finally. Quiet.',
     caught: 'Shhh! There was almost a bird!',
     mine: "That's my gun. Give it back. Quietly.",
+    wear: "Careful. There's an egg in the left pocket. We're all waiting.",
+    twin: "Shhh! I've spotted something very rare. Me.",
+    fooled: 'Ah. The other member of the bird club. Shhh.',
+    wise: 'Wait. The other member of the bird club is an owl.',
     slip: 'I was looking UP!',
     thaw: 'No birds in there either.',
     dance: 'The crane does it like this! I read about it!'
@@ -402,6 +464,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'We hope you enjoyed your flight.',
     caught: 'Mayday! Mayday! Bird strike!',
     mine: "That's my gun! Careful! The plasters hold it together!",
+    wear: "If you find a parachute in there, tell me! I've been looking for it!",
+    twin: "Co-pilot! Take over! I've never known what that button does!",
+    fooled: "Tower! Am I cleared for landing? I've already landed.",
+    wise: 'Wait. The tower never leaves the tower. WHO ARE YOU?',
     slip: 'We are expecting some turbulence!',
     thaw: 'Ice removed! Ready for takeoff!',
     dance: 'Autopilot! Who turned on the autopilot?'
@@ -426,6 +492,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Count the rings. Yep. Finished.',
     caught: 'The tree saw everything! Ask the tree!',
     mine: "That's my saw! The trees sent you, didn't they?",
+    wear: 'Good. Now the trees are after YOU.',
+    twin: 'Same shirt! You fight them, too? Which tree was it?',
+    fooled: 'You made it out of the forest! What did they TELL you?',
+    wise: "Say timber. Say it! You CAN'T! You're one of THEM!",
     slip: "Fruit! Now they're throwing FRUIT!",
     thaw: 'I know who did this. It was the pine.',
     dance: "Don't let the trees see this!"
@@ -450,6 +520,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Good. Now hold that pose.',
     caught: 'You broke my peace. I had just found it!',
     mine: 'That is my inner peace! GIVE IT BACK!',
+    wear: 'I have let go of all my things. Especially that one. Give it back.',
+    twin: 'We are all one. But only one of us looks good in that.',
+    fooled: "Welcome back to class. You may breathe out now. It's been a week.",
+    wise: 'Your aura is wrong. It has pockets.',
     slip: 'I accept the floor. I accept it... ow.',
     thaw: 'I was one with the snow. We broke up.',
     dance: 'Let the body move. HEY! Not like THAT!'
@@ -474,6 +548,10 @@ export const VOICES: Record<string, Voice> = {
     won: "And that's closing time.",
     caught: 'That scratch? That was on purpose!',
     mine: "You took my bass! The party's been silent for DAYS!",
+    wear: 'Looking good! Now move like you stole it! Oh, wait!',
+    twin: "Rewind! That's MY look! Okay. The remix is approved.",
+    fooled: 'My light crew! Finally! Where are my lasers?',
+    wise: 'Wait. My light crew can DANCE.',
     slip: "That's not the drop I had in mind!",
     thaw: 'Coolest set I ever played.',
     dance: "Who's playing? This is GOOD! I hate it!"
@@ -498,6 +576,10 @@ export const VOICES: Record<string, Voice> = {
     won: "X marks the spot. That's you.",
     caught: 'Finally! Are you... here? Where is here?',
     mine: "My gun! So THAT'S where I left it!",
+    wear: "There's a map in the pocket! Does it say where I am?",
+    twin: "I've found myself! I'm over there! I look lost.",
+    fooled: 'My guide! Where have you been? Where have I been?',
+    wise: 'You know the way? Then you are NOT my guide!',
     slip: "So THAT'S where down is!",
     thaw: 'I was at the North Pole! By accident!',
     dance: 'Left foot, right foot... which one is left?'
@@ -522,6 +604,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'The house wins.',
     caught: "You're next. The boards were the warm-up.",
     mine: "That's mine. Rule three: I always get it back.",
+    wear: "Keep it. But don't wave. The aces fall out.",
+    twin: "Nice coat. I'll play you for it. I'll win.",
+    fooled: 'You again? You still owe me two goats and a boat.',
+    wise: "Hm. You didn't run. So we've never played.",
     slip: 'I meant to sit down.',
     thaw: 'Who put a carrot on my face? WHO?',
     dance: 'Fine. But I lead.'
@@ -546,6 +632,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Gerald sends his regards.',
     caught: "Not now! We're burying Gerald!",
     mine: "Let go of it! It doesn't even know you!",
+    wear: 'Gerald picked that one for me! Gerald has WONDERFUL taste!',
+    twin: 'Kevin, look! Two of me! Now we can hug you from BOTH sides!',
+    fooled: "Oh, it's you! Kevin has been asking for you! Well. Beeping.",
+    wise: "You didn't even ask how Gerald is. You're a STRANGER!",
     slip: 'Gerald would have laughed at that.',
     thaw: "So THAT'S what standby feels like!",
     dance: "I'm malfunctioning! It's wonderful!"
@@ -570,6 +660,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'You were a wonderful victim! Five stars!',
     caught: 'Oops! You popped Barbara!',
     mine: "That's my trophy! You didn't even take part!",
+    wear: 'Yay! We can share! I love sharing things I stole!',
+    twin: 'Oh my gosh! Matching outfits! Best friends FOREVER! Hands up!',
+    fooled: 'Bestie! Hiii! I saved you a seat! And a grenade!',
+    wise: 'Wait. No hug? My besties HUG me!',
     slip: 'Wheee! Ten out of ten! Would fall again!',
     thaw: 'I was a snowman! I was a SNOWMAN!',
     dance: 'Best robbery EVER!'
@@ -594,6 +688,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'You wore THAT to die in? Brave.',
     caught: "Don't look! It isn't finished!",
     mine: "That's mine! And it clashes with your boots!",
+    wear: "Finally, something decent. Don't sit. Don't eat. Don't breathe.",
+    twin: "One of us has to change. It won't be me.",
+    fooled: 'Darling! You look FABULOUS! Finally somebody does!',
+    wise: 'Wait. THOSE shoes? With THAT coat? Who let you in?',
     slip: 'Yellow? On THIS floor?',
     thaw: 'White is SO last winter, darling.',
     dance: "Darling, I don't dance. I am being danced!"
@@ -618,6 +716,10 @@ export const VOICES: Record<string, Voice> = {
     won: "You never saw me. No, really. You didn't.",
     caught: "I'm a bush. Bushes can't shoot. Usually.",
     mine: "That's my branch! I mean gun! I mean, nobody's here!",
+    wear: 'Where did they go? They were right there. Wow. Good costume.',
+    twin: "Find your own bush. This one's taken.",
+    fooled: "Psst. Great spot. I didn't see you, either.",
+    wise: 'Wait. A real bush would never walk up to me.',
     slip: 'Nobody saw that. Right? NOBODY saw that.',
     thaw: 'Best disguise I ever had!',
     dance: 'Shadows are NOT supposed to do this!'
@@ -642,6 +744,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Write that down, squad. Page one.',
     caught: 'Troops! ATTACK! ... Troops?',
     mine: 'You have kidnapped my ENTIRE squad!',
+    wear: 'You wear the uniform now! Stand up straight! Straighter! THAT straight!',
+    twin: 'Reinforcements! My army has DOUBLED!',
+    fooled: "General! An inspection? The troops are all here! It's just me.",
+    wise: 'Wait. A general without cake? I know how promotions WORK!',
     slip: "Soldier down! It's me! I'm the soldier!",
     thaw: 'The winter campaign is lost!',
     dance: 'Who gave the order to dance? WHO?'
@@ -666,6 +772,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Vacant. Just how I like it.',
     caught: 'Viewings are by appointment only!',
     mine: 'That gun was a RENTAL! You owe me two months!',
+    wear: "That's a furnished vest. Four hundred a month. No pets.",
+    twin: 'If we both own this valley, you owe me half. The paying half.',
+    fooled: 'Oh! The real owner! I was just... watering your valley.',
+    wise: 'Hold on. There IS no real owner. I checked! Eviction!',
     slip: 'That peel is living here without a lease!',
     thaw: 'Heating is NOT included!',
     dance: "I'm filing a noise complaint! Against ME!"
@@ -690,6 +800,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Delivered. Left with: the ground.',
     caught: 'Careful! Some of these tick!',
     mine: "That's mine! Return to sender! Now!",
+    wear: 'If you wear it, you deliver. Twelve parcels. Top floor. No lift.',
+    twin: 'A colleague! You take the left side of the valley. It bites.',
+    fooled: "Head office! All parcels are fine! Don't count them!",
+    wise: "Head office has never left head office. Who's in that jacket?",
     slip: 'Express delivery! To the floor!',
     thaw: 'Delayed by weather! Sorry!',
     dance: 'This was NOT on my route!'
@@ -714,6 +828,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'You will never guess who I just shot!',
     caught: "I have to hang up. They're HERE.",
     mine: "That's MY gun! Wait until I tell EVERYBODY!",
+    wear: 'Wait till I tell everyone who is wearing my PANTS!',
+    twin: "You're copying me! Everybody will hear about it! From BOTH of us!",
+    fooled: "It's YOU! Sit down! You won't BELIEVE what you did!",
+    wise: "Wait. You're listening. Nobody I know ever LISTENS!",
     slip: "Don't you DARE tell anyone!",
     thaw: 'Five seconds in there! What did I miss?',
     dance: "Did you hear who can't dance? ME!"
@@ -738,6 +856,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Filed. Under F. For flat.',
     caught: 'An audit? NOW?',
     mine: 'Theft! I have a form for that. Stand still.',
+    wear: "Stolen goods. I'll deduct the coat. And then you.",
+    twin: 'A duplicate. One of us has to be deleted.',
+    fooled: 'Ah, my assistant. The cauldron, I mean the CALCULATOR, is over there.',
+    wise: 'Wait. My assistant has been a frog since March.',
     slip: "That's a loss. A total loss.",
     thaw: 'My assets were frozen!',
     dance: 'This is NOT deductible!'
@@ -762,6 +884,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Nine out of ten! You lost a point for crying.',
     caught: 'I meant to do that!',
     mine: 'I said HOLD it! Not KEEP it!',
+    wear: "Cool! They've had nine crashes! They know what to do!",
+    twin: 'A stunt double! FINALLY! You jump first!',
+    fooled: "You're out of the hospital! Let's do it AGAIN!",
+    wise: "Wait. You've still got all your teeth. Who ARE you?",
     slip: 'YES! New record!',
     thaw: 'Again! Again! Do it again!',
     dance: 'My legs are doing stunts without me!'
@@ -786,6 +912,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Case dismissed.',
     caught: 'Contempt of court!',
     mine: 'That is MY gun! Guilty! Next case!',
+    wear: 'Impersonating a judge! Five years! Per sleeve!',
+    twin: 'Objection! This court has ONE judge! And a gavel!',
+    fooled: "Ah, the witness. You're late. Raise your right hand.",
+    wise: 'That was your LEFT hand! Perjury!',
     slip: 'Order! Order on the floor!',
     thaw: 'Frozen! Without a trial!',
     dance: 'Objection! To my own knees!'
@@ -810,6 +940,10 @@ export const VOICES: Record<string, Voice> = {
     won: "Lie down in the snow. It's lovely.",
     caught: "Want some? It's melting! It isn't.",
     mine: 'My gun! No wonder it got so chilly!',
+    wear: "Isn't that far too warm for you? You'll MELT!",
+    twin: "Oh good, you're dressed for the beach, too!",
+    fooled: "You're back from the beach! You've got ice in your beard!",
+    wise: "Wait. You're shivering. In THIS heat? Who ARE you?",
     slip: 'Wheee! Banana split!',
     thaw: 'Ahh! Now THAT was refreshing!',
     dance: 'Beach party!'
@@ -834,6 +968,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Another one who knew too much. About pigeons.',
     caught: "They've found my frequency!",
     mine: "My gun! I KNEW it was you! It's always you!",
+    wear: 'Check the buttons. They listen. The zipper takes notes.',
+    twin: 'A clone! They finally did it! I look TERRIBLE!',
+    fooled: 'My contact! Say the password! No! Not out LOUD!',
+    wise: 'There IS no password! That was the TEST!',
     slip: 'The bananas are in on it!',
     thaw: 'They tried to preserve me! For a museum!',
     dance: "They've hacked my legs!"
@@ -858,6 +996,10 @@ export const VOICES: Record<string, Voice> = {
     won: "And THAT'S how I met you.",
     caught: "And you've just missed the best part!",
     mine: "That's my gun! Now THAT is a story. Sit down.",
+    wear: 'Ah, that sweater! It saved my life once! Twice! Sit down!',
+    twin: "That's me! Forty years ago! I TOLD you I was handsome!",
+    fooled: 'My old friend! So, where was I? Right. The goat.',
+    wise: "Wait. You're still awake. You've never heard me before!",
     slip: 'And THAT is how I lost the goat.',
     thaw: 'Colder than the winter of sixty-one!',
     dance: 'This reminds me of my wedding. Same panic.'
@@ -882,6 +1024,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'You really should stretch first.',
     caught: "Not now! I'm nearly there!",
     mine: "That's mine! I've been running after you for MILES!",
+    wear: 'Now you have to run! Those are the rules! RUN!',
+    twin: 'A running partner! After nine YEARS! Keep up!',
+    fooled: 'Coach! Forty thousand kilometers! Do I get a break?',
+    wise: 'Coach would never let me stop! Who ARE you?',
     slip: 'Still moving! Technically, still moving!',
     thaw: 'My average! You ruined my average!',
     dance: 'Keep the heart rate up! Keep it UP!'
@@ -906,6 +1052,10 @@ export const VOICES: Record<string, Voice> = {
     won: "I'm going back to bed.",
     caught: "Mmf! Do you MIND? I'm in the bathroom!",
     mine: "That's my gun. It's not even nine o'clock. Give it back.",
+    wear: "That's my bathrobe. I've got nothing on under that bathrobe.",
+    twin: 'Oh. Did you also just go out to get the paper?',
+    fooled: 'Oh good. Room service. I ordered a coffee. Four years ago.',
+    wise: "There is no coffee, is there? There's never any coffee.",
     slip: 'Ah! THERE is the soap!',
     thaw: 'NOW I need a hot bath.',
     dance: 'Hold the robe! Somebody hold the ROBE!'
@@ -930,6 +1080,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'The results are conclusive.',
     caught: "I had a sentence! Now it's GONE!",
     mine: "That's my gun! Stealing! Zero out of ten!",
+    wear: 'Fascinating! The subject now believes it is the scientist!',
+    twin: 'A control group! Finally, this is SCIENCE!',
+    fooled: "Professor! I'm almost done! I have the title! Most of it!",
+    wise: "Wait. You didn't sigh. My professor ALWAYS sighs!",
     slip: 'Footnote: ow.',
     thaw: 'Chapter six: hypothermia.',
     dance: 'This goes in the appendix!'
@@ -954,6 +1108,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'The stranger lay down. The end. Sequel pending.',
     caught: 'Suddenly, the audience attacked!',
     mine: 'The stolen gun returns! What a twist!',
+    wear: 'And so the thief put on the coat of the hero. It was too long.',
+    twin: 'He met a stranger in the same coat. Only one of them wore it well.',
+    fooled: 'An old friend stepped out of the mist. There was no mist.',
+    wise: 'But the old friend had been dead since chapter two.',
     slip: 'He fell. The audience gasped.',
     thaw: 'He came back from the ice. Nobody had noticed.',
     dance: 'Against his will, he was magnificent.'
@@ -978,6 +1136,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Overdone.',
     caught: 'The service here is TERRIBLE!',
     mine: "That's MY order! Who brought it to YOUR table?",
+    wear: "There's a sauce stain on the collar. Don't wash it. It's a memory.",
+    twin: 'A copy. Stale. No seasoning at all.',
+    fooled: 'Ah, the chef! My compliments! I have eleven complaints.',
+    wise: 'A real chef would be crying by now. IMPOSTOR!',
     slip: 'Overripe! And badly presented!',
     thaw: 'Served COLD! Send me back!',
     dance: 'Dinner AND a show? One and a half stars!'
@@ -1002,6 +1164,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Stay down. And keep the ants off me.',
     caught: "Don't move! It's right behind you!",
     mine: 'My spray! Do you know how many SPIDERS there are?',
+    wear: 'Did you shake it out first? DID YOU SHAKE IT OUT?',
+    twin: "Same sweater! Quick! Check my back for legs! I'll check yours!",
+    fooled: "Pest control! Finally! It's right THERE! It has KNEES!",
+    wise: "You didn't bring a jar! Pest control ALWAYS brings a jar!",
     slip: 'Something soft! I stepped on something SOFT!',
     thaw: 'No spiders in there. Can I go back?',
     dance: "Get it OFF me! Oh. It's music."
@@ -1026,6 +1192,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'A pleasure doing business.',
     caught: 'A customer! No refunds!',
     mine: "That's mine! I stole it fair and square!",
+    wear: "Excellent choice! That's nine hundred! Plus the sleeves!",
+    twin: 'I sold you that as one of a kind! It still is! Twice!',
+    fooled: "My favorite customer! How's the watch? Still almost gold?",
+    wise: "Wait. You don't want your money back. You're no customer of mine!",
     slip: 'Banana peel! Hardly used! Make me an offer!',
     thaw: 'Fresh out of the freezer! Good as new!',
     dance: 'Dance lessons! Two for one! Help!'
@@ -1050,6 +1220,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Mmf mmf mmmf. (He says: nice try.)',
     caught: 'MMMF! (Loud, but still unclear.)',
     mine: 'MMMF! MMMF MMF! (He wants it back.)',
+    wear: 'Mmmf! Mmf mmf! (He wishes you warm ears.)',
+    twin: 'MMMF! Mmf? (He thinks he has found a mirror.)',
+    fooled: 'Mmmf mmf mmf! (He asks how your mother is.)',
+    wise: 'Mmf? MMMF! (Your accent gave you away.)',
     slip: "MMF! (You don't want to know.)",
     thaw: 'Mmm-mmf-mf. (His mumble is frozen.)',
     dance: 'Mmf mmf MMF! (That was the chorus.)'
@@ -1074,6 +1248,10 @@ export const VOICES: Record<string, Voice> = {
     won: "Too easy. I'm turning up the difficulty.",
     caught: 'Whoa! Who un-paused you?',
     mine: "You looted MY gun? That's cheating! Reported!",
+    wear: 'You unlocked my skin? That took me two HUNDRED hours!',
+    twin: 'Whoa, same skin. Awkward. One of us has to respawn.',
+    fooled: 'Player two! You finally joined! Stay behind me!',
+    wise: 'Wait. Player two always runs into walls. HACKER!',
     slip: 'Who put ice physics in this level?',
     thaw: 'The whole game froze! I TOLD you!',
     dance: "I didn't press that button!"
@@ -1098,6 +1276,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Good night.',
     caught: 'Get out of my dream! I was winning!',
     mine: "That's my gun. I'll take it back... in five minutes.",
+    wear: "That's my blanket. Fine. Then I'll take the floor.",
+    twin: "I'm dreaming of myself again. I look tired.",
+    fooled: "Mm? Oh. It's only you. Five more minutes.",
+    wise: "Wait. If this were my dream, you'd have brought pie.",
     slip: 'Finally. Lying down.',
     thaw: 'Best nap of my life. Put me back.',
     dance: 'This is sleepwalking. With style.'
@@ -1122,6 +1304,10 @@ export const VOICES: Record<string, Voice> = {
     won: "That's going to need some ice.",
     caught: "Wait! Don't go! Half price! FREE!",
     mine: "My first shoplifter! I'm so proud! Give it back!",
+    wear: 'Free advertising! Tell them about the ice! TELL THEM!',
+    twin: 'Another ice seller? On MY glacier? Business is bad enough!',
+    fooled: 'My customer! You came back! Was it the ice? It was the ICE!',
+    wise: 'Wait. Nobody ever comes back. Who sent you? The ground?',
     slip: 'On a BANANA! Ice, I would understand!',
     thaw: "You gave it away? For FREE? I'm ruined!",
     dance: 'Buy one dance, get one cube!'
@@ -1146,6 +1332,10 @@ export const VOICES: Record<string, Voice> = {
     won: "Mwah ha ha! Yes. That's the one.",
     caught: 'You saw no cat. There is no cat!',
     mine: "My doomsday weapon! It wasn't finished TALKING!",
+    wear: 'You dare to wear the coat of evil? Does it look good? Tell me it looks good.',
+    twin: "An evil twin! But I am the evil one! Then you're the GOOD one! Ugh!",
+    fooled: 'Ah, my henchman! Is the volcano ready? I paid a deposit!',
+    wise: 'Wait. My henchmen quit on Tuesday. All of them. By letter.',
     slip: 'All part of the plan! Page nine!',
     thaw: 'A villain is ALWAYS cold!',
     dance: 'Stop it! Evil does NOT shimmy!'
@@ -1170,6 +1360,10 @@ export const VOICES: Record<string, Voice> = {
     won: 'Best present ever!',
     caught: "You'll spoil the wish!",
     mine: 'That was a birthday present! From me! To ME!',
+    wear: 'That was a present! From me! Happy birthday to YOU, I guess!',
+    twin: "Same shirt! It's a costume party! I LOVE my birthday!",
+    fooled: "You CAME! Everybody, look who came! It's just us!",
+    wise: "Wait. You didn't bring a present. You're not a GUEST!",
     slip: 'Worst present EVER!',
     thaw: 'An ice cake! I WAS the ice cake!',
     dance: "It's a party! It's MY party!"
@@ -1194,6 +1388,10 @@ export const VOICES: Record<string, Voice> = {
     won: "You're welcome. It was an honor for you.",
     caught: 'No photos! Fine. One. This side.',
     mine: "That's my gun! That's my FACE on it! Both sides!",
+    wear: 'You want to be me. I understand. I want to be me, too.',
+    twin: "My double! You're hired! You do the stairs. I do the smiling.",
+    fooled: "My agent! You're back! Tell me about my comeback!",
+    wise: 'Wait. My agent would never look me in the eyes.',
     slip: 'Cut! CUT! Use the other take!',
     thaw: 'A statue of me! Finally! Do another one!',
     dance: 'My choreographer will hear about this!'
@@ -1211,7 +1409,7 @@ export type Duty = 'hat' | 'bare' | 'count' | 'angry' | 'power' | 'vault' | 'str
 export type Line = Exclude<Moment, 'chat'> | 'chat0' | 'chat1' | Signal | Duty | 'idle0' | 'idle1' | 'idle2' | 'idle3';
 
 /** Those who never left the grand hotel. They come with the house, so they are not counted among the new faces. */
-export interface StaffVoice extends Omit<Voice, 'caught' | 'deed'>, Record<Signal, string> {
+export interface StaffVoice extends Omit<Voice, 'caught' | 'deed' | 'wear' | 'twin' | 'fooled' | 'wise'>, Record<Signal, string> {
   /** What they are, on their card. */
   job: string;
 }

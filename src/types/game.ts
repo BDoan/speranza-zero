@@ -141,6 +141,8 @@ export interface HideoutState {
   /** Names of the rivals who have been met so far, and of those who were caught at what they do when nobody is looking. */
   met?: string[];
   caught?: string[];
+  /** Whose clothes the lifter wears: somebody who was caught. Own ones when there is nothing here. */
+  outfit?: string;
   scrapbook?: Scrapbook;
 }
 

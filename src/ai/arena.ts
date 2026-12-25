@@ -77,6 +77,10 @@ export interface Arena {
   say(who: Talker, line: Line): void;
   /** The player walks about with the gun that is this one's alone. */
   owes(name: string): boolean;
+  /** Whose clothes the player wears, if not their own. */
+  readonly guise: string | null;
+  /** A squad takes the player for that one now, or no longer. */
+  mistaken(on: boolean): void;
   /** The player has seen what somebody does when they think that nobody is looking. */
   busted(who: Talker): void;
   /** Rations the search for ways, which is the most work an enemy makes. */

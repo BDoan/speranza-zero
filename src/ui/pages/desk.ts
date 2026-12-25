@@ -26,6 +26,8 @@ export interface HomeActions extends SettingsActions {
   view(v: LobbyView): void;
   weather(w: WeatherCondition): void;
   dress(l: LifterLoadout): void;
+  /** Puts on the clothes of somebody who was caught, who then has a word to say about it, or one's own. */
+  clothe(name?: string): void;
   drag(dx: number): void;
   portraits(): Record<TraderId, string>;
   /** Lets somebody at home say this line of theirs. Comes back when they begin, with the seconds it takes them, or with 0 when they were cut short. */

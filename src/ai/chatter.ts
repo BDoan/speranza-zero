@@ -42,6 +42,8 @@ export interface Ties {
   owes(name: string): boolean;
   /** They have seen that, and need so many seconds to say so. */
   onMine(who: Talker, seconds: number): void;
+  /** Whose clothes the player wears, if not their own. */
+  clothes: string | null;
 }
 
 const ONCE = Infinity;
@@ -52,8 +54,11 @@ const RULES: Record<Line, Rule> = {
   last: { weight: 7, rest: ONCE, late: 0.3, rude: true },
   cross: { weight: 6, rest: ONCE, late: 1.5, rude: true },
   boom: { weight: 5, rest: 9, late: 0.6, rude: true },
+  wise: { weight: 5.6, rest: ONCE, late: 2.5, rude: true },
   caught: { weight: 5.5, rest: ONCE, late: 3.5 },
+  fooled: { weight: 5.5, rest: ONCE, late: 3 },
   mine: { weight: 5.4, rest: ONCE, late: 5 },
+  twin: { weight: 5.4, rest: ONCE, late: 5 },
   slip: { weight: 5.2, rest: ONCE, late: 2.5 },
   thaw: { weight: 5.2, rest: ONCE, late: 3 },
   dance: { weight: 5, rest: ONCE, late: 5 },
@@ -77,11 +82,15 @@ const RULES: Record<Line, Rule> = {
   chat0: { weight: 1, rest: ONCE, late: 1 },
   chat1: { weight: 1, rest: ONCE, late: 1 },
   back: { weight: 1, rest: ONCE, late: 3 },
+  wear: { weight: 1, rest: ONCE, late: 1 },
   idle0: { weight: 1, rest: 180, late: 1 },
   idle1: { weight: 1, rest: 180, late: 1 },
   idle2: { weight: 1, rest: 180, late: 1 },
   idle3: { weight: 1, rest: 180, late: 1 }
 };
+
+/** What somebody says who sees the player for the first time. */
+const HELLO: readonly Line[] = ['meet', 'mine', 'twin', 'fooled'];
 
 /** Farther away nobody is understood, and what they say is not written on the screen either. */
 const EARSHOT = 40;
@@ -133,15 +142,24 @@ export class Chatter {
   ) {}
 
   public say(who: Talker, line: Line): void {
-    if (line === 'meet' && this.ties.owes(who.call)) line = 'mine';
-    // "Who are you?" makes sense once. After that they get to the point.
-    if ((line === 'meet' || line === 'mine') && this.ago(who, line) < ONCE) line = 'fight';
+    if (line === 'meet') line = this.hello(who);
     const rule = RULES[line];
     if (this.ago(who, line) < rule.rest || !script(who.call)[line]) return;
     if (line !== 'won' && !rule.everywhere && who.pos.distanceTo(this.ear) > EARSHOT) return;
     this.waiting = this.waiting.filter((w) => w.who !== who || RULES[w.line].weight > rule.weight);
     this.waiting.push({ who, line, until: this.time + rule.late });
     this.next();
+  }
+
+  /** That is their gun, or those are their clothes, or the clothes of somebody they know: that comes first. */
+  private hello(who: Talker): Line {
+    const { owes, clothes } = this.ties;
+    const { call } = who;
+    if (owes(call) && this.ago(who, 'mine') === ONCE) return 'mine';
+    if (clothes === call && this.ago(who, 'twin') === ONCE) return 'twin';
+    // "Who are you?" makes sense once. After that they get to the point.
+    if (this.ago(who, 'meet') < ONCE) return 'fight';
+    return clothes && who.team === 'neutral' && VOICES[call] ? 'fooled' : 'meet';
   }
 
   private ago(who: Talker, line: Line): number {
@@ -179,7 +197,8 @@ export class Chatter {
   private speak(who: Talker, line: Line): void {
     const { weight } = RULES[line];
     for (const t of [...this.talking]) if (t.who === who || (weight >= 5 && RULES[t.line].weight <= SMALL && pair(t.who, who))) this.hush(t);
-    this.said.set(`${who.call}/${line}`, this.time);
+    const hello = HELLO.includes(line);
+    for (const l of hello ? [line, 'meet'] : [line]) this.said.set(`${who.call}/${l}`, this.time);
     const text = script(who.call)[line];
     const { cast } = this.sound;
     const secs = cast.long(who.call, line);
@@ -193,7 +212,7 @@ export class Chatter {
     if (near || above) this.sound.quips.hush(long);
     who.talk?.(long);
     this.hud.caption(who, text, long);
-    if ((line === 'meet' || line === 'mine') && this.watched(who)) this.card(who);
+    if (hello && this.watched(who)) this.card(who);
     if (line === 'mine') this.ties.onMine(who, long);
   }
 
@@ -298,7 +317,9 @@ export class Chatter {
     const long = first || job ? 4 : 2.8;
     this.cardWait = long + 0.5;
     const gun = (who instanceof Rival && who.own?.name) || '';
-    this.hud.meeting = { who, name: who.call, tag, gun, note: job ?? (first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : this.ties.owes(who.call) ? 'WANTS THAT GUN BACK' : 'YOU AGAIN'), age: 0, long, room: null };
+    const { owes, clothes } = this.ties;
+    const again = owes(who.call) ? 'WANTS THAT GUN BACK' : clothes === who.call ? 'WORE IT FIRST' : clothes && who.team === 'neutral' ? `THINKS YOU ARE ${clothes.toUpperCase()}` : 'YOU AGAIN';
+    this.hud.meeting = { who, name: who.call, tag, gun, note: job ?? (first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : again), age: 0, long, room: null };
   }
 
   public dispose(): void {
