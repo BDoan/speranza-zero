@@ -38,6 +38,9 @@ export class Readout {
   private left = new Live(el('i'));
   private reload = new Live(el('span.slot.load'));
   private heal = new Live(el('span.slot.heal'));
+  private swap = new Live(el('span.slot.swap'));
+  /** The picture of the gun on the back. */
+  private other = '';
   private toss = new Live(el('span.slot.toss'));
   /** The picture of what can be thrown, or a sign for it. */
   private thing = icon('toss');
@@ -49,13 +52,14 @@ export class Readout {
   private lesson = el('div.lesson', { hidden: true });
 
   constructor() {
-    this.arms.e.append(this.gun, el('div.count', {}, this.n.e, this.rest.e), el('div.bar', {}, this.left.e), el('div.slots', {}, this.reload.e, this.heal.e, this.toss.e, this.bag.e));
+    this.arms.e.append(this.gun, el('div.count', {}, this.n.e, this.rest.e), el('div.bar', {}, this.left.e), el('div.slots', {}, this.reload.e, this.swap.e, this.heal.e, this.toss.e, this.bag.e));
     this.root.append(this.arms.e, this.use.e, this.wave.e, this.lesson);
   }
 
-  public arm(url: string): void {
+  public arm(url: string, other = ''): void {
     this.gun.src = url;
     this.gun.hidden = !url;
+    this.other = other;
   }
 
   /** Shows what can be thrown. */
@@ -85,6 +89,8 @@ export class Readout {
     this.arms.cls('busy', busy);
     this.reload.html(capFor('reload') + (busy ? 'RELOADING' : 'RELOAD'));
     this.reload.cls('on', busy || (low && h.reserve > 0));
+    this.swap.cls('on', !!h.second);
+    if (h.second) this.swap.html(capFor('swap') + (this.other ? `<img src="${this.other}" alt="">` : icon('swap')));
     this.heal.cls('on', !!h.med);
     this.heal.cls('urgent', !!h.med?.urgent);
     if (h.med) this.heal.html(`${capFor('heal')}${icon(MED_ICON[h.med.id])}<b>${h.med.n}</b>`);

@@ -71,6 +71,8 @@ export class Input {
   private tilt: { b: number; g: number } | null = null;
   private pushed = 0;
   private calmUntil = 0;
+  /** When the wheel of the mouse was last turned. */
+  private wheelAt = 0;
 
   constructor(holder: HTMLElement) {
     this.mouse = new Mouse(holder);
@@ -85,6 +87,7 @@ export class Input {
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('mousedown', (e) => this.click(e, true));
     window.addEventListener('mouseup', (e) => this.click(e, false));
+    window.addEventListener('wheel', (e) => this.wheel(e), { passive: true });
     window.addEventListener('contextmenu', (e) => this.active && e.preventDefault());
     window.addEventListener('blur', () => this.lost());
     const watch = { capture: true, passive: true };
@@ -258,6 +261,7 @@ export class Input {
     else if (id === 'roll') c.roll = true;
     else if (id === 'crouch') c.crouch = true;
     else if (id === 'reload') c.reload = true;
+    else if (id === 'swap') c.swap = true;
     else if (id === 'toss') this.flick = true;
     else if (id === 'heal') c.heal = true;
     else if (id === 'use') c.use = true;
@@ -308,6 +312,13 @@ export class Input {
     if (act) this.strike(code, act);
   }
 
+  /** The wheel takes the other gun, once for every turn of it. */
+  private wheel(e: WheelEvent): void {
+    if (!this.active || !this.mouse.held) return;
+    if (e.timeStamp - this.wheelAt > 250) this.controls.swap = true;
+    this.wheelAt = e.timeStamp;
+  }
+
   /** A key goes down. False when it is left to the browser. */
   private strike(code: string, act: Act): boolean {
     const answer = this.onAct?.(act) ?? 'pass';
@@ -318,7 +329,7 @@ export class Input {
     else if (act === 'sprint') this.run = !this.run;
     else if (act === 'crouch') c.crouch = options.crouchKey === 'tap';
     else if (act === 'toss') this.flick = true;
-    else if (act === 'roll' || act === 'reload' || act === 'use' || act === 'talk' || act === 'heal') c[act] = true;
+    else if (act === 'roll' || act === 'reload' || act === 'swap' || act === 'use' || act === 'talk' || act === 'heal') c[act] = true;
     else if (act === 'bag' || act === 'map' || act === 'menu') this.onButton?.(act);
     else if (act !== 'fire' && act !== 'ahead' && act !== 'back' && act !== 'left' && act !== 'right') c.med = act;
     return true;
@@ -378,6 +389,7 @@ export class Input {
     }
     if (hit(0) && this.onAct?.('use') !== 'used') c.use = true;
     if (hit(3) || hit(12)) c.heal = true;
+    if (hit(4)) c.swap = true;
     if (hit(11) || hit(13)) c.crouch = true;
     if (hit(14)) c.talk = true;
     if (hit(15)) this.onButton?.('map');
@@ -456,7 +468,7 @@ export class Input {
   /** Forgets the taps that have been answered. Call after the raid's step. */
   public done(): void {
     const c = this.controls;
-    c.crouch = c.roll = c.reload = c.heal = c.use = c.talk = false;
+    c.crouch = c.roll = c.reload = c.swap = c.heal = c.use = c.talk = false;
     c.med = null;
     c.lookX = c.lookY = 0;
   }

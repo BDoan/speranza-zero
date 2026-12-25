@@ -21,8 +21,10 @@ export class PadLayer {
   private use = { icon: new Live(el('em')), text: new Live(el('span')) };
   private heal = { icon: new Live(el('em')), n: new Live(el('small')) };
   private toss = { icon: el('em'), thing: el('img', { alt: '', hidden: true }) as HTMLImageElement, n: new Live(el('small')) };
-  /** There is something to throw in this raid. */
+  /** There is something to throw in this raid, and there is a gun on the back. */
   private armed = false;
+  private slung = false;
+  private other = el('img', { alt: '', hidden: true }) as HTMLImageElement;
   private worth = new Live(el('small'));
   private crouch = new Live(el('em'));
   private roll = new Live(el('em'));
@@ -51,6 +53,7 @@ export class PadLayer {
     pad('heal', this.heal.icon.e, this.heal.n.e);
     this.toss.icon.innerHTML = icon('toss');
     pad('toss', this.toss.icon, this.toss.thing, this.toss.n.e);
+    pad('swap', this.other, ico('swap'));
     pad('use', this.use.icon.e, this.use.text.e);
     pad('talk', ico('talk'));
     pad('map', ico('map'));
@@ -62,10 +65,12 @@ export class PadLayer {
     this.root.addEventListener('pointerdown', (e) => this.grab(e));
   }
 
-  /** Shows the gun that is carried above its ammunition. */
-  public arm(url: string): void {
+  /** Shows the gun in the hands above its ammunition, and the one on the back on the button that takes it. */
+  public arm(url: string, other = ''): void {
     this.gun.src = url;
     this.gun.hidden = !url;
+    this.other.src = other;
+    this.other.hidden = !other;
   }
 
   /** Shows on THROW what it throws. Without a picture there is a sign. */
@@ -108,7 +113,7 @@ export class PadLayer {
     let from = 0;
     let to = this.w;
     for (const id of PADS) {
-      if (id === 'toss' && !this.armed) continue;
+      if ((id === 'toss' && !this.armed) || (id === 'swap' && !this.slung)) continue;
       const s = this.place.spots[id];
       const r = (SIZE[id] * s.s) / 2;
       const y = s.y * this.h;
@@ -235,6 +240,8 @@ export class PadLayer {
     P.toss.cls('off', !h.gadget || !on);
     P.toss.cls('none', !h.gadget?.n);
     if (h.gadget) this.toss.n.text(String(h.gadget.n));
+    this.slung = !!h.second;
+    P.swap.cls('off', !h.second || !on);
     P.use.cls('off', !h.prompt || !on);
     if (h.prompt) {
       this.use.icon.html(icon(reachIcon(h.prompt.kind)));

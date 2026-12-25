@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { computeWeaponStats, GUNS, ODDITIES } from '../combat/ballistics';
 import { T } from '../config/tuning';
 import { callName, nextNames } from '../config/names';
-import { ownGun } from '../config/ownguns';
+import { OWN_GUNS, OwnGun, ownGun } from '../config/ownguns';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { GunRack, gunsAmong, UNUSUAL } from '../entities/guns';
 import { HOBBIES, Hobby, roomFor } from '../entities/hobby';
@@ -93,7 +93,7 @@ function comes(name: string, team: Team): Person {
   return p;
 }
 
-/** The gun that is this one's alone, with whatever parts they have found for it. `likes`: what else they would take. */
+/** The gun that is this one's alone, or an ordinary one like it if they were robbed, with whatever parts they have found for it. `likes`: what else they would take. */
 function gunOf(name: string, rack: GunRack, likes: WeaponPlatformId[] = []): WeaponBuild {
   const special = rack.ready();
   const unusual = gunsAmong(special);
@@ -108,7 +108,7 @@ function gunOf(name: string, rack: GunRack, likes: WeaponPlatformId[] = []): Wea
     barrel: pick(['compact', 'standard', 'precision'] as const),
     mag: pick(['mag20', 'mag30', 'drum45'] as const),
     ammo: 'fmj',
-    ...(own && { own: own.id })
+    ...(own && !rack.robbed.includes(own.id) && { own: own.id })
   };
   // Now and then somebody has been to the wrong shop.
   const { odd } = GUNS[platform];
@@ -149,6 +149,8 @@ export class Rival extends Foe {
   public readonly person: Person;
   public readonly reach = 1.25;
   public readonly call: string;
+  /** The gun there is only one of, unless it was taken off them. */
+  public readonly own: OwnGun | null;
   /** Some have something silly on their belt. Once it is thrown, it is gone. */
   public gadget: GadgetId | null = null;
   /** Sits or stands where it was put, until something disturbs it. */
@@ -203,6 +205,7 @@ export class Rival extends Foe {
     this.call = who?.name ?? callName();
     this.person = comes(this.call, squad.team);
     const build = gunOf(this.call, rack, who?.guns);
+    this.own = OWN_GUNS[build.own ?? ''] ?? null;
     this.stats = computeWeaponStats(build);
     this.mag = this.stats.magCapacity;
     this.person.hold(rack.assemble(build, this.person.light));
@@ -804,6 +807,13 @@ export class Rival extends Foe {
   protected stagger(): void {
     this.stunned = 0.3;
     this.shotWait = Math.max(this.shotWait, 0.5);
+  }
+
+  /** The gun is taken out of their hands. */
+  public disarm(): void {
+    const g = this.person.gun;
+    this.person.hold(null);
+    (g?.body.material as THREE.Material | undefined)?.dispose();
   }
 
   protected onDeath(by: Target | null): void {

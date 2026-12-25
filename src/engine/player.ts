@@ -6,16 +6,17 @@ import { weatherUniforms } from '../world/materials';
 import { angleBetween, rnd, turnTo } from '../ai/foe';
 import { AMMO_SPECS, computeWeaponStats, fits, GUNS, GunSpec } from '../combat/ballistics';
 import { AimAssist } from '../combat/aimAssist';
+import { Arms } from '../combat/arms';
 import { Perks, perksOf } from '../combat/perks';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { buzz, options, T } from '../config/tuning';
-import { GunRack } from '../entities/guns';
+import { Gun, GunRack } from '../entities/guns';
 import { yourLook } from '../entities/look';
 import { Outfit, Person } from '../entities/people';
 import { Shape } from '../entities/robots';
 import { wornOf } from '../entities/worn';
 import { jet, vent } from '../fx/arsenal';
-import { AmmoId, ComputedWeaponStats, MedPouch, LifterLoadout } from '../types/game';
+import { AmmoId, ComputedWeaponStats, MedPouch, LifterLoadout, WeaponBuild } from '../types/game';
 import { BLOCKS_EYES } from '../world/solids';
 
 /** What the thumbs ask for in one frame. */
@@ -42,6 +43,8 @@ export interface Controls {
   med: MedId | null;
   use: boolean;
   talk: boolean;
+  /** The other gun. */
+  swap: boolean;
   /**
    * Something to throw: true while it is held ready, at least for one step; false when it is let go and flies.
    * Null puts it away again: the bag is open, or the game has lost the player.
@@ -68,6 +71,7 @@ export const noControls = (): Controls => ({
   med: null,
   use: false,
   talk: false,
+  swap: false,
   toss: false,
   mouse: false
 });
@@ -172,6 +176,8 @@ export class Player implements Target {
   public frozen = false;
   /** The hands are busy with something that is thrown: no shooting, no sights, no running. */
   public armful = false;
+  /** One gun goes on the back and the other one comes off it: no shooting, no sights. */
+  public changing = false;
   /** Set while standing in the lift: the cabin carries the player. */
   public car: THREE.Object3D | null = null;
   public readonly carAt = new THREE.Vector3(0, 0, 0.55);
@@ -190,6 +196,8 @@ export class Player implements Target {
   /** The hands begin to load the gun; and so many rounds have gone in. */
   public onLoading: (() => void) | null = null;
   public onLoaded: ((n: number) => void) | null = null;
+  /** There is another gun in the hands. */
+  public onArm: (() => void) | null = null;
   /** The shield has gone out. */
   public onBroke: (() => void) | null = null;
   /** This would be the end. True when something has kept it from happening. */
@@ -227,12 +235,14 @@ export class Player implements Target {
   /** Seconds that the kettle goes on blowing. */
   private steam = 0;
   /** What kind of gun it is, before parts. */
-  private readonly gun: GunSpec;
+  private gun: GunSpec;
+  /** All the guns that are along. */
+  public readonly arms: Arms;
   /** What helmet, vest and backpack do. */
   public perks: Perks;
 
   constructor(
-    private arena: Arena,
+    public readonly arena: Arena,
     rack: GunRack,
     public readonly loadout: LifterLoadout,
     dyes: Partial<Outfit> = {}
@@ -248,6 +258,7 @@ export class Player implements Target {
     this.reserve = this.stats.spare;
     this.assist = new AimAssist(arena);
     this.assist.picky = loadout.weapon.platform === 'bellringer';
+    this.arms = new Arms(this, rack);
     arena.scene.add(this.person.root);
   }
 
@@ -395,7 +406,7 @@ export class Player implements Target {
   }
 
   public use(id: MedId): void {
-    if (this.task || !this.meds[id]) return;
+    if (this.task || this.changing || !this.meds[id]) return;
     const info = MED_INFO[id];
     const long = info.long * this.perks.treat;
     const good = this.perks.cure;
@@ -431,8 +442,22 @@ export class Player implements Target {
 
   // ------------------------------------------------------------------ gun
 
+  /** Has this gun in the hands from now on, with so many rounds in it and beside it. */
+  public arm(g: Gun, mag: number, reserve: number): void {
+    this.cancelReload();
+    this.loadout.weapon = g.build;
+    this.gun = GUNS[g.build.platform];
+    this.stats = this.weigh();
+    this.person.hold(g);
+    this.mag = mag;
+    this.reserve = reserve;
+    this.spun = this.bloom = this.emptyFor = this.fireWait = 0;
+    this.assist.picky = g.build.platform === 'bellringer';
+    this.onArm?.();
+  }
+
   public reload(): void {
-    if (this.reloading > 0 || this.reserve <= 0 || this.mag >= this.stats.magCapacity || !this.alive || this.roll > 0) return;
+    if (this.changing || this.reloading > 0 || this.reserve <= 0 || this.mag >= this.stats.magCapacity || !this.alive || this.roll > 0) return;
     this.stopTask();
     this.reloading = this.stats.reloadSec;
     this.reloadStep = 0;
@@ -450,9 +475,9 @@ export class Player implements Target {
     this.stats = this.weigh();
   }
 
-  /** The gun's numbers in these hands, with this vest. */
-  private weigh(): ComputedWeaponStats {
-    const st = computeWeaponStats(this.loadout.weapon);
+  /** A gun's numbers in these hands, with this vest. */
+  public weigh(build: WeaponBuild = this.loadout.weapon): ComputedWeaponStats {
+    const st = computeWeaponStats(build);
     return { ...st, spare: Math.round(st.spare * this.perks.spare), reloadSec: st.reloadSec * this.perks.reload };
   }
 
@@ -488,7 +513,7 @@ export class Player implements Target {
     const g = this.gun;
     const near = this.assist.focus && this.assist.focus.pos.distanceTo(this.pos) < g.auto * (this.stats.adsZoom > 3 ? 2 : 1);
     const auto = options.autoFire && !!near && this.assist.auto();
-    const free = !this.task && !this.armful && this.roll <= 0;
+    const free = !this.task && !this.armful && !this.changing && this.roll <= 0;
     const want = (c.fire || auto) && free;
     if (g.spinUp) {
       // Aiming keeps the barrels turning, so that they are ready. A lamp only glows until the trigger is pulled.
@@ -603,6 +628,7 @@ export class Player implements Target {
     p.light.uFlash.value.setRGB(1, 0.66, 0.34).multiplyScalar(this.flash * (this.stats.suppressed ? 0.02 : 0.07));
     for (const h of this.hits) h.age += dt;
     this.hits = this.hits.filter((h) => h.age < 1.4);
+    this.arms.update(dt);
     if (this.alive && !this.car && !this.frozen) this.live(dt, c);
     else if (!this.alive) {
       this.deadFor += dt;
@@ -673,6 +699,7 @@ export class Player implements Target {
     if (c.heal) this.heal();
     if (c.med && this.helps(c.med)) this.use(c.med);
     if (c.reload) this.reload();
+    if (c.swap) this.arms.swap();
     if (c.crouch) this.crouched = !this.crouched;
     if (c.low !== null) this.crouched = c.low;
     if (this.task) {
@@ -688,7 +715,7 @@ export class Player implements Target {
 
     // ---- looking
     const range = st.adsZoom > 3 ? 120 : 62;
-    const wantAim = c.aim && this.roll <= 0 && !this.task && !this.armful;
+    const wantAim = c.aim && this.roll <= 0 && !this.task && !this.armful && !this.changing;
     this.assist.mouse = c.mouse ? options.mouseHelp : null;
     const slow = this.assist.slow(range);
     // A mouse moves the picture equally fast through every sight.
@@ -851,7 +878,7 @@ export class Player implements Target {
     else if (Math.abs(angleBetween(this.body, this.yaw + Math.PI)) > 1.25) this.body = turnTo(this.body, this.yaw + Math.PI, 6 * dt);
     p.speed = v;
     p.moveAngle = v > 0.2 ? angleBetween(this.body, Math.atan2(this.vel.x, this.vel.z)) : 0;
-    p.aiming = (wantAim || this.quiet < 0.7) && this.reloading <= 0 && !this.armful;
+    p.aiming = (wantAim || this.quiet < 0.7) && this.reloading <= 0 && !this.armful && !this.changing;
     p.sprinting = sprint;
 
     // ---- footsteps
@@ -1151,6 +1178,7 @@ export class Player implements Target {
   }
 
   public dispose(): void {
+    this.arms.dispose();
     this.person.dispose();
   }
 }

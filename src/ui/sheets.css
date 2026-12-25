@@ -289,7 +289,7 @@
   margin: 6px 12px 12px;
 }
 
-/* What the player carries: the gun, how whole one is, the medicine to use at once. */
+/* What the player carries: the guns, how whole one is, the medicine to use at once. */
 .sheets .half.worn {
   padding-bottom: 12px;
 }
@@ -298,11 +298,18 @@
   margin-inline: 12px;
 }
 
-.sheets .arm {
-  position: relative;
+.sheets .arms {
+  display: flex;
   flex: 0 1 112px;
+  gap: 6px;
   min-height: 74px;
   margin-bottom: 8px;
+}
+
+.sheets .arm {
+  position: relative;
+  flex: 1.6 1 0;
+  min-width: 0;
   border-radius: 5px;
   background: radial-gradient(80% 90% at 50% 40%, #30414a, #151e22);
 }
@@ -331,6 +338,45 @@
 .sheets .arm span {
   right: 10px;
   font: 800 14px/1 var(--wide);
+}
+
+/* The one on the back. */
+.sheets .arm.back {
+  flex-grow: 1;
+  text-align: left;
+}
+
+.sheets .arm.back img {
+  height: calc(100% - 46px);
+  opacity: 0.82;
+}
+
+.sheets .arm.back b {
+  left: 8px;
+  right: 8px;
+  bottom: 24px;
+  overflow: hidden;
+  font-size: 14.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheets .arm.back span {
+  left: 8px;
+  right: auto;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+
+.sheets .arm.back :is(.ic, .cap) {
+  position: absolute;
+  right: 7px;
+  bottom: 5px;
+}
+
+.sheets .arm.back .ic {
+  width: 17px;
+  height: 17px;
 }
 
 .sheets .stat {
@@ -669,12 +715,12 @@
   min-height: 54px;
 }
 
-.raid[data-shape='wide'] .arm {
+.raid[data-shape='wide'] .arms {
   margin-bottom: 6px;
 }
 
-.raid[data-shape='wide'] .arm b,
-.raid[data-shape='wide'] .arm span {
+.raid[data-shape='wide'] .arm:not(.back) b,
+.raid[data-shape='wide'] .arm:not(.back) span {
   bottom: 7px;
 }
 

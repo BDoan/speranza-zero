@@ -236,7 +236,7 @@ export class Dance implements Antic {
   private join(dt: number): void {
     const p = this.g.me;
     const near = this.parties.some((x) => x.t < BALL.long && Math.hypot(p.pos.x - x.p.x, p.pos.z - x.p.z) < BALL.r && Math.abs(p.pos.y - x.floor) < 3);
-    const free = near && p.alive && !this.g.throwing && !p.busy && !p.rolling && !p.crouched && p.quiet > 1.2 && p.aimK < 0.05 && Math.hypot(p.vel.x, p.vel.z) < 0.1;
+    const free = near && p.alive && !p.changing && !this.g.throwing && !p.busy && !p.rolling && !p.crouched && p.quiet > 1.2 && p.aimK < 0.05 && Math.hypot(p.vel.x, p.vel.z) < 0.1;
     this.since += dt;
     if (free) groove(p.person, this.parties[0].t * TEMPO, this.joins ? Math.min(1, this.since * 4) : 0);
     if (free === this.joins) return;
@@ -244,8 +244,8 @@ export class Dance implements Antic {
     this.since = 0;
     if (free) p.person.habit('dance');
     else sober(p.person);
-    // A throw has its own idea of what the hands do.
-    if (this.g.throwing) return;
+    // A throw has its own idea of what the hands do, and so has whoever changes guns.
+    if (this.g.throwing || p.changing) return;
     p.person.stowed = free;
     if (!free) p.person.fist(1);
   }
