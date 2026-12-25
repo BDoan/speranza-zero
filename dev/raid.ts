@@ -12,6 +12,7 @@ import { GunRack, UNUSUAL } from '../src/entities/guns';
 import { yourLook } from '../src/entities/look';
 import { loadPeople, Person } from '../src/entities/people';
 import { loadMachines } from '../src/entities/robots';
+import { loadFire } from '../src/fx/sheet';
 import { createDefaultProfile, RaidResultSummary, WeaponPlatformId } from '../src/types/game';
 import { loadProps, Prop, PropKind } from '../src/world/props';
 import { newEntityLight } from '../src/world/materials';
@@ -39,7 +40,7 @@ let nav: Nav;
 let rack: GunRack;
 
 const test = {
-  THREE, scene, camera, stage, errors, T, options, Rival, Bot, AVERAGE, ROOKIE, input, hud,
+  THREE, scene, camera, stage, errors, T, options, Rival, Bot, AVERAGE, ROOKIE, input, hud, sound,
   /** The raid screen is drawn and kept up to date. */
   screen: false,
   bot: null as Bot | null,
@@ -52,7 +53,7 @@ const test = {
   opened: null as unknown,
   async load() {
     const t0 = performance.now();
-    await Promise.all([Valley.load(stage.renderer).then((v) => (valley = v)), loadPeople(), GunRack.load().then((r) => (rack = r)), loadMachines(), loadProps()]);
+    await Promise.all([Valley.load(stage.renderer).then((v) => (valley = v)), loadPeople(), GunRack.load().then((r) => (rack = r)), loadMachines(), loadProps(), loadFire()]);
     scene.add(valley.group);
     scene.environment = valley.environment;
     const t1 = performance.now();
@@ -106,6 +107,34 @@ const test = {
       n++;
     }
     return { frames: n, average: +((performance.now() - t0) / Math.max(1, n)).toFixed(2), worst: +worst.toFixed(1) };
+  },
+  /**
+   * Plays like `run` and gives back what one would hear, as a WAV file: faster than real time and without a speaker.
+   * `each` is called after every step, `after` when the raid is over and somebody is home again.
+   */
+  async listen(seconds: number, each?: (t: number) => void | Promise<void>, step = 1 / 30) {
+    const c = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000);
+    // It counts as running, although it stops for every step of the game.
+    Object.defineProperty(c, 'state', { get: () => 'running' });
+    window.AudioContext = function () {
+      return c;
+    } as unknown as typeof AudioContext;
+    sound.unlock();
+    await sound.prepare(async () => undefined);
+    await sound.fetch();
+    for (let i = 1; i * step < seconds - 0.1; i++) {
+      void c.suspend(i * step).then(async () => {
+        if (test.raid && !test.raid.over) test.run(step, step);
+        else if (test.raid) {
+          test.raid.dispose();
+          test.raid = null;
+        }
+        sound.update(step);
+        await each?.(i * step);
+        void c.resume();
+      });
+    }
+    return wav(await c.startRendering());
   },
   draw() {
     camera.updateProjectionMatrix();
@@ -194,4 +223,30 @@ const test = {
   }
 };
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+/** 16 bits, stereo. */
+function wav(b: AudioBuffer): Blob {
+  const n = b.length;
+  const out = new Int16Array(22 + n * 2);
+  const head = new DataView(out.buffer);
+  const text = (at: number, s: string): void => [...s].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF');
+  head.setUint32(4, 36 + n * 4, true);
+  text(8, 'WAVEfmt ');
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true);
+  head.setUint16(22, 2, true);
+  head.setUint32(24, b.sampleRate, true);
+  head.setUint32(28, b.sampleRate * 4, true);
+  head.setUint16(32, 4, true);
+  head.setUint16(34, 16, true);
+  text(36, 'data');
+  head.setUint32(40, n * 4, true);
+  for (let ch = 0; ch < 2; ch++) {
+    const x = b.getChannelData(ch);
+    for (let i = 0; i < n; i++) out[22 + i * 2 + ch] = Math.max(-1, Math.min(1, x[i])) * 32767;
+  }
+  return new Blob([out], { type: 'audio/wav' });
+}
+
 (window as unknown as { test: typeof test }).test = test;

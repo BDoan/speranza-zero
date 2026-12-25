@@ -60,6 +60,7 @@ export function moreRows(a: SettingsActions): HTMLElement[] {
     toggle('Calm camera', () => options.shakeOff, set('shakeOff'), 'No shaking, less kick'),
     slider('Sound', () => options.volume, set('volume'), 0, 1, 0.05, pct),
     slider('Music', () => options.music, set('music'), 0, 1, 0.05, pct),
+    toggle('Wisecracks', () => options.quips, set('quips'), 'Your lifter has something to say about everything'),
     el('div.field', {}, el('span', {}, 'Picture'), choice([{ id: 'auto', label: 'AUTO' }, { id: 'low', label: 'LOW' }, { id: 'medium', label: 'MIDDLE' }, { id: 'high', label: 'HIGH' }], () => options.detail, set('detail'))),
     toggle('120 pictures a second', () => options.fast, set('fast'), 'Smoother, but the phone gets warmer'),
     toggle('Show speed numbers', () => options.speed, set('speed'), 'A small line at the top of the screen'),

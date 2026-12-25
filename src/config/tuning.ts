@@ -96,9 +96,11 @@ export interface Options {
   speed: boolean;
   volume: number;
   music: number;
+  /** The player's lifter comments on everything. */
+  quips: boolean;
 }
 
-export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, haptics: true, detail: 'auto', autoDetail: 'high', fast: false, speed: false, volume: 0.9, music: 0.6 };
+export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, haptics: true, detail: 'auto', autoDetail: 'high', fast: false, speed: false, volume: 0.9, music: 0.6, quips: true };
 
 const OPT = 'sz_options_v1';
 

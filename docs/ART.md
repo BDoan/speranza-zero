@@ -17,7 +17,8 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 | Wardens, guns, lift cabins, cases, buildings, terrain, plants, the other icons | made for this game | as this repository |
 | Loading pictures (`public/cover*.webp`), pictures of the dam (`src/ui/pictures`) | taken in the game; snow and rain drawn over it | as this repository |
 | Pictures of guns and faces in the menus | taken by the game itself when it runs (`src/engine/pictures.ts`, `lobby.ts`) | as this repository |
-| Sounds and music | computed by `src/audio` | as this repository |
+| Fire and smoke (`public/assets/fx/fire.webp`) | simulated by `tools/fx` | as this repository |
+| Music, voice, recorded sounds | see [SOUND.md](SOUND.md) | for this game, some CC0 |
 
 Full texts: [`public/licences.txt`](../public/licences.txt).
 
@@ -27,7 +28,7 @@ Pictures or models made with an AI service: write the prompt down here.
 
 ## Prompts used with AI services
 
-None so far.
+Models and pictures: none so far. Music, the voice and the recorded sounds: all prompts are in [SOUND.md](SOUND.md).
 
 ## Building it
 
@@ -48,6 +49,8 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `light.py` | Light and shade of the valley, computed once with path tracing and cleaned with a denoiser |
 | `textures.py`, `sky.py` | Surfaces (packed: colour, bumps, roughness), sky and reflections |
 | `gltf_out.py`, `pack.mjs` | Files for the game: rounded numbers, meshopt compression, a light version for the distance (`--error` = how far a surface may move, `--least` = triangles a part keeps) |
+| `../fx/sheets.py`, `../fx/fluid.py` | A fireball, a puff of smoke and a flame, simulated and photographed picture by picture onto one sheet |
+| `../audio/mix.py` | The recorded sounds, see [SOUND.md](SOUND.md) |
 
 Axes: the tools use x = east, y = north, z = up. The game uses x = east, y = up, z = south. Machines and people face +z when
 not turned.
@@ -58,5 +61,5 @@ not turned.
 | :--- | ---: | ---: |
 | Draw calls, calm raid / big fight | about 100 / 185 | 200 to 300 |
 | Triangles, calm raid / big fight | about 435,000 / 920,000 | 1,000,000 |
-| Download | about 26 MB, and 0.5 MB for each unusual gun that is met | 25 MB |
+| Download | about 26 MB, 2.5 MB of it music that comes after the start, and 0.5 MB for each unusual gun that is met | 25 MB |
 | Biggest picture | 2048² | 2048² |

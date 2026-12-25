@@ -246,6 +246,7 @@ export class Player implements Target {
       feel = 'shield';
       if (this.shield <= 0) {
         this.arena.sound.play('shieldbreak', null, 0.9);
+        this.arena.fx.shatter(this.center(v0), 0.8);
         buzz([30, 30, 60]);
         this.onBroke?.();
         // The shield still softens the hit that breaks it.
@@ -533,7 +534,8 @@ export class Player implements Target {
     this.quiet += dt;
     this.safe = Math.max(0, this.safe - dt);
     this.flash = Math.max(0, this.flash - dt * 18);
-    p.light.uFlash.value.setRGB(1, 0.66, 0.34).multiplyScalar(this.flash * (this.stats.suppressed ? 0.1 : 0.42));
+    // Only a hint: the light of the shot itself comes from Effects.blink. More of this makes a pale ghost of the player.
+    p.light.uFlash.value.setRGB(1, 0.66, 0.34).multiplyScalar(this.flash * (this.stats.suppressed ? 0.02 : 0.07));
     for (const h of this.hits) h.age += dt;
     this.hits = this.hits.filter((h) => h.age < 1.4);
     if (this.alive && !this.car && !this.frozen) this.live(dt, c);
