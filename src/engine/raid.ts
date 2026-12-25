@@ -107,6 +107,10 @@ export class Raid implements Arena {
   public readonly lifts: Lift[] = [];
   public bag: LootItem[] = [];
   public pouch: LootItem[];
+  /** For the map: cases that the player has seen, the way so far, and the mark they have set. */
+  public readonly found = new Set<LootBox>();
+  public readonly trail: THREE.Vector3[] = [];
+  public mark: THREE.Vector3 | null = null;
   public scrap = 0;
   public left = RAID_SECONDS;
   public readonly hud = new HudState();
@@ -154,7 +158,7 @@ export class Raid implements Arena {
   private shelterWait = 0;
   private wind: Loop;
   private rain: Loop | null = null;
-  private fires: { p: THREE.Vector3; size: number }[] = [];
+  public readonly fires: { p: THREE.Vector3; size: number }[] = [];
   /** The two fires that can be heard: the closest ones. */
   private crackle: Loop[] = [];
   private river: Loop;
@@ -1087,6 +1091,7 @@ export class Raid implements Arena {
 
   private open(b: LootBox): void {
     const p = this.player;
+    this.found.add(b);
     if (b.opened) {
       this.events.onOpen(b);
       return;
@@ -1352,14 +1357,20 @@ export class Raid implements Arena {
       h.markers.push({ kind: here ? 'liftopen' : l.state === 'coming' ? 'liftcoming' : gone ? 'liftgone' : 'lift', name: l.name, text, dist: d, angle: this.toward(l.center), up: l.center.y - p.pos.y, at: v2.copy(l.center).setY(l.center.y + 3.4).clone() });
     }
     const pod = this.boxes.find((b) => b.kind === 'pod' && !b.empty);
-    if (pod && pod.pos.distanceTo(p.pos) < 60) h.markers.push({ kind: 'pod', name: 'POD', text: '', dist: pod.pos.distanceTo(p.pos), angle: this.toward(pod.pos), up: pod.pos.y - p.pos.y, at: v2.copy(pod.pos).setY(pod.pos.y + 1.3).clone() });
+    if (pod && pod.pos.distanceTo(p.pos) < 60) {
+      h.markers.push({ kind: 'pod', name: 'POD', text: '', dist: pod.pos.distanceTo(p.pos), angle: this.toward(pod.pos), up: pod.pos.y - p.pos.y, at: v2.copy(pod.pos).setY(pod.pos.y + 1.3).clone() });
+      this.found.add(pod);
+    }
     // Cases in the same room or just ahead that are still shut.
     h.things.length = 0;
     for (const b of this.boxes) {
       const d = b.pos.distanceTo(p.pos);
-      if (b.opened || b.empty || d > 9 || d < 0.4 || Math.abs(b.pos.y - p.pos.y) > 2.5) continue;
-      if (this.solids.clear(camera.position.x, camera.position.y, camera.position.z, b.sign.x, b.sign.y + 0.25, b.sign.z)) h.things.push({ at: b.sign.clone(), dist: d });
+      if ((b.opened && this.found.has(b)) || d > 9 || d < 0.4 || Math.abs(b.pos.y - p.pos.y) > 2.5) continue;
+      if (!this.solids.clear(camera.position.x, camera.position.y, camera.position.z, b.sign.x, b.sign.y + 0.25, b.sign.z)) continue;
+      this.found.add(b);
+      if (!b.opened) h.things.push({ at: b.sign.clone(), dist: d });
     }
+    this.chart();
     // The lift that matters now: first the one that shuts, then one that waits, then one that comes; the closer first.
     const rank = { closing: 0, open: 100, coming: 200 } as Partial<Record<Lift['state'], number>>;
     let busy: Lift | null = null;
@@ -1377,7 +1388,15 @@ export class Raid implements Arena {
     h.project(camera, this.player);
   }
 
-  /** How long until the lift is there, leaves, or has shut its doors. */
+  /** Keeps up what the map shows: the player's mark until they are there, and where they have been. */
+  private chart(): void {
+    const { pos, alive } = this.player;
+    if (this.mark && this.mark.distanceTo(pos) < 2.5) this.mark = null;
+    if (this.mark) this.hud.markers.push({ kind: 'mark', name: 'MARK', text: '', dist: this.mark.distanceTo(pos), angle: this.toward(this.mark), up: this.mark.y - pos.y, at: this.mark.clone().setY(this.mark.y + 1.6) });
+    const last = this.trail[this.trail.length - 1];
+    if (this.began && !this.ride && alive && (!last || last.distanceToSquared(pos) > 2.25)) this.trail.push(pos.clone());
+  }
+
   /** A sign on the closest case that is still shut. Stairs count more than steps. */
   private wayToCase(): void {
     const p = this.player.pos;
@@ -1394,6 +1413,7 @@ export class Raid implements Arena {
     if (next && next.pos.distanceTo(p) > 4) this.hud.markers.push({ kind: 'pod', name: 'CASE', text: '', dist: next.pos.distanceTo(p), angle: this.toward(next.pos), up: next.pos.y - p.y, at: v2.copy(next.sign).setY(next.sign.y + 0.6).clone() });
   }
 
+  /** How long until the lift is there, leaves, or has shut its doors. */
   private due(l: Lift): HudState['goal'] {
     if (l.state === 'coming') return { state: 'coming', lift: l.name, left: l.eta(), share: 1 - l.eta() / l.wait };
     if (l.state === 'closing') return { state: 'closing', lift: l.name, left: this.closing, share: 1 - this.closing / LIFT_SHUT };

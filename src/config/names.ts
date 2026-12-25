@@ -12,6 +12,7 @@ export const GAME = {
   /** Home, up on the mountain. */
   town: 'Cresta',
   map: 'Stillwater Dam',
+  hotel: 'Grand Hotel',
   machines: 'Wardens'
 } as const;
 

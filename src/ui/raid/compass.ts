@@ -1,6 +1,6 @@
 import { Marker } from '../../engine/hud';
 import { el } from '../dom';
-import { stamp } from '../icons';
+import { IconName, stamp } from '../icons';
 import { AMBER, CREAM, DIM, floorArrow, GREEN, line, ORANGE, STOREY, TEAL, write } from './ink';
 
 const TALL = 48;
@@ -8,7 +8,8 @@ const TALL = 48;
 const VIEW = 64;
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
-export const markColor = (m: Marker): string => (m.kind === 'pod' ? AMBER : m.kind === 'liftopen' ? GREEN : m.kind === 'liftcoming' ? ORANGE : m.kind === 'liftgone' ? DIM : TEAL);
+export const markColor = (m: Marker): string => (m.kind === 'mark' ? CREAM : m.kind === 'pod' ? AMBER : m.kind === 'liftopen' ? GREEN : m.kind === 'liftcoming' ? ORANGE : m.kind === 'liftgone' ? DIM : TEAL);
+export const markIcon = (m: Marker): IconName => (m.kind === 'mark' ? 'pin' : m.kind === 'pod' ? 'case' : 'lift');
 
 /**
  * The strip at the top of the screen: which way the player looks, where the lifts are and how far. The ticks and
@@ -124,7 +125,7 @@ export class Compass {
       g.lineWidth = 1.4;
       g.strokeStyle = color;
       g.stroke();
-      stamp(g, m.kind === 'pod' ? 'case' : 'lift', x, 16, 15, color);
+      stamp(g, markIcon(m), x, 16, 15, color);
       if (side) {
         // Behind you: this way round is shorter.
         line(g, () => {

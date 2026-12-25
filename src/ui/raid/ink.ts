@@ -13,9 +13,12 @@ const WIDE = '"Archivo Wide", "Arial Black", sans-serif';
 
 type G = CanvasRenderingContext2D;
 
+/** The narrow letters, or the wide ones of headings. */
+export const letters = (size: number, wide = false, weight = 600): string => (wide ? `800 ${size}px ${WIDE}` : `${weight} ${size}px ${HEAD}`);
+
 /** Letters with a dark edge. */
 export function write(g: G, s: string, x: number, y: number, size: number, color: string, { align = 'center' as CanvasTextAlign, weight = 600, wide = false, edge = 3 } = {}): void {
-  g.font = wide ? `800 ${size}px ${WIDE}` : `${weight} ${size}px ${HEAD}`;
+  g.font = letters(size, wide, weight);
   g.textAlign = align;
   g.lineWidth = edge;
   g.strokeStyle = INK;

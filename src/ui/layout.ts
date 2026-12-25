@@ -1,9 +1,9 @@
 import { options } from '../config/tuning';
 
 /** The buttons of the raid screen that can be moved and resized. */
-export type PadId = 'fire' | 'aim' | 'reload' | 'crouch' | 'roll' | 'heal' | 'toss' | 'use' | 'talk' | 'bag' | 'menu';
-export const PADS: PadId[] = ['fire', 'aim', 'reload', 'crouch', 'roll', 'heal', 'toss', 'use', 'talk', 'bag', 'menu'];
-export const PAD_NAME: Record<PadId, string> = { fire: 'FIRE', aim: 'AIM', reload: 'RELOAD', crouch: 'CROUCH', roll: 'ROLL', heal: 'HEAL', toss: 'THROW', use: 'USE', talk: 'TALK', bag: 'BAG', menu: 'MENU' };
+export type PadId = 'fire' | 'aim' | 'reload' | 'crouch' | 'roll' | 'heal' | 'toss' | 'use' | 'talk' | 'map' | 'bag' | 'menu';
+export const PADS: PadId[] = ['fire', 'aim', 'reload', 'crouch', 'roll', 'heal', 'toss', 'use', 'talk', 'map', 'bag', 'menu'];
+export const PAD_NAME: Record<PadId, string> = { fire: 'FIRE', aim: 'AIM', reload: 'RELOAD', crouch: 'CROUCH', roll: 'ROLL', heal: 'HEAL', toss: 'THROW', use: 'USE', talk: 'TALK', map: 'MAP', bag: 'BAG', menu: 'MENU' };
 
 /** The Fold's inner screen, a phone held wide, a phone held upright. Each keeps its own places. */
 export type Shape = 'inner' | 'wide' | 'tall';
@@ -24,13 +24,13 @@ export interface Pads {
 }
 
 /** Diameter in CSS pixels; for USE the height of the pill. */
-export const SIZE: Record<PadId, number> = { fire: 94, aim: 70, reload: 64, crouch: 58, roll: 64, heal: 62, toss: 58, use: 56, talk: 54, bag: 54, menu: 46 };
+export const SIZE: Record<PadId, number> = { fire: 94, aim: 70, reload: 64, crouch: 58, roll: 64, heal: 62, toss: 58, use: 56, talk: 54, map: 46, bag: 54, menu: 46 };
 
 /** From the right edge and the bottom edge; a negative second number counts from the top. */
 const PLACES: Record<Shape, Record<PadId, [number, number, number]>> = {
-  inner: { fire: [86, 158, 1], aim: [196, 128, 1], reload: [184, 218, 1], roll: [64, 264, 1], crouch: [62, 62, 1], heal: [280, 104, 1], toss: [266, 184, 1], use: [156, 314, 1], talk: [62, 374, 1], bag: [98, -36, 1], menu: [36, -36, 1] },
-  wide: { fire: [92, 98, 0.92], aim: [196, 64, 0.92], reload: [188, 146, 0.9], roll: [62, 192, 0.9], crouch: [44, 36, 0.8], heal: [276, 44, 0.88], toss: [276, 190, 0.86], use: [298, 112, 0.9], talk: [130, 210, 0.85], bag: [92, -30, 0.86], menu: [34, -30, 0.9] },
-  tall: { fire: [70, 208, 0.9], aim: [66, 312, 0.94], reload: [152, 268, 0.88], roll: [58, 112, 0.92], crouch: [138, 132, 0.9], heal: [58, 398, 0.9], toss: [152, 198, 0.86], use: [104, 474, 0.94], talk: [146, 356, 0.86], bag: [88, -34, 0.86], menu: [32, -34, 0.9] }
+  inner: { fire: [86, 158, 1], aim: [196, 128, 1], reload: [184, 218, 1], roll: [64, 264, 1], crouch: [62, 62, 1], heal: [280, 104, 1], toss: [266, 184, 1], use: [156, 314, 1], talk: [62, 374, 1], map: [160, -36, 1], bag: [98, -36, 1], menu: [36, -36, 1] },
+  wide: { fire: [92, 98, 0.92], aim: [196, 64, 0.92], reload: [188, 146, 0.9], roll: [62, 192, 0.9], crouch: [44, 36, 0.8], heal: [276, 44, 0.88], toss: [276, 190, 0.86], use: [298, 112, 0.9], talk: [130, 210, 0.85], map: [148, -30, 0.9], bag: [92, -30, 0.86], menu: [34, -30, 0.9] },
+  tall: { fire: [70, 208, 0.9], aim: [66, 312, 0.94], reload: [152, 268, 0.88], roll: [58, 112, 0.92], crouch: [138, 132, 0.9], heal: [58, 398, 0.9], toss: [152, 198, 0.86], use: [104, 474, 0.94], talk: [146, 356, 0.86], map: [32, -152, 0.9], bag: [88, -34, 0.86], menu: [32, -34, 0.9] }
 };
 
 const PRESET_SCALE = { normal: 1, big: 1.22 } as const;
@@ -99,7 +99,8 @@ export function loadPads(shape: Shape, w: number, h: number): Pads {
       const known = PADS.filter((id) => saved.spots[id]);
       const grown = known.map((id) => saved.spots[id].s / p.spots[id].s).sort((a, b) => a - b);
       for (const id of known) p.spots[id] = { ...p.spots[id], ...saved.spots[id] };
-      for (const id of PADS) if (!saved.spots[id]) squeeze(p, id, grown[known.length >> 1] || 1, w, h);
+      // Those at the top are as large in every layout.
+      for (const id of PADS) if (!saved.spots[id]) squeeze(p, id, PLACES[shape][id][1] < 0 ? 1 : grown[known.length >> 1] || 1, w, h);
       p.solid = saved.solid ?? p.solid;
     }
   } catch {

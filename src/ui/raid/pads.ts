@@ -53,6 +53,7 @@ export class PadLayer {
     pad('toss', this.toss.icon, this.toss.thing, this.toss.n.e);
     pad('use', this.use.icon.e, this.use.text.e);
     pad('talk', ico('talk'));
+    pad('map', ico('map'));
     pad('bag', ico('pack'), this.worth.e);
     pad('menu', ico('pause'));
     this.heal.icon.html(icon('bandage'));
