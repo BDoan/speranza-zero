@@ -1,22 +1,25 @@
 import { options } from '../config/tuning';
 import { Controls, noControls } from '../engine/player';
+import { ui } from '../ui/scale';
+import { Act, actOf, learn, readKeyboard } from './keys';
+import { Mouse } from './mouse';
 
-export type FormFactor = 'inner' | 'cover' | 'desktop';
+/** What the player plays with. It follows whatever was used last. */
+export type Device = 'touch' | 'mouse' | 'pad';
 
-/** Which screen is this? The Fold's wide inner one, its narrow cover (or any phone), or a computer. */
-export function formFactor(): FormFactor {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  const touch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-  if (!touch && w >= 900) return 'desktop';
-  return Math.min(w, h) < 520 ? 'cover' : 'inner';
-}
+/** A phone or a tablet, even one with a mouse beside it. */
+export const HANDHELD = window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/.test(navigator.userAgent);
+const MAC = /^Mac/.test(navigator.platform);
 
 /** Radius of the thumb stick in CSS pixels. */
 export const STICK = 54;
 /** Radians for one CSS pixel of thumb travel. */
 const LOOK_X = 0.0066;
 const LOOK_Y = 0.0052;
+/** Radians for one step of the mouse: at 800 steps to the inch a full turn takes 17 cm. */
+const LOOK_MOUSE = 0.0012;
+/** What a sheet over the raid does with a key: it answers it, leaves it to the browser, or has no use for it. */
+export type Answer = 'used' | 'browser' | 'pass';
 
 type Role = 'stick' | 'look' | 'fire' | 'aim' | 'tap';
 
@@ -39,39 +42,110 @@ export class Input {
   /** AIM stays on after a tap, until the next tap. */
   public aimOn = false;
   public active = false;
-  public usingTouch = false;
+  public device: Device = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
+  public readonly mouse: Mouse;
+  /** Esc comes to the game, not to the browser. */
+  public hasEsc = false;
   /** Called for buttons that open something: 'bag', 'menu'. */
   public onButton: ((id: string) => void) | null = null;
+  /** Asks an open sheet whether a key is for it. */
+  public onAct: ((act: Act) => Answer) | null = null;
+  /** The player has taken up something else to play with. */
+  public onDevice: (() => void) | null = null;
+  /** The game has lost the mouse or the whole window in the middle of a raid. */
+  public onLost: (() => void) | null = null;
   private fingers = new Map<number, Finger>();
-  private keys = new Set<string>();
-  private mouse = { fire: false, aim: false };
+  /** Keys and buttons of the mouse that are down, and what they do. */
+  private keys = new Map<string, Act>();
+  /** Sprinting from one press of the key to the next. */
+  private run = false;
   private pad: boolean[] = [];
   private padUsed = false;
   private look = { x: 0, y: 0 };
+  /** How far the mouse has gone while something else was in use. */
+  private stray = 0;
   private tilt: { b: number; g: number } | null = null;
   private pushed = 0;
+  private calmUntil = 0;
 
-  constructor(private canvas: HTMLElement) {
-    window.addEventListener('keydown', (e) => this.key(e, true));
-    window.addEventListener('keyup', (e) => this.key(e, false));
-    window.addEventListener('blur', () => this.release());
-    window.addEventListener('mousemove', (e) => {
-      if (!this.active || document.pointerLockElement !== this.canvas) return;
-      this.look.x += e.movementX * 0.0022;
-      this.look.y -= e.movementY * 0.0022;
-    });
-    window.addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.mouse.fire = false;
-      if (e.button === 2) this.mouse.aim = false;
-    });
+  constructor(holder: HTMLElement) {
+    this.mouse = new Mouse(holder);
+    this.mouse.onMove = (dx, dy) => {
+      if (!this.active || this.device !== 'mouse') return;
+      const k = LOOK_MOUSE * options.mouse;
+      this.look.x += dx * k;
+      this.look.y -= dy * k * (options.mouseFlip ? -1 : 1);
+    };
+    this.mouse.onLost = () => this.lost();
+    window.addEventListener('keydown', (e) => this.key(e));
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('mousedown', (e) => this.click(e, true));
+    window.addEventListener('mouseup', (e) => this.click(e, false));
+    window.addEventListener('contextmenu', (e) => this.active && e.preventDefault());
+    window.addEventListener('blur', () => this.lost());
+    const watch = { capture: true, passive: true };
+    window.addEventListener('pointerdown', (e) => this.take(e.pointerType === 'mouse' ? 'mouse' : 'touch'), watch);
+    window.addEventListener('pointermove', (e) => this.nudged(e), watch);
     if (import.meta.env.MODE !== 'page') window.addEventListener('deviceorientation', (e) => this.tilted(e));
+    void readKeyboard();
   }
 
   public setActive(on: boolean): void {
     this.active = on;
     this.aimOn = false;
     this.release();
-    if (!on && document.pointerLockElement) document.exitPointerLock();
+    if (on) this.grab();
+    else this.mouse.free();
+  }
+
+  /** The raid needs the mouse: from now on it turns the view. */
+  public grab(): void {
+    if (this.device === 'mouse') void this.mouse.grab();
+  }
+
+  /** True while the raid cannot go on because the browser still has the mouse. */
+  public get away(): boolean {
+    return this.active && this.device === 'mouse' && this.mouse.away;
+  }
+
+  /** On a full screen some browsers leave Esc to the game. Holding it down still leaves the full screen. */
+  public async keepEsc(): Promise<void> {
+    if (HANDHELD) return;
+    try {
+      const { keyboard } = navigator as unknown as { keyboard?: { lock?(keys: string[]): Promise<void> } };
+      if (!keyboard?.lock) return;
+      await keyboard.lock(['Escape']);
+      this.hasEsc = true;
+    } catch {
+      // Then Esc gives back the mouse and the window at once.
+    }
+  }
+
+  /** The window is about to change its size: what it loses in the next moment the player has not given up. */
+  public calm(): void {
+    this.calmUntil = performance.now() + 1500;
+  }
+
+  private lost(): void {
+    this.release();
+    if (!this.active || this.device === 'touch') return;
+    if (performance.now() < this.calmUntil) this.grab();
+    else this.onLost?.();
+  }
+
+  private take(to: Device): void {
+    this.stray = 0;
+    if (to === this.device) return;
+    this.device = to;
+    this.release();
+    this.onDevice?.();
+  }
+
+  /** A mouse that is pushed on purpose is in use again; the trembling of a table is not enough. */
+  private nudged(e: PointerEvent): void {
+    if (e.pointerType !== 'mouse' || this.device === 'mouse') return;
+    this.stray += Math.abs(e.movementX) + Math.abs(e.movementY);
+    if (this.stray > 60) this.take('mouse');
   }
 
   /** Lets go of everything, as when the game loses the screen. */
@@ -79,7 +153,8 @@ export class Input {
     this.fingers.forEach((f) => f.el?.classList.remove('down'));
     this.fingers.clear();
     this.keys.clear();
-    this.mouse.fire = this.mouse.aim = false;
+    this.run = false;
+    this.look.x = this.look.y = 0;
     this.stick.active = false;
     this.pushed = 0;
     Object.assign(this.controls, noControls());
@@ -98,20 +173,9 @@ export class Input {
   }
 
   private down(e: PointerEvent, layer: HTMLElement): void {
-    if (!this.active) return;
+    if (!this.active || e.pointerType === 'mouse') return;
     e.preventDefault();
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-b]');
-    if (e.pointerType === 'mouse') {
-      if (el) {
-        this.press(el.dataset.b!);
-        return;
-      }
-      if (document.pointerLockElement !== this.canvas) void this.canvas.requestPointerLock?.();
-      if (e.button === 0) this.mouse.fire = true;
-      if (e.button === 2) this.mouse.aim = true;
-      return;
-    }
-    this.usingTouch = true;
     try {
       layer.setPointerCapture(e.pointerId);
     } catch {
@@ -128,7 +192,7 @@ export class Input {
       const taken = [...this.fingers.values()].some((o) => o.role === 'stick');
       if (side < window.innerWidth * 0.44 && !taken) {
         f.role = 'stick';
-        Object.assign(this.stick, { active: true, ox: e.clientX, oy: e.clientY, dx: 0, dy: 0 });
+        Object.assign(this.stick, { active: true, ox: e.clientX / ui.k, oy: e.clientY / ui.k, dx: 0, dy: 0 });
       }
     }
     this.fingers.set(e.pointerId, f);
@@ -145,8 +209,8 @@ export class Input {
     f.y = e.clientY;
     f.t = e.timeStamp;
     if (f.role === 'stick') {
-      let x = e.clientX - this.stick.ox;
-      let y = e.clientY - this.stick.oy;
+      let x = e.clientX / ui.k - this.stick.ox;
+      let y = e.clientY / ui.k - this.stick.oy;
       const d = Math.hypot(x, y);
       // The base follows a thumb that wanders off.
       if (d > STICK * 1.55) {
@@ -195,29 +259,70 @@ export class Input {
     else if (id !== 'fire') this.onButton?.(id);
   }
 
-  // ------------------------------------------------------------------ keys, tilting, gamepad
+  // ------------------------------------------------------------------ keys and the buttons of the mouse
 
-  private key(e: KeyboardEvent, on: boolean): void {
-    if (!on) {
-      this.keys.delete(e.code);
+  private key(e: KeyboardEvent): void {
+    // Keyboards on glass have no codes. With Cmd held it is the turn of the browser.
+    if (!e.code || e.metaKey) return;
+    learn(e);
+    const act = this.means(e.code);
+    if (act || !HANDHELD) this.take('mouse');
+    if (!this.active || (e.target as HTMLElement).closest?.('input, textarea')) return;
+    // Letters would open the search of some browsers.
+    const letter = e.key.length === 1 && !e.ctrlKey && !e.altKey;
+    if (!act || e.repeat) {
+      if (act || letter) e.preventDefault();
       return;
     }
-    if (!this.active || e.repeat) return;
-    this.keys.add(e.code);
-    const c = this.controls;
-    if (e.code === 'Space') {
-      e.preventDefault();
-      c.roll = true;
-    } else if (e.code === 'KeyR') c.reload = true;
-    else if (e.code === 'KeyE' || e.code === 'KeyF') c.use = true;
-    else if (e.code === 'KeyH' || e.code === 'KeyQ') c.heal = true;
-    else if (e.code === 'KeyC' || e.code === 'ControlLeft') c.crouch = true;
-    else if (e.code === 'KeyG') c.talk = true;
-    else if (e.code === 'Tab') {
-      e.preventDefault();
-      this.onButton?.('bag');
-    } else if (e.code === 'Escape' || e.code === 'KeyP') this.onButton?.('menu');
+    // The Esc that gave the mouse back has already opened the menu.
+    if (e.code === 'Escape' && performance.now() - this.mouse.lostAt < 300) return;
+    if (this.strike(e.code, act)) e.preventDefault();
+    if (this.away) this.grab();
   }
+
+  private means(code: string): Act | null {
+    const act = actOf(code);
+    if (act || code !== 'ControlLeft') return act;
+    // Many hands look for Ctrl to crouch. It helps where Ctrl and W together do not shut the page: on a Mac, and in Chromium on a full screen.
+    return MAC || ('keyboard' in navigator && window.matchMedia('(display-mode: fullscreen)').matches) ? 'crouch' : null;
+  }
+
+  private click(e: MouseEvent, down: boolean): void {
+    if (!this.active || this.device !== 'mouse') return;
+    // The side buttons would leave the page.
+    if (e.button > 2) e.preventDefault();
+    const code = `Mouse${e.button}`;
+    if (!down) {
+      this.keys.delete(code);
+      return;
+    }
+    if (!this.mouse.held && !(this.mouse.loose && (e.target as HTMLElement).closest?.('.pads'))) return;
+    e.preventDefault();
+    const act = actOf(code);
+    if (act) this.strike(code, act);
+  }
+
+  /** A key goes down. False when it is left to the browser. */
+  private strike(code: string, act: Act): boolean {
+    const answer = this.onAct?.(act) ?? 'pass';
+    if (answer !== 'pass') return answer === 'used';
+    this.keys.set(code, act);
+    const c = this.controls;
+    if (act === 'aim') this.aimOn = options.aimKey === 'tap' && !this.aimOn;
+    else if (act === 'sprint') this.run = !this.run;
+    else if (act === 'crouch') c.crouch = options.crouchKey === 'tap';
+    else if (act === 'roll' || act === 'reload' || act === 'use' || act === 'talk' || act === 'heal') c[act] = true;
+    else if (act === 'bag' || act === 'menu') this.onButton?.(act);
+    else if (act !== 'fire' && act !== 'ahead' && act !== 'back' && act !== 'left' && act !== 'right') c.med = act;
+    return true;
+  }
+
+  private holds(act: Act): boolean {
+    for (const a of this.keys.values()) if (a === act) return true;
+    return false;
+  }
+
+  // ------------------------------------------------------------------ tilting, gamepad
 
   /** Asks for the tilt sensor, where the browser wants to be asked. */
   public async allowTilt(): Promise<boolean> {
@@ -257,12 +362,14 @@ export class Input {
     const on = p.buttons.map((b) => b.pressed || b.value > 0.3);
     const hit = (i: number) => on[i] && !this.pad[i];
     const c = this.controls;
-    if (hit(1)) c.roll = true;
+    if (!HANDHELD && (on.some(Boolean) || Math.abs(p.axes[0] ?? 0) + Math.abs(p.axes[1] ?? 0) > 0.4)) this.take('pad');
+    // In a sheet A takes all and B goes back.
+    if (hit(1) && this.onAct?.('menu') !== 'used') c.roll = true;
     if (hit(2)) {
       c.reload = true;
       c.use = true;
     }
-    if (hit(0)) c.use = true;
+    if (hit(0) && this.onAct?.('use') !== 'used') c.use = true;
     if (hit(3) || hit(12)) c.heal = true;
     if (hit(11) || hit(13)) c.crouch = true;
     if (hit(14) || hit(15)) c.talk = true;
@@ -284,15 +391,19 @@ export class Input {
   public poll(dt: number): Controls {
     const c = this.controls;
     if (!this.active) return Object.assign(c, noControls());
-    const k = this.keys;
-    let x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-    let y = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const key = (act: Act): number => (this.holds(act) ? 1 : 0);
+    let x = key('right') - key('left');
+    let y = key('ahead') - key('back');
     const l = Math.hypot(x, y);
     if (l > 1) {
       x /= l;
       y /= l;
     }
-    let sprint = k.has('ShiftLeft') || k.has('ShiftRight');
+    // Standing still ends a sprint that was tapped.
+    if (y <= 0) this.run = false;
+    let sprint = options.sprintKey === 'tap' ? this.run : key('sprint') > 0;
+    let eager = options.sprintKey === 'always';
+    this.mouse.edges(dt);
     if (this.stick.active) {
       const d = Math.hypot(this.stick.dx, this.stick.dy) / STICK;
       const s = d < 0.12 ? 0 : Math.min(1, (d - 0.12) / 0.78) / d;
@@ -301,29 +412,41 @@ export class Input {
       const ahead = d > 0.93 && y > 0.72;
       this.pushed = ahead ? this.pushed + dt : 0;
       sprint = ahead && (options.autoSprint ? this.pushed > 0.28 : Math.hypot(this.stick.dx, this.stick.dy) >= STICK * 0.99 && this.pushed > 0.7);
+      eager = options.autoSprint;
     }
     const g = this.gamepad(dt);
     if (g && (g.x || g.y)) {
       x = g.x;
       y = g.y;
       sprint = g.sprint || (options.autoSprint && Math.hypot(g.x, g.y) > 0.95 && g.y > 0.7);
+      eager = options.autoSprint;
     }
     c.moveX = x;
     c.moveY = y;
     c.sprint = sprint;
+    c.eager = eager;
     const held = [...this.fingers.values()];
-    c.fire = this.mouse.fire || !!g?.fire || held.some((f) => f.role === 'fire');
-    c.aim = this.aimOn || this.mouse.aim || !!g?.aim;
+    c.fire = this.holds('fire') || !!g?.fire || held.some((f) => f.role === 'fire');
+    c.aim = this.aimOn || (options.aimKey === 'hold' && this.holds('aim')) || !!g?.aim;
+    c.mouse = this.device === 'mouse';
+    c.low = c.mouse && options.crouchKey === 'hold' ? this.holds('crouch') : null;
     c.lookX = this.look.x;
     c.lookY = this.look.y;
     this.look.x = this.look.y = 0;
     return c;
   }
 
+  /** While the raid waits a gamepad can still take over, and shut the menu that it has opened. */
+  public rest(): void {
+    if (this.active) this.gamepad(0);
+    this.done();
+  }
+
   /** Forgets the taps that have been answered. Call after the raid's step. */
   public done(): void {
     const c = this.controls;
     c.crouch = c.roll = c.reload = c.heal = c.use = c.talk = false;
+    c.med = null;
     c.lookX = c.lookY = 0;
   }
 }

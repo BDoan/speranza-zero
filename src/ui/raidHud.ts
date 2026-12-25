@@ -3,12 +3,15 @@ import { Input } from '../controls/input';
 import { HudState } from '../engine/hud';
 import { LifterProfile } from '../types/game';
 import { clock, el, Live, money } from './dom';
+import { icon } from './icons';
 import { Shape, shapeOf } from './layout';
+import { ui } from './scale';
 import { Cards } from './raid/cards';
 import { Compass } from './raid/compass';
 import { MeetCard } from './raid/meet';
 import { HitKind, Overlay, TEAM } from './raid/overlay';
 import { PadLayer } from './raid/pads';
+import { Readout } from './raid/readout';
 import { Vitals } from './raid/vitals';
 
 /**
@@ -25,6 +28,9 @@ export class RaidHud {
   private vitals = new Vitals();
   private cards = new Cards();
   private meet = new MeetCard(this.root);
+  private read = new Readout();
+  /** Stands over the valley until the browser hands over the mouse. */
+  private plate = new Live(el('button.plate'));
   private scope = new Live(el('div.scope'));
   private time = new Live(el('div.time'));
   private foe = { box: new Live(el('div.foe')), name: new Live(el('span')), hp: new Live(el('i')), shield: new Live(el('i.s')) };
@@ -43,7 +49,7 @@ export class RaidHud {
     parent: HTMLElement,
     private input: Input
   ) {
-    this.over = new Overlay(input);
+    this.over = new Overlay(input, (top, bottom) => (ui.device === 'touch' ? this.pads.gap(top, bottom) : [0, this.w]));
     this.foe.box.e.append(this.foe.name.e, el('div.bar', {}, this.foe.hp.e), el('div.bar.shield', {}, this.foe.shield.e));
     this.work.box.e.append(this.work.label.e, el('div.bar', {}, this.work.bar.e));
     this.title.box.e.append(el('i.rope'), this.title.a.e, this.title.b.e);
@@ -60,9 +66,13 @@ export class RaidHud {
       this.title.box.e,
       this.hint.e,
       this.work.box.e,
+      this.read.root,
       this.pads.root,
+      this.plate.e,
       this.sheets
     );
+    this.plate.e.innerHTML = `${icon('click')}<b>CLICK TO GO ON</b>`;
+    this.plate.e.addEventListener('click', () => input.grab());
     parent.append(this.root);
     input.attach(this.pads.root);
     this.fit();
@@ -80,12 +90,12 @@ export class RaidHud {
 
   /** Measures the screen again and puts everything in its place. */
   public fit(again = false): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const { w, h } = ui;
     if (!again && w === this.w && h === this.h) return;
     this.w = w;
     this.h = h;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // As fine as the screen, but no more dots than a drawing of thin lines is worth.
+    const dpr = Math.min(Math.min(2, window.devicePixelRatio || 1) * ui.k, Math.max(2, 2560 / w));
     this.shape = shapeOf(w, h);
     this.root.dataset.shape = this.shape;
     this.over.fit(w, h, dpr);
@@ -113,6 +123,12 @@ export class RaidHud {
   /** The picture of the gun that is carried. */
   public arm(url: string): void {
     this.pads.arm(url);
+    this.read.arm(url);
+  }
+
+  /** The valley waits for the mouse. */
+  public wait(on: boolean): void {
+    this.plate.cls('show', on);
   }
 
   // ------------------------------------------------------------------ messages
@@ -128,7 +144,7 @@ export class RaidHud {
 
   /** Shows a new player what the thumbs do, one line after the other, while the lift goes down. */
   public tips(p: LifterProfile): void {
-    const touch = window.matchMedia('(pointer: coarse)').matches || this.input.usingTouch;
+    const touch = ui.device === 'touch';
     const side = options.leftHanded ? ['RIGHT', 'LEFT'] : ['LEFT', 'RIGHT'];
     const first = p.raidsCompleted + p.raidsKia === 0;
     const second = p.raidsCompleted + p.raidsKia === 1;
@@ -140,6 +156,7 @@ export class RaidHud {
           ? ['Yellow arrows: something is noticing you. Red: it has seen you.', 'Shoot the glowing parts of machines.', 'Lead machines to other lifters. They fight each other.', 'Run or roll against a low wall to get over it.']
           : [];
     this.hintAge = 0;
+    this.read.teach(!touch && p.raidsCompleted + p.raidsKia < 3);
   }
 
   // ------------------------------------------------------------------ every frame
@@ -150,8 +167,10 @@ export class RaidHud {
       this.root.dataset.phase = h.phase;
     }
     this.vitals.update(h, dt);
-    this.pads.update(h, this.input.controls.aim);
-    if (h.news.length && this.cards.news(h.news.splice(0))) this.pads.packed();
+    const touch = ui.device === 'touch';
+    if (touch) this.pads.update(h, this.input.controls.aim);
+    else this.read.update(h);
+    if (h.news.length && this.cards.news(h.news.splice(0))) (touch ? this.pads : this.read).packed();
     this.cards.update(h, dt);
     this.root.classList.toggle('due', h.goal !== null);
     this.meet.update(h);

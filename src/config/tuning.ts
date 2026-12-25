@@ -100,9 +100,47 @@ export interface Options {
   bright: number;
   /** The player's lifter comments on everything. */
   quips: boolean;
+  /** For a mouse: its speed, its speed while aiming against that, and whether pushing it away looks down. */
+  mouse: number;
+  mouseAim: number;
+  mouseFlip: boolean;
+  /** How much near misses of a mouse are bent onto an enemy. Thumbs have 1 and a lot of other help. */
+  mouseHelp: number;
+  /** Keys that count while they are held down, or from one press to the next. */
+  aimKey: 'hold' | 'tap';
+  sprintKey: 'hold' | 'tap' | 'always';
+  crouchKey: 'hold' | 'tap';
+  /** The keys that were changed, a first and a second one for each thing they do. */
+  keys: Record<string, (string | null)[]>;
+  /** On a computer a raid fills the whole screen. */
+  full: boolean;
 }
 
-export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, haptics: true, detail: 'auto', autoDetail: 'high', fast: false, speed: false, volume: 0.9, music: 0.6, bright: 1, quips: true };
+export const options: Options = {
+  autoFire: false,
+  autoSprint: true,
+  gyro: false,
+  shakeOff: false,
+  leftHanded: false,
+  haptics: true,
+  detail: 'auto',
+  autoDetail: 'high',
+  fast: false,
+  speed: false,
+  volume: 0.9,
+  music: 0.6,
+  bright: 1,
+  quips: true,
+  mouse: 1,
+  mouseAim: 1,
+  mouseFlip: false,
+  mouseHelp: 0.3,
+  aimKey: 'hold',
+  sprintKey: 'hold',
+  crouchKey: 'tap',
+  keys: {},
+  full: true
+};
 
 const OPT = 'sz_options_v1';
 

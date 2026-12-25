@@ -1,7 +1,10 @@
 import { GAME } from '../../config/names';
 import { LobbyView } from '../../engine/lobby';
+import { press } from '../caps';
 import { el, money } from '../dom';
+import { keyList } from '../keyList';
 import { button, choice } from '../parts';
+import { ui } from '../scale';
 import { controlRows, moreRows, tunePanel } from '../settings';
 import { Desk, head, Page } from './desk';
 
@@ -49,19 +52,23 @@ export class OptionsPage implements Page {
 
   private controls(): HTMLElement[] {
     const { a } = this.d;
+    const tune = button('TUNE HOW IT FEELS', () => {
+      a.click();
+      this.tuning = true;
+      this.d.step(1);
+    }, '', 'sliders');
+    if (ui.device === 'mouse') return [...controlRows(a), tune, ...keyList((kind) => a.click(kind))];
     return [
       ...controlRows(a),
-      el('div.pair', {}, button('MOVE BUTTONS', () => a.movePads(), '', 'hand'), button('BUTTONS AS BEFORE', () => {
-        a.forgetPads();
-        a.click('back');
-        this.d.toast('The buttons are back in their places');
-      })),
-      button('TUNE HOW IT FEELS', () => {
-        a.click();
-        this.tuning = true;
-        this.d.step(1);
-      }, '', 'sliders')
-    ];
+      ui.device === 'pad'
+        ? null
+        : el('div.pair', {}, button('MOVE BUTTONS', () => a.movePads(), '', 'hand'), button('BUTTONS AS BEFORE', () => {
+            a.forgetPads();
+            a.click('back');
+            this.d.toast('The buttons are back in their places');
+          })),
+      tune
+    ].filter((x) => x !== null);
   }
 
   private save(): (HTMLElement | null)[] {
@@ -72,7 +79,7 @@ export class OptionsPage implements Page {
     const wipe = button('START OVER', () => {
       if (!sure) {
         sure = true;
-        wipe.querySelector('span')!.textContent = 'TAP AGAIN: EVERYTHING IS DELETED';
+        wipe.querySelector('span')!.textContent = `${press().toUpperCase()} AGAIN: EVERYTHING IS DELETED`;
         return a.click('deny');
       }
       a.wipe();

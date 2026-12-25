@@ -1,6 +1,6 @@
 import { Team } from '../../combat/targets';
 import { Input, STICK } from '../../controls/input';
-import { HudState, Marker } from '../../engine/hud';
+import { Caption, HudState, Marker } from '../../engine/hud';
 import { el } from '../dom';
 import { stamp } from '../icons';
 import { markColor } from './compass';
@@ -26,7 +26,11 @@ export class Overlay {
   private full = 9;
   private wasFull = false;
 
-  constructor(private input: Input) {}
+  /** `gap` says from where to where the screen is free of buttons between two heights. */
+  constructor(
+    private input: Input,
+    private gap: (top: number, bottom: number) => [number, number]
+  ) {}
 
   public fit(w: number, h: number, dpr: number): void {
     this.w = w;
@@ -73,7 +77,7 @@ export class Overlay {
 
   private thumb(): void {
     const s = this.input.stick;
-    if (!this.input.usingTouch || !s.active) return;
+    if (!s.active) return;
     const g = this.g;
     const sprint = this.input.controls.sprint;
     const d = Math.hypot(s.dx, s.dy);
@@ -370,42 +374,59 @@ export class Overlay {
   /** What people say, over their heads. Those one cannot see are written at the bottom. */
   private captions(h: HudState): void {
     const g = this.g;
-    let low = this.h * 0.76;
     const said: { x: number; y: number; w: number; h: number }[] = [];
+    const rest: Caption[] = [];
     for (const c of h.captions) {
+      if (!c.screen || c.screen.x < 0.04 || c.screen.x > 0.96 || c.screen.y < 0.1) {
+        rest.push(c);
+        continue;
+      }
       g.globalAlpha = Math.min(1, c.left * 2.5);
-      const color = TEAM[c.team] ?? CREAM;
-      const mine = c.team === 'player';
-      const seen = !!c.screen && c.screen.x > 0.04 && c.screen.x < 0.96 && c.screen.y > 0.1;
-      const lines = split(g, seen || mine ? c.text : `${c.name}: ${c.text}`, seen ? Math.min(236, this.w * 0.44) : Math.min(420, this.w * 0.8));
+      const lines = split(g, c.text, Math.min(236, this.w * 0.44));
       const wide = Math.max(...lines.map((l) => g.measureText(l).width));
       const tall = lines.length * 17;
-      if (seen) {
-        const x = Math.max(wide / 2 + 14, Math.min(this.w - wide / 2 - 14, c.screen!.x * this.w));
-        let y = c.screen!.y * this.h - 8;
-        // Two people side by side: one line goes above the other.
-        for (const o of said) if (Math.abs(o.x - x) < (o.w + wide) / 2 + 20 && y > o.y - o.h - 24 && y - tall < o.y + 6) y = o.y - o.h - 26;
-        y = Math.max(y, tall + 30);
-        said.push({ x, y, w: wide, h: tall });
-        g.fillStyle = PLATE;
-        g.beginPath();
-        g.roundRect(x - wide / 2 - 9, y - tall - 3, wide + 18, tall + 8, 5);
-        g.moveTo(x - 6, y + 5);
-        g.lineTo(x + 6, y + 5);
-        g.lineTo(x, y + 11);
-        g.fill();
-        write(g, c.name.toUpperCase(), x, y - tall - 8, 10, color, { wide: true });
-        lines.forEach((l, i) => write(g, l, x, y - tall + 13 + i * 17, 16, CREAM));
-      } else {
-        g.fillStyle = PLATE;
-        g.beginPath();
-        g.roundRect(this.w / 2 - wide / 2 - 10, low - lines.length * 18 + 2, wide + 20, lines.length * 18 + 5, 5);
-        g.fill();
-        lines.reverse().forEach((l, i) => write(g, l, this.w / 2, low - i * 18, 16, mine ? CREAM : color));
-        low -= lines.length * 18 + 9;
-      }
-      g.globalAlpha = 1;
+      const x = Math.max(wide / 2 + 14, Math.min(this.w - wide / 2 - 14, c.screen.x * this.w));
+      let y = c.screen.y * this.h - 8;
+      // Two people side by side: one line goes above the other.
+      for (const o of said) if (Math.abs(o.x - x) < (o.w + wide) / 2 + 20 && y > o.y - o.h - 24 && y - tall < o.y + 6) y = o.y - o.h - 26;
+      y = Math.max(y, tall + 30);
+      said.push({ x, y, w: wide, h: tall });
+      g.fillStyle = PLATE;
+      g.beginPath();
+      g.roundRect(x - wide / 2 - 9, y - tall - 3, wide + 18, tall + 8, 5);
+      g.moveTo(x - 6, y + 5);
+      g.lineTo(x + 6, y + 5);
+      g.lineTo(x, y + 11);
+      g.fill();
+      write(g, c.name.toUpperCase(), x, y - tall - 8, 10, TEAM[c.team] ?? CREAM, { wide: true });
+      lines.forEach((l, i) => write(g, l, x, y - tall + 13 + i * 17, 16, CREAM));
     }
+    if (rest.length) this.voices(rest);
+    g.globalAlpha = 1;
+  }
+
+  /** What the player says, and what comes from somebody who is not in the picture: one block below the middle. */
+  private voices(all: Caption[]): void {
+    const g = this.g;
+    let low = this.h * 0.76;
+    const [from, to] = this.gap(low - 44 * all.length, low + 9);
+    // Between two thumbs two short lines are better than a long one.
+    const max = Math.min(to - from < this.w ? 290 : 420, to - from - 36);
+    const said = all.map((c) => split(g, c.team === 'player' ? c.text : `${c.name}: ${c.text}`, max));
+    const wide = said.map((lines) => Math.max(...lines.map((l) => g.measureText(l).width)) + 20);
+    const half = Math.max(...wide) / 2 + 8;
+    const x = Math.max(from + half, Math.min(to - half, this.w / 2));
+    all.forEach((c, n) => {
+      const lines = said[n];
+      const tall = lines.length * 18;
+      g.globalAlpha = Math.min(1, c.left * 2.5);
+      g.fillStyle = PLATE;
+      g.beginPath();
+      g.roundRect(x - wide[n] / 2, low - tall + 2, wide[n], tall + 5, 5);
+      g.fill();
+      lines.reverse().forEach((l, i) => write(g, l, x, low - i * 18, 16, TEAM[c.team] ?? CREAM));
+      low -= tall + 9;
+    });
   }
 }
 

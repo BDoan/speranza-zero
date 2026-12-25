@@ -12,7 +12,7 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 
 ## Now: a valley full of big buildings
 The owner wants a full game: huge buildings, more of everything, and a lot of fun. Maps get packed with big buildings before they
-get wide (ADR-030).
+get wide (ADR-031).
 1. **The Grand Hotel**: done. Seven floors, each with its own company, see the [game bible](GAME_DEV_BIBLE.md).
 2. **The machine hall inside the dam**: a cavern behind the two orange doors, with turbines, a crane and a way up to the crest.
 3. **Goals that change each raid**, so that there is always a reason to go somewhere else.

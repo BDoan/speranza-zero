@@ -3,7 +3,7 @@
 **Go down. Take what you can. Catch the last lift.**
 
 A single-player extraction shooter that runs in the browser, made for one phone: the Samsung Galaxy Z Fold 7. It also
-plays with a gamepad or with keyboard and mouse.
+plays on a computer, with keyboard and mouse or with a gamepad.
 
 ![The title screen: a cabin rides down the rope into the valley](docs/pictures/title.jpg)
 
@@ -67,6 +67,24 @@ gone, but a free kit always waits at the station.
 
 Every button can be moved and resized (pause, MOVE BUTTONS), separately for the inner and the cover screen. TUNE in the
 same menu puts every number behind the feel of the game on sliders, and COPY gives the changed ones as text.
+
+## Controls on a computer
+
+| What | Key |
+| :--- | :--- |
+| Walk, sprint | W A S D or the arrows, Shift |
+| Roll, crouch | Space, C |
+| Look, shoot, aim | Mouse, left button, right button |
+| Reload | R |
+| Open a case, take all of it, call a lift, get in | E |
+| Medicine | Q for what helps most, 1 to 5 for one of them |
+| Bag | Tab |
+| Wave to a rival | G |
+| Pause | Esc or P |
+
+The raid screen shows these keys instead of buttons. CHANGE KEYS in the pause menu gives every one of them another key or
+button of the mouse, and beside it are the speed of the mouse, also while aiming, and whether aiming, sprinting and crouching
+want a key held or pressed once. A raid takes the mouse; Esc gives it back. On a gamepad the buttons are on the screen too.
 
 ## Working on it
 
