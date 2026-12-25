@@ -5,6 +5,41 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #045: You have got mail
+- **Date:** 25 December 2026
+- **What it is:** whoever had something broken in a raid writes a letter afterwards. The envelopes lie on the page after a raid, with the sum in their window. Inside is a real
+  bill on paper: what is gone and what each piece cost, what is still open from before, a remark by hand about the dearest thing, a stamp. TEAR IT UP tears it in two, and there is
+  a pink copy under it, and a yellow one under that. It never costs anything. Why like this: ADR-053. In the same change, what people say in a raid and the points for a
+  hit no longer lie on top of each other.
+- **What comes next:** fifteen new things to find in the town below the station, with two more pages in the album. Then photographs of what one wears in the slots of MY GEAR.
+  Nice to have for the letters: a voice for the town, and paper that sounds like paper (see below).
+
+### Where things are
+- `src/config/mail.ts`: everything they write. `SENDERS` has the letterhead, headings, first sentences, small print, stamps and the voice of each sender, `REMARKS` what stands
+  there by hand, by the beginning of the name of a thing in `src/fx/bill.ts`, and `REMARK` what fits everything.
+- `src/systems/mail.ts`: `post()` makes the letters out of `summary.bill` and adds to what is owed (`hideout.owed`: for each sender how many letters there were, and the sum).
+- `src/ui/mail.ts` and `mail.css`: the envelope, and `Letters`, which lies over the menus. Whatever opens a letter calls `desk.letter(mail, done)`.
+- `tools/art/letters_mail.py`: the two fonts, cut down.
+- Raid screen: `Overlay.voices()` in `src/ui/raid/overlay.ts` puts what is said into one block at the bottom of the picture and gives back where that begins; `Cards.above()` in
+  `cards.ts` moves the points for a hit above it, and leaves out the oldest if there is no room. `gap()` and `room()` in `src/ui/raidHud.ts` measure what the buttons leave free. In the
+  low wide picture of the closed phone the points stand beside the aim instead.
+
+### Good to know
+- **A new house** (`house` in a `Charge`) without a sender of its own is written to by the town. A sender of its own needs one entry in `SENDERS`, and a colour in `mail.css`.
+- **A new name for a thing** in `bill.ts`: look whether a remark in `REMARKS` began with the old one. It falls back to a general remark, so nothing breaks.
+- The letters are played with sounds that were there already. If a recording of paper being torn is ever added under the name `rip`, it is played at once.
+- The Concierge reads his own letters aloud, with lines that he has from the hotel. Power company and town are silent.
+- Six things stand on the list one by one, four on a small screen. The rest is one line that unfolds the list.
+- Esc closes a letter, Enter tears it up. As long as one lies there, no key reaches the page behind it.
+
+### Checked
+- By real taps in 728 × 656, 728 × 536, 384 × 780 and 840 × 330, with keys in 1366 × 768 and 1920 × 1080: one to three envelopes, short and long lists, the first letter and the
+  twentieth, all copies torn. In 360 × 640 the paper can be scrolled by 7 pixels.
+- A whole raid by touch in which real furniture was broken, up to its bill. All menus by touch, a raid that is won and one that is lost, and a whole raid with keys and mouse.
+- Spoken lines and points with up to three people talking, on seven sizes, with the buttons on either side.
+- An old save without debts, and one with nonsense in them.
+- **Not checked:** the real phone, and how it sounds.
+
 ## Handoff #044: The valley answers back
 - **Date:** 25 December 2026
 - **What it is:** what stands about outdoors can be shot and blown up, like the furniture indoors (#023, #037): three cars, two lorries, the bus of line 42, eight lamp

@@ -526,3 +526,15 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Whoever moves cars about in the level, or adds one, has nothing to do for it. Whoever changes the size of a car's box in `build.py` has to change it in
   `SORTS` in `src/fx/yard.ts` as well, or the car is a rock again. The search takes about a tenth of a second, once. The shadows and the light that were painted into the
   valley beforehand stay on the ground when a car is gone. Machines that talk have voices of their own; the player's lifter keeps his.
+
+## ADR-053: The bill is a joke, and it stays one
+- **Status:** Accepted (25 December 2026; the owner wants a full game, and loves the humour of Borderlands and Duke Nukem. The bill itself was our own idea).
+- **Context:** Hundreds of things can be broken in a raid, and the game has added up what they cost since ADR-047, but nobody saw it. A bill that takes tokens
+  would teach people to walk round the furniture. A line with a number on the page after a raid would be read once.
+- **Decision:** It comes as post. Whoever owns what was broken writes a letter: the hotel, the power company, the town. A house without a letterhead of its own
+  belongs to the town, so nothing is ever left out. The debt is added up for ever and kept with the save, and the letters know how many there were before: twelve headings
+  for the hotel, nine for the power company, seven for the town, and after that they are numbered. One can do one thing with a letter, and that is tearing it up, copies
+  included. No token is ever taken, no trader minds, and nothing gets harder. The dearest thing gets a remark by hand, so that two bills are seldom the same.
+- **Consequences:** Whoever adds a thing that can be broken gives it a price in `src/fx/bill.ts` and can give it a remark in `src/config/mail.ts`; without one it gets a general
+  one. The sum is a score for those who like to break things, and stands in the open for a joke that somebody may want to make with it later (a certificate for the first million).
+  Two numbers for each sender is all that is saved, because a save in the cloud has room for 8,000 characters.

@@ -144,6 +144,8 @@ export interface HideoutState {
   /** Whose clothes the lifter wears: somebody who was caught. Own ones when there is nothing here. */
   outfit?: string;
   scrapbook?: Scrapbook;
+  /** What is open for broken furniture, by who wrote: how many letters came, and what they add up to. */
+  owed?: Record<string, [letters: number, sum: number]>;
 }
 
 /** What was ever carried home: see `systems/scrapbook.ts`. */
