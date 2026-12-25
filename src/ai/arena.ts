@@ -5,6 +5,7 @@ import type { Arsenal } from '../combat/arsenal';
 import { ShotSpec } from '../combat/shots';
 import { Target } from '../combat/targets';
 import { Effects } from '../fx/effects';
+import type { EntityLight } from '../world/materials';
 import { Solids } from '../world/solids';
 import { Nav } from './nav';
 
@@ -69,5 +70,6 @@ export interface Arena {
   /** Leaves someone's pack on the ground. */
   bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild): void;
   /** The light that falls on someone at p. */
-  light(p: THREE.Vector3, out: THREE.Color): void;
+  /** Puts something into the light of the place it is at. Returns how bright it is there: 1 like open ground. */
+  light(p: THREE.Vector3, out: EntityLight): number;
 }

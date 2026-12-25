@@ -1,0 +1,50 @@
+"""Puts the pictures of all surfaces into the game's folder, the heavy ones made lighter.
+
+    python shrink.py <tex> <game asset folder>      reads <tex>/<name>_c|n|d.webp, writes tex/ and hotel/signs.webp
+"""
+import os
+import shutil
+import sys
+
+from PIL import Image
+
+OUTDOORS = ('concrete', 'plate', 'corrugated', 'steel', 'stone', 'tiles', 'planks', 'plaster', 'cliff', 'asphalt', 'soil', 'grass', 'gravel')
+INDOORS = ('marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture')
+MOST = 230 * 1024       # a normal picture larger than this gets saved again
+
+
+def light(path, out, size=None):
+    """Bumps may be blurrier than colours: fewer dots or a stronger squeeze."""
+    im = Image.open(path).convert('RGB')
+    if size:
+        im = im.resize((im.width * size // im.height, size), Image.LANCZOS)
+    for q in (84, 76, 68, 60, 52, 44):
+        im.save(out, quality=q, method=5)
+        if os.path.getsize(out) < MOST * (1 if not size else .45):
+            break
+
+
+def main(tex, game):
+    os.makedirs(f'{game}/tex', exist_ok=True)
+    os.makedirs(f'{game}/hotel', exist_ok=True)
+    total = 0
+    for name in OUTDOORS + INDOORS:
+        for e in 'cnd':
+            a, b = f'{tex}/{name}_{e}.webp', f'{game}/tex/{name}_{e}.webp'
+            if e == 'd' and name in ('soil', 'grass', 'gravel'):
+                continue
+            if e != 'n' or os.path.getsize(a) < 60 * 1024:
+                shutil.copyfile(a, b)
+            elif name in INDOORS and name not in ('furniture', 'fittings'):
+                light(a, b, 512)
+            else:
+                light(a, b)
+            total += os.path.getsize(b)
+            if e == 'n':
+                print(f'{name:12} {os.path.getsize(a) // 1024:4} -> {os.path.getsize(b) // 1024:4} KB')
+    shutil.copyfile(f'{tex}/hotel_c.webp', f'{game}/hotel/signs.webp')
+    print('all surfaces', total // 1024, 'KB')
+
+
+if __name__ == '__main__':
+    main(*sys.argv[1:3])

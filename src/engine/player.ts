@@ -157,6 +157,9 @@ export class Player implements Target {
   private fast = 0;
   private flash = 0;
   private lightWait = 0;
+  /** How far the eyes have got used to a dark room: 1 outdoors, more inside. */
+  public eyes = 1;
+  private eyesGoal = 1;
   private triggered = false;
   private emptyFor = 0;
   /** What kind of gun it is, before parts. */
@@ -534,11 +537,15 @@ export class Player implements Target {
     this.lightWait -= dt;
     if (this.lightWait <= 0) {
       this.lightWait = 0.1;
-      const l = p.light.uAmb.value;
-      this.arena.light(this.pos, l);
+      const all = this.arena.light(this.pos, p.light);
+      const sky = p.light.uAmb.value.g;
+      const lamps = all - sky;
       const roof = !!this.arena.solids.ray(this.pos.x, this.pos.y + 1.7, this.pos.z, 0, 1, 0, 7);
-      this.dark = roof && l.g < (this.dark ? 0.52 : 0.42);
+      this.dark = roof && sky + lamps * 3 < (this.dark ? 0.52 : 0.42);
+      this.eyesGoal = 1 + 0.62 * (1 - THREE.MathUtils.smoothstep(sky + Math.min(0.8, lamps) * 0.4, 0.14, 0.5));
     }
+    // Eyes get used to the dark slowly and to daylight fast.
+    this.eyes += (this.eyesGoal - this.eyes) * (1 - Math.exp((this.eyesGoal > this.eyes ? -1.3 : -3) * dt));
     this.strapLamp(dt);
     this.camera(dt, camera);
   }
@@ -547,7 +554,7 @@ export class Player implements Target {
   private strapLamp(dt: number): void {
     this.lamp += ((this.dark && this.alive && !this.car ? 1 : 0) - this.lamp) * (1 - Math.exp(-5 * dt));
     const u = weatherUniforms;
-    u.uLampCol.value.setRGB(1, 0.84, 0.62).multiplyScalar(this.lamp < 0.02 ? 0 : 5.4 * this.lamp);
+    u.uLampCol.value.setRGB(1, 0.84, 0.62).multiplyScalar(this.lamp < 0.02 ? 0 : (5.4 * this.lamp) / this.eyes);
     if (this.lamp < 0.02) return;
     const cp = Math.cos(this.pitch);
     u.uLampDir.value.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch) - 0.08, -Math.cos(this.yaw) * cp).normalize();

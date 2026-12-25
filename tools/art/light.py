@@ -3,7 +3,7 @@
     python -I light.py uv     <tex> <work> <object> [size]     unwrap for the light map -> <object>.uv.blend
     python -I light.py bake   <tex> <work> <part> <pass> [samples]
                               part: level | ground | probe | hotel | boxes | people,  pass: sky | bounce | sun | lamp
-    python -I light.py finish <tex> <work> <game asset folder>
+    python -I light.py finish <tex> <work> <game asset folder>/level     (the hotel's files go to <…>/hotel)
 
 Objects: `level` (level.py) and `hotel` (hotel.py), both in the work folder as <object>.raw.blend.
 Passes: `sky` = light of the sky with every bounce, `bounce` = sunlight after its first hit, `sun` = where the
@@ -353,10 +353,12 @@ def denoise(a):
 
 
 def light(work, part):
-    b = {k: np.load(f'{work}/bake_{part}_{k}.npy').astype(np.float32) for k in ('sky', 'bounce', 'sun', 'normal') if os.path.exists(f'{work}/bake_{part}_{k}.npy')}
+    b = {k: np.load(f'{work}/bake_{part}_{k}.npy').astype(np.float32) for k in ('sky', 'bounce', 'lamp', 'sun', 'normal') if os.path.exists(f'{work}/bake_{part}_{k}.npy')}
     mask = b['sky'][..., 3] > .5
     out = {}
-    for k in ('sky', 'bounce'):
+    for k in ('sky', 'bounce', 'lamp'):
+        if k not in b:
+            continue
         a, m = spread(b[k][..., :3], mask, 10)
         a[~m] = np.median(a[mask], 0)
         out[k] = np.clip(denoise(a), 0, None)
@@ -380,36 +382,87 @@ def save_light(a, path, q=90):
     Image.fromarray((e * 255 + .5).astype(np.uint8)).save(path, quality=q, method=5)
 
 
-def finish(tex, work, game):
+def finish(work, game):
     from PIL import Image
     from scipy import ndimage
-    import gltf_out
     os.makedirs(game, exist_ok=True)
-    white = None
-    for part in ('level', 'ground'):
-        L = light(work, part)
-        c = L['sky'] + L['bounce']
-        if part == 'ground':
-            open_ = np.percentile(c.mean(2), 85)
-            white = c[np.abs(c.mean(2) - open_) < .02].mean(0)
-            log('open ground light', white)
-        else:
-            lv = (c, L['sun'])
-            continue
-        save_light(c, f'{game}/ground_light.webp')
-        Image.fromarray((L['sun'] * 255).astype(np.uint8)).save(f'{game}/ground_sun.webp', quality=82, method=5)
-    c, v = lv
+    house = f'{game}/../hotel'
+    os.makedirs(house, exist_ok=True)
+    grey = lambda v, path, q: Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=q, method=5)
+    L = light(work, 'ground')
+    c = L['sky'] + L['bounce']
+    open_ = np.percentile(c.mean(2), 85)
+    white = c[np.abs(c.mean(2) - open_) < .02].mean(0)
+    log('open ground light', white)
+    save_light(c, f'{game}/ground_light.webp')
+    grey(L['sun'], f'{game}/ground_sun.webp', 82)
+    L = light(work, 'level')
+    c, v = L['sky'] + L['bounce'], L['sun']
     c[-8:, :8], v[-8:, :8] = white, 1
     save_light(c, f'{game}/level_light.webp')
-    Image.fromarray((v * 255).astype(np.uint8)).save(f'{game}/level_sun.webp', quality=84, method=5)
+    grey(v, f'{game}/level_sun.webp', 84)
+    L = light(work, 'hotel')
+    c, v = L['sky'] + L['bounce'], L['sun']
+    c[-8:, :8], v[-8:, :8] = white, 1
+    save_light(c, f'{house}/light.webp', 88)
+    grey(half(v), f'{house}/sun.webp', 80)
+    save_light(L['lamp'], f'{house}/lamp.webp', 88)
     # Light around people: skip what was measured inside solid things.
     p = np.load(f'{work}/bake_probe_sky.npy').astype(np.float32)[..., :3] + np.load(f'{work}/bake_probe_bounce.npy').astype(np.float32)[..., :3]
     bad = p.mean(2) < .02
     p, _ = spread(p, ~bad, 12)
     p = ndimage.gaussian_filter(p, (.8, .8, 0))
     save_light(p, f'{game}/probe.png')
+    dressed(work, house)
     shapes(work, game)
-    geometry(tex, work, game)
+    geometry(work)
+
+
+def half(a):
+    return a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, *a.shape[2:]).mean((1, 3))
+
+
+def dressed(work, house):
+    """The light on the furniture (four points on five sides of every piece) and round people on each floor."""
+    d = json.load(open(f'{work}/hotel.json'))
+    n = len(d['rows'])
+    sky = felt(work, 'boxes', 'sky', n * 20) + felt(work, 'boxes', 'bounce', n * 20)
+    lamp, sun = felt(work, 'boxes', 'lamp', n * 20), felt(work, 'boxes', 'sun', n * 20)
+    both = (sky + lamp).mean(1).reshape(n, 20)
+    # Points that ended up inside a wall or a neighbour feel nothing: they take half of what the others feel.
+    dark = both < .04 * np.median(np.sort(both, 1)[:, 10:], 1)[:, None]
+    for a in (sky, lamp):
+        a = a.reshape(n, 20, 3)
+        w = (~dark)[..., None]
+        mean = (a * w).sum(1, keepdims=True) / np.maximum(1, w.sum(1, keepdims=True))
+        a[:] = np.where(w, a, mean * .5)
+    sun = np.repeat((sun.reshape(n, 20, 3).max((1, 2)) > .02)[:, None, None], 20, 1).repeat(3, 2) * TOP
+    save_light(np.concatenate([sky.reshape(n, 20, 3), lamp.reshape(n, 20, 3), sun], 0), f'{house}/pieces.png')
+    g = PEOPLE
+    shape = (g['levels'], g['ny'], g['nx'])
+    q = people_points()
+    b = np.array([r[:9] for r in d['boxes']], float)
+    # Points inside walls and wardrobes take the light next to them on the same floor.
+    inside = np.zeros(len(q), bool)
+    for x, y, z, hx, hy, hz, yaw, *_ in b:
+        r = q - (x, -z, y)
+        c, s = math.cos(yaw), math.sin(yaw)
+        u, v = r[:, 0] * c - r[:, 1] * s, r[:, 0] * s + r[:, 1] * c
+        inside |= (np.abs(u) < hx + .12) & (np.abs(v) < hz + .12) & (np.abs(r[:, 2]) < hy + .1)
+    out = []
+    for part in (('sky', 'bounce'), ('lamp',)):
+        a = sum(felt(work, 'people', k, len(q) * 4) for k in part).reshape(-1, 4, 3)
+        a = a[:, 0] * .5 + a[:, 1:].mean(1) * .5
+        a, ok = a.reshape(*shape, 3), ~inside.reshape(shape)
+        rows = []
+        for k in range(shape[0]):
+            e, _ = spread(a[k], ok[k], 30)
+            rows.append(e)
+        out.append(np.concatenate(rows, 0))
+    save_light(np.concatenate(out, 1), f'{house}/people.png')
+    json.dump({'pieces': d['pieces'], 'boxes': d['boxes_of'], 'rows': d['rows'], 'lamps': d['lamps'], 'fires': d['fires'], 'cases': d['cases'],
+               'people': [g['x0'], -g['y0'] - g['ny'], g['nx'], g['ny'], g['levels'], g['z0'], g['step']]}, open(f'{house}/hotel.json', 'w'), separators=(',', ':'))
+    log('furniture', n, 'dark points', int(dark.sum()), 'people', shape, 'inside walls', int(inside.sum()))
 
 
 def openness(p):
@@ -428,6 +481,9 @@ def shapes(work, game):
     """Heights of the ground, what covers it, the mountains, and the light on each plant."""
     from PIL import Image
     d = json.load(open(f'{work}/level.json'))
+    house = json.load(open(f'{work}/hotel.json'))
+    for k in ('boxes', 'cyls', 'floors'):
+        d[k] += house[k]
     for key, up in (('trees', 6.0), ('bushes', .8)):
         q = np.array([t[-5:] for t in d[key]], float)
         at = np.stack([q[:, 0], -q[:, 2], q[:, 1] + up * q[:, 3]], 1)
@@ -456,33 +512,16 @@ def mountains(game):
     log('far', len(p))
 
 
-def geometry(tex, work, game):
-    import gltf_out
+def geometry(work):
+    """The valley's own buildings: the dam, four quarters of the valley, and what stands far away."""
+    import hotel_out
     bpy.ops.wm.open_mainfile(filepath=f'{work}/level.uv.blend')
-    ob = bpy.data.objects['level']
-    me = ob.data
-    names = [m.name for m in me.materials]
-    n = len(me.polygons)
-    mat = np.zeros(n, np.int32)
-    me.polygons.foreach_get('material_index', mat)
-    c = np.zeros(n * 3, np.float32)
-    me.polygons.foreach_get('center', c)
-    c = c.reshape(-1, 3)
-    # Pieces for culling: the dam, and four quarters of the valley.
-    zone = np.where(c[:, 1] > 68, 4, (c[:, 0] > 0).astype(int) + 2 * (c[:, 1] > -2).astype(int))
-    zone = np.where((np.abs(c[:, 0]) > 78) | (c[:, 1] < -78), 5, zone)
-    part = me.attributes.new('part', 'INT', 'FACE')
-    part.data.foreach_set('value', (zone * 32 + mat).astype(np.int32))
-    G = gltf_out.level_geometry(ob)
-    out = gltf_out.Out()
-    mats = {k: out.material(k, rough=1, metal=0) for k in names}
-    tri = 0
-    for key, g in sorted(G.items()):
-        z, m = divmod(key, 32)
-        out.node(f'{names[m]}_{z}', None, mesh=out.mesh(f'{names[m]}_{z}', [out.prim(g, mats[names[m]])]))
-        tri += len(g['index']) // 3
-    out.save(f'{work}/level.raw.glb')
-    log('level', tri, 'triangles in', len(G), 'pieces', os.path.getsize(f'{work}/level.raw.glb') // 1024, 'KB')
+    c, name, _ = hotel_out.corners(bpy.data.objects['level'], 'light')
+    at = c['position'].reshape(-1, 3, 3).mean(1)
+    x, z = at[:, 0], at[:, 2]
+    zone = np.where(z < -68, 4, (x > 0).astype(int) + 2 * (z < 2).astype(int))
+    zone = np.where((np.abs(x) > 78) | (z > 78), 5, zone)
+    hotel_out.write(c, name, zone, f'{work}/level.raw.glb')
 
 
 if __name__ == '__main__':
@@ -493,4 +532,4 @@ if __name__ == '__main__':
     elif a[0] == 'bake':
         bake(*P, a[3], a[4], *[int(x) for x in a[5:]])
     else:
-        finish(*P, os.path.abspath(a[3]))
+        finish(P[1], os.path.abspath(a[3]))

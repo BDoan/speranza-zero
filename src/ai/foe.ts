@@ -141,7 +141,7 @@ export abstract class Foe implements Target {
     this.lightWait -= dt;
     if (this.lightWait <= 0) {
       this.lightWait = 0.12;
-      this.arena.light(this.pos, this.entityLight().uAmb.value);
+      this.arena.light(this.pos, this.entityLight());
     }
     this.draw(dt);
   }

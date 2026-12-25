@@ -77,7 +77,7 @@ export class LootBox {
     this.prop.root.visible = d < 95;
     if (!this.lit) {
       this.lit = true;
-      this.arena.light(this.pos, this.prop.light.uAmb.value);
+      this.arena.light(this.pos, this.prop.light);
     }
     if (this.opened && this.lid < 1) {
       this.lid = Math.min(1, this.lid + dt * 1.9);

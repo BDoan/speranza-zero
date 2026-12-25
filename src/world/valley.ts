@@ -1,21 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assets } from '../assets/loader';
 import { WeatherCondition } from '../types/game';
+import { House, standing } from './house';
 import { SolidData, Solids, Surface } from './solids';
-import {
-  backdropMaterial,
-  Baked,
-  decalMaterial,
-  groundMaterial,
-  installHaze,
-  LIGHT_TOP,
-  plainMaterial,
-  SUN_DIR,
-  surfaceMaterial,
-  weatherUniforms
-} from './materials';
+import { backdropMaterial, EntityLight, groundMaterial, installHaze, LIGHT_TOP, SUN_DIR, weatherUniforms } from './materials';
 import { buildPlants, Plants } from './plants';
+import { Baked, buildingMaterial, decalMaterial, INDOORS, layerOf, OUTDOORS, shadeDepthMaterial, shadeMaterial, SurfaceStack } from './surfaces';
 
 export interface StationData {
   sign: string;
@@ -41,21 +31,6 @@ export interface LevelData extends SolidData {
   spawn: [number, number, number];
 }
 
-const SURFACES: Record<string, { paint: 'map' | 'all'; avg: number }> = {
-  concrete: { paint: 'map', avg: 0.25 },
-  plate: { paint: 'map', avg: 0.43 },
-  corrugated: { paint: 'map', avg: 0.31 },
-  steel: { paint: 'map', avg: 0.13 },
-  stone: { paint: 'all', avg: 0.21 },
-  tiles: { paint: 'all', avg: 0.12 },
-  planks: { paint: 'all', avg: 0.175 },
-  plaster: { paint: 'map', avg: 0.41 },
-  cliff: { paint: 'all', avg: 0.2 },
-  asphalt: { paint: 'map', avg: 0.115 }
-};
-
-const GROUND = ['soil', 'grass', 'gravel', 'asphalt', 'cliff'];
-
 /** The valley: ground, buildings, mountains, sky, plants, and the light on them. */
 export class Valley {
   public readonly group = new THREE.Group();
@@ -64,10 +39,11 @@ export class Valley {
   public readonly sun = new THREE.DirectionalLight('#ffe0b0', 4.2);
   public readonly environment: THREE.Texture;
   public plants: Plants | null = null;
+  public house!: House;
   private casters = new THREE.Group();
   private sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private water: THREE.Mesh | null = null;
-  private probe: { size: number; rgb: Float32Array };
+  private probe: { size: number; rgb: Float32Array; open: number };
   private weather: WeatherCondition = 'clear';
   private flash = 0;
 
@@ -93,9 +69,8 @@ export class Valley {
     installHaze();
     const L = 'level/';
     const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const tile = (n: string, k: 'c' | 'n' | 'd') => assets.texture(`tex/${n}_${k}.webp`, { srgb: k === 'c', repeat: true, aniso: k === 'd' ? 2 : aniso });
-    const names = Object.keys(SURFACES);
-    const [heights, data, far, probe, env, skyTex, levelLight, levelSun, groundLight, groundSun, splat, splatPixels, model, decals, colors, normals, datas, soil] = await Promise.all([
+    const stack = new SurfaceStack(renderer, aniso);
+    const [heights, data, far, probe, env, skyTex, levelLight, levelSun, groundLight, groundSun, splat, splatPixels, model, decals, house] = await Promise.all([
       assets.binary(`${L}ground.bin`),
       assets.json<LevelData>(`${L}level.json`),
       assets.binary(`${L}far.bin`),
@@ -110,34 +85,21 @@ export class Valley {
       assets.pixels(`${L}splat.webp`),
       assets.model(`${L}level.glb`),
       assets.texture('tex/decals_c.webp', { srgb: true, aniso }),
-      Promise.all(names.map((n) => tile(n, 'c'))),
-      Promise.all(names.map((n) => tile(n, 'n'))),
-      Promise.all(names.map((n) => tile(n, 'd'))),
-      Promise.all(['soil', 'grass', 'gravel'].map(async (n) => ({ color: await tile(n, 'c'), normal: await tile(n, 'n') })))
+      House.load('hotel', stack, aniso),
+      stack.load([...OUTDOORS, ...INDOORS])
     ]);
     const h16 = new Int16Array(heights);
     const h = new Float32Array(h16.length);
     for (let i = 0; i < h.length; i++) h[i] = h16[i] / 100;
     const v = new Valley({ solids: new Solids(h, data), data, environment: makeEnvironment(renderer, env), sky: skyTex, probe });
 
-    const baked: Baked = { light: levelLight, sun: levelSun };
-    const mats: Record<string, THREE.Material> = {
-      plain: plainMaterial('plain', baked),
-      glass: plainMaterial('glass', baked),
-      lamp: plainMaterial('lamp', baked),
-      decal: decalMaterial(decals, baked)
-    };
-    names.forEach((n, i) => {
-      mats[n] = surfaceMaterial(n, { color: colors[i], normal: normals[i], data: datas[i] }, baked, SURFACES[n].paint, SURFACES[n].avg);
-    });
-    v.addBuildings(model.scene, mats);
-
-    const cliff = names.indexOf('cliff');
-    const road = names.indexOf('asphalt');
-    const layers = [...soil, { color: colors[road], normal: normals[road] }, { color: colors[cliff], normal: normals[cliff] }];
-    v.addGround(groundMaterial({ splat, layers }, { light: groundLight, sun: groundSun }));
-    v.addBackdrop(far, backdropMaterial(soil[1].color, colors[cliff], normals[cliff]));
-    v.addWater(normals[names.indexOf('steel')]);
+    v.addBuildings(model.scene, stack, { light: levelLight, sun: levelSun }, decals);
+    v.house = house;
+    v.group.add(house.group);
+    v.addShades(house.shades, house.group.children.find((m) => m.name.startsWith('solid'))!.matrix);
+    v.addGround(groundMaterial(stack, (['soil', 'grass', 'gravel', 'asphalt', 'cliff'] as const).map(layerOf), splat, { light: groundLight, sun: groundSun }));
+    v.addBackdrop(far, backdropMaterial(stack, layerOf('grass'), layerOf('cliff')));
+    v.addWater(stack);
     for (const [kind, x, y, z, s] of data.trees) {
       if (Math.abs(x) < 78 && z > -62 && z < 78) v.solids.addCylinder(x, y, z, (kind === 'pine' ? 0.24 : 0.34) * s, 6 * s, Surface.Wood);
     }
@@ -178,42 +140,32 @@ export class Valley {
     this.casters.visible = false;
   }
 
-  private addBuildings(scene: THREE.Object3D, mats: Record<string, THREE.Material>): void {
-    scene.updateMatrixWorld(true);
-    const zones = new Map<string, THREE.BufferGeometry[]>();
-    const meshes: THREE.Mesh[] = [];
-    scene.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
-    });
-    for (const o of meshes) {
-      const [kind, zone] = (o.name || o.parent!.name).split('_');
-      const mesh = new THREE.Mesh(o.geometry, mats[kind]);
-      mesh.name = `${kind}_${zone}`;
-      mesh.applyMatrix4(o.matrixWorld);
-      mesh.matrixAutoUpdate = false;
-      mesh.updateMatrix();
-      mesh.receiveShadow = kind !== 'lamp';
-      if (kind === 'decal') mesh.renderOrder = 1;
-      this.group.add(mesh);
-      if (kind === 'decal' || kind === 'lamp' || zone === '5') continue;
-      const src = o.geometry.getAttribute('position');
-      const pos = new Float32Array(src.count * 3);
-      const p = new THREE.Vector3();
-      for (let i = 0; i < src.count; i++) p.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld).toArray(pos, i * 3);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const ix = o.geometry.getIndex()!;
-      g.setIndex(new THREE.BufferAttribute(new Uint32Array(ix.array), 1));
-      zones.set(zone, [...(zones.get(zone) ?? []), g]);
+  private addBuildings(scene: THREE.Object3D, stack: SurfaceStack, baked: Baked, signs: THREE.Texture): void {
+    const wall = buildingMaterial(stack, baked);
+    const sign = decalMaterial(signs, baked);
+    for (const m of standing(scene)) {
+      const decal = m.name === 'decal';
+      m.material = decal ? sign : wall;
+      m.receiveShadow = true;
+      if (decal) m.renderOrder = 1;
+      this.group.add(m);
+      // What stands far away (piece 5) throws no live shadows.
+      if (!decal && m.name !== 'solid_5') this.addShades([m.geometry], m.matrix);
     }
-    const dark = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-    dark.shadowSide = THREE.DoubleSide;
-    zones.forEach((list) => {
-      const m = new THREE.Mesh(mergeGeometries(list)!, dark);
+  }
+
+  private shade = shadeMaterial();
+  private shadeDepth = shadeDepthMaterial();
+
+  private addShades(list: THREE.BufferGeometry[], place: THREE.Matrix4): void {
+    for (const g of list) {
+      const m = new THREE.Mesh(g, this.shade);
+      m.customDepthMaterial = this.shadeDepth;
       m.castShadow = true;
       m.matrixAutoUpdate = false;
+      m.matrix.copy(place);
       this.casters.add(m);
-    });
+    }
   }
 
   private addGround(mat: THREE.Material): void {
@@ -297,20 +249,20 @@ export class Valley {
     this.group.add(m);
   }
 
-  private addWater(ripples: THREE.Texture): void {
+  private addWater(stack: SurfaceStack): void {
     const g = new THREE.PlaneGeometry(52, 13.4, 1, 1).rotateX(-Math.PI / 2);
     const m = new THREE.MeshStandardMaterial({ color: '#1f3d38', roughness: 0.07, metalness: 0.1, transparent: true, opacity: 0.9, envMapIntensity: 1.15 });
     m.onBeforeCompile = (shader) => {
-      shader.uniforms.uRipple = { value: ripples };
+      shader.uniforms.uNormalA = { value: stack.normal };
       shader.uniforms.uTime = weatherUniforms.uTime;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
         .replace('#include <fog_vertex>', '#include <fog_vertex>\n vWPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform sampler2D uRipple; uniform float uTime;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform mediump sampler2DArray uNormalA; uniform float uTime;')
         .replace(
           '#include <normal_fragment_maps>',
-          `vec2 rp = texture2D( uRipple, vWPos.xz * .11 + uTime * vec2( .011, .007 ) ).xy + texture2D( uRipple, vWPos.zx * .17 - uTime * vec2( .009, .013 ) ).xy - 1.0;
+          `vec2 rp = texture( uNormalA, vec3( vWPos.xz * .11 + uTime * vec2( .011, .007 ), ${layerOf('steel').toFixed(1)} ) ).xy + texture( uNormalA, vec3( vWPos.zx * .17 - uTime * vec2( .009, .013 ), ${layerOf('steel').toFixed(1)} ) ).xy - 1.0;
            normal = normalize( ( viewMatrix * vec4( normalize( vec3( rp.x * .16, 1.0, rp.y * .16 ) ), 0.0 ) ).xyz );`
         );
     };
@@ -321,8 +273,8 @@ export class Valley {
     this.group.add(w);
   }
 
-  /** Light around a person or machine here, compared to open ground (1, 1, 1). */
-  public lightAt(at: { x: number; y: number; z: number }, out: THREE.Color): THREE.Color {
+  /** Light around a person or machine here, compared to open ground (1, 1, 1). `lamp`: what lamps add inside the hotel. */
+  public lightAt(at: { x: number; y: number; z: number }, out: THREE.Color, lamp?: THREE.Color): THREE.Color {
     const n = this.probe.size;
     const u = Math.max(0, Math.min(n - 1.001, ((at.x + 80) / 160) * n - 0.5));
     const v = Math.max(0, Math.min(n - 1.001, ((at.z + 80) / 160) * n - 0.5));
@@ -334,7 +286,17 @@ export class Valley {
     const mix = (c: number) =>
       (p[(j * n + i) * 3 + c] * (1 - a) + p[(j * n + i + 1) * 3 + c] * a) * (1 - b) +
       (p[((j + 1) * n + i) * 3 + c] * (1 - a) + p[((j + 1) * n + i + 1) * 3 + c] * a) * b;
-    return out.setRGB(mix(0), mix(1), mix(2));
+    out.setRGB(mix(0), mix(1), mix(2));
+    const glow = lamp ?? Valley.lamp;
+    const inside = this.house.lightAt(at, Valley.sky, glow);
+    if (inside > 0) out.lerp(Valley.sky.multiplyScalar(1 / this.probe.open), inside);
+    glow.multiplyScalar(inside);
+    return out;
+  }
+
+  /** Puts somebody into the light of the place they stand in. Returns how bright it is there: 1 like open ground. */
+  public lightOn(at: { x: number; y: number; z: number }, light: EntityLight): number {
+    return this.lightAt(at, light.uAmb.value, light.uGlow.value).g + light.uGlow.value.g / this.probe.open;
   }
 
   /** How fine the shadows are and how much grass grows. */
@@ -412,15 +374,18 @@ export class Valley {
     const gust = 0.5 + 0.5 * Math.sin(t * 0.7) * Math.sin(t * 0.31 + 1);
     weatherUniforms.uWind.value.set((0.05 + 0.07 * gust) * (1 + wind * 3), (0.03 + 0.04 * gust) * (1 + wind * 3));
     this.plants?.update(focus, camera);
+    this.house.update(camera.position);
   }
 
+  private static sky = new THREE.Color();
+  private static lamp = new THREE.Color();
   private static f = new THREE.Vector3();
   private static d = new THREE.Vector3();
   private static r = new THREE.Vector3();
   private static u = new THREE.Vector3();
 }
 
-function readProbe(im: ImageData): { size: number; rgb: Float32Array } {
+function readProbe(im: ImageData): { size: number; rgb: Float32Array; open: number } {
   const n = im.width;
   const rgb = new Float32Array(n * n * 3);
   const lin = (v: number) => {
@@ -436,7 +401,7 @@ function readProbe(im: ImageData): { size: number; rgb: Float32Array } {
   all.sort((a, b) => a - b);
   const open = all[Math.floor(all.length * 0.8)] || 1;
   for (let i = 0; i < rgb.length; i++) rgb[i] = Math.min(1.6, rgb[i] / open);
-  return { size: n, rgb };
+  return { size: n, rgb, open };
 }
 
 function makeEnvironment(renderer: THREE.WebGLRenderer, buf: ArrayBuffer): THREE.Texture {

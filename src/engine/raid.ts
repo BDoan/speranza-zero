@@ -20,6 +20,7 @@ import { cells, pack, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
 import { LootItem, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
 import { heartOf, LootBox, Scrap } from '../world/loot';
+import { EntityLight } from '../world/materials';
 import { Mark, Solids, Surface } from '../world/solids';
 import { Valley } from '../world/valley';
 import { HudState } from './hud';
@@ -256,8 +257,8 @@ export class Raid implements Arena {
 
   // ------------------------------------------------------------------ what enemies need (Arena)
 
-  public light(p: THREE.Vector3, out: THREE.Color): void {
-    this.valley.lightAt(p, out);
+  public light(p: THREE.Vector3, out: EntityLight): number {
+    return this.valley.lightOn(p, out);
   }
 
   public mayPath(): boolean {
@@ -672,6 +673,7 @@ export class Raid implements Arena {
     this.stage.hurt = Math.max(0, this.stage.hurt - real * 1.5);
     this.stage.faint = p.alive ? Math.max(0, 1 - p.hp / 38) : 1;
     this.stage.frost = Math.min(1, this.frost / 90);
+    this.stage.eyes = p.eyes;
     this.sound.listener(camera.position, camera.getWorldDirection(v0));
     this.music();
     this.report(real, camera);
@@ -1033,6 +1035,7 @@ export class Raid implements Arena {
     this.scene.removeFromParent();
     this.solids.release(this.solidMark);
     this.stage.hurt = this.stage.faint = this.stage.frost = 0;
+    this.stage.eyes = 1;
     this.sound.blocked = null;
     this.sound.score.tension = 0;
     void this.boarded;

@@ -81,8 +81,8 @@ class Dressing:
             dead = lamp + '_dead'
             self.kit[dead], self.size[dead], self.boxes[dead], self.default[dead] = self.kit[lamp], self.size[lamp], self.boxes[lamp], self.default[lamp]
             self.kit[lamp] = joined(self.kit[lamp], glass)
-            self.kit[dead].name = 'kit_' + dead
-            self.kit[lamp].name = 'kit_' + lamp
+            for k in (dead, lamp):
+                self.kit[k].name, self.kit[k].use_fake_user = 'kit_' + k, True
 
     def define(self, name, build, size=(0, 0, 0)):
         """A piece made by a function of tools/art/furnish.py or one like it."""

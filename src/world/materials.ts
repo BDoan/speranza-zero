@@ -15,6 +15,8 @@ export const weatherUniforms = {
   uSunShare: { value: 1 },
   uTime: { value: 0 },
   uWind: { value: new THREE.Vector2(0.12, 0.05) },
+  /** How bright the lamps of the buildings burn. */
+  uLamps: { value: 1 },
   /** The lamp on the player's strap: a cone that lights dark rooms. */
   uLampAt: { value: new THREE.Vector3() },
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
@@ -141,108 +143,16 @@ function worldPos(shader: Shader): void {
     .replace('#include <fog_vertex>', '#include <fog_vertex>\n vWPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
 }
 
-export interface SurfaceMaps {
+/** The stack of all surfaces (surfaces.ts), and where the wanted ones lie in it. */
+export interface Stack {
   color: THREE.Texture;
-  normal?: THREE.Texture;
-  data?: THREE.Texture;
+  normal: THREE.Texture;
 }
 
-export interface Baked {
-  light: THREE.Texture;
-  sun: THREE.Texture;
-}
+const STACK = 'uniform mediump sampler2DArray uColorA, uNormalA;';
 
-/**
- * A wall, sheet or stone of the valley. `paint`: how the corner colour is used: 'map' follows the
- * red channel of the data picture (paint worn off to rust), 'all' colours everything.
- */
-export function surfaceMaterial(name: string, maps: SurfaceMaps, baked: Baked, paint: 'map' | 'all', average = 0.5): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({
-    name,
-    map: maps.color,
-    normalMap: maps.normal ?? null,
-    roughnessMap: maps.data ?? null,
-    metalnessMap: maps.data ?? null,
-    roughness: maps.data ? 1 : 0.86,
-    metalness: maps.data ? 1 : 0,
-    lightMap: baked.light,
-    lightMapIntensity: Math.PI * LIGHT_TOP,
-    vertexColors: true
-  });
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, weatherUniforms);
-    worldPos(shader);
-    bakedLight(shader, baked.sun);
-    const mask = paint === 'map' ? 'texture2D( roughnessMap, vRoughnessMapUv ).r' : '1.0';
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n#define SHELTER smoothstep( .10, .26, bakedOpen )\nfloat bakedOpen;${SHARED}`)
-      .replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-         float macro = texture2D( map, vMapUv * .131 + .37 ).g * .6 + texture2D( map, vMapUv * .043 + .11 ).g * .4;
-         diffuseColor.rgb *= clamp( .52 + .48 * macro / ${average.toFixed(3)}, .6, 1.4 );`
-      )
-      .replace('#include <color_fragment>', `diffuseColor.rgb *= mix( vec3( 1.0 ), pow( vColor.rgb, vec3( 2.2 ) ), ${mask} );`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n bakedOpen = texture2D( lightMap, vLightMapUv ).g;\n${WEATHER}`);
-  };
-  m.customProgramCacheKey = () => `surface-${paint}-${average}`;
-  return m;
-}
-
-/** Plain things without a picture: glass, lamps, rubber. */
-export function plainMaterial(kind: 'plain' | 'glass' | 'lamp', baked: Baked): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({
-    name: kind,
-    roughness: kind === 'glass' ? 0.12 : 0.85,
-    metalness: kind === 'glass' ? 0.25 : 0,
-    color: kind === 'glass' ? '#1c2529' : '#ffffff',
-    vertexColors: true,
-    lightMap: baked.light,
-    lightMapIntensity: Math.PI * LIGHT_TOP
-  });
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, weatherUniforms);
-    worldPos(shader);
-    bakedLight(shader, baked.sun);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>${SHARED}`)
-      .replace(
-        '#include <color_fragment>',
-        kind === 'glass'
-          ? ''
-          : kind === 'lamp'
-            ? 'vec3 lampC = pow( vColor.rgb, vec3( 2.2 ) ); diffuseColor.rgb *= lampC; totalEmissiveRadiance += lampC * 3.2;'
-            : 'diffuseColor.rgb *= pow( vColor.rgb, vec3( 2.2 ) );'
-      );
-  };
-  m.customProgramCacheKey = () => `plain-${kind}`;
-  return m;
-}
-
-/** Signs, paint marks and stains that lie on other surfaces. */
-export function decalMaterial(map: THREE.Texture, baked: Baked): THREE.MeshStandardMaterial {
-  const m = surfaceMaterial('decal', { color: map }, baked, 'all');
-  m.transparent = true;
-  m.depthWrite = false;
-  m.polygonOffset = true;
-  m.polygonOffsetFactor = -2;
-  m.polygonOffsetUnits = -2;
-  const base = m.onBeforeCompile;
-  m.onBeforeCompile = (shader, r) => {
-    base.call(m, shader, r);
-    shader.fragmentShader = shader.fragmentShader.replace(/float macro = [^;]+;\s*diffuseColor\.rgb \*= clamp[^;]+;/, '');
-  };
-  m.customProgramCacheKey = () => 'decal';
-  return m;
-}
-
-export interface GroundMaps {
-  splat: THREE.Texture;
-  layers: { color: THREE.Texture; normal: THREE.Texture }[]; // soil, grass, gravel, asphalt, cliff
-}
-
-/** The close ground: five photographed surfaces mixed by a painted map and by how steep it is. */
-export function groundMaterial(maps: GroundMaps, baked: Baked): THREE.MeshStandardMaterial {
+/** The close ground: five photographed surfaces (soil, grass, gravel, asphalt, cliff) mixed by a painted map and by how steep it is. */
+export function groundMaterial(stack: Stack, layers: number[], splat: THREE.Texture, baked: { light: THREE.Texture; sun: THREE.Texture }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
     name: 'ground',
     roughness: 0.95,
@@ -252,17 +162,9 @@ export function groundMaterial(maps: GroundMaps, baked: Baked): THREE.MeshStanda
   });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, weatherUniforms, {
-      uSplat: { value: maps.splat },
-      uC0: { value: maps.layers[0].color },
-      uC1: { value: maps.layers[1].color },
-      uC2: { value: maps.layers[2].color },
-      uC3: { value: maps.layers[3].color },
-      uC4: { value: maps.layers[4].color },
-      uN0: { value: maps.layers[0].normal },
-      uN1: { value: maps.layers[1].normal },
-      uN2: { value: maps.layers[2].normal },
-      uN3: { value: maps.layers[3].normal },
-      uN4: { value: maps.layers[4].normal }
+      uSplat: { value: splat },
+      uColorA: { value: stack.color },
+      uNormalA: { value: stack.normal }
     });
     worldPos(shader);
     bakedLight(shader, baked.sun);
@@ -273,7 +175,7 @@ export function groundMaterial(maps: GroundMaps, baked: Baked): THREE.MeshStanda
       .replace(
         '#include <common>',
         `#include <common>\n#define SHELTER smoothstep( .10, .26, bakedOpen )\nfloat bakedOpen;${SHARED}
-        uniform sampler2D uSplat, uC0, uC1, uC2, uC3, uC4, uN0, uN1, uN2, uN3, uN4;
+        uniform sampler2D uSplat; ${STACK}
         varying vec3 vWNormal;
         vec3 gN; float gR;`
       )
@@ -294,12 +196,12 @@ export function groundMaterial(maps: GroundMaps, baked: Baked): THREE.MeshStanda
         w[1] *= 1.0 - rock; w[2] *= 1.0 - rock;
         w[0] = max( 0.0, 1.0 - w[1] - w[2] - w[3] - w[4] );
         vec3 acc = vec3( 0.0 ); vec2 nAcc = vec2( 0.0 ); float sum = 0.0;
-        #define LAYER( I, C, N, S, K ) if ( w[I] > .015 ) { vec2 q = gp * S; vec3 c = textureGrad( C, q, gx * S, gy * S ).rgb; float k = w[I] * ( .12 + dot( c, vec3( .6, .9, .5 ) ) * K ); k *= k; acc += c * k; nAcc += ( textureGrad( N, q, gx * S, gy * S ).xy * 2.0 - 1.0 ) * k; sum += k; }
-        LAYER( 0, uC0, uN0, .29, 1.0 )
-        LAYER( 1, uC1, uN1, .21, 1.0 )
-        LAYER( 2, uC2, uN2, .33, 1.1 )
-        LAYER( 3, uC3, uN3, .20, 1.5 )
-        LAYER( 4, uC4, uN4, .15, 1.0 )
+        #define LAYER( I, L, S, K ) if ( w[I] > .015 ) { vec3 q = vec3( gp * S, L ); vec3 c = textureGrad( uColorA, q, gx * S, gy * S ).rgb; float k = w[I] * ( .12 + dot( c, vec3( .6, .9, .5 ) ) * K ); k *= k; acc += c * k; nAcc += ( textureGrad( uNormalA, q, gx * S, gy * S ).xy * 2.0 - 1.0 ) * k; sum += k; }
+        LAYER( 0, ${layers[0].toFixed(1)}, .29, 1.0 )
+        LAYER( 1, ${layers[1].toFixed(1)}, .21, 1.0 )
+        LAYER( 2, ${layers[2].toFixed(1)}, .33, 1.1 )
+        LAYER( 3, ${layers[3].toFixed(1)}, .20, 1.5 )
+        LAYER( 4, ${layers[4].toFixed(1)}, .15, 1.0 )
         acc /= sum; nAcc /= sum;
         float far = clamp( length( vFogRay ) / 60.0, 0.0, 1.0 );
         acc *= mix( 1.0, .80 + .42 * big, .85 ) * mix( .90 + .2 * mid, 1.0, far );
@@ -318,16 +220,18 @@ export function groundMaterial(maps: GroundMaps, baked: Baked): THREE.MeshStanda
 }
 
 /** Mountains: rock where steep, meadow where flat, snow on top. Corner colour: r = sun gets through, g = openness. */
-export function backdropMaterial(grass: THREE.Texture, cliff: THREE.Texture, cliffN: THREE.Texture): THREE.MeshStandardMaterial {
+export function backdropMaterial(stack: Stack, grass: number, cliff: number): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ name: 'backdrop', roughness: 0.96, metalness: 0, vertexColors: true });
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, weatherUniforms, { uGrass: { value: grass }, uCliff: { value: cliff }, uCliffN: { value: cliffN } });
+    Object.assign(shader.uniforms, weatherUniforms, { uColorA: { value: stack.color }, uNormalA: { value: stack.normal } });
     worldPos(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWNormal;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vWNormal = normal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n#define SHELTER 1.0\n${SHARED}\nuniform sampler2D uGrass, uCliff, uCliffN; varying vec3 vWNormal; vec3 gN;`)
+      .replace('#include <common>', `#include <common>\n#define SHELTER 1.0\n${SHARED}\n${STACK} varying vec3 vWNormal; vec3 gN;
+#define CLIFF( P ) texture( uColorA, vec3( P, ${cliff.toFixed(1)} ) ).rgb
+#define CLIFFN( P ) ( texture( uNormalA, vec3( P, ${cliff.toFixed(1)} ) ).xy * 2.0 - 1.0 )`)
       .replace('#include <map_fragment>', '')
       .replace(
         '#include <color_fragment>',
@@ -336,15 +240,15 @@ export function backdropMaterial(grass: THREE.Texture, cliff: THREE.Texture, cli
         float far = smoothstep( 60.0, 420.0, length( vFogRay ) );
         float s = mix( .085, .021, far );
         vec2 side = abs( n0.x ) > abs( n0.z ) ? vWPos.zy : vWPos.xy;
-        vec3 rockA = texture2D( uCliff, side * s ).rgb, rockB = texture2D( uCliff, side * s * .23 + .4 ).rgb;
-        vec3 rockD = texture2D( uCliff, side * .0031 + .17 ).rgb;
+        vec3 rockA = CLIFF( side * s ), rockB = CLIFF( side * s * .23 + .4 );
+        vec3 rockD = CLIFF( side * .0031 + .17 );
         vec3 rockC = rockA * ( .55 + rockB * 1.1 ) * vec3( 1.02, 1.0, .97 );
         // Ledges run almost level across the face, gullies run down it.
         float bend = vnoise( vWPos.xz * .02 ) * 5.0 + vWPos.x * .006;
         float layers = vnoise( vec2( vWPos.y * .16 + bend, 3.0 ) ) * .6 + vnoise( vec2( vWPos.y * .045 + bend * .5, 9.0 ) ) * .4;
         rockC *= ( .62 + .72 * layers ) * mix( 1.0, .45 + 1.25 * rockD.g, far );
         rockC = mix( rockC, rockC * vec3( .86, .95, 1.10 ), far * smoothstep( .35, .65, rockD.r ) );
-        vec3 lawn = texture2D( uGrass, vWPos.xz * s * 1.2 ).rgb * vec3( .92, 1.0, .74 );
+        vec3 lawn = texture( uColorA, vec3( vWPos.xz * s * 1.2, ${grass.toFixed(1)} ) ).rgb * vec3( .92, 1.0, .74 );
         float wood = vnoise( vWPos.xz * .035 ) * .6 + vnoise( vWPos.xz * .11 ) * .4;
         lawn *= mix( vec3( 1.0 ), vec3( .52, .62, .46 ), smoothstep( .42, .62, wood ) );
         float steep = 1.0 - n0.y;
@@ -354,7 +258,7 @@ export function backdropMaterial(grass: THREE.Texture, cliff: THREE.Texture, cli
         float ledge = steep + ( rockB.g - .45 ) * .85 + ( rockD.g - .45 ) * .8 + ( layers - .5 ) * .5;
         float cap = smoothstep( 270.0, 400.0, vWPos.y + ( rockD.g - .5 ) * 190.0 ) * smoothstep( .47, .33, ledge );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .70, .76, .84 ), cap );
-        vec2 nn = ( ( texture2D( uCliffN, side * s ).xy * 2.0 - 1.0 ) * .8 + ( texture2D( uCliffN, side * s * .23 + .4 ).xy * 2.0 - 1.0 ) * 1.1 + ( texture2D( uCliffN, side * .0031 + .17 ).xy * 2.0 - 1.0 ) * 1.3 * far ) * k * ( 1.0 - cap * .6 );
+        vec2 nn = ( CLIFFN( side * s ) * .8 + CLIFFN( side * s * .23 + .4 ) * 1.1 + CLIFFN( side * .0031 + .17 ) * 1.3 * far ) * k * ( 1.0 - cap * .6 );
         gN = normalize( n0 + ( abs( n0.x ) > abs( n0.z ) ? vec3( 0.0, nn.y, nn.x ) : vec3( nn.x, nn.y, 0.0 ) ) * .9 );`
       )
       .replace('#include <normal_fragment_maps>', `normal = normalize( ( viewMatrix * vec4( gN, 0.0 ) ).xyz );\n${WEATHER}`)
@@ -377,6 +281,8 @@ export function backdropMaterial(grass: THREE.Texture, cliff: THREE.Texture, cli
 export interface EntityLight {
   /** Sky light here compared to open ground. */
   uAmb: { value: THREE.Color };
+  /** Light of lamps here, in the units of the light pictures. */
+  uGlow: { value: THREE.Color };
   /** 0 when the mountains keep the sun away and the live shadows do not reach this far. */
   uSunHere: { value: number };
   uFlash: { value: THREE.Color };
@@ -384,6 +290,7 @@ export interface EntityLight {
 
 export const newEntityLight = (): EntityLight => ({
   uAmb: { value: new THREE.Color(1, 1, 1) },
+  uGlow: { value: new THREE.Color(0, 0, 0) },
   uSunHere: { value: 1 },
   uFlash: { value: new THREE.Color(0, 0, 0) }
 });
@@ -393,7 +300,7 @@ export function entityShading(shader: Shader, light: EntityLight): void {
   Object.assign(shader.uniforms, weatherUniforms, light);
   worldPos(shader);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\n#define SHELTER uOut\nuniform vec3 uAmb, uFlash; uniform float uSunHere;${SHARED}`)
+    .replace('#include <common>', `#include <common>\n#define SHELTER uOut\nuniform vec3 uAmb, uGlow, uFlash; uniform float uSunHere, uLamps;${SHARED}`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n float uOut = smoothstep( .3, .7, uAmb.g ) * .55;\n${WEATHER}`)
     .replace(
       '#include <lights_fragment_begin>',
@@ -406,7 +313,11 @@ export function entityShading(shader: Shader, light: EntityLight): void {
       '#include <lights_fragment_maps>',
       THREE.ShaderChunk.lights_fragment_maps
         .replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += getIBLIrradiance( geometryNormal ) * uAmb * uBaked;')
-        .replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * uAmb * uBaked;') +
+        .replace(
+          'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
+          'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * uAmb * uBaked + uGlow * uLamps * ( .6 + .5 * inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ).y );'
+        ) +
+        `\nirradiance += uGlow * uLamps * ( PI * ( .85 + .35 * inverseTransformDirection( normal, viewMatrix ).y ) );\n` +
         HAND_LIGHT
     )
     .replace(
