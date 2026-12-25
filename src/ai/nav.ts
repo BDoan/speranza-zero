@@ -266,20 +266,37 @@ export class Nav {
     this.survey(start);
   }
 
-  /** Finds a place to stand beside the middle of squares where something is in the way, next to free ones. */
+  /** Finds a place to stand beside the middle of squares where something is in the way: next to free ones, and from there on up narrow stairs. */
   private squeeze(): void {
+    const flat = this.high.slice();
+    let left: number[] = [];
+    for (let k = 0; k < this.count; k++) if (!this.room[k] && this.inner(k)) left.push(k);
+    for (let more = true; more; ) {
+      const [found, rest] = this.beyond(left, flat);
+      left = rest;
+      more = found.length > 0;
+      // Whoever came up the stairs goes on along them, not on the floor under them.
+      for (const k of found) for (let d = 0; d < 8; d++) for (const o of this.stacks.get(this.square[k] + DX[d] + DZ[d] * this.across) ?? [this.side[k * 8 + d]]) if (o >= 0 && this.inner(o)) for (let e = 0; e < 8; e++) this.side[o * 8 + e] = this.beside(o, e);
+    }
+  }
+
+  /** One step further into the narrow places: those found, and those nobody has come to yet. */
+  private beyond(left: number[], flat: Float32Array): [number[], number[]] {
     const s = this.solids;
     const r = this.room;
     const found: [number, number, number, number][] = [];
-    for (let k = 0; k < this.count; k++) {
-      if (r[k] || !this.inner(k)) continue;
+    const rest: number[] = [];
+    for (const k of left) {
       const y = this.high[k];
       let near = false;
       for (let d = 0; d < 4 && !near; d++) {
         const o = this.side[k * 8 + d];
         near = o >= 0 && r[o] > 0 && Math.abs(this.high[o] - y) < 0.7;
       }
-      if (!near) continue;
+      if (!near) {
+        rest.push(k);
+        continue;
+      }
       const m = this.place(k, Nav.p);
       let best: [number, number, number, number] | null = null;
       for (const [dx, dz] of ASIDE) {
@@ -289,6 +306,8 @@ export class Nav {
         const levels = s.levels(x, z);
         const i = levels.findIndex((l) => Math.abs(l.y - y) < 0.3);
         if (i < 0 || (levels[i + 1] && levels[i + 1].under - levels[i].y < TALL)) continue;
+        // The first steps of a flight of stairs are not the floor beside it.
+        if (this.stacks.has(this.square[k]) && this.stacks.get(this.square[k])!.some((o) => o !== k && Math.abs(s.height(m.x, m.z, levels[i].y) - flat[o]) < 0.05)) continue;
         const wide = s.free(x, z, SLIM, y);
         if (!best || wide) best = [k, dx, dz, levels[i].y];
         if (wide) break;
@@ -301,6 +320,7 @@ export class Nav {
       this.high[k] = y;
       r[k] = PINCH;
     }
+    return [found.map((f) => f[0]), rest];
   }
 
   /** One stands beside its middle. */

@@ -56,6 +56,7 @@ export class Bot {
   private lastHp = 0;
   private idle = 0;
   private aimBox: LootBox | undefined;
+  private front = new THREE.Vector3();
   /** Seconds it has stood before a wall wishing it could get at somebody, and whom it leaves alone until when. */
   private vain = 0;
   private later = new Map<number, number>();
@@ -209,6 +210,7 @@ export class Bot {
         boxes.sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos));
         // Nobody knows where everything is.
         this.aimBox = boxes[Math.floor(Math.random() * Math.min(4, boxes.length))];
+        if (this.aimBox) this.beside(r, this.aimBox.pos);
         return;
       }
       const b = this.aimBox;
@@ -223,7 +225,7 @@ export class Bot {
         return;
       }
       this.wait = 0;
-      this.walk(r, c, b.pos, dt);
+      this.walk(r, c, this.front, dt);
     } else {
       // Makes up its mind once: between two that are equally far away it would walk to and fro.
       if (this.ride?.dead) this.ride = null;
@@ -271,6 +273,25 @@ export class Bot {
     }
     const d = Math.atan2(-(q.x - p.pos.x), -(q.z - p.pos.z));
     if (q.distanceTo(p.pos) > 0.6) this.moveTo(c, p.yaw, d);
+  }
+
+  /** Where one can stand to look into a box: behind a counter the nearest free place may be on the wrong side of it. */
+  private beside(r: Raid, box: THREE.Vector3): void {
+    const way: THREE.Vector3[] = [];
+    const q = new THREE.Vector3();
+    let best = Infinity;
+    this.front.copy(box);
+    for (const far of [0.7, 1, 1.3, 1.6]) {
+      for (let a = 0; a < 12; a++) {
+        q.set(box.x + Math.cos(a * 0.5236) * far, box.y, box.z + Math.sin(a * 0.5236) * far);
+        if (!r.solids.free(q.x, q.z, 0.36, q.y) || !r.nav.path(r.player.pos, q, 0.6, way)) continue;
+        const d = way[way.length - 1].distanceTo(box);
+        if (d >= best) continue;
+        best = d;
+        this.front.copy(q);
+      }
+      if (best < 1.7) return;
+    }
   }
 
   private walk(r: Raid, c: Controls, goal: THREE.Vector3, dt: number): void {

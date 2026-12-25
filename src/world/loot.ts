@@ -69,6 +69,7 @@ const SURE: Record<string, [string, number]> = {
   'SECRET RECIPE': ['fondue_fork', 0.8],
   'DRUM CASE': ['cow_bell', 0.8],
   'LOST AND FOUND': ['station_watch', 0.7],
+  EVIDENCE: ['police_badge', 0.8],
   FRAGILE: ['festival_cheese', 0.6],
   SHOPPING: ['mannequin_hand', 0.5],
   "TOURIST'S CASE": ['perfume', 0.5],

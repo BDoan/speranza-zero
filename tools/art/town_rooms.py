@@ -97,8 +97,8 @@ def shoes(w, d, r, ways):
         d.put(f'shoe_rack{2 - i}', x, y0 + .20, CURB, 180)
     d.put('shoe_rack1', x1 - .20, y0 + 1.8, CURB, -90)
     d.put('survivor', x0 + 3.0, (y0 + y1) / 2 - .3, CURB, 110)
-    d.put('pouf', x0 + 4.9, y0 + 2.6, CURB, 30)
-    d.put('pouf', x0 + 4.7, y1 - 2.0, CURB, 65)
+    d.put('pouf', x0 + 4.1, y0 + 2.5, CURB, 30)
+    d.put('pouf', x0 + 4.1, y1 - 1.9, CURB, 65)
     d.put('rug_flat', x0 + 3.1, (y0 + y1) / 2 - .3, CURB + .005, 90, '#7c3a34', solid=False)
     d.search('locker', 'E', x1, y1 - 1.7, CURB)
     d.case(x1 - .9, y0 + .75 + 2.6, CURB, 84, name='LEFT SHOES ONLY')
@@ -127,6 +127,7 @@ def police(w, d, r, ways):
     d.search('safe', 'E', x1, y0 + .9, CURB)
     d.search('locker', 'E', x1, y0 + 2.5, CURB)
     d.search('locker', 'S', y0, x1 - 1.9, CURB)
+    d.case(x1 - .55, y0 + 4.2, CURB, 90, name='EVIDENCE')
     d.wall('locker_open', 'W', x0, y0 + 4.0, CURB)
     hang(d, x0 + 4.4, y1 - 3.0, '#d8ecff', 6)
     hang(d, x0 + 4.9, y0 + 1.8, '#d8ecff', 4)
@@ -148,10 +149,12 @@ def cafe(w, d, r, ways):
     d.search('fridge', 'W', x0, y0 + 2.2, CURB)
     d.wall('sideboard', 'W', x0, y0 + 8.4, CURB)
     d.put('piano', x1 - 1.1, y0 + .9, CURB, 180)
-    for i, (x, y) in enumerate(((4.9, 3.6), (4.7, 6.4), (3.7, 9.4))):
+    # Two along the wall and one in the corner, with an aisle between them and the stools that is wide enough for a robot.
+    for i, (x, y) in enumerate(((5.45, 3.5), (5.45, 5.9), (2.0, 9.6))):
         d.put('table_cafe', x0 + x, y0 + y, CURB, 30 * i, '#e6dcc6')
         for s in (-1, 1):
-            d.put('dining_chair', x0 + x + s * .66, y0 + y + .1 * i, CURB, s * 90 + 8 * i, '#4f6f56')
+            u, v = (.06 * s, .66 * s) if i < 2 else (.66 * s, .08)
+            d.put('dining_chair', x0 + x + u, y0 + y + v, CURB, (90 + s * 90 if i < 2 else s * 90) + 8 * i, '#4f6f56')
     d.put('plant_broad', x0 + .8, y1 - .8, CURB, 0)
     for y, k in ((y0 + 3.4, 0), (y0 + 6.2, 1)):
         d.put(f'painting{k}', x1 - .015, y, CURB + 1.95, -90)
@@ -246,7 +249,7 @@ def ruin(w, d):
     d.put('sofa_long', x1 - 2.2, y0 + 5.0, F, 262, '#7c3a34')
     d.put('scrap', x0 + 6.0, y0 + 4.6, CURB, 40)
     d.put('fireplace', x1 - .43, y0 + 3.4, F, -90)
-    d.case(x1 - 1.0, y0 + 1.6, F, 90, name='FAMILY SILVER')
+    d.case(x1 - .82, y0 + .95, F, 90, name='FAMILY SILVER')
     d.case(x1 - 1.2, y1 - 1.2, CURB, 20, name='OLD CLOCKS')
     w.room = old
 
@@ -259,23 +262,24 @@ def courtyard(w, d):
     # An iron stair climbs the back of the house with the flat roof.
     top = GROUND + 2 * UPPER + .30
     zs = [0, top / 3, top * 2 / 3, top]
-    a, b, wide = 19.4, 25.0, 1.15
+    a, b, wide, land = 19.5, 25.1, 1.3, 1.4
     k = dict(tint=(.62, .66, .62), kind=METAL, mat='plate', iron=IRON)
-    rows = [y0 + .15 + wide / 2, y0 + .15 + wide * 1.5]
+    # The two rows lie where the machines can follow: their squares are a metre wide, with the middle at the half.
+    rows = [y0 + .7, y0 + 2.3]
     for i, (z0, z1) in enumerate(zip(zs, zs[1:])):
         y = rows[1 - i % 2]
         p, q = ((a, y, z0), (b, y, z1)) if i % 2 == 0 else ((b, y, z0), (a, y, z1))
         treads(w, p, q, wide, 18, **k)
         # A landing at its head, across both flights; the last one leads onto the roof.
-        x, out = (b, b + 1.3) if i % 2 == 0 else (a, a - 1.3)
-        y2 = y0 + .15 + 2 * wide
+        x, out = (b, b + land) if i % 2 == 0 else (a, a - land)
+        y2 = rows[1] + wide / 2
         g = box(min(x, out), y0, max(x, out), y2)
         floors(w, g, z1, 'plate', k['tint'], thick=.12, kind=METAL)
         sheet(w, g, (0, 0, z1 - .10), (1, 0, 0), (0, 1, 0), -Z, 'plate', k['tint'])
         curbs(w, g, z1, .10, 'plate', k['tint'])
         w.rail([(out, y0 + .05, z1), (out, y2 - .04, z1), (x, y2 - .04, z1)], 1.0, 1.4, IRON)
         if i == 2:
-            w.rail([(x, y0 + .15 + wide, z1), (x, y0 + .05, z1)], 1.0, 1.4, IRON)
+            w.rail([(x, rows[0] + wide / 2, z1), (x, y0 + .05, z1)], 1.0, 1.4, IRON)
         w.b('plate', (.10, .10, z1), (out, y2 - .05, z1 / 2), tint=k['tint'], bevel=0, solid=False)
         w.solid((.14, .14, z1), (out, y2 - .05, z1 / 2), 0, METAL)
     # The well.

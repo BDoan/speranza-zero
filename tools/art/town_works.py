@@ -642,12 +642,12 @@ def signalbox(w, d):
     roof(w, r, F + 2.75, 'hip', .5, (.8, .8), None)
     w.decal('stillwater', 2.4, (x1 + .02, y1 - 1.35, 2.80), (1, 0, 0))
     w.decal('lever', 1.25, (x0 + .16, -215.0, F + 2.35), (1, 0, 0), lift=.03)
-    # Stairs along the east side to a small landing before the door.
-    y = y0 + .8
-    steps(w, (x1 + .7, y1 - .1, 0), (x1 + .7, y + .75, F), 1.3, 18, sides_=(1, 1))
+    # Stairs along the east side to a small landing before the door. Not steeper than machines can climb.
+    y, foot = y0 + .8, y1 + 1.6
+    steps(w, (x1 + .7, foot, 0), (x1 + .7, y + .75, F), 1.3, 20, sides_=(1, 1))
     floors(w, box(x1 - .14, y - .85, x1 + 1.35, y + .75), F, 'planks', (.8, .7, .6), thick=.2, kind=WOOD)
     curbs(w, box(x1, y - .85, x1 + 1.35, y + .75), F, .2, 'planks', (.6, .5, .42))
-    w.rail([(x1 + 1.3, y1 - .1, .1), (x1 + 1.3, y + .75, F), (x1 + 1.3, y - .8, F), (x1 + .05, y - .8, F)], 1.0, 1.7, GREEN)
+    w.rail([(x1 + 1.3, foot, .1), (x1 + 1.3, y + .75, F), (x1 + 1.3, y - .8, F), (x1 + .05, y - .8, F)], 1.0, 1.7, GREEN)
     w.b('planks', (.14, .14, F), (x1 + 1.25, y - .7, F / 2), tint=(.6, .5, .42), bevel=0)
 
 
