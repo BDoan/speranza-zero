@@ -5,7 +5,10 @@ import type { Piece } from './furniture';
 import { bubbles, quacked } from './gadgets';
 import { Film } from './sheet';
 import { Tile } from './sprites';
+import type { Speaker } from './speaker';
+import { Street } from './street';
 import type { Stuff } from './stuff';
+import { Traffic } from './traffic';
 import { Body, Part, Wreck, Wrecks } from './wrecks';
 
 /** How a piece ends when it has had enough. */
@@ -25,6 +28,12 @@ type How =
   | 'fuse'
   /** It takes off, and nobody knows where to. */
   | 'rocket'
+  /** It has an engine, and an opinion (`Traffic`). */
+  | 'motor'
+  /** It breaks at its foot and comes down on somebody. */
+  | 'timber'
+  /** All that is in it comes out as lightning, and then it falls apart. */
+  | 'short'
   /** It stays. Only what is on it comes off. */
   | 'never';
 
@@ -82,14 +91,21 @@ const ENDS = new Map<string, End>([
   ...each('workbench', 'apart', 10, { loose: 0.3, hops: 0.012 }),
   ...each('bunk', 'apart', 12, { hops: 0.01 }),
   ...each('drum drum_flat', 'apart', 14, { hops: 0.008 }),
-  ...each('control_desk hat_rack server_rack', 'never', 0, { loose: 0.36 })
+  ...each('control_desk hat_rack server_rack', 'never', 0, { loose: 0.36 }),
+  // Outdoors.
+  ...each('crate_big', 'boards', 6, { hops: 0.02 }),
+  ...each('solar', 'short', 8, { loose: 1.3 }),
+  ...each('lamp_post', 'timber', 5),
+  ...each('car', 'motor', 14),
+  ...each('truck', 'motor', 20),
+  ...each('bus', 'motor', 28)
 ]);
 
 /** What burns in a lamp or a chandelier goes out with a crash of its own, the rest sounds like what it is made of. */
 type Stuffing = 'wood' | 'metal' | 'soft' | 'glass' | 'paper';
 const SOUNDS_LIKE: Partial<Record<string, Stuffing>> = {
   soft: 'soft', clothes: 'soft', canvas: 'wood', leaves: 'paper', letters: 'paper', books: 'paper', keys: 'metal', iron: 'metal', brass: 'metal', ammo: 'metal', fuel: 'metal', radio: 'metal',
-  crystal: 'glass', bottles: 'glass', china: 'glass', toilet: 'glass', basin: 'glass', mirror: 'glass', bulb: 'glass', pans: 'metal', tins: 'metal', wire: 'metal', powder: 'metal', foam: 'metal'
+  crystal: 'glass', bottles: 'glass', china: 'glass', toilet: 'glass', basin: 'glass', mirror: 'glass', bulb: 'glass', pans: 'metal', tins: 'metal', wire: 'metal', powder: 'metal', foam: 'metal', sun: 'glass'
 };
 
 /** What the ruins need from the furniture they are made of. */
@@ -98,16 +114,25 @@ export interface Host {
   stuff: Stuff;
   /** All that a piece is full of flies out at once. */
   burst(p: Piece, at: THREE.Vector3, out: THREE.Vector3, hard: number): void;
-  say(id: string, at: THREE.Vector3, volume: number, rate?: number, rest?: number): void;
-  /** The solid boxes of the place, and a way to take one out or put it back. */
+  /** Gives back what ends the sound early, if it is heard at all. */
+  say(id: string, at: THREE.Vector3, volume: number, rate?: number, rest?: number): (() => void) | null;
+  /** The solid boxes of the place, and a way to take one out or put it back. The same for its posts and barrels. */
   boxes: readonly number[][];
   solid(box: number, on: boolean): void;
+  posts: readonly number[][];
+  post(i: number, on: boolean): void;
   /** This one is broken for good. */
   broke(p: Piece): void;
   /** Hurts everybody near a place. `bare`: without fire and thunder of its own. `note`: what the player reads when that was somebody's end. */
   hurt(at: THREE.Vector3, radius: number, damage: number, mine: boolean, bare: boolean, note: string): void;
   /** Light of the sky and of lamps. */
   light(at: THREE.Vector3, amb: THREE.Color, glow: THREE.Color): void;
+  /** Everybody within so many metres comes and looks what is so loud there. */
+  lure(at: THREE.Vector3, reach: number, mine: boolean): void;
+  /** Is there somebody here who would mind being run over? */
+  near(at: THREE.Vector3, radius: number): boolean;
+  /** A thing says something: its recording, and the words. Gives back what interrupts it, if it is heard at all. */
+  speak(who: Speaker, id: string, text: string): (() => void) | null;
 }
 
 const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -124,25 +149,34 @@ export class Ruins {
   private wrecks: Wrecks;
   /** Solid boxes that are no longer there. */
   private open = new Set<number>();
+  private felled = new Set<number>();
   /** Whoever hit something last: who is to blame for what comes down. */
   private mine = false;
   private bricks: Bricks;
+  private traffic: Traffic;
+  private street: Street;
 
   constructor(private fx: Effects, private host: Host) {
     this.wrecks = new Wrecks({ sight: (p, d, max) => fx.sight(p, d, max) });
     this.bricks = new Bricks(fx.group, (at, amb, glow) => host.light(at, amb, glow));
+    this.traffic = new Traffic(fx, host, this.wrecks);
+    this.street = new Street(fx, host, this.wrecks);
   }
 
   public update(dt: number): void {
+    this.traffic.update(dt, (p) => p.worn / ENDS.get(p.kind)!.hits);
     this.wrecks.update(dt);
   }
 
   /** Everything is whole again. */
   public clear(): void {
     this.wrecks.clear();
+    this.traffic.clear();
     this.bricks.clear();
     for (const i of this.open) this.host.solid(i, true);
+    for (const i of this.felled) this.host.post(i, true);
     this.open.clear();
+    this.felled.clear();
     for (const p of this.host.pieces) {
       p.worn = 0;
       p.over = false;
@@ -157,6 +191,10 @@ export class Ruins {
     if (!end || p.over || p.fixed) return;
     this.mine = mine;
     p.worn += worth;
+    if (end.how === 'motor') {
+      this.traffic.hit(p, p.worn / end.hits, from, way, mine);
+      return;
+    }
     if (end.hits && p.worn >= end.hits) {
       this.end(p, end, at, way, 1);
       return;
@@ -175,7 +213,8 @@ export class Ruins {
     way.normalize().setY(Math.max(0.15, way.y)).normalize();
     p.worn += 1 + 17 * near * Math.min(1.4, size + 0.2);
     const hard = 1 + 1.7 * near * Math.sqrt(size);
-    if (end.hits && p.worn >= end.hits) this.end(p, end, from.clone(), way.clone(), hard);
+    if (end.how === 'motor') this.traffic.blast(p, p.worn / end.hits, from, near, this.mine);
+    else if (end.hits && p.worn >= end.hits) this.end(p, end, from.clone(), way.clone(), hard);
     else if (end.how === 'nail') this.askew(p);
     else {
       if (end.loose) this.pluck(p, end.loose, null, way.clone(), Math.ceil(9 * near));
@@ -250,11 +289,13 @@ export class Ruins {
     }
   }
 
-  /** A bottle does not come off: it bursts. */
+  /** A bottle does not come off: it bursts. So does a pane of glass. */
   private brittle(p: Piece, b: Body, at: THREE.Vector3): boolean {
-    if (p.kind !== 'bottles' || b.half.y < 0.08) return false;
+    const pane = p.kind === 'solar' && Math.min(b.half.x, b.half.y, b.half.z) < 0.03;
+    if (!pane && (p.kind !== 'bottles' || b.half.y < 0.08)) return false;
     this.wrecks.vanish(b);
     this.fx.sparks(at, UP, 3, 1, 4, 1, '#eafff4', 6, 0.016, 0.3);
+    if (pane) this.host.burst(p, at, UP.clone(), 1.3);
     return true;
   }
 
@@ -285,6 +326,12 @@ export class Ruins {
     const w = this.take(p);
     if (!w) return;
     p.over = true;
+    if (end.how === 'timber') {
+      this.fx.wipe(p.mid, p.reach);
+      this.unblock(p);
+      this.street.fell(p, w, way.clone(), this.mine);
+      return;
+    }
     this.host.broke(p);
     const { mid } = p;
     const top = p.at.y + p.max.y * p.size;
@@ -295,6 +342,7 @@ export class Ruins {
       return;
     }
     this.fx.wipe(mid, p.reach);
+    if (end.how === 'short') this.street.short(p, this.mine);
     if (end.how === 'over' && this.topple(p, w, way)) return;
     this.unblock(p);
     if (end.how === 'rocket') {
@@ -321,6 +369,11 @@ export class Ruins {
       if (owner) return;
       this.open.add(i);
       this.host.solid(i, false);
+    });
+    this.host.posts.forEach(([x, y, z, r, high], i) => {
+      if (this.felled.has(i) || !within(p, a1.set(x, y + high / 2, z), 0.05) || (r * r * high) / 2 > 1.4 * volume(p)) return;
+      this.felled.add(i);
+      this.host.post(i, false);
     });
   }
 
