@@ -8,13 +8,14 @@ import { GunRack } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
 import { freeKit, insurePrice } from '../systems/armory';
+import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
 import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, WeatherCondition } from '../types/game';
 import { el, money } from '../ui/dom';
 import { CloudState, Home } from '../ui/home';
 import { RaidHud } from '../ui/raidHud';
 import { RaidSheets } from '../ui/raidSheets';
-import { SettingsActions } from '../ui/settings';
+import { copyButton, SettingsActions } from '../ui/settings';
 import { loadProps } from '../world/props';
 import { Valley } from '../world/valley';
 import { Lobby } from './lobby';
@@ -110,6 +111,7 @@ export class Game {
       wipe: () => this.wipe()
     });
     host.append(this.speed);
+    this.faults(host);
     this.input.onButton = (id) => {
       if (this.mode !== 'raid' || !this.raid) return;
       if (id === 'bag' && this.raid.player.alive) this.sheets.bag();
@@ -233,13 +235,19 @@ export class Game {
     }
     if (this.saveWait > 0 && (this.saveWait -= dt) <= 0) this.save();
     if (this.cloudWait > 0 && (this.cloudWait -= dt) <= 0) void this.push();
-    if (this.mode === 'raid' && this.raid) this.raidStep(dt);
-    else if (this.mode === 'home') {
-      this.lobby.update(Math.min(dt, 0.1), this.camera, this.home.free());
-      this.sound.score.tension = 0;
-      this.stage.fade = this.fade;
+    try {
+      if (this.mode === 'raid' && this.raid) this.raidStep(dt);
+      else if (this.mode === 'home') {
+        this.lobby.update(Math.min(dt, 0.1), this.camera, this.home.free());
+        this.sound.score.tension = 0;
+        this.stage.fade = this.fade;
+      }
+      this.sound.update(dt);
+    } catch (e) {
+      // One broken part must not freeze the picture.
+      console.error(e);
+      fault(words(e));
     }
-    this.sound.update(dt);
     if (!draw || this.mode === 'loading') return;
     this.stage.render(this.scene, this.camera, this.raid?.time ?? performance.now() / 1000);
     this.valley.afterRender();
@@ -404,8 +412,22 @@ export class Game {
       '',
       `Picture: ${s.size} on ${window.innerWidth}×${window.innerHeight} at ${+(window.devicePixelRatio || 1).toFixed(2)}, ${options.detail === 'auto' ? 'auto, now ' : ''}${s.detail} ${Math.round(s.scale * 100)} %${options.fast ? ', 120 wanted' : ''}`,
       `Speed: ${this.meter.summary()}`,
-      `Chip: ${chipName(s.renderer.getContext())}`
+      `Chip: ${chipName(s.renderer.getContext())}`,
+      faultText()
     ].join('\n');
+  }
+
+  /** Tells the player when something breaks, and offers the details to paste into the chat. */
+  private faults(host: HTMLElement): void {
+    const pill = copyButton('Something went wrong. Tap to copy the details', { click: () => this.click('ui'), report: () => this.report() }, '.fault', (ok) => {
+      if (ok) setTimeout(() => (pill.hidden = true), 1500);
+    });
+    pill.hidden = true;
+    host.append(pill);
+    watchFaults(
+      () => (this.mode === 'raid' && this.raid ? `raid, ${Math.round(this.raid.time)} s, ${this.raid.setup.weather}, ${this.stage.detail} ${this.stage.size}` : this.mode === 'loading' ? 'loading' : ''),
+      () => (pill.hidden = false)
+    );
   }
 
   private fullscreen(asked: boolean): void {

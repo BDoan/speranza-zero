@@ -1,17 +1,24 @@
 import './ui/style.css';
 import './ui/home.css';
 import { Game } from './engine/game';
+import { words } from './systems/faults';
 
 const page = document.getElementById('loading')!;
 const way = document.getElementById('way')!;
 const note = document.getElementById('note')!;
 
 /** Something is wrong that only loading the page again can mend. */
-function stop(text: string): void {
+function stop(text: string, why = ''): void {
   page.classList.remove('gone');
   page.hidden = false;
   note.textContent = text;
   if (page.querySelector('button')) return;
+  if (why) {
+    const small = document.createElement('small');
+    small.className = 'why';
+    small.textContent = why;
+    page.append(small);
+  }
   const again = document.createElement('button');
   again.textContent = 'TRY AGAIN';
   again.addEventListener('click', () => location.reload());
@@ -39,5 +46,5 @@ async function begin(): Promise<void> {
 
 begin().catch((e: unknown) => {
   console.error(e);
-  stop('Loading stopped half way. Is the connection all right?');
+  stop('Loading stopped half way. Is the connection all right?', words(e).slice(0, 260));
 });

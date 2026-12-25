@@ -126,7 +126,7 @@ export class Raid implements Arena {
     public readonly sound: Sound,
     private stage: Stage,
     root: THREE.Scene,
-    private setup: RaidSetup,
+    public readonly setup: RaidSetup,
     private events: RaidEvents
   ) {
     this.solids = valley.solids;

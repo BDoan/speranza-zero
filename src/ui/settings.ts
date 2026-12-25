@@ -1,3 +1,4 @@
+import { faultsTold } from '../systems/faults';
 import { Input } from '../controls/input';
 import { Dial, options, saveOptions, saveTuning, T } from '../config/tuning';
 import { el } from './dom';
@@ -67,14 +68,15 @@ export function moreRows(a: SettingsActions): HTMLElement[] {
 }
 
 /** Puts the report on the clipboard, to paste into a chat. Where that is refused, it shows the text to copy by hand. */
-function copyButton(label: string, a: SettingsActions, cls = ''): HTMLElement {
+export function copyButton(label: string, a: Pick<SettingsActions, 'click' | 'report'>, cls = '', after?: (ok: boolean) => void): HTMLElement {
   const b = button(label, () => {
     a.click();
     const text = a.report();
     const done = (ok: boolean): void => {
       b.querySelector('span')!.textContent = ok ? 'COPIED' : 'COPY THE TEXT BELOW';
       setTimeout(() => (b.querySelector('span')!.textContent = label), ok ? 1600 : 4000);
-      if (ok) return;
+      after?.(ok);
+      if (ok) return faultsTold();
       const home = b.closest('footer') ?? b;
       home.parentElement?.querySelector('textarea.report')?.remove();
       const box = el('textarea.report', { readonly: '', rows: '6', 'aria-label': 'The report' }) as HTMLTextAreaElement;

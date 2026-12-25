@@ -38,6 +38,9 @@ the first version, "Speranza Zero", oldest first.
 
 ### Not checked yet
 - **Speed on the real phone.** Only a phone can tell. Settings, SOUND & PICTURE, COPY A SPEED REPORT gives the numbers.
+  The report also lists faults (`src/systems/faults.ts`): errors, shaders the phone cannot build, a page that ended without
+  warning. When something breaks, a note at the top of the screen offers to copy it. Nothing is sent anywhere by itself.
+  To find the place in the minified file, build the same commit with `npx vite build --sourcemap`.
 - Tilting to aim, gamepad, wake lock and full screen on a real device.
 - Signing in with Google and the cloud save with the new code (same database, same form of data).
 

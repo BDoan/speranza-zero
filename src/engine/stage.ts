@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fault } from '../systems/faults';
 
 export type Detail = 'low' | 'medium' | 'high';
 
@@ -53,6 +54,12 @@ export class Stage {
 
   constructor(parent: HTMLElement) {
     const r = new THREE.WebGLRenderer({ antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' });
+    r.debug.onShaderError = (gl, program, vertex, fragment) => {
+      const name = /#define SHADER_NAME (.+)/.exec(gl.getShaderSource(fragment) ?? '')?.[1] ?? '';
+      const said = [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment)].filter(Boolean).join(' | ');
+      console.error('Shader', name, said);
+      fault(`Shader ${name}: ${said}`);
+    };
     r.outputColorSpace = THREE.LinearSRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping;
     r.shadowMap.enabled = true;
