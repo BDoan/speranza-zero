@@ -12,8 +12,10 @@ interface HouseData {
   lamps: [number, number, number, string, number, number][];
   /** x, height, z, size. */
   fires: [number, number, number, number][];
-  /** Things to search: x, height, z, turn, kind. */
-  cases: [number, number, number, number, string][];
+  /** Things to search: x, height, z, turn, kind; for furniture also its row, and the row of the same piece standing open. */
+  cases: [number, number, number, number, string, number?, number?][];
+  /** Rooms with a name, the special ones first: least and greatest x and z, height of the floor, name. */
+  places: [number, number, number, number, number, string][];
   /** Light round people: least x and z, squares along x and z, floors, height of the lowest, height of a storey. */
   people: [number, number, number, number, number, number, number];
 }
@@ -44,12 +46,21 @@ interface Cell {
   rise: number;
 }
 
+/** A piece that can be there or not: its corners in the mesh it belongs to, and where they are when it is there. */
+interface Swap {
+  corners: THREE.BufferAttribute;
+  first: number;
+  at: Float32Array;
+}
+
 /** A house full of furniture: walls with their own light pictures, rooms that are only drawn when somebody is near. */
 export class House {
   public readonly group = new THREE.Group();
   /** Walls for the shadow picture of the sun. */
   public readonly shades: THREE.BufferGeometry[] = [];
   private cells: Cell[] = [];
+  /** Furniture that opens, by row. */
+  private swaps = new Map<number, Swap>();
 
   private constructor(public readonly data: HouseData, private people: { sky: Float32Array; lamp: Float32Array }) {
     this.group.name = 'house';
@@ -89,6 +100,7 @@ export class House {
     const [, z0, , nz, , y0, step] = people;
     const n = rows.length;
     const lit = decode(light);
+    for (const c of this.data.cases) for (const row of c.slice(5) as number[]) this.swaps.set(row, { corners: null!, first: 0, at: null! });
     const cells = new Map<string, number[]>();
     rows.forEach((r, i) => {
       const floor = Math.round((r[2] - y0 - 0.6) / step);
@@ -97,6 +109,7 @@ export class House {
     });
     for (const [key, list] of cells) {
       const mesh = new THREE.Mesh(this.join(kit, boxes, list, lit, n), mat);
+      for (const row of list) if (this.swaps.has(row)) this.swaps.get(row)!.corners = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       mesh.name = `rooms_${key}`;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
@@ -105,6 +118,35 @@ export class House {
       this.group.add(mesh);
       await new Promise((ok) => setTimeout(ok));
     }
+    this.shut();
+  }
+
+  /** Opens a wardrobe or a safe: the shut one goes, the same with its doors open takes its place. */
+  public open(i: number): void {
+    const [shut, open] = this.data.cases[i].slice(5) as number[];
+    if (open === undefined) return;
+    this.show(shut, false);
+    this.show(open, true);
+  }
+
+  /** Shuts everything again for the next raid. */
+  public shut(): void {
+    for (const c of this.data.cases) {
+      const [shut, open] = c.slice(5) as number[];
+      if (open === undefined) continue;
+      this.show(open, false);
+      this.show(shut, true);
+    }
+  }
+
+  /** A piece that is not there has all its corners in one spot. */
+  private show(row: number, on: boolean): void {
+    const { corners, first, at } = this.swaps.get(row)!;
+    const all = corners.array as Float32Array;
+    if (on) all.set(at, first * 3);
+    else for (let i = 0; i < at.length; i++) all[first * 3 + i] = at[i % 3];
+    corners.addUpdateRange(first * 3, at.length);
+    corners.needsUpdate = true;
   }
 
   private join(kit: Kit, boxes: number[][], list: number[], lit: Float32Array, n: number): THREE.BufferGeometry {
@@ -139,6 +181,7 @@ export class House {
       const soot = shade ** (1 / 2.2);
       const sun = lit[(2 * n + i) * 60] > 0.5 ? 255 : 0;
       for (let q = 0; q < ni; q++) index[t + q] = kit.index[i0 + q] - v0 + v;
+      const from = v;
       for (let q = 0; q < nv; q++, v++) {
         const k = v0 + q;
         const px = kit.at[k * 3];
@@ -182,6 +225,11 @@ export class House {
         }
         sky[v * 4 + 3] = sun;
       }
+      const swap = this.swaps.get(i);
+      if (swap) {
+        swap.first = from;
+        swap.at = at.slice(from * 3, v * 3);
+      }
       t += ni;
     }
     const g = new THREE.BufferGeometry();
@@ -195,6 +243,12 @@ export class House {
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
+  }
+
+  /** The name of the room or floor somebody is in, or null outside. */
+  public place(p: { x: number; y: number; z: number }): string | null {
+    for (const [x0, z0, x1, z1, y, name] of this.data.places) if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y > y - 0.9 && p.y < y + 2.5) return name;
+    return null;
   }
 
   /** Hides the rooms nobody can look into. */

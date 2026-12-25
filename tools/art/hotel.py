@@ -102,6 +102,17 @@ ROOMS = {
     'A': (0, 30, 7, 36), 'B': (7, 30, 13, 36), 'C': (15, 30, 20, 36), 'D': (0, 24, 5, 30), 'E': (15, 27, 20, 30), 'F': (15, 21, 20, 27), 'G': (0, 18, 5, 24),
     'H': (15, 15, 20, 21), 'I': (0, 12, 5, 18), 'J': (15, 9, 20, 15), 'K': (0, 9, 5, 12), 'L': (0, 0, 7, 9), 'M': (7, 0, 14, 9), 'N': (14, 0, 20, 9),
 }
+
+# What the screen calls the place somebody walks into: storey, rectangle, name. Special rooms first, then whole floors.
+PLACES = [
+    (0, (0, 0, 13, 9), 'BALLROOM'), (1, (0, 0, 13, 9), 'BALLROOM'), (0, (13, 0, 20, 9), 'HOTEL BAR'), (0, (0, 30, 13, 36), 'KITCHEN'), (0, (15, 30, 20, 36), 'OFFICE'),
+    (1, (0, 24, 5, 30), 'LIBRARY'), (1, (0, 30, 13, 36), 'RESTAURANT'), (1, (15, 30, 20, 36), 'CARD ROOM'), (1, (13, 0, 20, 9), 'SMOKING ROOM'),
+    (2, ROOMS['M'], 'COMMAND POST'), (5, ROOMS['L'], 'PRESIDENTIAL SUITE'), (5, ROOMS['M'], 'PRESIDENTIAL SUITE'),
+    *[(k, (0, 0, W, H), name) for k, name in enumerate(('HOTEL LOBBY', 'GALLERY', 'FLOOR 1 · THE CAMP', 'FLOOR 2 · BURNT OUT', 'FLOOR 3 · THE NEST', 'FLOOR 4 · THE SUITES', 'ROOF GARDEN'))]]
+
+
+def places():
+    return [[X0 + x0, -Y0 - y1, X0 + x1, -Y0 - y0, round(BASE + S * k, 2), name] for k, (x0, y0, x1, y1), name in PLACES]
 BATHS = {'A': (0, 30, 3, 33), 'B': (10, 30, 13, 32), 'C': (18, 33, 20, 36), 'D': (3, 24, 5, 27), 'F': (15, 21, 17, 24), 'G': (3, 18, 5, 21), 'H': (15, 15, 17, 18),
          'I': (3, 15, 5, 18), 'J': (15, 9, 17, 12), 'L': (0, 6, 3, 9), 'M': (11, 6, 14, 9)}
 # Doors to the corridor and to the bath: axis, line, middle.
@@ -600,7 +611,7 @@ def main():
     print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles; by zone',
           [sum(size[names[r[0]]] for r in rows if r[9] == z) for z in range(8)], flush=True)
-    write_json(f'{out}/hotel.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'cases': d.cases, 'fires': d.fires})
+    write_json(f'{out}/hotel.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'cases': d.cases, 'fires': d.fires, 'places': places()})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/hotel.raw.blend', compress=False, relative_remap=False)
 

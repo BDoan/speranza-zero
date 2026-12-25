@@ -40,6 +40,7 @@ class Dressing:
     def __init__(self, w, mats, tex):
         self.w, self.mats = w, mats
         self.rows, self.lamps, self.cases, self.fires = [], [], [], []
+        self.spare = set()       # rows that only show once somebody has opened what stands in their place
         self.kit, self.boxes, self.default, self.size = {}, {}, {}, {}
         self.make = {}
         info = json.load(open(f'{tex}/furniture.json'))
@@ -142,12 +143,23 @@ class Dressing:
         self.fires.append([round(p.x, 2), round(p.z + .12 * k, 2), round(-p.y, 2), k])
 
     def case(self, x, y, z=0.0, yaw=0.0, kind='case'):
-        """Something to search. 'case' is a loose box; other kinds are furniture that stands there anyway."""
+        """Something to search. 'case' is a loose box; other kinds are furniture that stands there already: the piece of
+        that name next to the spot, with its open form waiting in the same place."""
         p = self.w.space @ Vector((x, y, z))
         a = self.w.space.to_euler('XYZ').z + math.radians(yaw)
-        self.cases.append([round(p.x, 2), round(p.z, 2), round(-p.y, 2), round(a, 3), kind])
+        row = [round(p.x, 2), round(p.z, 2), round(-p.y, 2), round(a, 3), kind]
+        self.cases.append(row)
         if kind == 'case':
             self.w.solid((1.0, .62, .62), (x, y, z + .31), yaw, 1, 3)
+            return
+        near = [((r[1].translation - p).length, i) for i, r in enumerate(self.rows) if r[0] == kind]
+        d, i = min(near)
+        assert d < .6, (kind, x, y, z, d)
+        name, m, zone, tint, shade = self.rows[i]
+        self._piece(f'{kind}_open')
+        self.spare.add(len(self.rows))
+        row += [i, len(self.rows)]
+        self.rows.append((f'{kind}_open', m, zone, tint, shade))
 
     # ------------------------------------------------------------ for pictures and for the game
     def painted(self, name, tint, shade):
@@ -173,6 +185,8 @@ class Dressing:
         """All copies as objects, for pictures and for baking."""
         out = []
         for i, (name, m, zone, tint, shade) in enumerate(self.rows):
+            if i in self.spare:
+                continue
             ob = bpy.data.objects.new(f'prop_{i}', self.painted(name, tint, shade))
             ob.matrix_world = m
             bpy.context.scene.collection.objects.link(ob)
