@@ -17,6 +17,7 @@ from mathutils import Matrix, Vector
 import bl
 import dam
 import ground
+import town_plan as town
 from build import (BLUE, CREAM, DARK, GREEN, GREY, METAL, OCHRE, ORANGE, RED, ROSE, STONE, TEAL, YELLOW, World, materials, merge, rgb,
                    triangles, write_json)
 from kit import xf
@@ -366,23 +367,24 @@ def hamlet(w):
 # ------------------------------------------------------------------ lift stations
 def station(w, x, y, yaw, sign, exit_=True, base=0):
     """A cableway station. Local +x is where the cable goes. base: height it stands on; up on the dam it has no steps at its sides."""
+    up = base > 0
     F = .80
     with w.at(x, y, base, yaw):
         w.b('concrete', (13.0, 9.6, F + .6), (.3, 0, F / 2 - .3), bevel=.05, solid=False)
-        w.floor((13.0, 9.6), (.3, 0), F, **(dict(thick=1.4) if base else {}))
+        w.floor((13.0, 9.6), (.3, 0), F, **(dict(thick=1.4) if up else {}))
         # Ramp towards the road, steps on both sides.
-        if not base:
+        if not up:
             w.prism([(-9.6, -.4), (-6.18, -.4), (-6.18, F), (-9.6, .02)], 4.4, bevel=.02, axis='Y', mat='concrete')
             w.floor((3.5, 4.4), (-7.95, 0), .0, F)
         for s in (-1, 1):
-            if not base:
+            if not up:
                 for i in range(4):
                     w.b('concrete', (2.6, .42, .2), (-3.6, s * (4.8 + .21 + .40 * (3 - i)), F - .1 - .2 * (3 - i)), bevel=.012, solid=False)
                 w.floor((1.75, 2.6), (-3.6, s * 5.62), .0, F, yaw=-90 * s)
             w.decal('hazard', 12.6, (.3, s * 4.62, F), (0, 0, 1), up=(0, s, 0), h=.26)
         # Parapets.
         for s in (-1, 1):
-            for a, b in ((-6.1, -5.0), (-2.2, 6.8)) if not base else ((-6.1, 6.8),):
+            for a, b in ((-6.1, -5.0), (-2.2, 6.8)) if not up else ((-6.1, 6.8),):
                 w.b('concrete', (b - a, .28, 1.0), ((a + b) / 2, s * 4.62, F + .5), bevel=.03)
             w.b('concrete', (.28, 2.3, 1.0), (-6.05, s * 3.45, F + .5), bevel=.03)
         # Steel frame and curved roof.
@@ -481,9 +483,14 @@ def pylon(w, x, y, h, yaw):
 
 
 def lift(w, x, y, yaw, sign, line, exit_=True, base=0):
+    """A station and its rope. line: where the pylons stand and how high they are; a Vector is a place on the rope that something else holds."""
     a, back = station(w, x, y, yaw, sign, exit_, base)
     pts = [back, a]
-    for px, py, h in line:
+    for q in line:
+        if isinstance(q, Vector):
+            pts.append(q)
+            continue
+        px, py, h = q
         d = Vector((px, py)) - Vector(pts[-1][:2])
         pts.append(pylon(w, px, py, h, math.degrees(math.atan2(d.y, d.x))))
     path = []
@@ -604,7 +611,7 @@ def road(w):
     # Lane marks, zebra crossings, oil.
     y = -76
     while y < 47:
-        if not -3 < y < 15:
+        if y > -58 and not -3 < y < 15:
             w.decal('dash', .17, (0, y + 1.4, .035), (0, 0, 1), up=(0, 1, 0), h=2.8)
         y += 5.6
     x = -70
@@ -729,11 +736,6 @@ def cover(w):
                 w.rock((g.uniform(4, 7), g.uniform(7, 12), sz), (x, y, G(x, y) - sz * .34), 300 + int(y * 7) + s, g.uniform(-25, 25), solid=False, detail=2)
                 w.rock((g.uniform(4, 8), g.uniform(5, 9), sz * .8), (x + s * 5, y + 3, G(x + s * 5, y + 3) - sz * .2), 700 + int(y * 7) + s, g.uniform(-25, 25), solid=False, detail=2)
             y += g.uniform(5, 9)
-    for x in range(-70, 72, 9):
-        if abs(x) > 12:
-            y = -74.5 + g.uniform(-1.5, 1.5)
-            sz = g.uniform(1.6, 3.4)
-            w.rock((g.uniform(4, 7), g.uniform(3, 5), sz), (x, y, G(x, y) - sz * .25), 500 + x, g.uniform(-25, 25), solid=False, detail=2)
     w.room = 1.0
 
 
@@ -749,14 +751,14 @@ def green():
         PLACES['trees'].append(['pine', x, round(G(x, y) - .1, 2), -y, s, round(float(r.uniform(0, 6.28)), 2)])
     for x, y, s in ((-56.6, -28.4, 1.0), (-56.0, -20.6, .9), (-63.6, -26.0, 1.1), (-42, -18.6, .85), (-46.2, -31, 1.0), (-46.0, -39.6, .9), (-58.2, -39, 1.05), (-40.8, -10, .8)):
         PLACES['trees'].append(['cypress', x, round(G(x, y) - .1, 2), -y, s, round(float(r.uniform(0, 6.28)), 2)])
-    # Woods climbing the valley sides.
+    # Woods climbing the valley sides, and the hill south of the town.
     n = 0
-    while n < 190:
-        x, y = r.uniform(-250, 250), r.uniform(-240, 200)
+    while n < 240:
+        x, y = r.uniform(-250, 250), r.uniform(-400, 200)
         ax = abs(x)
-        if ax < 77 and y > -80:
+        if ax < 77 and y > -236:
             continue
-        if y > 70 and ax < 100 or ax < 20:
+        if y > 70 and ax < 100 or ax < 9:
             continue
         if any(abs(y - q) < 7 and ax < 200 for q in (60, 66)):
             continue
@@ -767,7 +769,7 @@ def green():
         n += 1
     n = 0
     while n < 150:
-        x, y = r.uniform(-72, 72), r.uniform(-74, 54)
+        x, y = r.uniform(-72, 72), r.uniform(-70, 54)
         if abs(x) < 8.5 or abs(y - 6) < 7 or any(math.hypot(x - a, y - b) < c + 1 for a, b, c in keep):
             continue
         if ground.noise(x / 9, y / 9, 33) < .02:
@@ -799,7 +801,7 @@ def build(tex):
         print(f'  {f.__name__:10} {len(w.parts) - n:5} parts  {sum(triangles(o) for o in w.parts[n:]):7} triangles', flush=True)
     lift(w, 46, 54, 9, 'l1', [(84, 60, 13), (150, 78, 14), (262, 118, 14)])
     lift(w, -46, 54, 171, 'l2', [(-84, 60, 13), (-150, 78, 14), (-262, 118, 14)])
-    lift(w, 0, -66, -90, 'l3', [(3, -104, 13), (22, -176, 14), (60, -300, 14)], exit_=False)
+    lift(w, 0, -66, -90, 'l3', [*(Vector(t) for t in town.TOWERS), (30, -330, 14)], exit_=False)
     dam.piles(w)
     lift(w, dam.STATION, 89.8, 90, 'l4', [(-4, 158, 24), (-22, 252, 25), (-60, 372, 14)], base=dam.CREST - .8)
     w.flush()
@@ -828,6 +830,8 @@ def main():
           'trees', len(PLACES['trees']), flush=True)
     d = w.solids()
     d.update(PLACES)
+    d['area'] = [ground.WEST, -ground.NORTH, ground.EAST - ground.WEST, ground.NORTH - ground.SOUTH]
+    d['limit'] = ground.LIMIT
     write_json(f'{out}/level.json', d)
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/level.raw.blend', compress=False, relative_remap=False)
     if len(sys.argv) > 3:

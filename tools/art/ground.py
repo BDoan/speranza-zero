@@ -82,7 +82,7 @@ PADS = [
     (0, 62, 34, 5, .0, 5),            # pool
     (-57, 29, 15.5, 20.5, .2, 5),     # hotel and the square before it
     (31, 65, 4, 6, .0, 4), (-60, 65, 4, 6, .0, 4), (-43, 67.5, 8, 4, .0, 3),    # before the dam: two gates and the steel stairs
-    (-12, -75, 57, 3.6, .0, 5), (66, -75, 5, 3.6, .0, 3),    # the promenade on top of the wall, on both sides of the stream
+    (0, -75, 71, 3.6, .0, 5),         # the promenade on top of the wall
 ]
 LAKE = 20.3          # height of the water behind the dam
 # The machine hall lies under the lake: here the ground makes room for it (centre, half size, height).
@@ -112,10 +112,16 @@ def heights(x, y):
     # Water basin below the dam, and its banks beside it.
     inside = 1 - step(rect(x, y, 0, 65.5, 25.4, 6.4), 0, .8)
     h = h * (1 - inside) - 2.6 * inside
-    # The town lies at the foot of a wall: level streets, and the bed of the canal.
+    # Towards the wall the stream cuts deeper, so that one can walk under the promenade.
     cx, wide, bed = CANAL
+    fall, lip, foot = town.CASCADE
+    mid = creek(y) + (cx - creek(y)) * (1 - step(y, -74, -60))
+    gorge = (1 - step(np.abs(x - mid), wide - 1, wide + 1.2 + 2 * step(y, -72, -60))) * (1 - step(y, -72, -52))
+    h = h * (1 - gorge) + np.minimum(h, lip) * gorge
+    # The town lies at the foot of a wall: level streets, and the bed of the canal, into which the stream falls in steps.
     low = TOWN + .05 * fbm(x / 9, y / 9, 31, 3) * step(ax, 3, 12)
-    low = low + (bed - TOWN) * (1 - step(np.abs(x - cx), wide - 1, wide)) * step(y, -236, -235)
+    bed = bed + (lip - bed) * np.clip((y - foot) / (fall - foot), 0, 1)
+    low = low + (bed - low) * (1 - step(np.abs(x - cx), wide - 1, wide)) * step(y, -236, -235)
     h = np.where(y < EDGE + 1, low + (h - low) * step(y, EDGE, EDGE + 1), h)
     # Valley sides. Behind the dam they step back in bays.
     bays = step(y, 90, 125) * (1 - step(y, 215, 300)) * (15 + 30 * noise(y / 37 + 40, x / 170, 52) + 10 * noise(x / 21, y / 21, 53))
@@ -136,6 +142,8 @@ def heights(x, y):
     lake = step(y, 76, 84) * (1 - step(y, 215, 330))
     shore = (22 + .05 * y) * step(y, 215, 330)
     ends = 7 * step(ax, 72, 82) * np.exp(-((y - 84) / 12) ** 2) * step(y, 72, 80)
+    # Rock over the two mouths of the railway tunnel.
+    ends = ends + 9 * step(ax, 72.4, 75) * np.exp(-((y + 204.75) / 10) ** 2)
     out = h * (1 - lake) + 12 * lake + wall + hill + shore + ends + peak + ranges
     cx, cy, hx, hy, z = PIT
     return np.where(rect(x, y, cx, cy, hx, hy) > 0, out, z)
@@ -194,9 +202,9 @@ def layers(n=1024):
 
     def inside(r):
         return np.maximum(np.maximum(r[0] - x, x - r[2]), np.maximum(r[1] - y, y - r[3]))
-    drive = np.minimum.reduce([np.maximum(inside(town.WALL_STREET), np.abs(y + 85) - 4.2), np.maximum(inside(town.QUAY), x - 47.2),
-                               np.maximum(inside(town.MAIN_STREET), np.maximum(ax - 5.2, np.minimum(y + 193, 99))), inside((-5.2, -232, 5.2, -199)),
-                               np.maximum(inside(town.YARD), np.abs(y + 216) - 3.6)])
+    drive = np.minimum.reduce([np.maximum(inside(town.WALL_STREET), np.abs(y + 88.2) - 2.4), np.maximum(inside(town.QUAY), x - 47.6),
+                               np.maximum(inside(town.MAIN_STREET), np.maximum(ax - 4.3, np.where(np.abs(y + 142) < 15.6, 99, -99))), inside((-4.3, -232, 4.3, -199)),
+                               np.maximum(inside(town.YARD), np.abs(y + 216) - 3.0)])
     asphalt = np.where(low, 1 - step(drive + edge * .55, -.10, .16), asphalt)
     bed = np.minimum(inside(town.RAILS), inside(town.YARD) + 1.5 * n1)
     dirt = np.maximum(1 - step(bed + edge * .8, -.2, .6), .9 * step(n1 * 1.2 + n2 * .7, .50, .85))
@@ -204,7 +212,7 @@ def layers(n=1024):
     rock = step(s + n2 * .28, .62, .95)
     grass = step(n1 * 1.25 + n2 * .55 + .22 + .25 * step(-x, 30, 50) - .5 * step(rect(x, y, 0, 60, 60, 6), 6, 0), .02, .42)
     # Between the cobbles it grows where nobody walks: along the cliffs, behind the houses, in patches.
-    walked = np.minimum.reduce([inside(r) for r in (town.WALL_STREET, town.MAIN_STREET, town.SQUARE, town.QUAY, town.STATION_SQUARE)])
+    walked = np.minimum.reduce([inside(r) for r in town.STREETS])
     wild = step(n1 * 1.3 + n2 * .7 - .45 + .75 * step(ax, 60, 71) + .35 * step(walked, 0, 5) + .5 * step(-y, 222, 234), .02, .42)
     grass = np.where(low, wild * (1 - .7 * asphalt), grass)
     grass = grass * (1 - gravel) * (1 - rock)

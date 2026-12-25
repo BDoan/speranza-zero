@@ -22,7 +22,7 @@ def albedo(n=1024):
     """Average ground colours, for light bouncing off the ground and for previews."""
     lin = lambda h: np.array([(int(h[i:i + 2], 16) / 255) ** 2.2 for i in (1, 3, 5)])
     w = ground.layers(n)
-    c = np.ones((n, n, 3)) * lin('#9c8262')
+    c = np.where((ground.spots(n)[1] < ground.EDGE)[..., None], lin('#8b8378'), lin('#9c8262'))
     for i, h in enumerate(('#77714a', '#8b7a66', '#665f54', '#857b68')):
         c = c * (1 - w[..., i:i + 1]) + lin(h) * w[..., i:i + 1]
     return c
@@ -32,7 +32,7 @@ def photos(m, tex):
     """The photographed surfaces on the close ground, mixed as the game does it (previews only)."""
     n, l = m.node_tree.nodes, m.node_tree.links
     w = ground.layers(1024)
-    im = bpy.data.images.new('layers', 1024, 1024, alpha=True, float_buffer=True)
+    im = bpy.data.images.new('layers', w.shape[1], w.shape[0], alpha=True, float_buffer=True)
     im.colorspace_settings.name = 'Non-Color'
     im.pixels.foreach_set(w[::-1].astype(np.float32).ravel())
     t = n.new('ShaderNodeTexImage')
@@ -43,8 +43,14 @@ def photos(m, tex):
     sp = n.new('ShaderNodeSeparateColor')
     l.new(t.outputs[0], sp.inputs[0])
     at = n.new('ShaderNodeTexCoord')
+    # In the town there are cobbles instead of soil.
+    where = n.new('ShaderNodeSeparateXYZ')
+    l.new(at.outputs['Object'], where.inputs[0])
+    town = n.new('ShaderNodeMath')
+    town.operation, town.inputs[1].default_value = 'LESS_THAN', ground.EDGE
+    l.new(where.outputs[1], town.inputs[0])
     last = None
-    for name, size, k in (('soil', 3.4, None), ('grass', 4.8, 0), ('gravel', 3, 1), ('asphalt', 5, 2), ('cliff', 6.6, 'a')):
+    for name, size, k in (('soil', 3.4, None), ('cobble', 3.2, 'town'), ('grass', 4.8, 0), ('gravel', 3, 1), ('asphalt', 5, 2), ('cliff', 6.6, 'a')):
         mp = n.new('ShaderNodeMapping')
         mp.inputs['Scale'].default_value = (1 / size,) * 3
         l.new(at.outputs['Object'], mp.inputs[0])
@@ -56,7 +62,7 @@ def photos(m, tex):
             continue
         x = n.new('ShaderNodeMix')
         x.data_type = 'RGBA'
-        l.new(t.outputs[1] if k == 'a' else sp.outputs[k], x.inputs[0])
+        l.new(town.outputs[0] if k == 'town' else t.outputs[1] if k == 'a' else sp.outputs[k], x.inputs[0])
         l.new(last, x.inputs[6])
         l.new(q.outputs[0], x.inputs[7])
         last = x.outputs[2]
@@ -118,15 +124,14 @@ def build(tex, fine=False):
     if fine:
         photos(m, tex)
     x, y, h = ground.close()
-    k = x.shape[0]
     p = np.stack([x.ravel(), y.ravel(), h.ravel()], 1)
-    i = np.arange(k * k).reshape(k, k)
+    i = np.arange(h.size).reshape(h.shape)
     q = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], 2).reshape(-1, 4)
     close = grid_mesh('close', p, q, m)
     lay = close.data.uv_layers.new(name='map')
     vi = np.zeros(len(close.data.loops), np.int32)
     close.data.loops.foreach_get('vertex_index', vi)
-    u = (p[vi][:, :2] + ground.HALF) / (2 * ground.HALF)
+    u = ground.place(*p[vi][:, :2].T)
     lay.data.foreach_set('uv', u.astype(np.float32).ravel())
     f = bpy.data.materials.new('far')
     f.use_nodes = True
