@@ -29,6 +29,9 @@ export interface Track {
   grudge: number;
 }
 
+/** Machines find out who hides behind their face when they are this close: metres. */
+const UNMASKED = 3.2;
+
 const eye = new THREE.Vector3();
 const c = new THREE.Vector3();
 
@@ -79,6 +82,7 @@ export class Senses {
       let sight = this.spec.sight * this.arena.sight * T.foeSight.v * (fighting ? 1.25 : hide * this.keen);
       // Machines and lifters mind their own business until they meet: the valley must not fight itself empty.
       if (t !== this.arena.player && !(this.tracks.get(t.id)?.grudge ?? 0)) sight = Math.min(sight, 21);
+      if (this.fooled(t)) sight = Math.min(sight, UNMASKED);
       const dx = t.pos.x - eye.x;
       const dz = t.pos.z - eye.z;
       const d = Math.hypot(dx, dz);
@@ -115,6 +119,10 @@ export class Senses {
     }
   }
 
+  private fooled(t: Target): boolean {
+    return !!t.masked && this.owner.team === 'wardens';
+  }
+
   private lose(r: Track, dt: number): void {
     r.visible = false;
     if (r.level < 1) r.level = Math.max(0, r.level - dt * 0.12);
@@ -125,7 +133,7 @@ export class Senses {
   /** Could it hear this, and would it mind? */
   public hears(p: THREE.Vector3, loud: number, from: Target | null): boolean {
     const o = this.owner;
-    if (!from || from === o || !from.alive || !enemies(o.team, from.team)) return false;
+    if (!from || from === o || !from.alive || !enemies(o.team, from.team) || this.fooled(from)) return false;
     return o.pos.distanceTo(p) < loud * this.spec.ears * this.keen;
   }
 

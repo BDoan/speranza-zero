@@ -5,7 +5,7 @@
  */
 import { Outfit } from './people';
 import { Dress, PAINTS, Paint, Print, PRINTS, Slot, wardrobe } from './wardrobe';
-import { WORN, Worn, wornFor, WornSlot } from './worn';
+import { WORN, Worn, wornFor, WornId, WornSlot } from './worn';
 
 /** Main colour, second colour, trousers, leather, accent. */
 const PALETTES: Record<string, [string, string, string, string, string]> = {
@@ -305,16 +305,14 @@ export function read(line: string, name: string, armor = 2, mark = ''): Outfit {
 /** Vest, backpack and helmet, as far as they fit over these clothes. */
 function gearOf(r: () => number, armor: number, pieces: string[], plate: boolean, free: boolean, hat: boolean): Worn {
   const out: Worn = {};
-  const choose = (slot: WornSlot) => {
-    const all = Object.entries(WORN).filter(([, it]) => it.slot === slot && it.armor <= armor);
-    const best = Math.max(0, ...all.map(([, it]) => it.armor));
-    const good = all.filter(([, it]) => it.armor >= best - 1);
-    return good.length ? good[Math.floor(r() * good.length)][0] : undefined;
+  const any = (slot: WornSlot): WornId => {
+    const all = (Object.keys(WORN) as WornId[]).filter((id) => WORN[id].slot === slot && id !== 'cage');
+    return all[Math.floor(r() * all.length)];
   };
   const wide = ['poncho', 'cloak', 'robe', 'puffer', 'parka'].some((p) => pieces.includes(p));
-  if (plate && !wide && !pieces.includes('coat')) out.vest = choose('vest');
-  if (!free && !wide) out.pack = choose('pack');
-  if (plate && !hat && armor >= 4 && r() < 0.35) out.helmet = choose('helmet');
+  if (plate && !wide && !pieces.includes('coat')) out.vest = r() < 0.4 ? any('vest') : wornFor(armor).vest;
+  if (!free && !wide) out.pack = any('pack');
+  if (plate && !hat && armor >= 4 && r() < 0.35) out.helmet = any('helmet');
   return out;
 }
 

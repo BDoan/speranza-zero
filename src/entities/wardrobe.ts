@@ -44,8 +44,9 @@ export interface Dress {
   tucked?: boolean;
   /** Goggles pushed up on the forehead. */
   raised?: boolean;
-  /** A helmet from the gear lies over the hair. */
+  /** A helmet from the gear lies over the hair, a vest over the chest. */
   helmet?: boolean;
+  vest?: boolean;
   /** Dust and mud from the ground up, 0..1. */
   dirt?: number;
 }
@@ -408,24 +409,28 @@ function prepare(p: Piece): Ready {
   return p.ready;
 }
 
-/** Straightens a bent hard thing: the stretch and shift per axis that come closest to where its points went. */
-function straighten(from: Float32Array, to: Float32Array, low = 0.86, high = 1.2): void {
-  const n = from.length / 3;
+/** Straightens a bent hard thing, all points or these: the stretch and shift per axis that come closest to where they went. */
+function straighten(from: Float32Array, to: Float32Array, part?: number[], low = 0.86, high = 1.2): void {
+  const n = part?.length ?? from.length / 3;
   for (let a = 0; a < 3; a++) {
     let sx = 0;
     let sy = 0;
     let xx = 0;
     let xy = 0;
-    for (let i = a; i < from.length; i += 3) {
+    for (let k = 0; k < n; k++) {
+      const i = (part ? part[k] : k) * 3 + a;
       sx += from[i];
       sy += to[i];
       xx += from[i] * from[i];
       xy += from[i] * to[i];
     }
     const spread = xx - (sx * sx) / n;
-    const k = spread > 1e-9 ? Math.min(high, Math.max(low, (xy - (sx * sy) / n) / spread)) : 1;
-    const o = (sy - k * sx) / n;
-    for (let i = a; i < from.length; i += 3) to[i] = from[i] * k + o;
+    const s = spread > 1e-9 ? Math.min(high, Math.max(low, (xy - (sx * sy) / n) / spread)) : 1;
+    const o = (sy - s * sx) / n;
+    for (let k = 0; k < n; k++) {
+      const i = (part ? part[k] : k) * 3 + a;
+      to[i] = from[i] * s + o;
+    }
   }
 }
 
@@ -433,6 +438,8 @@ function straighten(from: Float32Array, to: Float32Array, low = 0.86, high = 1.2
 
 const TOPS = ['jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'boiler', 'coat', 'robe', 'dungarees'];
 const LEGS_ = ['jeans', 'cargo', 'breeches', 'slim', 'shorts'];
+/** Trousers that are stuck into the boots. All others fall over them. */
+const TIGHT = ['slim', 'breeches'];
 /** Skirts swing open: what they cover is still drawn. */
 const SKIRTS = ['coat', 'robe'];
 /** Pieces whose print lies round a wider body than a shirt's. */
@@ -443,7 +450,7 @@ const FRONT = ['glasses', 'goggles', 'visor', 'patch', 'respirator', 'mask'];
 const COMBED = new Set(['slick', 'quiff', 'mohawk', 'bun', 'pony']);
 /** What has to stay outside of which other pieces, and by how much, in the order it is put on. */
 const OUTSIDE: [string, string[], number][] = [
-  ['boots', LEGS_, 0.005], ['shafts', [...LEGS_, 'boots'], 0.005], ...['jacket', 'shirt', 'coat', 'robe'].map((n): [string, string[], number] => [n, ['chest'], 0.008]),
+  ['boots', TIGHT, 0.005], ...['jeans', 'cargo'].map((n): [string, string[], number] => [n, ['boots'], 0.009]), ['shafts', [...LEGS_, 'boiler', 'dungarees', 'boots'], 0.005], ...['jacket', 'shirt', 'coat', 'robe'].map((n): [string, string[], number] => [n, ['chest'], 0.008]),
   ['puffer', TOPS, 0.004], ['poncho', TOPS, 0.01], ['cloak', TOPS, 0.01], ['kerchief', ['head', 'hair'], 0.004],
   ['glasses', ['head'], 0.002], ['goggles', ['head', 'hats'], 0.004], ['visor', ['head', 'hats'], 0.004], ['patch', ['head'], 0.003],
   ['mask', ['head'], 0.003], ['respirator', ['head'], 0.002], ['headset', ['head', 'hats'], 0.005],
@@ -477,10 +484,10 @@ const byte = (c: THREE.Color, out: number[]) => {
 };
 
 /** The clothes that are left to see under gear. A helmet takes the place of a hat, presses the hair flat, and the goggles come down from the forehead. */
-export function beneath(d: Dress, covers: Set<Cover>, helmet: boolean): Dress {
+export function beneath(d: Dress, covers: Set<Cover>, helmet: boolean, vest: boolean): Dress {
   const gone = new Set([...covers].flatMap((c) => (c === 'hair' ? [...folk!.meta.hair, ...COVERED.hair] : COVERED[c])));
   if (helmet) HATS.forEach((h) => gone.add(h));
-  return { ...d, helmet, raised: d.raised && !helmet, pieces: d.pieces.filter((p) => !gone.has(p)) };
+  return { ...d, helmet, vest, raised: d.raised && !helmet, pieces: d.pieces.filter((p) => !gone.has(p)) };
 }
 
 /** Clothes that are being cut before anybody asks for them. */
@@ -548,6 +555,8 @@ function* cut(d: Dress): Generator<void, Made> {
     });
     const gone = new Uint8Array(p.count);
     const rest = new Float32Array(at);
+    // The ends of a scarf are stuck into the vest.
+    if (d.vest && p.name === 'scarf') for (let i = 0; i < p.count; i++) if (at[i * 3 + 1] < 1.43) gone[i] = 2;
     if (hide)
       for (let i = 0; i < p.count; i++) {
         const bits = f.place[(p.first + i) * 4 + 3];
@@ -772,6 +781,8 @@ export class Ground {
       const w = weld[i];
       if (seen[w] || gone?.[i]) continue;
       seen[w] = 1;
+      // The inner side of a cape or a scarf is nothing to lie on.
+      if (at[i * 3 + 1] > 0.95 && at[i * 3 + 1] < 1.5 && Math.abs(at[i * 3]) < 0.16 && at[i * 3] * normal[w * 3] + at[i * 3 + 2] * normal[w * 3 + 2] < 0) continue;
       const k = Ground.key(at[i * 3], at[i * 3 + 1], at[i * 3 + 2]);
       const id = this.p.length / 6;
       this.p.push(at[i * 3], at[i * 3 + 1], at[i * 3 + 2], normal[w * 3], normal[w * 3 + 1], normal[w * 3 + 2]);
@@ -858,6 +869,118 @@ export class Ground {
           const [lo, hi] = la < lb * 0.88 ? [a, b] : lb < la * 0.88 ? [b, a] : [-1, -1];
           if (lo >= 0) for (let c = 0; c < 3; c++) lift[lo * 3 + c] = lift[hi * 3 + c] * 0.88;
         }
+    for (let i = 0; i < weld.length; i++) for (let c = 0; c < 3; c++) at[i * 3 + c] += lift[weld[i] * 3 + c];
+  }
+
+  /**
+   * Lays something made of many layers over the ground. Whatever lies at the same place moves by the same amount, however
+   * far out it is, so that a badge stays in front of its plate and the plate in front of its straps. `hard`: groups of
+   * points that keep their form.
+   */
+  public lay(at: Float32Array, index: ArrayLike<number>, weld: Uint16Array, welds: number, hard: number[][], gap: number): void {
+    const { p } = this;
+    if (!p.length) return;
+    // How far every place has to move, and which way.
+    const need = new Float32Array(welds * 4);
+    const look = (x: number, y: number, z: number, a: number, b: number): void => {
+      const who = this.nearest(x, y, z, 0.05) * 6;
+      if (who < 0) return;
+      const by = Math.min(0.06, gap - ((x - p[who]) * p[who + 3] + (y - p[who + 1]) * p[who + 4] + (z - p[who + 2]) * p[who + 5]));
+      for (const w of a === b ? [a] : [a, b]) {
+        if (by <= need[w * 4]) continue;
+        need[w * 4] = by;
+        for (let c = 0; c < 3; c++) need[w * 4 + 1 + c] = p[who + 3 + c];
+      }
+    };
+    const seen = new Uint8Array(welds);
+    const first: number[] = [];
+    for (let i = 0; i < weld.length; i++) {
+      const w = weld[i];
+      if (seen[w]) continue;
+      seen[w] = 1;
+      first.push(i);
+      look(at[i * 3], at[i * 3 + 1], at[i * 3 + 2], w, w);
+    }
+    // Between the ends of a long edge something may stick out as well.
+    for (let i = 0; i < index.length; i++) {
+      const a = index[i] * 3;
+      const b = index[i % 3 === 2 ? i - 2 : i + 1] * 3;
+      if (weld[a / 3] > weld[b / 3]) continue;
+      const long = Math.hypot(at[a] - at[b], at[a + 1] - at[b + 1], at[a + 2] - at[b + 2]);
+      for (let n = Math.floor(long / 0.04), k = 1; k < n; k++) {
+        const t = k / n;
+        look(at[a] + (at[b] - at[a]) * t, at[a + 1] + (at[b + 1] - at[a + 1]) * t, at[a + 2] + (at[b + 2] - at[a + 2]) * t, weld[a / 3], weld[b / 3]);
+      }
+    }
+    // Per cell the place that has to move most.
+    const cells = new Map<number, number>();
+    for (const i of first) {
+      if (!need[weld[i] * 4]) continue;
+      const k = Ground.key(at[i * 3], at[i * 3 + 1], at[i * 3 + 2]);
+      const c = cells.get(k);
+      if (c === undefined || need[weld[i] * 4] > need[weld[c] * 4]) cells.set(k, i);
+    }
+    if (!cells.size) return;
+    // Those that count for a cell: all of what they need up to three centimetres away, nothing from eight on.
+    const around = new Map<number, number[]>();
+    const near = (home: number): number[] => {
+      let list = around.get(home);
+      if (!list) {
+        list = [];
+        for (let a = -2; a < 3; a++)
+          for (let b = -2; b < 3; b++)
+            for (let c = -2; c < 3; c++) {
+              const i = cells.get(home + a * 16384 + b * 128 + c);
+              if (i !== undefined) list.push(i);
+            }
+        around.set(home, list);
+      }
+      return list;
+    };
+    const lift = new Float32Array(welds * 3);
+    for (const i of first) {
+      const w = weld[i];
+      const x = at[i * 3];
+      const y = at[i * 3 + 1];
+      const z = at[i * 3 + 2];
+      let far = need[w * 4];
+      let nx = need[w * 4 + 1] * far;
+      let ny = need[w * 4 + 2] * far;
+      let nz = need[w * 4 + 3] * far;
+      for (const o of near(Ground.key(x, y, z))) {
+        const t = Math.min(1, (0.08 - Math.hypot(at[o * 3] - x, at[o * 3 + 1] - y, at[o * 3 + 2] - z)) / 0.05);
+        if (t <= 0) continue;
+        const v = weld[o] * 4;
+        const k = need[v] * t * t * (3 - 2 * t);
+        far = Math.max(far, k);
+        nx += need[v + 1] * k;
+        ny += need[v + 2] * k;
+        nz += need[v + 3] * k;
+      }
+      const l = Math.hypot(nx, ny, nz);
+      if (l < 1e-6) continue;
+      lift[w * 3] = (nx / l) * far;
+      lift[w * 3 + 1] = (ny / l) * far;
+      lift[w * 3 + 2] = (nz / l) * far;
+    }
+    for (const part of hard) {
+      // Nearly as far as its deepest point has to go.
+      let most = 0;
+      let who = -1;
+      const mean = [0, 0, 0];
+      for (const i of part) {
+        const w = weld[i] * 3;
+        const l = Math.hypot(lift[w], lift[w + 1], lift[w + 2]);
+        if (l > most) {
+          most = l;
+          who = w;
+        }
+        for (let c = 0; c < 3; c++) mean[c] += lift[w + c] / part.length;
+      }
+      if (who < 0) continue;
+      const by = [0, 1, 2].map((c) => 0.75 * lift[who + c] + 0.25 * mean[c]);
+      for (const i of part) for (let c = 0; c < 3; c++) at[i * 3 + c] += by[c] - lift[weld[i] * 3 + c];
+    }
     for (let i = 0; i < weld.length; i++) for (let c = 0; c < 3; c++) at[i * 3 + c] += lift[weld[i] * 3 + c];
   }
 
@@ -956,8 +1079,48 @@ interface Ware {
   index: ArrayLike<number>;
   /** Points that are strapped to the left forearm. */
   cuff: number[];
+  /** Tiles, pouches, bullets, shoulder plates: they keep their form. */
+  hard: number[][];
 }
 const wares = new WeakMap<THREE.BufferGeometry, Ware>();
+
+/** The hard things on a piece, each as the points it has: what is no larger than a hand, and all that a single bone carries. */
+function islands(at: Float32Array, joint: Uint8Array, weight: Float32Array, weld: Uint16Array, count: number, index: ArrayLike<number>): number[][] {
+  const next = Uint16Array.from({ length: count }, (_, i) => i);
+  const root = (i: number): number => {
+    while (next[i] !== i) i = next[i] = next[next[i]];
+    return i;
+  };
+  for (let i = 0; i < index.length; i += 3) {
+    next[root(weld[index[i]])] = root(weld[index[i + 1]]);
+    next[root(weld[index[i + 1]])] = root(weld[index[i + 2]]);
+  }
+  const out = new Map<number, number[]>();
+  for (let i = 0; i < weld.length; i++) {
+    const r = root(weld[i]);
+    const list = out.get(r);
+    if (list) list.push(i);
+    else out.set(r, [i]);
+  }
+  const plates = new Map<number, number[]>();
+  const small = [...out.values()].filter((part) => {
+    const size = [0, 1, 2].map((c) => {
+      let lo = 9;
+      let hi = -9;
+      for (const i of part) {
+        lo = Math.min(lo, at[i * 3 + c]);
+        hi = Math.max(hi, at[i * 3 + c]);
+      }
+      return hi - lo;
+    });
+    const long = Math.hypot(...size);
+    if (long > 0.3 || !part.every((i) => weight[i * 4] > 0.99)) return long < 0.17;
+    const bone = joint[part[0] * 4];
+    plates.set(bone, [...(plates.get(bone) ?? []), ...part]);
+    return false;
+  });
+  return [...small, ...plates.values()];
+}
 
 /** What a piece of gear needs before it can be bent to a body. Worked out once. */
 function ware(mesh: THREE.SkinnedMesh): Ware {
@@ -998,7 +1161,7 @@ function ware(mesh: THREE.SkinnedMesh): Ware {
   }
   const { weld, count } = welds(at, 1e-4);
   const index = g.index!.array;
-  const w = { at, joint, weight, ...follow(at, limbs), weld, welds: count, flat: facing(at, index, 0, index.length, weld, count), index, cuff };
+  const w = { at, joint, weight, ...follow(at, limbs), weld, welds: count, flat: facing(at, index, 0, index.length, weld, count), index, cuff, hard: islands(at, joint, weight, weld, count, index) };
   wares.set(g, w);
   return w;
 }
@@ -1023,9 +1186,10 @@ export function fitGear(mesh: THREE.SkinnedMesh, fig: Figure, stiff: boolean, gr
   const w = ware(mesh);
   const n = N.count;
   const to = fig.bend(w.at, w.joint, w.weight, 1, w.near, w.share, NEAR);
-  if (stiff) straighten(w.at, to, 0.9, 1.25);
+  if (stiff) straighten(w.at, to, undefined, 0.9, 1.25);
+  else for (const part of w.hard) straighten(w.at, to, part, 0.94, 1.2);
   if (ground && !stiff) {
-    ground.raise(to, w.index, 0, w.index.length, w.weld, w.welds, 0.005);
+    ground.lay(to, w.index, w.weld, w.welds, w.hard, 0.005);
     // The joints already have the size of the person, the points get it at the end.
     const joint = (name: string) => new THREE.Vector3().fromArray(fig.joints, meta.joints.indexOf(name) * 3).sub(new THREE.Vector3(0, fig.up, 0)).divideScalar(fig.size);
     ground.sink(to, w.cuff, joint('lowerarm_l'), joint('hand_l'));

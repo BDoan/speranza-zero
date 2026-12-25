@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { assets } from '../assets/loader';
 import { EntityLight, entityShading, newEntityLight } from '../world/materials';
 import { Gun } from './guns';
 import { Shape } from './robots';
 import { beneath, Dress, fitGear, Figure, folkMaterial, Ground, loadWardrobe, skeletonOf, tailor, warmUp } from './wardrobe';
-import { covered, WORN, Worn, wornNodes } from './worn';
+import { bends, covered, Worn, wornNodes } from './worn';
 
 /** What someone looks like: a body with a face and clothes, the gear over them, and the dyes of that gear. See `look.ts`. */
 export interface Outfit {
@@ -20,7 +19,7 @@ export interface Outfit {
 }
 
 /** The clothes that can be seen under this gear. */
-export const under = (o: Outfit): Dress => beneath(o.dress, covered(o.worn), !!o.worn.helmet);
+export const under = (o: Outfit): Dress => beneath(o.dress, covered(o.worn), !!o.worn.helmet, !!o.worn.vest);
 
 export type FullBody = 'roll' | 'death' | 'knockback' | 'kneel';
 export type UpperBody = 'heal' | 'use' | 'throw';
@@ -33,8 +32,6 @@ const STRIDE = { walk: 1.37, jog: 5.7, sprint: 6.15, crouch_walk: 1.46 };
 const LAND = { walk: 0.22, jog: 0.17, sprint: 0.18, crouch_walk: 0.38 };
 
 const FINGERS = ['index', 'middle', 'ring', 'pinky', 'thumb'];
-/** Gear that keeps its form, whatever body it is on. */
-const STIFF = new Set(Object.entries(WORN).filter(([, it]) => it.slot !== 'vest').flatMap(([id, it]) => it.nodes ?? [id]));
 /** The bones that are turned further after the clips have placed them. */
 const POSED = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', ...['l', 'r'].flatMap((s) => ['clavicle', 'upperarm', 'lowerarm', 'hand'].map((n) => `${n}_${s}`))];
 
@@ -57,7 +54,7 @@ let shared: Shared | null = null;
 
 export async function loadPeople(): Promise<void> {
   if (shared) return;
-  const [gltf, small, moves] = await Promise.all([assets.model('people/lifter.glb'), assets.model('people/lifter_lo.glb'), assets.model('people/moves.glb'), loadWardrobe()]);
+  const [moves, near, far] = await Promise.all([assets.model('people/moves.glb'), assets.model('gear/worn.glb'), assets.model('gear/worn_lo.glb'), loadWardrobe()]);
   const find = (root: THREE.Object3D) => {
     const out = new Map<string, THREE.SkinnedMesh>();
     root.traverse((o) => {
@@ -66,24 +63,18 @@ export async function loadPeople(): Promise<void> {
     });
     return out;
   };
-  const fine = find(gltf.scene);
-  const clips = new Map<string, THREE.AnimationClip>();
-  for (const c of gltf.animations) {
-    // Fingers get their own fixed curl; leaving them out saves most of the work.
-    if (!['heal', 'use', 'throw', 'hold'].includes(c.name)) c.tracks = c.tracks.filter((t) => !FINGERS.some((f) => t.name.startsWith(f)));
-    clips.set(c.name, c);
-  }
-  for (const c of moves.animations) clips.set(c.name, c);
+  const fine = find(near.scene);
+  const clips = new Map(moves.animations.map((c) => [c.name, c]));
   const hold = new Map<string, THREE.Quaternion>();
-  const pose = cloneSkinned(gltf.scene);
+  const pose = moves.scene.clone();
   const mix = new THREE.AnimationMixer(pose);
   mix.clipAction(clips.get('hold')!).play();
   mix.update(0.01);
   pose.traverse((o) => hold.set(o.name, o.quaternion.clone()));
   mix.stopAllAction();
-  const light = find(small.scene);
+  const light = find(far.scene);
   shared = {
-    scene: gltf.scene,
+    scene: moves.scene,
     clips,
     gear: { fine, light, material: [...fine.values()][0].material as THREE.MeshStandardMaterial },
     hold
@@ -222,21 +213,9 @@ export class Person {
     slowly = false
   ) {
     const s = shared!;
-    const body = cloneSkinned(s.scene);
+    const body = s.scene.clone();
     body.name = 'figure';
-    const drop: THREE.Object3D[] = [];
-    let skeleton: THREE.Skeleton | null = null;
-    body.traverse((o) => {
-      const m = o as THREE.SkinnedMesh;
-      if (m.isSkinnedMesh) {
-        skeleton = skeleton ?? m.skeleton;
-        drop.push(m);
-      }
-    });
-    drop.forEach((o) => o.removeFromParent());
-    const sk = skeleton!;
     // Parents before children.
-    const rootBone = (sk as THREE.Skeleton).bones.find((b) => b.name === 'root')!;
     const walk = (b: THREE.Object3D, p: number) => {
       const i = this.bones.length;
       this.bones.push(b as THREE.Bone);
@@ -246,7 +225,7 @@ export class Person {
       this.wp.push(V());
       b.children.forEach((c) => walk(c, i));
     };
-    walk(rootBone, -1);
+    walk(body.getObjectByName('root')!, -1);
     const made = tailor(under(outfit));
     this.figure = made.figure;
     this.legs = made.figure.legs;
@@ -325,7 +304,7 @@ export class Person {
   public fit(): boolean {
     const next = this.toFit.shift();
     if (next) {
-      this.fitted.push(fitGear(next, this.figure, STIFF.has(next.name), this.ground));
+      this.fitted.push(fitGear(next, this.figure, !bends(next.name), this.ground));
       return false;
     }
     if (this.fitted.length) {

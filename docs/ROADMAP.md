@@ -12,8 +12,8 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 
 ## Next: after the first play on the phone
 1. What the owner finds: feel (TUNE), speed (speed report), anything that breaks.
-2. Gear: six unusual guns are in the game. Next come helmets, vests and backpacks to pick one by one, each with an effect of
-   its own and all of them visible on the character, then more guns.
+2. Gear: six unusual guns, and helmets, vests and backpacks to pick one by one are in the game. Next come attachments as odd as
+   the gear (a crystal ball for a sight, a goldfish bowl for a magazine), then four more guns.
 3. Menus and title screen are new. Next comes the raid screen: health, ammunition, compass and pick-ups in the same look.
 4. Music, voice, sounds and effects are new. Next come rooms that sound like rooms, with the first big buildings.
 5. Less to draw where the phone needs it: lighter clothes for people far away, fewer triangles in big fights.

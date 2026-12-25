@@ -30,7 +30,7 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Mobile gunfights feel fair and tactical while preserving visceral field-medicine drama (limping to cover to splint a fractured leg while stopping a heavy bleed).
 
 ## ADR-005: Pure-Code Spatial Web Audio Engine
-- **Status:** Partly replaced by ADR-025: the music and the loud sounds are recordings now, the quiet ones are still computed
+- **Status:** Partly replaced by ADR-026: the music and the loud sounds are recordings now, the quiet ones are still computed
 - **Context:** Audio is central to both games' identity, yet we use zero `.mp3`/`.wav` assets.
 - **Decision:** Build a dedicated `AudioSynth` engine using Web Audio API `AudioContext`, `PannerNode` (HRTF), filtered noise bursts, FM oscillators, and suppressor-aware gun curves. Audio unlocks cleanly on the user's first tap/click per mobile browser autoplay rules.
 - **Consequences:** Zero audio bandwidth overhead, dynamic suppressor/distance/indoor-outdoor sound shaping, and crisp directional awareness.
@@ -179,7 +179,20 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Whatever is added to the screen has to say where it goes on three shapes. Thin lines and signs are drawn on
   one canvas, words are HTML; nothing is blurred, so the phone keeps its strength for the valley.
 
-## ADR-025: A band, a hero who cracks jokes, and recorded sounds
+## ADR-025: Gear changes what you do, not only how long you last
+- **Status:** Accepted (25 December 2026; the owner asked for more unique gear, and to see on the character what is worn).
+- **Context:** There was one row of vests, each better and dearer than the last, and helmets came with them. Whoever had the
+  money wore the best one; whoever had not was simply worse off.
+- **Decision:** Helmet, vest and backpack are three places. Four plain vests still trade money for protection. Every other piece
+  does one thing no other piece does, and pays for it with weight, room or thinner armor. No piece needs a button of its own:
+  what it does happens by itself or through something the player does anyway, such as rolling, healing, calling the lift. Shapes come from
+  things everybody knows (a bathtub duck, a stove, a phone, a sink), so that a piece is known at a glance on a small screen.
+  Numbers are data (`perks.ts`), behaviour is one class (`kit.ts`), looks are one table (`worn.ts`).
+- **Consequences:** All pieces together, near and far, are 3.6 MB; the file they replace was 2 MB. A set is drawn as one mesh with
+  one material, so it costs no more to draw than the old vest. The best kit is now a matter of plan and taste, which makes the
+  balance harder to judge by numbers alone.
+
+## ADR-026: A band, a hero who cracks jokes, and recorded sounds
 - **Status:** Accepted (25 December 2026; the owner asked for fun music and outrageous sounds, and picked the music from five
   tests). Replaces parts of ADR-005.
 - **Context:** Music that is computed stays ambient. A gun or an explosion made of noise and sine waves never sounds big, least
@@ -192,7 +205,7 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** 3 MB more to download, 2.5 MB of it in the background. About 65 MB of memory for music at the most. The
   recordings belong to this game: whoever takes the code for something else has to replace them.
 
-## ADR-026: Effects are written once and drawn by the graphics chip
+## ADR-027: Effects are written once and drawn by the graphics chip
 - **Status:** Accepted (25 December 2026; the owner asked for outrageous effects, on a phone).
 - **Context:** Moving a few hundred sparks one by one with the processor was the limit for how much could fly about.
 - **Decision:** All fire, smoke, sparks, lightning and light is one list of 4,096 places and one draw call (`src/fx/sprites.ts`).

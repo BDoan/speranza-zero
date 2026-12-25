@@ -100,10 +100,45 @@ second time at level 6. Better gear moves that line.
 | Barrel | Standard | Short 900 · Long 2,800 |
 | Magazine | Short | Long 900 · Drum 2,800 |
 | Rounds | Ball | Soft 600 · Hard 1,600 · Spark 1,900 |
-| Vest | Padded | Plate 2,000 · Ceramic 4,800 · Full plate 10,500 |
 | Shield | 60 | 90 for 2,600 · 125 for 7,500 |
 
-- The gun in the player's hands is built from these parts. Better vests add shoulder pads and a helmet.
+- The gun in the player's hands is built from these parts.
+- **Helmet, vest and backpack** are chosen one by one. Each piece changes one thing about a raid, and is known by its outline
+  from across the road. It is on your lifter in the menus and in the raid; about 40 of 100 rivals wear a special vest, and what
+  they wear is what they drop. Bram sells helmets, vests and backpacks.
+
+| Helmet | Price | What it does |
+| :--- | ---: | :--- |
+| Bare head | free | Nothing |
+| Cragsman | 1,200 | Falls hurt half as much, blasts a quarter less |
+| Slagface | 2,600 | Fire does nothing, blasts hurt a third less |
+| Long Ears | 3,400 | Rings show every step within 26 m, through walls: orange machines, red enemies, green friends |
+| Deep End | 5,600 | An eighth less of every hit, frost and storm do nothing; 7 % slower sprint |
+| Borrowed Face | 6,800 | Machines take you for one of theirs. A shot takes 12 seconds to forget, a called lift 25 |
+| Canary | 9,000 | The bird takes the blow that would have killed you, once a raid, and is gone |
+
+| Vest | Price | Takes of every hit | What else it does |
+| :--- | ---: | ---: | :--- |
+| Sleeping Bag | free | 10 % | |
+| No Entry | 2,000 | 18 % | |
+| Bathroom Wall | 4,800 | 26 % | |
+| Potbelly | 10,500 | 34 % | |
+| Good Doctor | 3,600 | 15 % | Medicine takes half the time and gives 40 % more |
+| Brass Band | 4,200 | 10 % | Twice the spare rounds, reloads a quarter quicker |
+| Hair Raiser | 5,400 | 12 % | The shield is back twice as soon, and lightning jumps at enemies within 4.5 m |
+| Backfire | 7,200 | 18 % | The shield goes off when it breaks: 6 m, 120 damage, then 20 seconds to cool down |
+
+| Backpack | Price | Room | What else it does |
+| :--- | ---: | ---: | :--- |
+| Rucksack | free | 6×4 | |
+| Day Trip | 900 | 5×3 | 8 % faster sprint, sprints and rolls cost 40 % less |
+| Party Line | 3,800 | 6×4 | Shows closed cases within 30 m through walls, a called lift comes in half the time |
+| Kitchen Sink | 4,400 | 7×5 | 6 % slower sprint |
+| Rainy Day | 5,200 | 6×4 | The inner pocket is 4×2 instead of 2×2 |
+| Kettle | 6,400 | 5×4 | Rolls become leaps on steam, 2.3 m high; falls do nothing |
+
+- Every piece in the armory says what it does, and when it is picked, what the shop thinks of it. Those jokes are ours; the
+  humour is dry, a little rude, and never at the cost of knowing what a thing does.
 
 **Unusual guns** change what a fight is about instead of being a better carbine. Each one takes only some parts; the others
 stay at home and are not lost with it. Rivals carry them too, two kinds in each raid, and drop them. Bram sells them, the
@@ -120,7 +155,7 @@ workbench makes them cheaper out of what is found in the valley.
 
 - Gear found in the valley is yours once it is home.
 - **Insurance** costs 30 % of the kit and brings it back once. **Same kit again** buys the last one in one tap.
-- The **inner pocket** (2×2) always comes home.
+- The **inner pocket** (2×2, with a Rainy Day 4×2) always comes home.
 - A good raid brings 8,000 to 12,000 tokens, a good kit costs about 10,000.
 
 ## 6. The raid screen

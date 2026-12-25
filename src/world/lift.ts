@@ -34,6 +34,8 @@ export class Lift {
   public state: LiftState = 'away';
   /** Seconds in this state. */
   public time = 0;
+  /** Seconds from the last call to the open door. */
+  public wait = LIFT_WAIT;
   /** Metres from the dock along the rope. */
   public s = 62;
   /** Seconds until this lift can be called again. */
@@ -148,10 +150,13 @@ export class Lift {
     return this.data.exit && this.state === 'away' && this.rest <= 0;
   }
 
-  public call(): void {
+  /** `share`: how much of the usual wait it takes. */
+  public call(share = 1): void {
     if (this.state !== 'away') return;
     this.go('coming');
-    this.sirens = 2;
+    this.wait = LIFT_WAIT * share;
+    this.time = LIFT_WAIT - this.wait;
+    this.sirens = share < 0.7 ? 1 : 2;
     this.blink = 0;
     this.arena.sound.play('lever', this.lever, 1);
   }
