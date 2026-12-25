@@ -119,6 +119,12 @@ tells the same joke twice in a raid (`src/ai/chatter.ts`).
 he is hit on the head. For him the hotel never closed, and everybody with a gun is a guest who has not paid. His Bellhop carries
 somebody's suitcase, is paid in mints and would rather be elsewhere. They are always hostile, and always together.
 
+**A circus lives round the station.** It missed the last lift and has been there ever since. Henk eats the sandwich the lifter has
+been looking for, and hides it behind his back as soon as the lifter turns round (turn him with a finger). Lupe, the ringmaster,
+dances on a road barrier. Arvid carries a crate back and forth, because nobody has told him where to put it. Kit repairs a toaster
+that shoots back. The fifth is no circus artist but the lifter's Grandma, who juggles bombs. Whoever comes home alive is thrown into
+the air by all of them.
+
 - The jokes are our own, none from other games, films or real people, and none about where somebody is from, how old they
   are, or whether they are a man or a woman. They are about what somebody wants, thinks of themselves, or gets wrong.
 - A line has at most twelve words. In a fight it is over before it gets in the way.

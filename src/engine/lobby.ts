@@ -10,6 +10,7 @@ import { ROPE, SILL } from '../world/lift';
 import { Prop, PropKind } from '../world/props';
 import { Valley } from '../world/valley';
 import { Stage } from './stage';
+import { Troupe, Where } from './troupe';
 
 /**
  * Places the camera can be at between raids: the ride on the rope behind the title, the lifter with the valley
@@ -49,7 +50,7 @@ const ROOF = 1.5;
 const FACES = 2.2;
 
 /** Where they wait when somebody comes home. */
-const WELCOME: Record<TraderId, [number, number, number]> = { shani: [-1.5, 67.35, Math.PI - 0.25], vittore: [1.0, 67.75, Math.PI + 0.2], dottore: [2.35, 66.5, Math.PI + 0.5] };
+const WELCOME: Record<TraderId, [number, number, number]> = { shani: [-0.3, 68.35, Math.PI], vittore: [0.98, 67.9, Math.PI + 0.2], dottore: [-1.05, 68.0, Math.PI - 0.15] };
 /** The workbench by the wall of the station, and which way it looks. */
 const BENCH = new THREE.Vector3(-3.95, 0, 68.35);
 
@@ -127,6 +128,9 @@ export class Lobby {
   private drop = 0;
   private time = 0;
   private kit: LifterLoadout | null = null;
+  /** The circus people round the station, and where the camera sees them. */
+  private troupe: Troupe;
+  private where: Where = null;
   private worn = '';
   private riderWorn = '';
   private ground: number;
@@ -153,6 +157,7 @@ export class Lobby {
     this.floor = valley.data.stations[2].dock[1];
     this.group.add(this.person.root, this.rider.root, this.box.root, this.cabin.root);
     root.add(this.group);
+    this.troupe = new Troupe(valley, this.group, this.floor, STAND);
     this.hang(0);
   }
 
@@ -273,6 +278,7 @@ export class Lobby {
         this.stand(p, (view === 'alive' ? WELCOME : PLACE)[id]);
         p.habit(view === 'alive' ? FOLK[id].cheer : FOLK[id].habit);
       }
+    if (view === 'alive') this.troupe.hurry();
     if (view === 'title') {
       this.ride = RIDE.from;
       this.fresh = true;
@@ -393,10 +399,11 @@ export class Lobby {
       fov = W < H * 0.75 ? 72 : 58;
       round = -1;
     } else if (view === 'alive') {
-      s.at.set(-0.95 + sway, f + 1.4, 62.9);
-      look.set(-0.1, f + 1.1, 66.5);
-      tall = 2.2;
-      wide = 1.3;
+      // Room over their heads for a lifter who flies.
+      s.at.set(-0.85 + sway, f + 1.5, 61.3);
+      look.set(-0.05, f + 1.94, 66.6);
+      tall = 4.2;
+      wide = 2.9;
       round = -1;
     } else if (view === 'valley') {
       s.at.set(1.6 + sway, g + 2.1, 57.5);
@@ -424,9 +431,17 @@ export class Lobby {
     return s;
   }
 
-  private figures(dt: number): void {
+  /** What the camera sees of the troupe. They change places while it looks neither here nor there. */
+  private seen(): Where {
+    if (this.view === 'title') return null;
+    if (this.flight || Math.cos(this.glide.yaw.v) > 0) return 'road';
+    return this.view === 'alive' || (this.where === 'station' && this.since < 1.6) ? 'station' : null;
+  }
+
+  private figures(dt: number, camera: THREE.PerspectiveCamera): void {
     const v = this.view;
     const town = TOWN.has(v);
+    this.where = this.seen();
     // Whoever was just looked at stays until the camera has turned away.
     const near = this.since > 1.6;
     const p = this.person;
@@ -436,25 +451,29 @@ export class Lobby {
       p.update(dt);
     }
     const r = this.rider;
-    r.root.visible = v === 'title' || v === 'alive' || (!!this.flight && this.flight.t < FLIGHT * 0.4);
+    // Thrown into the air by the whole station.
+    const flies = this.where === 'station';
+    r.root.visible = v === 'title' || flies || (!!this.flight && this.flight.t < FLIGHT * 0.4);
     if (r.root.visible) {
-      if (this.kit && this.riderWorn !== this.worn) {
-        this.riderWorn = this.worn;
-        r.wear({ ...yourLook(this.kit.armorClass), worn: wornOf(this.kit) });
-        r.hold(this.rack.assemble(this.kit.weapon, r.light));
+      const outfit = `${this.worn}${flies}`;
+      if (this.kit && this.riderWorn !== outfit) {
+        this.riderWorn = outfit;
+        // Nobody throws a full backpack.
+        r.wear({ ...yourLook(this.kit.armorClass), worn: flies ? { ...wornOf(this.kit), pack: undefined } : wornOf(this.kit) });
+        r.hold(flies ? null : this.rack.assemble(this.kit.weapon, r.light));
+        r.habit(flies ? 'fall' : null, true);
+        r.reach.l.w = r.reach.r.w = r.gaze.up = r.gaze.left = 0;
       }
-      if (v === 'alive') {
-        r.root.position.set(-0.1, this.floor, 66.5);
-        r.root.rotation.set(0, Math.PI + this.turn, 0);
-        this.valley.lightAt(r.root.position, r.light.uAmb.value).multiplyScalar(FACES);
-      } else {
+      if (flies) this.valley.lightAt(r.root.position, r.light.uAmb.value).multiplyScalar(FACES);
+      else {
         const c = this.cabin.root;
         r.root.position.set(-0.35, 0.02, 0.15).applyEuler(c.rotation).add(c.position);
         r.root.rotation.set(c.rotation.x, c.rotation.y + 0.25, c.rotation.z);
         r.light.uAmb.value.setRGB(0.8, 0.8, 0.8);
       }
-      r.update(dt);
     }
+    this.troupe.update(dt, this.where, camera, flies ? this.turn : 0.28 + this.turn, r);
+    if (r.root.visible) r.update(dt);
     for (const [, f] of this.folk) {
       f.root.visible = town || !near;
       if (f.root.visible) f.update(dt);
@@ -544,13 +563,14 @@ export class Lobby {
       }
       this.fresh = false;
     }
-    this.figures(dt);
+    this.troupe.dress();
     camera.position.set(g.x.v, g.y.v, g.z.v);
     camera.rotation.set(g.tilt.v, g.yaw.v, 0, 'YXZ');
     camera.fov = g.fov.v;
     camera.aspect = W / H;
     camera.setViewOffset(W, H, g.sx.v, g.sy.v, W, H);
     camera.updateMatrixWorld();
+    this.figures(dt, camera);
     const v = this.view;
     const focus = v === 'title' || f ? camera.position : v === 'shani' || v === 'vittore' || v === 'dottore' ? this.who(v).root.position : TOWN.has(v) ? this.cabin.root.position : this.person.root.position;
     this.valley.update(dt, focus, camera, 0.12);

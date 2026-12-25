@@ -82,7 +82,7 @@ const BUILDS: Record<Build, [number, number]> = { thin: [-0.35, -0.95], slim: [0
 /**
  * One line each: sex, age, where from, build, height, then pieces, prints, palette, hair colour and
  * paint in any order. `up`: goggles on the forehead. `tucked`: shirt in the trousers. `shaved`, `bald`,
- * `stubble`. `free`: carries nothing on the back, `plate`: wears armour. `dye:hat:#dba83a`: this colour and no other.
+ * `stubble`. `free`: carries nothing on the back, `plate`: wears armour. `bare`: no light on the arm. `dye:hat:#dba83a`: this colour and no other.
  */
 const CAST: Record<string, string> = {
   Mara: 'f 31 cau fit 1.02 coat slim boots shafts brim waves shemagh satchel rust ginger free',
@@ -146,6 +146,15 @@ const TOWN: Record<string, string> = {
 const STAFF: Record<string, string> = {
   'The Concierge': 'm 58 cau slim 1.1 tails bowtie slim boots bell quiff handlebar monocle keys gloves grand grey free dye:shoe:#0d0b0c dye:under:#efe9dd dye:hat:#dba83a dye:band:#1d1a1f dye:scarf:#1d1a1f dye:metal:#dba83a dye:patch:#dba83a dye:palm:#efe9dd dye:tip:#efe9dd',
   Bellhop: 'm 21 cau thin .97 tunic slim boots pillbox crop suitcase gloves grand ginger free dye:shoe:#0d0b0c dye:hat:#a01c2c dye:band:#dba83a dye:metal:#dba83a dye:patch:#dba83a dye:over:#8a5a32 dye:accent:#2f8f8a dye:edge:#e8a0b0 dye:under:#efe9dd dye:palm:#efe9dd dye:tip:#efe9dd'
+};
+
+/** A circus that missed the last lift and lives round the station of Cresta now: `src/engine/troupe.ts`. */
+const TROUPE: Record<string, string> = {
+  Lupe: 'f 33 afr+cau fit 1.0 tails bowtie shorts boots shafts tophat curly calm bare violet auburn free dye:accent:#f2c83a dye:trim:#f2c83a dye:hat:#5d3f8c dye:band:#f2c83a dye:under:#efe9dd dye:scarf:#f2c83a dye:bottom:#26242b dye:shoe:#26242b',
+  Arvid: 'm 36 cau strong 1.14 tank top:stripes breeches boots handlebar bald gloves calm bare navy darkbrown free dye:top:#f0e9da dye:trim:#b8202f',
+  Henk: 'm 54 cau heavy 1.04 tank cargo boots scarf scarf:plaid moustache bald calm bare terra chestnut free dye:top:#efe9dd dye:scarf:#d8342c dye:bottom:#5a4a3a',
+  Grandma: 'f 78 cau soft .91 robe top:dots slim sneakers bun goggles up scarf calm bare candy white free dye:scarf:#ee6c2d dye:shoe:#a8d22e',
+  Kit: 'm 23 afr slim 1.0 boiler top:splash sneakers mohawk gloves goggles bowtie calm bare sunflower blue free'
 };
 
 /** The player's own lifter. */
@@ -249,7 +258,7 @@ export function read(line: string, name: string, armor = 2, mark = ''): Outfit {
 
   // What goes without saying.
   const top = pieces.find((p) => TOPS.includes(p)) ?? 'tee';
-  pieces.push('hands', 'armband');
+  pieces.push('hands', ...(has('bare') ? [] : ['armband']));
   if (['tee', 'tank', 'dungarees'].includes(top)) pieces.push('forearms');
   if (top === 'tank') pieces.push('shoulders');
   if (has('shorts')) pieces.push('legs');
@@ -349,7 +358,7 @@ export function stranger(seed: string): string {
 
 /** What the one with this name looks like. `mark`: light on the arm. */
 export function lookOf(name: string, armor = 2, mark = ''): Outfit {
-  return read(TOWN[name] ?? STAFF[name] ?? CAST[name] ?? stranger(name), name, armor, mark);
+  return read(TOWN[name] ?? STAFF[name] ?? TROUPE[name] ?? CAST[name] ?? stranger(name), name, armor, mark);
 }
 
 /** The player's own lifter, in the gear of this armor class. */
