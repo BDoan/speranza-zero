@@ -315,6 +315,8 @@ export class GunRack {
   private strips = new Map<string, THREE.Texture>();
   /** What rivals bring to the next raid that is not in the common file. */
   public around: GunFile[] = [];
+  /** Those whose own gun has been taken off them. They carry an ordinary one of its kind. */
+  public robbed: readonly string[] = [];
 
   private constructor(
     private common: Shelf,
@@ -408,7 +410,7 @@ export class GunRack {
   /** Paints the gun that this one will bring, so that nobody has to wait for that later. Null when it is painted already, or cannot be. */
   public paint(name: string): THREE.Texture | null {
     const mine = ownGun(name);
-    if (!this.painter || !mine || !this.has(mine.gun)) return null;
+    if (!this.painter || !mine || this.robbed.includes(mine.id) || !this.has(mine.gun)) return null;
     const b: Owned = { platform: mine.gun, own: mine.id, barrel: 'standard' };
     return this.strips.has(this.painter.stripKey(b)) ? null : this.strip(b);
   }

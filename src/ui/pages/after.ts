@@ -1,6 +1,7 @@
 import { GAME } from '../../config/names';
 import { LobbyView } from '../../engine/lobby';
-import { Gear, isGear, rebuy, rebuyPrice } from '../../systems/armory';
+import { giveBack } from '../../config/ownguns';
+import { equip, Gear, isGear, rebuy, rebuyPrice } from '../../systems/armory';
 import { CATEGORY_NAME, offerFor, sell } from '../../systems/hideoutData';
 import { Homecoming, levelOf, levelShare } from '../../systems/saveGame';
 import { pack } from '../../systems/stashGrid';
@@ -10,6 +11,7 @@ import { clock, el, esc, money } from '../dom';
 import { show, showGear } from '../finds';
 import { icon } from '../icons';
 import { count } from '../motion';
+import { howMany, only } from '../only';
 import { button, grid, progress } from '../parts';
 import { Desk, Page, Tab } from './desk';
 import { Talk } from './talk';
@@ -63,6 +65,8 @@ export class AfterPage implements Page {
     const worth = offerFor(p, h.loot.filter((i) => p.stash.some((x) => x.id === i.id)));
     const price = rebuyPrice(p);
     const safe = s.securedLoot.filter((i) => !isGear(i));
+    const rare = h.gear.filter((g) => g.own);
+    const found = h.gear.filter((g) => !g.own);
     const box = el(
       `section.page.side.broad.debrief${h.won ? '.won' : '.lost'}`,
       {},
@@ -75,17 +79,19 @@ export class AfterPage implements Page {
       el(
         'div.scroll.stack',
         {},
+        ...rare.map((g) => this.trophy(g)),
         h.won && h.loot.length ? this.haul(h.loot, worth <= 0) : null,
         this.facts(h),
         this.level(h),
         safe.length ? el('h3', {}, 'SAFE IN YOUR POCKET') : null,
         safe.length ? this.shelf(safe) : null,
-        h.gear.length ? el('h3', {}, 'NEW IN YOUR ARMORY') : null,
-        h.gear.length ? this.pieces(h.gear, 'found') : null,
+        found.length ? el('h3', {}, 'NEW IN YOUR ARMORY') : null,
+        found.length ? this.pieces(found, 'found') : null,
         ...h.jobs.map((j) => el('p.news', {}, `Job done: ${j}. The pay waits in ${GAME.town}.`)),
         h.won && !h.loot.length && !h.gear.length ? el('p.hint', {}, 'An empty bag, but you are alive.') : null,
         !h.won && h.lost.length ? el('h3', {}, 'LEFT BEHIND') : null,
         !h.won && h.lost.length ? this.pieces(h.lost, 'gone') : null,
+        ...h.back.map((g) => el('p.news', {}, giveBack(g.own!))),
         !h.won && !h.own ? el('p.hint', {}, 'You went down with the free kit: nothing lost but the loot.') : null,
         !h.won && h.insured ? el('p.news', {}, 'Your gear was insured. It is back in your armory.') : null
       ),
@@ -116,6 +122,22 @@ export class AfterPage implements Page {
     this.told = true;
     box.append(this.talk.stage());
     return box;
+  }
+
+  /** A gun there is only one of has come home. */
+  private trophy(g: Gear): HTMLElement {
+    const { a } = this.d;
+    const p = a.profile();
+    const on = p.loadout.weapon.own === g.own!.id && p.hideout.kit === 'own';
+    const b = button(on ? 'IT IS ON' : 'PUT IT ON', () => {
+      equip(p, g.key);
+      p.hideout.kit = 'own';
+      a.click('equip');
+      a.changed();
+      this.d.draw();
+    }, '', on ? 'check' : 'gun');
+    b.toggleAttribute('disabled', on);
+    return only(g, `ONE OF A KIND · ${howMany(p)}`, b);
   }
 
   /** The best thing large and with its story, and under it all of them. */

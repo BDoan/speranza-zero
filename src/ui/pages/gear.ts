@@ -6,8 +6,9 @@ import { press } from '../caps';
 import { el, esc, money } from '../dom';
 import { find } from '../finds';
 import { icon } from '../icons';
-import { button } from '../parts';
+import { button, choice } from '../parts';
 import { placeOf } from '../scale';
+import { Album } from './album';
 import { coins, Desk, gearPicture, gunPicture, head, Page, poor } from './desk';
 
 /** What the places of a kit are called. A new kind of gear shows up by itself; it only wants a name here. */
@@ -47,11 +48,16 @@ export class GearPage implements Page {
   private slot: GearKind | 'meds' | null = null;
   /** A piece that is only looked at. */
   private trial: string | null = null;
+  /** Which guns lie there: what the shop has, or those there is only one of. */
+  private side: 'shop' | 'own' = 'shop';
+  private album: Album;
   /** How far down the list is, and whether what is worn has come into sight there. */
   private at = 0;
   private low = false;
 
-  constructor(private d: Desk) {}
+  constructor(private d: Desk) {
+    this.album = new Album(d, (key) => (this.trial = key));
+  }
 
   public enter(): void {
     this.slot = null;
@@ -83,6 +89,10 @@ export class GearPage implements Page {
     this.d.a.click(slot ? 'ui' : 'back');
     this.slot = slot;
     this.trial = null;
+    if (slot === 'gun') {
+      this.side = gear(wearing(this.d.a.profile().loadout).gun)?.own ? 'own' : 'shop';
+      this.album.enter();
+    }
     this.d.step(slot ? 1 : -1);
   }
 
@@ -158,6 +168,25 @@ export class GearPage implements Page {
     return b;
   }
 
+  /** From the shop to the guns that nobody sells, and back. */
+  private sides(): HTMLElement {
+    return choice<'shop' | 'own'>(
+      [
+        { id: 'shop', label: 'SHOP' },
+        { id: 'own', label: this.album.label() }
+      ],
+      () => this.side,
+      (v) => {
+        this.side = v;
+        this.trial = null;
+        this.album.enter();
+        this.d.a.click();
+        this.d.draw();
+      },
+      '.tabs'
+    );
+  }
+
   /** Everything that fits one place of the kit. */
   private place(kind: GearKind): HTMLElement {
     const { a } = this.d;
@@ -168,6 +197,16 @@ export class GearPage implements Page {
     const [name, ico] = label(kind);
     const isPart = PARTS.includes(kind);
     const gun = p.loadout.weapon.platform;
+    if (kind === 'gun' && this.side === 'own')
+      return el(
+        'section.page.side.gear',
+        {},
+        el('header.head', {}, this.back(), el('h2', {}, el('span', {}, name))),
+        this.sides(),
+        el('div.scroll.stack', {}, ...this.album.list(now)),
+        el('footer', { 'data-in': '' }, this.album.tale(now))
+      );
+    const held = gear(wearing(p.loadout).gun)!;
     const rows = gearOf(kind).map((x: Gear) => {
       const n = owned(p, x.key);
       const off = isPart && !suits(gun, kind as PartKind, x.id);
@@ -185,7 +224,7 @@ export class GearPage implements Page {
         }
         this.d.draw();
       } });
-      const line = off ? `Does not go on the ${gear(`gun:${gun}`)!.name}.` : x.line;
+      const line = off ? `Does not go on ${held.own ? '' : 'the '}${held.name}.` : x.line;
       const state = x.key === now ? `<em class="is">${icon('check')}ON</em>` : n === Infinity ? '<em>FREE</em>' : n ? `<em>${n} AT HOME</em>` : coins(x.price);
       b.innerHTML = `${kind === 'gun' ? '' : `<i>${icon(ico)}</i>`}<span>${esc(x.name)}<small>${esc(line)}</small>${x.key === shown ? `<q>${esc(x.quip)}</q>` : ''}</span>${off && !n ? '' : state}`;
       if (kind === 'gun') b.prepend(gunPicture(a, { ...p.loadout.weapon, platform: x.id as WeaponPlatformId }, x.key === shown));
@@ -202,6 +241,7 @@ export class GearPage implements Page {
       'section.page.side.gear',
       {},
       el('header.head', {}, this.back(), el('h2', {}, el('span', {}, name))),
+      kind === 'gun' ? this.sides() : null,
       el('div.scroll.stack', {}, ...rows),
       el(
         'footer',

@@ -81,7 +81,7 @@ interface Star {
  * number is in ballistics.ts. One for each raid.
  */
 export class Oddities {
-  private readonly on: ReadonlySet<OddId>;
+  private on: ReadonlySet<OddId> = new Set();
   private readonly bits: Bits;
   private vane: Vane | null = null;
   private curtains: Curtains | null = null;
@@ -107,12 +107,24 @@ export class Oddities {
     private arena: Ground,
     private hands: Hands
   ) {
+    this.bits = new Bits(arena.scene);
+    this.refit();
+  }
+
+  /** The player has a gun in the hands that these parts may not go on. */
+  public refit(): void {
+    const { scene } = this.arena;
     const p = this.me;
     this.on = oddOn(p.loadout.weapon);
-    this.bits = new Bits(arena.scene);
-    if (this.on.has('orb')) p.assist.bends = CHARM;
-    if (this.on.has('weathercock')) this.vane = new Vane(arena.scene);
-    if (this.on.has('seats')) this.curtains = new Curtains(arena.scene);
+    p.assist.bends = this.on.has('orb') ? CHARM : 0;
+    this.vane?.dispose();
+    this.vane = this.on.has('weathercock') ? new Vane(scene) : null;
+    this.curtains?.dispose();
+    this.curtains = this.on.has('seats') ? new Curtains(scene) : null;
+    this.stage.clear();
+    this.notes.length = 0;
+    this.row = 0;
+    this.met = false;
   }
 
   private get me(): Player {

@@ -464,3 +464,17 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** No new models, no new draw calls, and rubble costs nothing once it lies still. A piece can only break where its model has a seam: a door
   or a bench only topples over. Rubble cannot be stood on and hides nobody, so cover can be shot away. Parts do not
   push each other, they only come to rest on large ones; in a heap one can see some of them go through others.
+
+## ADR-048: There is only one, and it can be lost
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons and loves Borderlands).
+- **Context:** Every rival carries a painted gun that nobody else has. One wants to have it as soon as one sees it. In games like this such things
+  are drops: they come with luck, again and again, until nobody looks at them any more. Ours belong to somebody whom the player has met,
+  heard and laughed about.
+- **Decision:** Each of them exists once. It is with its owner or with the player, never with both, and nobody sells it. Beating its owner is
+  the whole price: it always lies in the pack, without luck. It is a bit better than the same gun out of the shop, so that it is worth wearing and
+  not only worth hanging up, and it is lost like everything else one dies with. Then its owner has it back and can be asked again. To make it
+  matter at once, any gun one finds can be shot with on the spot, and the gun from home goes on the back. It stays with the player, so nobody
+  loses anything by trying.
+- **Consequences:** Who somebody is matters now for what one gets from them, and a page with fifty shadows is a reason to go down again. A gun that
+  nobody can lose for good needs no protection against bad luck. Whoever has all fifty meets fifty people with plain guns. Everything that
+  remembers the gun of the player must cope with another one in the middle of a raid.
