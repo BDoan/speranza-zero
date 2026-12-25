@@ -1,8 +1,9 @@
 // Shrinks the models for download.
-//   node tools/art/pack.mjs <folder with node_modules of @gltf-transform/cli> [--error 0.004] [--least 0] <in.glb> <out.glb> [in out …]
+//   node tools/art/pack.mjs <folder with node_modules of @gltf-transform/cli> [--error 0.004] [--most 1[,mesh=0.002…]] [--least 0] <in.glb> <out.glb> [in out …]
 // An output name ending in _lo.glb gets about a quarter of the triangles and no pictures or movements.
-// Things made of many small parts lose triangles only with a larger --error (share of a thing's size it may be off),
-// and with --least: loose parts smaller than this many metres are left out of the _lo file.
+// Things made of many small parts lose triangles only with a larger --error (share of a thing's size it may be off,
+// but never more than --most metres, for single meshes less), and with --least: loose parts smaller than this many metres
+// are left out of the _lo file.
 // All pieces of one file share the same rounding, so the game can join them without conversions.
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -10,9 +11,11 @@ import { statSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const [, , lib, ...files] = process.argv;
-const option = (name, normal) => (files[0] === name ? +files.splice(0, 2)[1] : normal);
-const error = option('--error', 0.004);
-const least = option('--least', 0);
+const option = (name, normal) => (files[0] === name ? files.splice(0, 2)[1] : normal);
+const error = +option('--error', 0.004);
+const [most, ...finer] = option('--most', '1').split(',');
+const own = new Map(finer.map((f) => f.split('=')));
+const least = +option('--least', 0);
 
 /** Leaves out loose parts that nobody can see from afar: rivets, buttons, bristles. */
 function withoutSmall(doc) {
@@ -61,7 +64,7 @@ function withoutSmall(doc) {
 const need = createRequire(resolve(lib, 'x.js'));
 const { NodeIO } = need('@gltf-transform/core');
 const { ALL_EXTENSIONS, EXTMeshoptCompression } = need('@gltf-transform/extensions');
-const { meshopt, dedup, simplify, weld, prune } = need('@gltf-transform/functions');
+const { meshopt, dedup, simplifyPrimitive, weld, prune } = need('@gltf-transform/functions');
 const { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } = need('meshoptimizer');
 
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
@@ -73,7 +76,18 @@ for (let i = 0; i < files.length; i += 2) {
     doc.getRoot().listAnimations().forEach((a) => a.dispose());
     doc.getRoot().listTextures().forEach((t) => t.dispose());
     if (least) withoutSmall(doc);
-    await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.26, error }), prune({ keepAttributes: true }));
+    await doc.transform(weld());
+    const done = new Set();
+    for (const mesh of doc.getRoot().listMeshes())
+      for (const prim of mesh.listPrimitives()) {
+        if (done.has(prim)) continue;
+        done.add(prim);
+        const pos = prim.getAttribute('POSITION');
+        const [lo, hi] = [pos.getMin([]), pos.getMax([])];
+        const size = Math.max(...hi.map((h, k) => h - lo[k]));
+        simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: 0.26, error: Math.min(error, (own.get(mesh.getName()) ?? most) / size) });
+      }
+    await doc.transform(prune({ keepAttributes: true }));
     let n = 0;
     doc.getRoot().listMeshes().forEach((m) => m.listPrimitives().forEach((p) => (n += p.getIndices().getCount() / 3)));
     console.log(files[i + 1], n, 'triangles');

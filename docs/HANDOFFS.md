@@ -5,6 +5,59 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #015: Thirteen odd attachments
+- **Date:** 25 December 2026
+- **What it is:** a rooster, opera glasses, a crystal ball, a party horn, a dragon's head, a tea cosy, a trombone, a corkscrew, a
+  candelabra, a goldfish bowl, a piggy bank, a jack-in-the-box and a lunchbox, each to be screwed onto a gun and each with a trick.
+  What they do: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 5. Why like this: ADR-029.
+
+### Where things are
+- `src/combat/ballistics.ts`: `ODDITIES` lists them, the tables for sights, muzzles, barrels and magazines have their numbers. `suits(gun, kind, id)` says what goes on which gun,
+  `fitted(build)` leaves out what does not, `oddOn(build)` gives the odd parts that are really on.
+- `src/combat/oddities.ts` (`Oddities`, one for each raid): the tricks. Its constants are at the top. `Raid.bullet()` asks it for a
+  bent or drilled line, `Player` tells it when a shot, a reload or a round happens. `rival()` is the small part that rivals can do.
+- `src/fx/oddities.ts`: what one sees: notes, coins and bubbles (`Bits`), the arrow (`Vane`), the stage (`Curtains`), and sprites.
+- `src/entities/oddParts.ts` (`OddMoves`): what moves on the gun: rooster, slide, fish, clown, flames, lid. `src/entities/guns.ts` puts
+  the parts on; the file is only loaded when an odd part is needed.
+- `src/audio/oddClips.ts`: their sounds, computed. The tunes are "Pop! Goes the Weasel" and a scale.
+- `src/engine/pictures.ts`, `gear(key, gun)`: a real picture of any attachment, helmet, vest or backpack. The armory asks for one
+  when its row comes into view.
+- `tools/art/oddities.py`: the models.
+
+### Worn gear, repaired along the way
+- The road sign of the vest No Entry is a piece of its own now (`sign`) that keeps its form. `src/entities/settle.ts` lays it on the
+  vest, whatever is worn beneath: a line in `SITS_ON` does the same for any other stiff piece on a soft one.
+- Straps round a leg are marked with `gives()` in `gear.py`. Without it the game takes a strap that moves with one bone only for
+  something stiff, and it sinks into wide trousers.
+- `pack.mjs` has `--most`: metres that a surface may be off in the light version, for single meshes less.
+
+### Building the models
+```bash
+SIZE=1024 python -I tools/art/oddities.py <out>
+node tools/art/pack.mjs <folder> <out>/oddities.raw.glb public/assets/guns/oddities.glb   # and copy <out>/oddities.json next to it
+
+# the gear, light version (the full one as in #011)
+node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.005 --least 0.035 <out>/worn.raw.glb public/assets/gear/worn_lo.glb
+```
+
+### Good to know
+- A new odd part: a function in `oddities.py`, its id in `OddId` and `ODDITIES`, its numbers beside the plain parts, a line in `GEAR`, a chance in `FINDS`.
+- The stage shows whoever is behind a wall in gold: a second mesh on the same bones that is only drawn where something is before it.
+  It counts as `deep` metres nearer than it is, so that arms and guns do not hide a body from itself.
+- `sound.quips.say('honk' | 'tada' | 'pop' | 'crystal' | 'cork')` when the horn, the top of the scale, the clown, a bent shot and a
+  drilled one do their thing.
+
+### Checked
+- 77 raids by the bot with every odd part, with four at once and with rivals who carry them, in three kinds of weather: no errors, and it
+  got home 65 times. With a plain gun it was 3 of 3, with four odd parts 9 of 11.
+- Every odd magazine on all four common guns: shot empty, reloaded, and reloaded half full.
+- Saves: from before the odd parts, with parts nobody owns, with nonsense, lost, insured, bought again, on a gun that does not take them.
+- The rack forgets all guns after a raid; four raids in a row end with the same number of shapes in memory.
+- The armory's lists at four sizes of the Fold's screens. The No Entry vest, knee pads and gaiters on six bodies, near and far, running
+  and kneeling.
+- Not checked: how it feels and how fast it is on the phone.
+
+
 ## Handoff #014: Rivals with personalities, voices and a card
 - **Date:** 25 December 2026
 - **What it is:** 48 rivals who each have a character, 19 lines and a voice of their own, talk to each other, and are introduced by a

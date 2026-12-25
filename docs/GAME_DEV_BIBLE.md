@@ -112,7 +112,7 @@ second time at level 6. Better gear moves that line.
 | Rounds | Ball | Soft 600 · Hard 1,600 · Spark 1,900 |
 | Shield | 60 | 90 for 2,600 · 125 for 7,500 |
 
-- The gun in the player's hands is built from these parts.
+- The gun in the player's hands is built from these parts. All of them, and all gear, have a real picture in the armory.
 - **Helmet, vest and backpack** are chosen one by one. Each piece changes one thing about a raid, and is known by its outline
   from across the road. It is on your lifter in the menus and in the raid; about 40 of 100 rivals wear a special vest, and what
   they wear is what they drop. Bram sells helmets, vests and backpacks.
@@ -149,6 +149,25 @@ second time at level 6. Better gear moves that line.
 
 - Every piece in the armory says what it does, and when it is picked, what the shop thinks of it. Those jokes are ours; the
   humour is dry, a little rude, and never at the cost of knowing what a thing does.
+
+**Odd attachments** are household things that somebody has screwed onto a gun. Each has one trick, and one sees and hears it
+happen. Bram sells them, cases and machines hold them now and then, and three rivals in ten carry one, which they drop.
+
+| Attachment | Goes on as | Price | What it does |
+| :--- | :--- | ---: | :--- |
+| Weathercock | Sight | 3,000 | Turns to whoever is closest within 60 m, walls or not, with an arrow on the ground. Crows when somebody comes near unseen |
+| Good Seats | Sight | 4,200 | Whoever you look at through it stands on a stage for 8 seconds, visible through walls as a golden statuette, and takes 10 % more. Applause when they fall |
+| Crystal Ball | Sight | 6,800 | Shots bend up to 8 degrees towards whoever you mean |
+| Loudmouth | Muzzle | 3,600 | Every shot shoves whoever stands within 8 m, and blows grenades back. Heard from 120 m |
+| Bad Breath | Muzzle | 5,200 | Every shot breathes fire 6 m far. Shields do not help against it |
+| Tea Cosy | Muzzle | 4,600 | Heard from 14 m instead of 24 with a suppressor; 8 % less damage |
+| Trombone | Barrel | 5,800 | Every hit in a row is one note higher and 6 % harder, up to 72 %. A miss starts over |
+| Corkscrew | Barrel | 6,400 | Goes through everybody in line and through walls up to half a metre |
+| Candelabra | Barrel | 4,900 | Three shots side by side, each with 45 % of the damage |
+| Piggy Bank | Magazine | 3,000 | Pays 40 to 300 for every kill |
+| Lunchbox | Magazine | 3,800 | A full reload heals 12 |
+| Goldfish Bowl | Magazine | 4,400 | One shot in four costs no round |
+| Jack-in-the-box | Magazine | 5,400 | Plays "Pop! Goes the Weasel" one note a shot. The last round bursts: 4.5 m, 115 damage |
 
 **Unusual guns** change what a fight is about instead of being a better carbine. Each one takes only some parts; the others
 stay at home and are not lost with it. Rivals carry them too, two kinds in each raid, and drop them. Bram sells them, the

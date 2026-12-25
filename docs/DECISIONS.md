@@ -230,3 +230,17 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** 3.7 MB more files, but only about 75 KB for each person who turns up. The card draws one person once more for three
   or four seconds. The voices are good, but not actors: they do not shout or cry. Texts and recordings belong together, so
   whoever changes `lines.ts` has to run the script.
+
+## ADR-029: Odd attachments are household things with one trick
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons and gear, loves wild ideas, and names games with
+  humor as favorites).
+- **Context:** Sights, muzzles, barrels and magazines were small steps in the same few numbers. Nobody stops in front of a shop
+  window for eight percent less kick.
+- **Decision:** 13 attachments that everybody knows from home, from a weathercock to a goldfish bowl. Each does one thing that one
+  sees and hears happen, and each is also a joke: the look, the name, the line in the armory, the sound, often a word of the player's
+  lifter. The trick follows from the thing: opera glasses put people on a stage, a jack-in-the-box ends its tune with a pop. They pay for it with
+  handling, noise, force or price. Rivals get the ones that others can see and hear (horn and fire), and all others with their
+  numbers only. Unusual guns take an odd part only where it makes sense.
+- **Consequences:** All 13 are one file of 1.3 MB that is loaded when somebody carries one or opens the armory. An odd part costs
+  up to 4 draw calls and 8,000 triangles, its shadow included, and a gun with four of them 14 and 20,000. What they do is one class (`src/combat/oddities.ts`), their numbers are in `ballistics.ts` like those
+  of plain parts. Tunes that everybody knows have to be old enough to belong to nobody.

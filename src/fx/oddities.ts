@@ -369,7 +369,7 @@ export class Curtains {
   /** The dark behind the actors. It only covers what hides them. */
   private dark: THREE.InstancedMesh;
   /** The actors once more, all in gold like the prize they will never win: also only seen where something hides them. */
-  private gold = new Map<number, { of: THREE.SkinnedMesh; is: THREE.SkinnedMesh }[]>();
+  private gold = new Map<number, { of: THREE.Mesh; is: THREE.Mesh }[]>();
   private paint = new Map<number, THREE.MeshMatcapMaterial>();
   private leaf = gilt();
 
@@ -412,14 +412,21 @@ export class Curtains {
   private enter(x: Act): void {
     let list = this.gold.get(x.id);
     if (!list) {
-      const found: THREE.SkinnedMesh[] = [];
-      x.body.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && found.push(o as THREE.SkinnedMesh));
+      const found: THREE.Mesh[] = [];
+      x.body.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && !Array.isArray(m.material) && !m.material.transparent) found.push(m);
+      });
+      const paint = this.shine(x.deep);
       list = found.map((of) => {
-        const is = new THREE.SkinnedMesh(of.geometry, this.shine(x.deep));
-        is.bind(of.skeleton, of.bindMatrix);
+        let is: THREE.Mesh;
+        if (of instanceof THREE.SkinnedMesh) {
+          const body = (is = new THREE.SkinnedMesh(of.geometry, paint));
+          body.bind(of.skeleton, of.bindMatrix);
+          body.boundingSphere = of.boundingSphere;
+        } else is = new THREE.Mesh(of.geometry, paint);
         is.renderOrder = 40;
         is.frustumCulled = of.frustumCulled;
-        is.boundingSphere = of.boundingSphere;
         of.add(is);
         return { of, is };
       });
