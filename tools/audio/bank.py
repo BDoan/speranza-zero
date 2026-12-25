@@ -1,6 +1,6 @@
 """Takes single notes out of a free sound bank and puts them into tools/audio/free, one file for each instrument:
 
-    python tools/audio/bank.py path/to/FluidR3_GM.sf2
+    python tools/audio/bank.py path/to/FluidR3_GM.sf2 [names]
 
 The bank is Fluid R3 GM by Frank Wen and friends (MIT licence), a whole orchestra in 148 MB, and that is why it is not in here.
 Ubuntu has it as the package `fluid-soundfont-gm`: fetch the .deb from archive.ubuntu.com and unpack it with `dpkg-deb -x`.
@@ -32,7 +32,13 @@ BAND = {
     'power-guitar': ([(0, 30, 1.0), (0, 27, 0.5)], 1.5, 0.3, (34, 40, 43, 46, 47, 50, 52, 53, 55, 58, 59, 70, 77)),
     'recorder': ([(0, 74, 1.0)], 3.6, 0.1, (72,)),
     'accordion': ([(0, 21, 1.0)], 0.4, 0.1, (62, 64, 65, 67, 69, 71, 72, 73, 74, 76, 77, 79)),
-    'tuba': ([(0, 58, 1.0)], 0.3, 0.12, (43, 48, 50))
+    'tuba': ([(0, 58, 1.0)], 0.3, 0.12, (43, 48, 50)),
+    # For the cinema: a piano that nobody has tuned for years, an organ, and a small band for the mayor's holidays.
+    'tired-piano': ([(0, 3, 1.0)], 1.25, 0.3, (34, 36, 38, 41, 43, 45, 53, 54, 55, 57, 58, 60, 61, 62, 64, 65, 72, 74, 76, 77, 78, 79, 81, 82, 84, 85, 86, 89)),
+    'organ': ([(0, 19, 1.0)], 1.8, 0.35, (33, 34, 35, 36, 37, 38, 49, 50, 52, 53, 54, 56, 57, 58, 59, 61, 62, 65, 68, 69)),
+    'vibraphone': ([(0, 11, 1.0)], 1.5, 0.5, (66, 67, 69, 71, 72, 74, 76, 79)),
+    'ukulele': ([(0, 24, 1.0)], 0.4, 0.15, (59, 60, 62, 64, 66, 67, 69)),
+    'double-bass': ([(0, 32, 1.0)], 0.7, 0.15, (40, 43, 45, 48, 50))
 }
 # Silence between two notes.
 GAP = 0.05
@@ -108,9 +114,11 @@ class Bank:
         return y
 
 
-def main(path):
+def main(path, *names):
     bank = Bank(path)
     for name, (layers, held, ring, keys) in BAND.items():
+        if names and name not in names:
+            continue
         out = []
         for key in keys:
             y = 0
@@ -126,4 +134,4 @@ def main(path):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(*sys.argv[1:])
