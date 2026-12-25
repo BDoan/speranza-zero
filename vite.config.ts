@@ -43,7 +43,7 @@ function squeeze(): Plugin {
 const about: Plugin = {
   name: 'about',
   transformIndexHtml: (html) =>
-    html.replace(
+    html.replace(/\s*<link rel="manifest".*?>/, '').replace(
       '</title>',
       '</title>\n    <meta name="claude:search" content="Last Lift Out: a 3D extraction shooter for a phone, played with two thumbs. Ride a cable lift down into a valley with a dam, search cases, fight robots and rivals, then call the lift and get home with what you carry. Third-person view, realistic look, single player." />'
     )

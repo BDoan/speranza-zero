@@ -635,13 +635,15 @@ export class Raid implements Arena {
     this.targets = [p];
     for (const f of this.foes) if (f.alive && f.pos.distanceToSquared(p.pos) < 74 * 74) this.targets.push(f);
 
+    // The cabin moves first: whoever stands in it, and the camera, goes with it.
+    this.entry.update(dt);
+    for (const l of this.lifts) l.update(dt);
+    p.car?.updateMatrixWorld();
     p.update(dt, c, camera);
     camera.updateMatrixWorld();
     this.enemies(dt);
     this.shots.update(dt);
     this.dropped.update(dt, p.pos, p.alive);
-    this.entry.update(dt);
-    for (const l of this.lifts) l.update(dt);
     for (const b of this.boxes) b.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
     this.sky(dt, camera);

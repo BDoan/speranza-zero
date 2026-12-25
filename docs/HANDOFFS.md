@@ -27,8 +27,8 @@ the first version, "Speranza Zero", oldest first.
 
 ### Checked for this checkpoint
 - Types, production build, the web server with the build (packed files, 404 for missing ones).
-- About 400 raids played by the bot. With the free kit it came home in 21 of 22 raids at level 1, 18 of 22 at level 2,
-  15 of 22 at level 4 and 11 of 22 at level 6. Nobody got stuck.
+- About 500 raids played by the bot. With the free kit it came home in 25 of 26 raids at level 1, 53 of 73 at level 2,
+  33 of 55 at level 3, 20 of 31 at level 4 and 11 of 22 at level 6. Nobody got stuck.
 - All menus and raid screens at 728 × 536, 656 × 608, 384 × 780 and 840 × 330.
 - Two thumbs at once, tap and hold on AIM, saving across a reload and in the middle of a raid, sound after the first touch,
   steady pictures on 60, 90, 120 and 144 Hz screens, quality going down and up again.

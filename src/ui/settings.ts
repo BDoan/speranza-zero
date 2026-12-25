@@ -47,11 +47,13 @@ export function moreRows(a: SettingsActions): HTMLElement[] {
     saveOptions();
     a.apply();
   };
+  // A copy on somebody else's page gets nothing from the tilt sensor.
+  const tilt = import.meta.env.MODE === 'page' ? [] : [toggle('Aim by tilting', () => options.gyro, (v) => {
+    set('gyro')(v);
+    if (v) void a.input.allowTilt();
+  }, 'Turn the phone to aim finely')];
   return [
-    toggle('Aim by tilting', () => options.gyro, (v) => {
-      set('gyro')(v);
-      if (v) void a.input.allowTilt();
-    }, 'Turn the phone to aim finely'),
+    ...tilt,
     toggle('Left-handed', () => options.leftHanded, set('leftHanded'), 'Stick on the right, buttons on the left'),
     toggle('Vibration', () => options.haptics, set('haptics')),
     toggle('Calm camera', () => options.shakeOff, set('shakeOff'), 'No shaking, less kick'),
