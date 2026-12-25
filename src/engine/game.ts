@@ -8,6 +8,7 @@ import { HANDHELD, Input } from '../controls/input';
 import { filesOf, GunFile, GunRack, UNUSUAL } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
+import { crumb } from '../entities/things';
 import { loadFire } from '../fx/sheet';
 import { freeKit, insurePrice, trophies, worn } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
@@ -315,6 +316,8 @@ export class Game {
     raid.fx.explosion(at.set(p.x, p.y, p.z - 7), 1);
     raid.fx.wreck(at, 1);
     raid.gadgets.sample(at.clone());
+    const bit = crumb(at);
+    this.scene.add(bit);
     for (let i = 0; i < 2; i++) {
       raid.update(1 / 30, none, this.camera);
       this.stage.render(this.scene, this.camera, 0);
@@ -323,6 +326,7 @@ export class Game {
     }
     this.stage.scale = w;
     this.stage.resize();
+    this.scene.remove(bit);
     raid.dispose();
   }
 

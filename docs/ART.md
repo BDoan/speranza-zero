@@ -66,6 +66,9 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `../fx/sheets.py`, `../fx/fluid.py` | A fireball, a puff of smoke and a flame, simulated and photographed picture by picture onto one sheet |
 | `../audio/mix.py` | The recorded sounds, see [SOUND.md](SOUND.md) |
 
+What the circus works with, and what the 48 rivals pull out when nobody is looking, needs no file: the game makes it out of simple
+shapes with colours in their corners when it is needed (`src/entities/things.ts`, `src/entities/hobby`).
+
 Axes: the tools use x = east, y = north, z = up. The game uses x = east, y = up, z = south. Machines and people face +z when
 not turned.
 

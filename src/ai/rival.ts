@@ -5,6 +5,7 @@ import { callName, nextNames } from '../config/names';
 import { OWN_GUNS, OwnGun, ownGun } from '../config/ownguns';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { GunRack, gunsAmong, UNUSUAL } from '../entities/guns';
+import { HOBBIES, Hobby, roomFor } from '../entities/hobby';
 import { lookOf } from '../entities/look';
 import { Habit, Outfit, Person, under } from '../entities/people';
 import { Shape } from '../entities/robots';
@@ -14,6 +15,7 @@ import { EntityLight } from '../world/materials';
 import type { Line } from '../config/lines';
 import { Arena } from './arena';
 import { angleBetween, Foe, Mode, rnd, turnTo } from './foe';
+import { around, Leisure, Nook, nook } from './pastime';
 import { Track } from './senses';
 
 const v0 = new THREE.Vector3();
@@ -33,6 +35,8 @@ export class Squad {
   public members: Rival[] = [];
   public truce = false;
   public betrayed = false;
+  /** When they have time for themselves. */
+  public readonly leisure = new Leisure();
   constructor(public team: Team) {}
 
   public alive(): Rival[] {
@@ -127,6 +131,17 @@ export interface Somebody {
   carries: string[];
 }
 
+/** How much of their attention is left for everything else while they do what they like best. */
+const ABSORBED = 0.45;
+/** Those who mean no harm let nobody come nearer unseen, or as near as this in front of them: metres. For so many seconds they stare. */
+const COMPANY = { near: 3, ahead: 8, stare: 0.9 };
+/** Seconds until somebody who has been caught remembers that there is a gun. */
+const FRIGHT = 0.65;
+/** Whoever sees them from farther away than this has not seen what they were doing. */
+const PLAIN = 34;
+/** How far a shout carries: metres. */
+const SHOUTED = 46;
+
 type Act = 'none' | 'cover' | 'hide' | 'peek' | 'flank' | 'push' | 'retreat' | 'heal' | 'throw';
 
 /** Another lifter with a gun, a pack and a plan. */
@@ -163,6 +178,17 @@ export class Rival extends Foe {
   /** Getting up: seconds left, and the free place next to the chair. */
   private rising = 0;
   private free = new THREE.Vector3();
+  /** What they do when they think nobody is looking, the place for it, and what still lies around from the last time. */
+  private hobby: Hobby | null = null;
+  private nook: Nook | null = null;
+  private litter: Hobby[] = [];
+  /** The last time for themselves they made use of, and seconds until they look for a place again, or give up the one they have found. */
+  private round = 0;
+  private seek = 0;
+  /** Seconds left to stare at somebody who should not have seen this. */
+  private stare = 0;
+  /** Has been caught before. Nobody makes the same excuse twice. */
+  private excused = false;
 
   constructor(
     arena: Arena,
@@ -197,7 +223,8 @@ export class Rival extends Foe {
   }
 
   public center(out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(this.pos).setY(this.pos.y + 1.15 - 0.4 * this.crouch);
+    const h = this.hobby;
+    return h?.on ? h.above(this.pos, h.heights.middle, out) : out.copy(this.pos).setY(this.pos.y + 1.15 - 0.4 * this.crouch);
   }
 
   public aimAt(out: THREE.Vector3): THREE.Vector3 {
@@ -205,7 +232,8 @@ export class Rival extends Foe {
   }
 
   public eye(out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(this.pos).setY(this.pos.y + 1.62 - 0.55 * this.crouch);
+    const h = this.hobby;
+    return h?.on ? h.above(this.pos, h.heights.eye, out) : out.copy(this.pos).setY(this.pos.y + 1.62 - 0.55 * this.crouch);
   }
 
   public shapes(): Shape[] {
@@ -228,8 +256,9 @@ export class Rival extends Foe {
     this.person.habit(habit);
   }
 
-  /** Off the chair, if there is one. */
+  /** Off the chair, if there is one, and away from whatever they were doing. */
   public getUp(): void {
+    this.startle();
     if (!this.settled) return;
     this.settled = false;
     this.person.stowed = false;
@@ -239,8 +268,50 @@ export class Rival extends Foe {
     this.stunned = Math.max(this.stunned, this.rising);
   }
 
+  /** Does what only they do when nobody is looking. */
+  public get absorbed(): boolean {
+    return !!this.hobby?.on;
+  }
+
+  /** Lets go of everything, and reaches for the gun. */
+  private startle(): void {
+    if (!this.hobby?.on) return;
+    this.hobby.drop(this.alive);
+    this.part();
+    this.stunned = Math.max(this.stunned, FRIGHT);
+  }
+
+  private part(): void {
+    this.nook = null;
+    this.stare = 0;
+    this.senses.keen = 1;
+  }
+
+  public daze(seconds: number): void {
+    this.startle();
+    super.daze(seconds);
+  }
+
+  public toss(dir: THREE.Vector3, push: number, up = 0): void {
+    this.startle();
+    super.toss(dir, push, up);
+  }
+
+  protected search(dt: number, t: Track, hurry?: number): void {
+    // It is worth a look. Everything is put away first.
+    if (this.hobby?.on) {
+      this.hobby.pack();
+      this.part();
+    }
+    super.search(dt, t, hurry);
+  }
+
   protected move(dt: number): void {
     if (this.settled) return;
+    if (this.absorbed) {
+      this.vel.set(0, 0, 0);
+      return;
+    }
     if (this.rising > 0) {
       this.pos.lerp(this.free, Math.min(1, dt / this.rising));
       this.rising -= dt;
@@ -271,11 +342,24 @@ export class Rival extends Foe {
 
   protected onMode(to: Mode, from: Mode): void {
     this.setAct('none');
+    const h = this.hobby;
+    if (!h && to !== 'patrol') this.nook = null;
+    if (h?.on && (to === 'look' || to === 'patrol')) {
+      // They freeze in the middle of it and stare. Perhaps it was nothing: then they carry on.
+      h.stop(to === 'look' ? this.track!.last : null);
+      if (to === 'look') this.arena.sound.play('scratch', this.pos, 0.7, 0.85);
+      return;
+    }
+    // Nobody has a joke left when they are hit, or when their friend has just gone down.
+    const well = this.hp + this.shield > this.maxHp + this.maxShield - 1 && this.squad.members.every((m) => m.alive || m.deadFor > 4);
+    const busted = !!h?.on && !this.excused && well && this.pos.distanceTo(this.arena.player.pos) < PLAIN;
     this.getUp();
     this.aim = to === 'fight';
+    if (to === 'fight') this.squad.leisure.end();
     if (to === 'fight' && from !== 'search') {
       const about = this.track?.target;
-      this.say(about?.team === 'wardens' ? 'robot' : about === this.arena.player ? 'meet' : 'fight');
+      if (about === this.arena.player && busted) this.excuse();
+      else this.say(about?.team === 'wardens' ? 'robot' : about === this.arena.player ? 'meet' : 'fight');
     } else if (to === 'look') this.say('look');
     else if (to === 'search') this.say('lost');
     if (to !== 'fight') {
@@ -284,12 +368,122 @@ export class Rival extends Foe {
     }
   }
 
-  /** Walks from place to place, looks into cases, waits for the others. */
+  private excuse(): void {
+    if (this.excused) return;
+    this.excused = true;
+    this.say('caught');
+  }
+
+  /** The player calls out to them. So they have been seen, and those who mean harm know where to look. */
+  public hail(): void {
+    if (this.squad.truce) return;
+    this.startle();
+    const { player } = this.arena;
+    this.senses.hear(player.pos, SHOUTED, player);
+  }
+
+  /** On the way through the valley: with the others, or for a moment on their own. */
   protected patrol(dt: number): void {
     this.aim = false;
     if (this.settled) return;
+    const { leisure, members } = this.squad;
+    if (this.squad.alive()[0] === this && (leisure.on || members.every((m) => !m.alive || (m.idle && !m.settled)))) leisure.update(dt, () => this.inView());
+    if (!this.play(dt)) this.wander(dt);
+    // Patches up in quiet moments.
+    if (this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + 4 * dt);
+    this.shield = Math.min(this.maxShield, this.shield + 9 * dt);
+    if (this.mag < this.stats.magCapacity && this.reloading <= 0 && !this.absorbed) this.startReload();
+  }
+
+  /** Could the player see them now? */
+  private inView(): boolean {
+    const { player, solids } = this.arena;
+    const { x, y, z } = player.pos;
+    this.eye(v0);
+    return player.alive && v0.distanceTo(player.pos) < 60 && solids.clear(x, y + 1.6, z, v0.x, v0.y, v0.z);
+  }
+
+  /** When they have time for themselves. True while that keeps them busy. */
+  private play(dt: number): boolean {
+    const h = this.hobby;
+    const { leisure, members } = this.squad;
+    if (h) {
+      if (!h.on) return true;
+      this.yaw = turnTo(this.yaw, h.yaw, 3 * dt);
+      this.company(h, dt);
+      // Time to go on. If the other one is in a fight, there will be a call in a moment.
+      if (h.on && !leisure.on && members.every((m) => m.mode !== 'fight')) {
+        h.pack();
+        this.part();
+      }
+      return true;
+    }
+    if (!leisure.on || this.round === leisure.round || !HOBBIES[this.call]) {
+      this.nook = null;
+      return false;
+    }
+    this.seek -= dt;
+    if (this.seek <= 0) {
+      // Nothing found, or they never got there.
+      this.nook = this.nook ? null : nook(this.arena, this.pos, roomFor(this.call), this.post, members.flatMap((m) => m.nook ?? []));
+      this.seek = this.nook ? 12 : 0.4;
+    }
+    const n = this.nook;
+    if (!n) return false;
+    v0.subVectors(n.at, this.pos).setY(0);
+    const far = v0.length();
+    if (far > 0.75) this.walkTo(dt, n.at, 2.3);
+    else {
+      this.want.copy(v0.multiplyScalar(Math.min(5, 1.4 / (far + 0.01))));
+      this.yaw = turnTo(this.yaw, n.yaw, 5 * dt);
+      if (far < 0.07 && Math.abs(angleBetween(this.yaw, n.yaw)) < 0.04 && this.reloading <= 0) this.begin(n);
+    }
+    return true;
+  }
+
+  private begin(n: Nook): void {
+    const { root } = this.person;
+    this.round = this.squad.leisure.round;
+    this.stop();
+    this.vel.set(0, 0, 0);
+    this.yaw = n.yaw;
+    root.position.copy(this.pos);
+    root.rotation.set(0, n.yaw, 0);
+    this.hobby = new Hobby(this.person, HOBBIES[this.call], around(this.arena));
+    this.hobby.begin();
+    this.senses.keen = ABSORBED;
+  }
+
+  /** Those who mean no harm to the player do not look out for them. But at some point they notice. Friends may watch. */
+  private company(h: Hobby, dt: number): void {
+    const { player, solids, sound } = this.arena;
+    if (this.stare > 0) {
+      this.stare -= dt;
+      if (this.stare > 0) return;
+      this.startle();
+      this.excuse();
+      return;
+    }
+    if (this.team !== 'neutral' || this.squad.truce) return;
+    const { x, y, z } = player.pos;
+    const d = this.pos.distanceTo(player.pos);
+    if (!player.alive || d > COMPANY.ahead) return;
+    if (d > COMPANY.near && Math.abs(angleBetween(h.yaw, Math.atan2(x - this.pos.x, z - this.pos.z))) > 0.9) return;
+    this.eye(v0);
+    if (!solids.clear(x, y + 1.6, z, v0.x, v0.y, v0.z)) return;
+    this.stare = COMPANY.stare;
+    h.stop(player.pos);
+    sound.play('scratch', this.pos, 0.7, 0.85);
+  }
+
+  /** Walks from place to place, looks into cases, waits for the others. */
+  private wander(dt: number): void {
     const lead = this.squad.alive()[0];
-    if (lead && lead !== this) {
+    const mate = this.squad.members.find((m) => m !== this && m.alive && m.nook);
+    if (lead === this && mate) {
+      // Watches what the others are up to.
+      this.face(mate.pos, 2, dt);
+    } else if (lead && lead !== this) {
       const side = this.id % 2 ? 1 : -1;
       v0.set(lead.pos.x - Math.sin(lead.yaw) * 2.6 + Math.cos(lead.yaw) * 1.8 * side, lead.pos.y, lead.pos.z - Math.cos(lead.yaw) * 2.6 - Math.sin(lead.yaw) * 1.8 * side);
       const d = Math.hypot(v0.x - this.pos.x, v0.y - this.pos.y, v0.z - this.pos.z);
@@ -305,10 +499,6 @@ export class Rival extends Foe {
         }
       } else if (this.walkTo(dt, this.goalSpot, 2.3)) this.goalSpot = null;
     }
-    // Patches up in quiet moments.
-    if (this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + 4 * dt);
-    this.shield = Math.min(this.maxShield, this.shield + 9 * dt);
-    if (this.mag < this.stats.magCapacity && this.reloading <= 0) this.startReload();
   }
 
   private startReload(): void {
@@ -628,6 +818,7 @@ export class Rival extends Foe {
 
   protected onDeath(by: Target | null): void {
     const A = this.arena;
+    this.startle();
     this.person.act_('death', undefined, true);
     A.sound.play('fallen', this.pos, 0.8);
     A.bagAt(this.pos.clone(), this.call, this.person.gun!.build, this.person.outfit.worn, this.who?.carries, this.gadget);
@@ -647,11 +838,16 @@ export class Rival extends Foe {
       }
     }
     if (this.mode !== 'fight') this.person.sprinting = false;
+    // Whatever stops them ends it: a snowman does not knit.
+    if (this.stunned > 0) this.startle();
     super.update(dt);
   }
 
   public draw(dt: number): void {
     const p = this.person;
+    const h = this.hobby;
+    // Too far away for anything to move.
+    if (h && !dt) return;
     const v = Math.hypot(this.vel.x, this.vel.z);
     p.root.position.copy(this.pos);
     p.root.rotation.y = this.yaw;
@@ -665,7 +861,17 @@ export class Rival extends Foe {
     if (t && this.aim) pitch = Math.atan2(t.last.y - this.pos.y + (t.target.team === 'wardens' ? 0 : 0.1), Math.max(1, Math.hypot(t.last.x - this.pos.x, t.last.z - this.pos.z)));
     this.aimPitch += (pitch - this.aimPitch) * (1 - Math.exp(-8 * dt));
     p.pitch = this.aimPitch;
+    h?.before(dt, this.pos, this.yaw);
     p.update(dt);
+    h?.after(dt);
+    if (h?.over) {
+      this.hobby = null;
+      this.litter.push(h);
+    }
+    if (this.litter.length) {
+      for (const x of this.litter) if (x !== h) x.after(dt);
+      this.litter = this.litter.filter((x) => !x.gone);
+    }
     if (this.alive && v > 0.6) {
       this.steps -= dt * v;
       if (this.steps <= 0) {
@@ -683,9 +889,11 @@ export class Rival extends Foe {
 
   public detail(step: number, hidden: boolean): void {
     this.person.detail(step, hidden);
+    if (this.hobby) this.hobby.ground.visible = this.body.visible;
   }
 
   public dispose(): void {
+    for (const x of [this.hobby, ...this.litter]) x?.dispose();
     this.person.dispose();
   }
 }

@@ -5,6 +5,52 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #035: Caught in the act
+- **Date:** 25 December 2026
+- **What it is:** rivals have time for themselves. As long as they think that nobody is looking, each of the 48 does what only they do: Joss
+  rides a horse on a stick, Ludo swims on the road, Vik knits a scarf that has been finished for a while. Whoever sneaks up can watch.
+  Whoever is noticed sees them freeze, stare, throw up their arms, drop everything and look for the gun. Besides, 198 new lines: for being
+  caught, for slipping on a peel, for thawing as a snowman and for having to dance. Why like this: ADR-045.
+
+### Where things are
+- `src/ai/pastime.ts`: `Leisure` is the clock of a squad: when they begin, and for how long. It runs four times as fast while the player could
+  see them. `nook()` looks for a place with level ground, headroom, and nothing in the way.
+- `src/entities/hobby/`: `hobby.ts` (`Hobby`) takes over the body: hands, feet, back, eyes, things in hands and on the ground, and how it all
+  ends (`stop()` freezes, `drop()` startles, `pack()` tidies up). The 48 ideas are in `home.ts`, `play.ts`, `stage.ts`, `wonder.ts` and `work.ts`,
+  one function each: it makes the things, and gives back what happens in every picture. `index.ts` says how much room each of them needs.
+- `src/entities/things.ts`: how a thing is made: a list of simple shapes with colours becomes one mesh, and all of them share one material.
+  The things of the circus are made the same way.
+- `src/ai/rival.ts`: `play()` starts and ends it, `startle()` is the moment they are caught, `company()` is how a friendly one notices somebody.
+  All its numbers are at the top of the file: `ABSORBED`, `COMPANY`, `FRIGHT`, `PLAIN`.
+- `src/config/lines.ts`: `caught`, `slip`, `thaw` and `dance` for everybody. They are said from `rival.ts`, and from `banana.ts`, `snowday.ts` and
+  `dance.ts` in `src/combat`.
+
+### Good to know
+- A new hobby: an entry in one of the five files, and one in `LARGE` if it needs more room than usual. Places are given from the feet: x is
+  to the left, z is ahead, in metres for a body of usual size (`h.size` for the others).
+- While they are at it they see and hear less than half as far (`senses.keen`). A noise makes them look up; if there was nothing, they go on.
+- Friendly ones do not look out for the player. They notice whoever comes closer than 3 m, or 8 m in front of them. Those who have made
+  peace may be watched.
+- The gun hangs on their back until both hands are free again: about 0.6 seconds after the fright.
+- The things of one hobby are 1 to 10 draw calls and 500 to 8,400 triangles, usually 3 and 2,600. It costs 0.1 ms in every picture, as much
+  as walking, and 1 to 9 ms once when it begins. The material must be known before the raid, or the picture stops when the first one begins:
+  `crumb()` is drawn once in `Game.rehearse()`, and never thrown away.
+- Whoever calls out to a rival has been heard. Hostile ones now turn round to where the voice came from.
+- `tools/audio/voices.py` records a line again with a pause before it when the voice swallows the first sound of it (`spoken()`): some said
+  "quad" for "squad". 77 lines had that. British voices now say "there" and "here" as one would in London.
+
+### Checked
+- Each of the 48 from three sides or moments, in the hands and on the ground. In raids: hostile and friendly pairs, a noise, a shout, a shot from
+  behind, a mate who falls, the snow globe, the mirror ball, and the gallery of the hotel.
+- 22 raids by the bot in the valley and the hotel, six of them with everybody's own gun (#034): no errors, nobody with the gun on their back
+  in a fight. In about half of them somebody is seen or caught at it.
+- 79 of 80 random places in the valley have room for a small one close by, 73 for a large one. A search takes 0.01 ms.
+- No new graphics program when one begins, and two at a time cost 4 to 16 draw calls.
+- A speech recogniser understands the new lines.
+- **Not checked:** how they sound, whether they are funny, and speed on the phone.
+
+---
+
 ## Handoff #034: Everybody has a gun of their own
 - **Date:** 25 December 2026
 - **What it is:** each of the 48 rivals, The Concierge and Bellhop carry a gun nobody else has, painted in the colours they wear, with its
@@ -72,6 +118,8 @@ the first version, "Speranza Zero", oldest first.
   missing. Both finished builds by touch: no errors. 221 KB more to download.
 - **Not checked:** how they sound to a person, and on the phone's own speaker.
 
+---
+
 ## Handoff #032: The machine hall inside the dam
 - **Date:** 25 December 2026
 - **What it is:** the second huge building, behind the two orange gates in the dam: a hall 72 m long and 16 m high under the lake, a
@@ -109,7 +157,7 @@ the first version, "Speranza Zero", oldest first.
 - Changed only names, loot, solids or openings? `world.sh … shapes:power put` keeps no light. Write the list with `powerhouse.py` into a
   folder of its own, copy only `power.json` over the old one, and run `put`: that takes two minutes instead of two hours.
 - `Company`, `Works` and `Hoist` see the raid as a `Yard`, a short list of what they may use. Tests can hand them something smaller.
-- The Foreman says 14 lines (`WORKS_VOICES`). The one for a stray shot has no recording yet, so it is only written on the screen.
+- The Foreman says 14 lines (`WORKS_VOICES`).
 - In raids with a bot the bot never runs away from The Foreman. A person should.
 - Test tools: `dev/raid.html`, then `test.raid.works`, `test.valley().works`, and `test.load(false)` to try a raid before the hall has arrived.
 
@@ -229,7 +277,7 @@ the first version, "Speranza Zero", oldest first.
 - **Date:** 25 December 2026
 - **What it is:** 13 recorded lines, a deep voice out of a small loudspeaker, and a card for the machine that runs the hall in the dam. His
   running joke is the clock on the wall of the hall: it stopped at six, and his shift ends at seven. So far nobody but a rival could
-  say anything in a raid. Now anybody can who has a name for it. Not in the game yet: he himself comes with the machine hall.
+  say anything in a raid. Now anybody can who has a name for it. He himself came with the machine hall (#032).
 
 ### Where things are
 - `src/config/lines.ts`: `WORKS_VOICES`. Whoever is at work has moments of their own (`Duty`): `hat`, `bare`, `count`, `angry`, `power`,

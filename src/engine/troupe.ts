@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ASKS, Beat } from '../audio/score';
 import { lookOf } from '../entities/look';
 import { Habit, Person, under } from '../entities/people';
+import { paint, thing as make, thingPaint } from '../entities/things';
 import { cutAhead } from '../entities/wardrobe';
-import { EntityLight, entityShading, newEntityLight } from '../world/materials';
+import { EntityLight, newEntityLight } from '../world/materials';
 import { Prop } from '../world/props';
 import { Valley } from '../world/valley';
 
@@ -44,23 +44,7 @@ type Shape = [THREE.BufferGeometry, string, THREE.Matrix4?];
 const at = (x: number, y: number, z: number, sx = 1, sy = sx, sz = sx, turn = 0, axis = UP): THREE.Matrix4 =>
   new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(axis, turn), V(sx, sy, sz));
 
-function thing(shapes: Shape[], light = newEntityLight(), rough = 0.75, metal = 0): Thing {
-  const parts = shapes.map(([g, color, place]) => {
-    const p = g.index ? g.toNonIndexed() : g;
-    if (place) p.applyMatrix4(place);
-    const c = new THREE.Color(color);
-    const n = p.getAttribute('position').count;
-    p.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => c.toArray()[i % 3]), 3));
-    return p;
-  });
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
-  m.name = 'thing';
-  m.onBeforeCompile = (s) => entityShading(s, light);
-  m.customProgramCacheKey = () => 'entity-thing';
-  const mesh = new THREE.Mesh(mergeGeometries(parts), m);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return { mesh, light };
-}
+const thing = (shapes: Shape[], light = newEntityLight(), rough = 0.75): Thing => ({ mesh: make(shapes.map(([g, ink, place]) => paint(g, ink, [rough, 0], place)), thingPaint(light)), light });
 
 const NOBODY: ReadonlyMap<string, Person> = new Map();
 

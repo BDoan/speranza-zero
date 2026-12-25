@@ -40,6 +40,10 @@ const RULES: Record<Line, Rule> = {
   last: { weight: 7, rest: ONCE, late: 0.3, rude: true },
   cross: { weight: 6, rest: ONCE, late: 1.5, rude: true },
   boom: { weight: 5, rest: 9, late: 0.6, rude: true },
+  caught: { weight: 5.5, rest: ONCE, late: 3.5 },
+  slip: { weight: 5.2, rest: ONCE, late: 2.5 },
+  thaw: { weight: 5.2, rest: ONCE, late: 3 },
+  dance: { weight: 5, rest: ONCE, late: 5 },
   meet: { weight: 5, rest: ONCE, late: 5 },
   mate: { weight: 4, rest: ONCE, late: 5 },
   fight: { weight: 4, rest: 45, late: 1.5 },
@@ -76,6 +80,8 @@ const PERSON = 1.25;
 /** Quiet after a line, before the next one that can wait. */
 const BREATH = 1.2;
 const LOUD = 2.6;
+/** Up to this weight a line is small talk. */
+const SMALL = 1;
 
 const v0 = new THREE.Vector3();
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -150,8 +156,8 @@ export class Chatter {
         if (RULES[t.line].weight >= weight) return false;
       } else {
         others++;
-        // A pair never talks at the same time, except in need.
-        if (!rude && (weight < 5 || pair(t.who, who))) return false;
+        // A pair never talks at the same time, except in need. But small talk ends when something happens.
+        if (!rude && (weight < 5 || (pair(t.who, who) && RULES[t.line].weight > SMALL))) return false;
       }
     }
     if (rude) return others < 3;
@@ -159,8 +165,8 @@ export class Chatter {
   }
 
   private speak(who: Talker, line: Line): void {
-    const own = this.talking.find((t) => t.who === who);
-    if (own) this.hush(own);
+    const { weight } = RULES[line];
+    for (const t of [...this.talking]) if (t.who === who || (weight >= 5 && RULES[t.line].weight <= SMALL && pair(t.who, who))) this.hush(t);
     this.said.set(`${who.call}/${line}`, this.time);
     const text = script(who.call)[line];
     const { cast } = this.sound;
@@ -240,7 +246,7 @@ export class Chatter {
     const r = this.here[this.turn++ % this.here.length];
     const d = r.pos.distanceTo(this.ear);
     if (d > this.sight(r) || (this.shown.has(r) && r.team !== 'neutral')) return;
-    if (r instanceof Rival && r.team === 'neutral' && r.idle && !r.squad.truce && d < 13 && this.ago(r, 'meet') === Infinity && this.clear(from, r)) this.say(r, 'meet');
+    if (r instanceof Rival && r.team === 'neutral' && r.idle && !r.absorbed && !r.squad.truce && d < 13 && this.ago(r, 'meet') === Infinity && this.clear(from, r)) this.say(r, 'meet');
     if (this.shown.has(r)) return;
     const inView = this.watched(r);
     const since = inView ? (this.seen.get(r) ?? this.time) : Infinity;
