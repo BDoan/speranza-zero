@@ -153,6 +153,7 @@ second time at level 6. Better gear moves that line.
 | Helmet | Price | What it does |
 | :--- | ---: | :--- |
 | Bare head | free | Nothing |
+| Thick Skull | 300 | Blasts a tenth less. The Foreman in the machine hall leaves everybody alone who wears a helmet; hats hang at his doors |
 | Cragsman | 1,200 | Falls hurt half as much, blasts a quarter less |
 | Slagface | 2,600 | Fire does nothing, blasts hurt a third less |
 | Long Ears | 3,400 | Rings show every step within 26 m, through walls: orange machines, red enemies, green friends |

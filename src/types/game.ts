@@ -29,7 +29,7 @@ export type OddBarrel = 'trombone' | 'corkscrew' | 'candles';
 export type OddMag = 'bowl' | 'pig' | 'jack' | 'lunch';
 export type OddId = OddOptic | OddMuzzle | OddBarrel | OddMag;
 export type AmmoId = 'hp_flesh' | 'fmj' | 'ap_m' | 'emp_ion';
-export type HelmetId = 'none' | 'crag' | 'slag' | 'ears' | 'deep' | 'borrowed' | 'canary';
+export type HelmetId = 'none' | 'hard' | 'crag' | 'slag' | 'ears' | 'deep' | 'borrowed' | 'canary';
 /** Vests with a trick of their own. The plain ones go by their armor class. */
 export type VestId = 'doctor' | 'band' | 'coils' | 'blast';
 export type PackId = 'ruck' | 'trip' | 'party' | 'sink' | 'rainy' | 'kettle';
