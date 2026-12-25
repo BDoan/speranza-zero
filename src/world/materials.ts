@@ -36,8 +36,8 @@ export function mainsAt(x: number): number {
   return THREE.MathUtils.smoothstep(m.x - Math.abs(x - m.y), -2.5, 2.5) * m.z;
 }
 
-/** The inside of the dam: its face, its roof, and least and greatest x. The haze of the valley ends there. */
-const DAM = { face: -71.3, top: 19, x0: -66, x1: 53 };
+/** The inside of the dam: its face at the ground, how far that leans back per metre, its roof, and least and greatest x. The haze of the valley ends there. */
+const DAM = { face: -71.4, lean: 7.8 / 20.6, top: 19, x0: -66, x1: 53 };
 
 let fogReady = false;
 
@@ -58,8 +58,10 @@ export function installHaze(): void {
     vec3 dir = ray / max( d, 1e-3 );
     vec3 at = cameraPosition + ray;
     float deep = 0.0;
-    if ( at.z < ${DAM.face.toFixed(1)} && at.y < ${DAM.top.toFixed(1)} && at.x > ${DAM.x0.toFixed(1)} && at.x < ${DAM.x1.toFixed(1)} ) {
-      float open = clamp( ( cameraPosition.z - ( ${DAM.face.toFixed(1)} ) ) / max( 1e-3, cameraPosition.z - at.z ), 0.0, 1.0 );
+    float behind = ${(-DAM.face).toFixed(1)} + at.z + at.y * ${DAM.lean.toFixed(4)};
+    if ( behind < 0.0 && at.y < ${DAM.top.toFixed(1)} && at.x > ${DAM.x0.toFixed(1)} && at.x < ${DAM.x1.toFixed(1)} ) {
+      float before = ${(-DAM.face).toFixed(1)} + cameraPosition.z + cameraPosition.y * ${DAM.lean.toFixed(4)};
+      float open = clamp( before / max( 1e-3, before - behind ), 0.0, 1.0 );
       deep = d * ( 1.0 - open );
       d *= open;
     }
@@ -71,8 +73,9 @@ export function installHaze(): void {
     #ifdef HALL_DUST
       if ( deep > 0.0 ) {
         float g = 1.0 - exp( - deep * .007 );
-        c = mix( vec3( .012, .040, .042 ), vec3( .30, .22, .13 ), mainsAt( at.x ) );
-        return vec4( c, g );
+        vec3 dust = mix( vec3( .012, .040, .042 ), vec3( .30, .22, .13 ), mainsAt( at.x ) );
+        float both = 1.0 - ( 1.0 - f ) * ( 1.0 - g );
+        return vec4( ( c * f + dust * g * ( 1.0 - f ) ) / max( both, 1e-4 ), both );
       }
     #endif
     return vec4( c, f );
