@@ -100,8 +100,8 @@ export const HAND_LIGHT = /* glsl */ `
 /** Snow on what faces up, rain on everything. Uses the final normal. */
 export const WEATHER = /* glsl */ `
   float dome = 0.0;
-  if ( uWinter[ 0 ].w > 0.0 ) dome = smoothstep( uWinter[ 0 ].w, uWinter[ 0 ].w * .96, distance( vWPos, uWinter[ 0 ].xyz ) );
-  if ( uWinter[ 1 ].w > 0.0 ) dome = max( dome, smoothstep( uWinter[ 1 ].w, uWinter[ 1 ].w * .96, distance( vWPos, uWinter[ 1 ].xyz ) ) );
+  if ( uWinter[ 0 ].w > 0.0 ) dome = 1.0 - smoothstep( uWinter[ 0 ].w * .96, uWinter[ 0 ].w, distance( vWPos, uWinter[ 0 ].xyz ) );
+  if ( uWinter[ 1 ].w > 0.0 ) dome = max( dome, 1.0 - smoothstep( uWinter[ 1 ].w * .96, uWinter[ 1 ].w, distance( vWPos, uWinter[ 1 ].xyz ) ) );
   if ( uSnow > 0.0 || uWet > 0.0 || dome > 0.0 ) {
     vec3 upN = inverseTransformDirection( normal, viewMatrix );
     float flake = vnoise( vWPos.xz * .55 ) * .6 + vnoise( vWPos.xz * 2.7 + vWPos.y ) * .4;
