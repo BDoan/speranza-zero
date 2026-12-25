@@ -27,6 +27,7 @@ import town_plan as plan
 import town_rooms as rooms
 import town_square as square
 import town_things
+import town_train as train
 import town_works as works
 from build import World, materials, merge, triangles, write_json
 from dressing import Dressing
@@ -49,6 +50,7 @@ def build(tex, mats):
     hotel_rooms.kit(d)
     town_things.define(d)
     big.define(d)
+    train.define(d)
     d.define('track', works.track)
     for state in ('up', 'down', 'broken'):
         d.define(f'boom_{state}', lambda w, k=state: works.boom(w, state=k))
@@ -103,6 +105,7 @@ def build(tex, mats):
         square.loot(d)
         w.zone = RAILS
         square.freight(w, d)
+        train.train(w, d)
     w.zone, w.room = RAILS, 1.0
     level.lift(w, *plan.LIFT, 'l5', [(-80, -227, 14), (-150, -240, 14), (-262, -262, 14)], base=ground.TOWN)
     w.flush()
@@ -145,7 +148,7 @@ def main():
     print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles', flush=True)
     write_json(f'{out}/town.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'fires': d.fires,
-                                     'cases': d.cases, 'trees': trees(), 'stations': level.PLACES['stations'], 'lifts': level.PLACES['lifts'],
+                                     'cases': d.cases, 'loose': d.loose, 'swaps': d.swaps, 'places': [], 'rooms': [], 'trees': trees(), 'stations': level.PLACES['stations'], 'lifts': level.PLACES['lifts'],
                                      'shelters': [[round((r[0] + r[2]) / 2, 2), round(-(r[1] + r[3]) / 2, 2), round((r[2] - r[0]) / 2, 2), round((r[3] - r[1]) / 2, 2), name] for name, r in plan.ROOFS]})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/town.raw.blend', compress=False, relative_remap=False)

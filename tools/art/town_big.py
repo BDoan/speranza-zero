@@ -1252,6 +1252,8 @@ def platform(w, d):
             d.lamp(x, -198.95, 3.0, '#ffd9a0', 16, 9)
     for x, y, yaw, name, tint in ((-46.0, -197.6, 20, 'suitcase', '#7a4b2c'), (-45.2, -197.7, -8, 'suitcase', '#3f5f6a'), (-30.6, -197.6, 5, 'trolley', None), (-18.6, -197.7, 0, 'suitcase', '#8c3a35')):
         d.put(name, x, y, PLATFORM, yaw, tint, solid=False)
+    # Whoever has a complaint finds the way to the lever.
+    w.decal('ask', 1.5, (plan.STATION[2] + .02, y1 + 1.0, 2.25), (1, 0, 0), lift=.03)
     d.case(-29.4, -197.8, PLATFORM, 175)
     d.case(-55.8, -198.2, PLATFORM, 95)
 

@@ -246,6 +246,8 @@ def main():
     A.put('clock', clock(), .05)
     A.put('fondue', plate([('THE WORLD\'S LARGEST FONDUE', 34), ('SERVES 4000 · PLEASE DO NOT SWIM', 24, WINE)], 420, 112, MILK, INK), .05)
     A.put('crossing', plate([('THE TRAIN DOES NOT STOP', 30, (176, 36, 30)), ('NOT EVEN FOR YOU', 26)], 380, 104, MILK, INK), .05)
+    A.put('ask', plate([('TRAIN WON\'T STOP?', 34, (176, 36, 30)), ('COMPLAIN AT THE SIGNAL BOX', 25)], 390, 104, MILK, INK), .05)
+    A.put('lever', plate([('SIGNAL ON RED: TRAIN STOPS', 26, (176, 36, 30)), ('DRIVER GETS GRUMPY', 25)], 380, 100, YELLOW, INK), .06)
     A.put('arches', plate([('THE ARCHES', 44)], 320, 76, BOTTLE, MILK), .07)
     A.put('closed', plate([('TUNNEL CLOSED', 34), ('MOUNTAIN INSIDE', 28)], 320, 116, YELLOW, INK), .10)
     for k, (name, what, base, ink) in SHOPS.items():

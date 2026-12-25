@@ -105,7 +105,13 @@ for (let i = 0; i < files.length; i += 2) {
   if (house) {
     await doc.transform(
       reorder({ encoder: MeshoptEncoder, target: 'size' }),
-      quantize({ quantizationVolume: 'scene', quantizePosition: { shell: 15, level: 16, kit: 13 }[house], quantizeNormal: 8, quantizeTexcoord: 14 })
+      quantize({
+        quantizationVolume: 'scene',
+        quantizePosition: { shell: 15, level: 16, kit: 13 }[house],
+        quantizeNormal: 8,
+        // The places on the pictures of a kit are short numbers already. A piece that has none would get another kind of numbers than the rest.
+        quantizeTexcoord: house === 'kit' ? 16 : 14
+      })
     );
     if (house === 'kit') {
       join(doc);

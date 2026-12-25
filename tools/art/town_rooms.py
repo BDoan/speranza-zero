@@ -116,7 +116,7 @@ def police(w, d, r, ways):
         if i != 1:
             d.put('grille', cx, y0 + .5 + i, CURB, 90)
     d.put('grille', cx + .46, y0 + 1.90, CURB, 18)          # the door of the cell stands open
-    d.put('mattress', x0 + .55, y0 + 1.5, CURB, 3)
+    d.put('mattress', x0 + .55, y0 + 1.5, CURB, 3, '#7d8a78')
     d.put('cow', x0 + 1.55, y0 + 1.75, CURB, 200, '#5f6f8c')
     for k in range(6):
         w.b('plain', (1.6, .01, .012), (x0 + 1.6, y0 + .01, 1.0 + k * .25), tint=DARK, bevel=0, solid=False)

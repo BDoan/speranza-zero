@@ -634,6 +634,7 @@ def signalbox(w, d):
     w.solid((x1 - x0, y1 - y0, F - .3), ((x0 + x1) / 2, (y0 + y1) / 2, F / 2 - .15), 0, STONE)
     roof(w, r, F + 2.75, 'hip', .5, (.8, .8), None)
     w.decal('stillwater', 3.0, (x1 + .02, (y0 + y1) / 2 + .6, 2.2), (1, 0, 0))
+    w.decal('lever', 1.25, (x0 + .16, -215.0, F + 2.35), (1, 0, 0), lift=.03)
     # Stairs along the east side to a small landing before the door.
     y = y0 + .8
     steps(w, (x1 + .7, y1 - .1, 0), (x1 + .7, y + .75, F), 1.3, 18, sides_=(1, 1))

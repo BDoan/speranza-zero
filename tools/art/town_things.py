@@ -375,8 +375,9 @@ def feast(w, seed=1):
 
 
 @piece
-def cow(w, tint=MAIN):
-    """A cow of glass fibre, as large as life. Somebody has put one in every street of the town. Head to -y."""
+def cow(w, tint=MAIN, lies=False):
+    """A cow of glass fibre, as large as life. Somebody has put one in every street of the town. Head to -y.
+    lies: without legs, for one that sleeps under a blanket."""
     hide, nose, horn = tint, rgb('#d9a79a'), rgb('#cfc4a4')
 
     def ring(y, z, a, b, n=10):
@@ -386,7 +387,7 @@ def cow(w, tint=MAIN):
     w.loft([ring(-.98, 1.42, .10, .12), ring(-1.08, 1.44, .15, .15), ring(-1.24, 1.38, .13, .13), ring(-1.42, 1.28, .10, .10), ring(-1.52, 1.24, .09, .085), ring(-1.55, 1.24, .05, .05)], mat='plain', tint=hide, sharp=60)
     w.ball(.10, 8, 5, m=T(0, -1.50, 1.235) @ f.xf((0, 0, 0), (0, 0, 0), (1.0, .8, .85)), mat='plain', tint=nose)
     for s in (-1, 1):
-        for y, k in ((-.56, 0), (.68, 1)):
+        for y in () if lies else (-.56, .68):
             w.lathe([(.05, .02), (.065, .10), (.055, .34), (.075, .50), (.11, .80), (.10, .95)], 7, m=T(s * .20, y, 0), mat='plain', tint=hide)
             w.lathe([(0, 0), (.07, 0), (.06, .10), (0, .10)], 7, m=T(s * .20, y, 0), mat='plain', tint=rgb('#3a332c'))
         w.tube([(s * .10, -1.05, 1.55), (s * .20, -1.06, 1.60), (s * .24, -1.08, 1.70)], [.028, .024, .008], 5, mat='plain', tint=horn)
@@ -396,9 +397,10 @@ def cow(w, tint=MAIN):
     spot = rgb('#4a3226')
     for x, y, z, a, b, c in ((.30, .25, 1.18, .12, .28, .22), (-.31, -.15, 1.14, .12, .30, .25), (.28, -.42, 1.02, .11, .20, .20), (-.26, .60, 1.12, .12, .19, .18), (.07, -1.16, 1.49, .10, .10, .06)):
         w.ball(1, 8, 5, m=T(x, y, z) @ f.xf((0, 0, 0), (0, 0, 0), (a, b, c)), mat='plain', tint=spot)
-    w.ball(1, 8, 5, m=T(0, .46, .74) @ f.xf((0, 0, 0), (0, 0, 0), (.16, .18, .11)), mat='plain', tint=nose)
-    w.tube([(0, .92, 1.28), (0, 1.03, 1.10), (.03, 1.04, .72), (.02, 1.02, .58)], .018, 5, mat='plain', tint=hide)
-    w.ball(.05, 6, 4, m=T(.02, 1.02, .54), mat='plain', tint=spot)
+    if not lies:
+        w.ball(1, 8, 5, m=T(0, .46, .74) @ f.xf((0, 0, 0), (0, 0, 0), (.16, .18, .11)), mat='plain', tint=nose)
+        w.tube([(0, .92, 1.28), (0, 1.03, 1.10), (.03, 1.04, .72), (.02, 1.02, .58)], .018, 5, mat='plain', tint=hide)
+        w.ball(.05, 6, 4, m=T(.02, 1.02, .54), mat='plain', tint=spot)
     # Her bell.
     w.lathe([(.075, 0), (.06, .10), (.03, .14), (0, .15)], 8, m=T(0, -.86, .84), mat='metal', tint=f.BRASS)
     w.solid((.76, 1.9, 1.5), (0, -.10, .75), 0, WOOD)
