@@ -362,7 +362,9 @@ export class Lobby {
     const view = this.view;
     if (view === 'title') {
       const c = this.cabin.root.position;
-      const [dx, dy, dz, tx, ty, w] = W > H * 1.6 ? [-4.1, 1.5, 8.6, -8, 12, 38] : W < H * 0.75 ? [-0.9, 2.1, 12.4, -2, 4, 70] : [-2.7, 0.7, 9.6, -3, 14, 60];
+      // A computer, the phone on its side, upright, and unfolded. `index.html` has a still of each.
+      const [dx, dy, dz, tx, ty, w] =
+        W >= H * 1.5 && H > 520 ? [-3.4, 0.8, 9.2, -8, 14.5, 52] : W > H * 1.6 ? [-4.1, 1.5, 8.6, -8, 12, 38] : W < H * 0.75 ? [-0.9, 2.1, 12.4, -2, 4, 70] : [-2.7, 0.7, 9.6, -3, 14, 60];
       s.at.set(c.x + dx, c.y + dy + sway, c.z + dz);
       look.set(tx, ty, -66);
       fov = w;

@@ -11,7 +11,7 @@ import { MED_ICON } from './pads';
 const LESSON: [Act[], string][] = [
   [['ahead', 'left', 'back', 'right'], 'Walk'],
   [['sprint'], 'Sprint'],
-  [['roll'], 'Roll'],
+  [['roll'], 'Roll, climb over things'],
   [['crouch'], 'Crouch: they hear you less'],
   [['aim'], 'Aim'],
   [['fire'], 'Fire'],
@@ -84,8 +84,8 @@ export class Readout {
       const at = p.screen ?? { x: 0.5, y: 0.6 };
       this.use.style('translate', `${(at.x * ui.w).toFixed(1)}px ${(at.y * ui.h + 24).toFixed(1)}px`);
     }
-    this.wave.cls('show', h.talk);
-    if (h.talk) this.wave.html(`${capFor('talk')}WAVE`);
+    this.wave.cls('show', h.talk || h.climb);
+    if (h.talk || h.climb) this.wave.html(`${h.climb ? `<span>${capFor('roll')}CLIMB</span>` : ''}${h.talk ? `<span>${capFor('talk')}WAVE</span>` : ''}`);
     this.lesson.classList.toggle('gone', h.phase !== 'down');
   }
 }

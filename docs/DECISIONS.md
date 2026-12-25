@@ -331,3 +331,15 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   table, without anything in the models. Only what the player can see and hear is made, and the more is in the air, the less comes with it.
 - **Consequences:** No picture needs more than three draw calls for it. A bathtub that was shot is whole again when the fountain dries up, and a
   vase stays standing among its own pieces. Things that vanish or fall need two small functions in `House` first.
+
+## ADR-037: The first raid is led by one line, not by a lesson
+- **Status:** Accepted (25 December 2026).
+- **Context:** The owner wants to show the game to friends. Somebody new sees a valley, twelve minutes on a clock, and nothing that says
+  what to do. Similar games put a lesson in front, with pages to tap away, or let people fail until they look it up. A lesson has to be
+  kept in step with a game that changes every day, and it makes everybody wait who only wants to look around.
+- **Decision:** The first raid is a real one, with the free kit. A single sentence on the raid screen names the next thing to do, and
+  changes when it is done: open a case, call a lift. A yellow sign hangs on the nearest case. From the call on, the lift's own card
+  says the rest, as in every raid. On a computer the menu explains beforehand in three steps what a raid is about. Nothing stops the
+  game and nothing has to be confirmed.
+- **Consequences:** It cannot go out of date on its own, because it only reads what the raid knows anyway. It teaches the way home and
+  not how to fight: that remains to be found out. It returns after every death until somebody has come home once.

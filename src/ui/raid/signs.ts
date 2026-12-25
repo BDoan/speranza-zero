@@ -4,7 +4,7 @@ import { el, Live } from '../dom';
 import { icon, IconName } from '../icons';
 import { replay } from '../motion';
 
-const ICON: Record<string, IconName> = { 'helmet:borrowed': 'mask', 'helmet:canary': 'bird', 'armor:blast': 'blast' };
+const ICON: Record<string, IconName> = { 'helmet:borrowed': 'mask', 'helmet:canary': 'bird', 'armor:blast': 'blast', 'barrel:trombone': 'trombone', 'mag:jack': 'jack' };
 
 /** Worn gear that does something of its own. Cream: it would work right now. Dark: its ring fills while it comes back. */
 export class Signs {

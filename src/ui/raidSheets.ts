@@ -256,7 +256,7 @@ export class RaidSheets {
         {},
         el('header', {}, el('h2', {}, b.label)),
         el(`div.rows${first ? '.found' : ''}`, {}, ...(rows.length ? rows : [el('p.tip', {}, 'Empty.')])),
-        rows.length ? keyed(button('TAKE ALL', all, '.go.big', 'pack'), 'use') : null
+        rows.length ? keyed(button('TAKE ALL', all, '.go.big', 'pack'), capFor('use')) : null
       )
     );
   }
@@ -322,7 +322,7 @@ export class RaidSheets {
         {},
         el('header', {}, el('i.mk'), el('h2', {}, 'PAUSED')),
         el('div.told', {}, fact('LAST LIFT', clock(r.left)), fact('IN THE BAG', money(r.worth())), fact('HEIGHT', `${money(VALLEY + Math.max(0, r.player.pos.y))} m`)),
-        keyed(button('GO ON', () => this.close(), '.go.big', 'play'), 'menu'),
+        keyed(button('GO ON', () => this.close(), '.go.big', 'play'), capFor('menu')),
         ui.device === 'touch'
           ? button('MOVE BUTTONS', () => {
               this.host.replaceChildren();

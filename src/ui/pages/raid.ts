@@ -3,9 +3,11 @@ import { LobbyView } from '../../engine/lobby';
 import { fillMeds, fillPrice, freeKit, gear, insurePrice, kitWorth, MED_FULL, rebuy, rebuyPrice, worn } from '../../systems/armory';
 import { levelOf, levelShare } from '../../systems/saveGame';
 import { RaidMode, WeatherCondition } from '../../types/game';
+import { menuKey } from '../caps';
 import { el, esc, money } from '../dom';
 import { icon } from '../icons';
 import { choice, progress, toggle } from '../parts';
+import { ui } from '../scale';
 import clear from '../pictures/dam-clear.webp';
 import frost from '../pictures/dam-frost.webp';
 import storm from '../pictures/dam-storm.webp';
@@ -63,7 +65,7 @@ export class RaidPage implements Page {
           : null
       ),
       this.down(),
-      this.me()
+      p.raidsCompleted || ui.device === 'touch' ? this.me() : this.first()
     );
   }
 
@@ -132,9 +134,17 @@ export class RaidPage implements Page {
   }
 
   private down(): HTMLElement {
-    const b = el('button.btn.go.big.down', { 'data-in': '', click: () => this.d.a.deploy(this.weather, this.mode) });
-    b.innerHTML = `${icon('lift')}<span>GO DOWN</span><i class="fall">${icon('down')}${icon('down')}</i>`;
+    const b = el('button.btn.go.big.enter.down', { 'data-in': '', click: () => this.d.a.deploy(this.weather, this.mode) });
+    b.innerHTML = `${icon('lift')}<span>GO DOWN</span>${menuKey('Enter')}<i class="fall">${icon('down')}${icon('down')}</i>`;
     return b;
+  }
+
+  /** What this is about, for somebody who has never come home. On the phone the figure needs that place. */
+  private first(): HTMLElement {
+    const box = el('div.first', { 'data-in': '' });
+    const steps = ['Open cases and take what is worth something.', 'Call a lift. Everybody will hear it, so hold out.', 'Get in. What you carry home is yours. If you die, it is gone.'];
+    box.innerHTML = `<h3>YOUR FIRST RAID</h3><ol>${steps.map((s) => `<li>${s}</li>`).join('')}</ol><p>The free kit costs nothing, so there is nothing to lose but the lift.</p>`;
+    return box;
   }
 
   /** Who stands there: the level, under the figure. */

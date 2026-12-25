@@ -137,9 +137,12 @@ export class Compass {
       }
       const floor = m.up > STOREY ? 1 : m.up < -STOREY ? -1 : 0;
       const text = `${Math.round(m.dist)} m`;
-      g.clearRect(x - 20, 31, 40, 17);
-      write(g, text, x - (floor ? 5 : 0), 43, 13, color, { weight: 700 });
-      if (floor) floorArrow(g, x + 7 + text.length * 2.6, 38.5, floor, color);
+      const half = text.length * 2.6 + 1.5;
+      // At the ends of the strip it stays whole.
+      const at = Math.max(half + 1, Math.min(w - half - (floor ? 16 : 1), x - (floor ? 5 : 0)));
+      g.clearRect(at - half - 5, 31, half * 2 + (floor ? 24 : 10), 17);
+      write(g, text, at, 43, 13, color, { weight: 700 });
+      if (floor) floorArrow(g, at + half + 10.5, 38.5, floor, color);
       g.globalAlpha = 1;
     }
   }

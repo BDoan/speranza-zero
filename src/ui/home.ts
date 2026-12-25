@@ -3,6 +3,7 @@ import { FreeArea } from '../engine/lobby';
 import { freeKit } from '../systems/armory';
 import { Homecoming } from '../systems/saveGame';
 import { cells, STASH_COLS, STASH_ROWS } from '../systems/stashGrid';
+import { menuKey } from './caps';
 import { el, esc, money } from './dom';
 import { icon } from './icons';
 import { count, replay, swap } from './motion';
@@ -25,6 +26,8 @@ const TABS: [Tab, string, string][] = [
   ['town', 'TOWN', 'town']
 ];
 const ORDER: Tab[] = ['raid', 'gear', 'stash', 'town', 'settings'];
+/** The keys that turn to the tab before and after, where the left hand lies anyway. */
+const TURN = ['KeyQ', 'KeyE'];
 
 /** Moves a long list so that the chosen piece is clear of its faded edges. */
 function follow(sheet: HTMLElement, behavior: ScrollBehavior): void {
@@ -50,6 +53,7 @@ export class Home implements Desk {
   private bar = el('header.bar-top');
   private nav = el('nav');
   private car = el('div.car');
+  private turns = TURN.map((_, n) => el(`i.turn${n ? '.next' : ''}`));
   private main = el('main');
   private touch = el('div.spinner');
   private toastBox = el('div.toasts');
@@ -89,6 +93,32 @@ export class Home implements Desk {
     const up = (): void => void (last = null);
     this.touch.addEventListener('pointerup', up);
     this.touch.addEventListener('pointercancel', up);
+    // After a click no button keeps the focus, so that Enter is free for the page.
+    this.root.addEventListener('click', (e) => {
+      if (e.detail && ui.device === 'mouse') (document.activeElement as HTMLElement | null)?.blur();
+    });
+    window.addEventListener('keydown', (e) => this.key(e));
+  }
+
+  /** The menus with a keyboard: Q and E go from tab to tab, Esc goes back, and Enter presses the big button. */
+  private key(e: KeyboardEvent): void {
+    if (!this.visible || this.root.matches('.waiting') || e.repeat || e.ctrlKey || e.altKey || e.metaKey || this.root.querySelector('.asking')) return;
+    const press = (what: string): boolean => {
+      const b = this.main.querySelector<HTMLElement>(`.page:not(.out) ${what}`);
+      b?.click();
+      return !!b;
+    };
+    const turn = this.isAfter ? -1 : TURN.indexOf(e.code);
+    if (turn >= 0) {
+      const at = TABS.findIndex((t) => t[0] === this.tab) + (turn ? 1 : -1);
+      // From the settings both keys lead back.
+      this.a.click();
+      this.go(this.tab === 'settings' ? 'raid' : TABS[(at + TABS.length) % TABS.length][0]);
+    } else if (e.code === 'Escape') {
+      if (press('.back') || press('.tile.chosen')) return;
+      this.a.click('back');
+      this.go(this.tab === 'raid' && !this.isAfter ? 'settings' : 'raid');
+    } else if (e.code === 'Enter' && document.activeElement === document.body) press('.btn.enter');
   }
 
   /** The two bars. They stay; only what they say changes. */
@@ -105,7 +135,7 @@ export class Home implements Desk {
     dials.setAttribute('aria-label', 'Settings');
     this.bar.append(mark, purse, dials);
     this.car.innerHTML = `<div class="hang"><svg viewBox="0 0 60 62" aria-hidden="true"><path class="arm" d="M30 3v9M30 11 19 24M30 11l11 13"/><path class="wheel" d="M22 1h16v5H22z"/><rect class="body" x="3" y="22" width="54" height="38" rx="7"/><path class="sill" d="M3 52h54v3H3z"/></svg><span></span></div>`;
-    this.nav.append(el('i.rope'), this.car);
+    this.nav.append(el('i.rope'), this.car, ...this.turns);
     for (const [id, label, ico] of TABS) {
       const b = el('button', { 'data-tab': id, click: () => {
         if (this.tab === id && !this.isAfter) return this.again(id);
@@ -207,14 +237,15 @@ export class Home implements Desk {
     this.root.append(box);
   }
 
-  /** Where the figure can stand, in pixels of the page. */
-  public free(): FreeArea {
-    const { x, y, w, h } = this.room();
+  /** Where the figure can stand, for the camera: in pixels of the page. */
+  public stage(): FreeArea {
+    const { x, y, w, h } = this.free();
     const { k } = ui;
     return { x: x * k, y: y * k, w: w * k, h: h * k };
   }
 
-  private room(): FreeArea {
+  /** The same in pixels of the interface. */
+  public free(): FreeArea {
     const { w, h } = ui;
     const page = this.main.querySelector<HTMLElement>('.page:not(.out)');
     const top = this.bar.offsetHeight;
@@ -263,6 +294,7 @@ export class Home implements Desk {
     if (this.isAfter) return;
     const dots: Partial<Record<Tab, boolean>> = { stash: cells(p.stash) >= STASH_COLS * STASH_ROWS, town: ready(p) > 0 };
     let to: HTMLElement | null = null;
+    this.turns.forEach((t, n) => (t.innerHTML = menuKey(TURN[n])));
     for (const b of this.nav.querySelectorAll<HTMLElement>('button')) {
       const on = b.dataset.tab === this.tab;
       if (on) to = b;
