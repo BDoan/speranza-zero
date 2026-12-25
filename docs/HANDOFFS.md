@@ -5,6 +5,38 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #007: Six unusual guns
+- **Date:** 25 December 2026
+- **What it is:** Twice Shy, Bellringer, Sawtooth, Cloudburst, Live Wire and Millrace: models, sounds, effects, prices,
+  workshop, rivals. What they do: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 5. Why like this: ADR-021.
+
+### Adding a gun
+1. `src/types/game.ts` (`WeaponPlatformId`), `src/config/names.ts` (`GUN_NAMES`), one entry in `GUNS`
+   (`src/combat/ballistics.ts`) with its parts, what it `fires` and what rivals make of it (`foe`).
+2. `tools/art/arsenal.py`: a function that builds it and its sockets. Then
+   `python -I arsenal.py <out> <gun>`, `node pack.mjs <folder> <out>/<gun>.raw.glb public/assets/guns/<gun>.glb`, and
+   `<out>/arsenal.json` goes to `public/assets/guns/`. Add it to `UNUSUAL` (`src/entities/guns.ts`).
+3. What bullets cannot do goes into `src/combat/arsenal.ts` (one for each raid), what flies into `src/combat/shots.ts`, light
+   and dust into `src/fx/arsenal.ts`, sounds into `src/audio/arsenalClips.ts`.
+4. Price in `GEAR`, chance to be found in `FINDS` (`src/systems/armory.ts`), a recipe in `src/systems/hideoutData.ts`.
+
+### Good to know
+- A gun with a file of its own has to be fetched before `GunRack.assemble()`: `await rack.need(['sawtooth'])`.
+- `fits(gun, part)` says whether a part can go on. A part that does not fit stays chosen, counts as the plainest one and
+  is neither insured nor lost.
+- `Foe.toss()` and `Foe.daze()` throw and stun anybody, `Player.toss()` lifts the player. `Arena.blast()` uses them.
+- `HudState.gauge` (`src/engine/hud.ts`) tells how fast the Millrace turns and how often the Bellringer has rung. The raid
+  screen does not draw it yet.
+- `/dev/raid.html`: `await test.guns()` fetches all guns, `test.guns(undefined, [...])` chooses what rivals bring.
+
+### Checked
+- Several hundred test fights and 82 raids played by the bot, no faults. With the carbine it came home 12 times out of 14,
+  whether rivals carried the new guns or not.
+- Old saves load. Shop, workshop and raid at 728 × 536, 656 × 608, 384 × 780 and 840 × 330. The private test page.
+- Also mended: the picture no longer stretches when the phone is folded or turned during a raid, and the sheet with sparks,
+  smoke and glow is the right way up.
+- **Not checked:** speed and feel on the phone.
+
 ## Handoff #006: Last Lift Out, first checkpoint
 - **Date:** 24 December 2026
 - **Where:** on `main` since 24 December 2026; the owner tried it and approved it for the live site. Merging does not change

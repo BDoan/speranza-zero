@@ -1,12 +1,30 @@
 import * as THREE from 'three';
 import { T } from '../config/tuning';
 import { Arena } from '../ai/arena';
-import { enemies, missAngle, Target } from './targets';
+import { enemies, firstTarget, missAngle, Target } from './targets';
 
 const RAD = Math.PI / 180;
 const o = new THREE.Vector3();
 const p = new THREE.Vector3();
 const f = new THREE.Vector3();
+const n = new THREE.Vector3();
+const only: Target[] = [];
+const nobody = (): boolean => false;
+/** Seconds for which it is remembered where an enemy went out of view. */
+const REMEMBER = 5;
+
+/** The spot that hurts most, if somebody has one: its middle goes into `out`, its zone comes back. */
+function weakSpot(t: Target, out: THREE.Vector3): string | null {
+  let best = null;
+  for (const s of t.shapes()) {
+    if (s.r <= 0 || !(s.zone === 'weak' || s.zone.startsWith('rotor') || (s.zone === 'head' && t.team !== 'wardens'))) continue;
+    if (best && s.zone !== 'weak') continue;
+    best = s;
+  }
+  if (!best) return null;
+  out.addVectors(best.a, best.b).multiplyScalar(0.5);
+  return best.zone;
+}
 
 interface Seen {
   target: Target;
@@ -18,7 +36,12 @@ interface Seen {
   yaw: number;
   pitch: number;
   visible: boolean;
+  /** Seconds since it was last in view, and its feet then. */
+  gone: number;
+  last: THREE.Vector3;
   check: number;
+  /** True when its weak spot can be hit from here. */
+  weak: boolean;
   lastYaw: number;
   lastPitch: number;
   fresh: boolean;
@@ -35,6 +58,8 @@ export class AimAssist {
   public focus: Target | null = null;
   /** True when a shot now would hit an enemy. */
   public on = false;
+  /** Helps towards heads and weak spots instead of the middle of the body. */
+  public picky = false;
   private onFor = 0;
   private offFor = 9;
 
@@ -65,16 +90,16 @@ export class AimAssist {
     let top = Infinity;
     for (const t of A.targets) {
       if (t === A.player || !t.alive || !enemies('player', t.team)) continue;
-      t.aimAt(p);
+      let s = this.seen.get(t.id);
+      if (!this.picky || !s?.weak || !weakSpot(t, p)) t.aimAt(p);
       o.subVectors(p, eye);
       const dist = o.length();
       if (dist > range || o.dot(f) < dist * 0.35) {
         this.seen.delete(t.id);
         continue;
       }
-      let s = this.seen.get(t.id);
       if (!s) {
-        s = { target: t, at: new THREE.Vector3(), edge: 9, mid: 9, dist, yaw: 0, pitch: 0, visible: false, check: 0, lastYaw: 0, lastPitch: 0, fresh: true };
+        s = { target: t, at: new THREE.Vector3(), edge: 9, mid: 9, dist, yaw: 0, pitch: 0, visible: false, gone: 99, last: new THREE.Vector3(), check: 0, weak: false, lastYaw: 0, lastPitch: 0, fresh: true };
         this.seen.set(t.id, s);
       }
       s.at.copy(p);
@@ -83,7 +108,12 @@ export class AimAssist {
       if (s.check <= 0) {
         s.check = 0.1;
         s.visible = A.solids.clear(eye.x, eye.y, eye.z, p.x, p.y, p.z);
+        s.weak = this.picky && this.opens(t, eye);
       }
+      if (s.visible) {
+        s.gone = 0;
+        s.last.copy(t.pos);
+      } else s.gone += dt;
       s.lastYaw = s.yaw;
       s.lastPitch = s.pitch;
       s.yaw = Math.atan2(-o.x, -o.z);
@@ -109,6 +139,27 @@ export class AimAssist {
       this.offFor += dt;
       this.onFor = 0;
     }
+  }
+
+  /** True when the weak spot of somebody can be hit from here. */
+  private opens(t: Target, eye: THREE.Vector3): boolean {
+    const zone = weakSpot(t, n);
+    if (!zone || !this.arena.solids.clear(eye.x, eye.y, eye.z, n.x, n.y, n.z)) return false;
+    n.sub(eye);
+    const d = n.length();
+    only[0] = t;
+    return firstTarget(only, eye, n.divideScalar(d), d + 1, nobody)?.zone === zone;
+  }
+
+  /** Where somebody has gone behind something a moment ago, close to where the view points. Only when nobody is in view. */
+  public lost(): THREE.Vector3 | null {
+    if (this.focus) return null;
+    let best: Seen | null = null;
+    for (const s of this.seen.values()) {
+      if (s.visible || s.gone > REMEMBER || !s.target.alive || s.mid > 13 * RAD || (best && s.mid > best.mid)) continue;
+      best = s;
+    }
+    return best ? best.last : null;
   }
 
   /** True while the gun should fire by itself. */
@@ -172,8 +223,9 @@ export class AimAssist {
     const s = this.pick();
     if (!s || !s.visible) return;
     const max = T.bend.v * T.assist.v * RAD * (aiming ? 1 : 1.35);
-    s.target.aimAt(p);
-    const off = missAngle(from, dir, p, Math.min(0.5, s.target.reach * 0.35));
+    const spot = s.weak && weakSpot(s.target, p);
+    if (!spot) s.target.aimAt(p);
+    const off = missAngle(from, dir, p, spot ? 0.1 : Math.min(0.5, s.target.reach * 0.35));
     if (off <= 0 || off > max) return;
     o.subVectors(p, from).normalize();
     dir.lerp(o, 0.92).normalize();

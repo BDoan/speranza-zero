@@ -130,3 +130,14 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Decision:** 60 pictures a second by default (120 can be chosen). When they come late, the picture first gets fewer dots,
   then less grass and shadow; after a while of smooth running it tries again and is slower to try if that failed.
   A report with speed numbers can be copied from the settings.
+
+## ADR-021: Unusual guns have rules of their own
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons).
+- **Context:** The four guns differed in numbers only: speed, damage, distance.
+- **Decision:** Each new gun has one thing no other gun does, and that thing changes where you stand and what you wait for.
+  Everything about a gun that can be a number is one line in `GUNS` (`src/combat/ballistics.ts`), what it does besides
+  is in `src/combat/arsenal.ts` and `src/combat/shots.ts`. It takes only parts that make a difference to it. Rivals use the
+  same guns, slower and with warnings. Each one is a file of its own that is loaded when somebody carries it; the two kinds
+  that rivals bring next time are fetched while the player is at home.
+- **Consequences:** More guns cost no loading time. A gun that is not there yet is shown a moment later instead of stopping
+  the game, and the ride down waits up to seven seconds for it.

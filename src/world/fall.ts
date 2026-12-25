@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const PULL = 21;
+export const PULL = 21;
 
 /** Keeps feet on the floor. Where the floor ends, they fall until they meet the next one. */
 export class Feet {
@@ -25,6 +25,13 @@ export class Feet {
     }
     p.y += (floor - p.y) * (1 - Math.exp(-stiff * dt));
     return 0;
+  }
+
+  /** Thrown up at this many metres per second. */
+  public toss(up: number): void {
+    if (this.falling && this.speed < -up) return;
+    this.falling = true;
+    this.speed = -up;
   }
 
   public stop(): void {

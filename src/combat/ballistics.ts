@@ -1,13 +1,100 @@
 import { GUN_NAMES } from '../config/names';
 import { AmmoId, BarrelId, ComputedWeaponStats, MagId, MuzzleId, OpticId, WeaponBuild, WeaponPlatformId } from '../types/game';
 
+/** The places on a gun where parts can go. */
+export type PartKind = 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo';
+
+/** What leaves the barrel: a bullet that is there at once, a saw blade, a canister thrown high, a lightning. */
+export type Fires = 'bullet' | 'blade' | 'canister' | 'arc';
+
+export interface GunSpec {
+  rpm: number;
+  /** Bullets in one shot. */
+  pellets: number;
+  damage: number;
+  spread: number;
+  recoil: number;
+  handling: number;
+  reload: number;
+  /** Metres with full force; for things that fly, how far they go. */
+  reach: number;
+  /** Parts that fit. The others stay in the armory, and are not lost with it. */
+  takes: PartKind[];
+  fires: Fires;
+  /** Metres within which auto-fire pulls the trigger. */
+  auto: number;
+  /** How many shots it holds, when that is not the magazine's own number. */
+  holds?: number | Record<MagId, number>;
+  /** Full loads that are carried along. */
+  spare?: number;
+  /** Shots that leave together with one pull of the trigger. */
+  volley?: number;
+  /** Seconds until its barrels are fast enough to fire. */
+  spinUp?: number;
+  /** Speed on foot while it turns or fires. */
+  walk?: number;
+  /** Metres per second it throws people back with, up close. */
+  push?: number;
+  /** Metres per second it throws its owner back with. */
+  kickback?: number;
+  /** A roll loads it, and so does a kill. */
+  rolls?: boolean;
+  /** Metres per second of a blade or canister. */
+  speed?: number;
+  noise?: number;
+  /** Its own numbers against plates, shields and machine shells, when the round does not decide. */
+  pen?: number;
+  shield?: number;
+  shell?: number;
+  /** In the hands of rivals: damage of one hit, shots in a row, how long they rest, the distance they like. */
+  foe: { hit: number; burst: [number, number]; rest: number; like: number };
+}
+
+const ALL: PartKind[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'];
+
 /** What each gun does before anything is fitted to it. */
-const PLATFORMS: Record<WeaponPlatformId, { rpm: number; pellets: number; damage: number; spread: number; recoil: number; handling: number; reload: number }> = {
-  carbine74: { rpm: 620, pellets: 1, damage: 48, spread: 0.018, recoil: 1.0, handling: 66, reload: 2.1 },
-  vesper9: { rpm: 860, pellets: 1, damage: 35, spread: 0.025, recoil: 0.78, handling: 82, reload: 1.65 },
-  ferro308: { rpm: 310, pellets: 1, damage: 76, spread: 0.009, recoil: 1.48, handling: 52, reload: 2.45 },
-  kestrel12: { rpm: 210, pellets: 8, damage: 21, spread: 0.068, recoil: 1.95, handling: 58, reload: 2.6 }
+export const GUNS: Record<WeaponPlatformId, GunSpec> = {
+  carbine74: { rpm: 620, pellets: 1, damage: 48, spread: 0.018, recoil: 1.0, handling: 66, reload: 2.1, reach: 40, takes: ALL, fires: 'bullet', auto: 62, foe: { hit: 14, burst: [3, 6], rest: 1, like: 16 } },
+  vesper9: { rpm: 860, pellets: 1, damage: 35, spread: 0.025, recoil: 0.78, handling: 82, reload: 1.65, reach: 20, takes: ALL, fires: 'bullet', auto: 50, foe: { hit: 10, burst: [3, 6], rest: 1, like: 16 } },
+  ferro308: { rpm: 310, pellets: 1, damage: 76, spread: 0.009, recoil: 1.48, handling: 52, reload: 2.45, reach: 95, takes: ALL, fires: 'bullet', auto: 62, foe: { hit: 34, burst: [1, 1], rest: 1.5, like: 26 } },
+  kestrel12: { rpm: 210, pellets: 8, damage: 21, spread: 0.068, recoil: 1.95, handling: 58, reload: 2.6, reach: 9, takes: ALL, fires: 'bullet', auto: 22, holds: { mag20: 7, mag30: 10, drum45: 15 }, foe: { hit: 8, burst: [1, 1], rest: 1, like: 7 } },
+  twiceshy: {
+    rpm: 260, pellets: 10, damage: 24, spread: 0.08, recoil: 3.6, handling: 78, reload: 1.25, reach: 8, takes: ['barrel', 'ammo'], fires: 'bullet', auto: 10,
+    holds: 2, spare: 14, volley: 2, push: 15, kickback: 5.5, rolls: true, noise: 92, foe: { hit: 4, burst: [1, 1], rest: 1, like: 6 }
+  },
+  bellringer: {
+    rpm: 92, pellets: 1, damage: 108, spread: 0.011, recoil: 2.1, handling: 60, reload: 2.6, reach: 85, takes: ['optic', 'muzzle', 'ammo'], fires: 'bullet', auto: 62,
+    holds: 6, spare: 7, foe: { hit: 36, burst: [1, 1], rest: 1.6, like: 26 }
+  },
+  sawtooth: {
+    rpm: 78, pellets: 1, damage: 150, spread: 0.012, recoil: 1.3, handling: 56, reload: 2.7, reach: 80, takes: ['optic', 'mag'], fires: 'blade', auto: 36,
+    holds: { mag20: 4, mag30: 6, drum45: 9 }, spare: 4, speed: 47, noise: 58, pen: 55, shield: 0.8, shell: 1.2, foe: { hit: 30, burst: [1, 1], rest: 1.9, like: 18 }
+  },
+  cloudburst: {
+    rpm: 96, pellets: 1, damage: 150, spread: 0.01, recoil: 1.7, handling: 50, reload: 3.4, reach: 56, takes: ['optic', 'ammo'], fires: 'canister', auto: 48,
+    holds: 6, spare: 3, speed: 31, noise: 62, foe: { hit: 34, burst: [1, 2], rest: 2.4, like: 24 }
+  },
+  livewire: {
+    rpm: 420, pellets: 1, damage: 36, spread: 0.02, recoil: 0.1, handling: 62, reload: 2.2, reach: 20, takes: ['mag'], fires: 'arc', auto: 19,
+    holds: { mag20: 40, mag30: 60, drum45: 90 }, spare: 4, noise: 44, pen: 60, shield: 2.4, shell: 1.4, foe: { hit: 5, burst: [6, 11], rest: 1.2, like: 9 }
+  },
+  millrace: {
+    rpm: 1300, pellets: 1, damage: 33, spread: 0.032, recoil: 0.5, handling: 32, reload: 4.2, reach: 45, takes: ['ammo'], fires: 'bullet', auto: 55,
+    holds: 120, spare: 3, spinUp: 0.65, walk: 0.62, noise: 96, foe: { hit: 6, burst: [18, 30], rest: 1.7, like: 17 }
+  }
 };
+
+/** True when this gun can take another part in this place. */
+export const fits = (gun: WeaponPlatformId, part: PartKind): boolean => GUNS[gun].takes.includes(part);
+
+const PLAIN = { optic: 'iron', muzzle: 'flash', barrel: 'standard', mag: 'mag30', ammo: 'fmj' } as const;
+
+/** The build as it really is: a part that does not fit counts as the plainest one. */
+export function fitted(b: WeaponBuild): WeaponBuild {
+  const out: WeaponBuild = { ...PLAIN, platform: b.platform };
+  for (const k of GUNS[b.platform].takes) Object.assign(out, { [k]: b[k] });
+  return out;
+}
 
 /** Rounds: against flesh, plates, shields and the shells of Wardens. */
 export const AMMO_SPECS: Record<AmmoId, { short: string; damage: number; penPower: number; shield: number; shell: number; color: number }> = {
@@ -15,6 +102,14 @@ export const AMMO_SPECS: Record<AmmoId, { short: string; damage: number; penPowe
   fmj: { short: 'BALL', damage: 1, penPower: 29, shield: 1, shell: 1, color: 0xffe49c },
   ap_m: { short: 'HARD', damage: 0.88, penPower: 52, shield: 1.05, shell: 1.35, color: 0xf97316 },
   emp_ion: { short: 'SPARK', damage: 0.76, penPower: 34, shield: 1.88, shell: 1.55, color: 0x38bdf8 }
+};
+
+/** What the rounds make of a canister: how wide it bursts, how hard, how long it stuns machines, what it looks like. */
+export const CANISTERS: Record<AmmoId, { radius: number; damage: number; stun: number; color: string }> = {
+  hp_flesh: { radius: 6.2, damage: 0.72, stun: 0, color: '#ffb04a' },
+  fmj: { radius: 4.4, damage: 1, stun: 0, color: '#ff8a3a' },
+  ap_m: { radius: 2.8, damage: 1.55, stun: 0, color: '#ff5a2a' },
+  emp_ion: { radius: 5, damage: 0.45, stun: 2.4, color: '#5fd0ff' }
 };
 
 const OPTICS: Record<OpticId, { zoom: number; handling: number; spread: number }> = {
@@ -43,33 +138,37 @@ const MAGS: Record<MagId, { holds: number; reload: number; handling: number }> =
 
 /** What a gun does with these parts on it. */
 export function computeWeaponStats(build: WeaponBuild): ComputedWeaponStats {
-  const p = PLATFORMS[build.platform];
-  const a = AMMO_SPECS[build.ammo];
-  const o = OPTICS[build.optic];
-  const m = MUZZLES[build.muzzle];
-  const b = BARRELS[build.barrel];
-  const g = MAGS[build.mag];
-  const shotgun = build.platform === 'kestrel12';
+  const f = fitted(build);
+  const p = GUNS[f.platform];
+  const a = AMMO_SPECS[f.ammo];
+  const o = OPTICS[f.optic];
+  const m = MUZZLES[f.muzzle];
+  const b = BARRELS[f.barrel];
+  const g = MAGS[f.mag];
   const spreadHip = p.spread * b.spread;
+  const magCapacity = typeof p.holds === 'number' ? p.holds : (p.holds?.[f.mag] ?? g.holds);
+  // A canister is one thing in any wrapping: its rounds change the burst, see CANISTERS.
+  const load = p.fires === 'canister' ? CANISTERS[f.ammo].damage : a.damage;
   return {
-    name: GUN_NAMES[build.platform],
+    name: GUN_NAMES[f.platform],
     rpm: p.rpm,
     fireInterval: 60 / p.rpm,
-    pellets: p.pellets,
-    fleshDamage: Math.round(p.damage * a.damage * b.damage),
-    penPower: a.penPower,
-    shieldMult: a.shield,
-    arcArmorMult: a.shell,
+    pellets: p.pellets * (p.volley ?? 1),
+    fleshDamage: Math.round(p.damage * load * b.damage),
+    penPower: p.pen ?? a.penPower,
+    shieldMult: p.shield ?? a.shield,
+    arcArmorMult: p.shell ?? a.shell,
     spreadHip,
-    spreadAds: shotgun ? spreadHip * 0.72 : spreadHip * o.spread,
+    spreadAds: p.pellets > 1 ? spreadHip * 0.72 : spreadHip * o.spread,
     recoilKick: Number((p.recoil * m.recoil).toFixed(2)),
     ergonomics: Math.max(18, Math.min(98, p.handling + o.handling + m.handling + b.handling + g.handling)),
-    magCapacity: shotgun ? Math.max(6, Math.round(g.holds / 3)) : g.holds,
+    magCapacity,
+    spare: Math.round(magCapacity * (p.spare ?? 5)),
     reloadSec: Number((p.reload * g.reload).toFixed(2)),
-    noiseRadius: m.noise,
+    noiseRadius: m.quiet ? m.noise : (p.noise ?? m.noise),
     suppressed: m.quiet,
     adsZoom: o.zoom,
-    velocity: b.speed,
+    velocity: p.speed ?? b.speed,
     tracerColor: a.color
   };
 }

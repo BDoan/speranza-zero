@@ -52,6 +52,7 @@ export class Lobby {
   private drop = 0;
   private time = 0;
   private worn = '';
+  private kit: LifterLoadout | null = null;
   private ground: number;
 
   constructor(
@@ -72,8 +73,15 @@ export class Lobby {
     root.add(this.group);
   }
 
-  /** Shows this kit on the figure and its gun on the case. */
+  /** Shows this kit on the figure and its gun on the case. A gun that is not loaded yet comes a moment later. */
   public dress(l: LifterLoadout): void {
+    this.kit = l;
+    const gun = l.weapon.platform;
+    if (this.rack.has(gun)) this.put(l);
+    else void this.rack.need([gun]).then(() => this.kit === l && l.weapon.platform === gun && this.put(l));
+  }
+
+  private put(l: LifterLoadout): void {
     const key = JSON.stringify([l.weapon, l.armorClass]);
     if (key === this.worn) return;
     const gunKey = JSON.stringify(l.weapon);

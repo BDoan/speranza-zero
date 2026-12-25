@@ -2,6 +2,7 @@
 // would, heals, calls a lift and rides up. Used to balance the raid without a phone.
 import * as THREE from 'three';
 import { Foe } from '../src/ai/foe';
+import { GUNS } from '../src/combat/ballistics';
 import { enemies } from '../src/combat/targets';
 import { Controls } from '../src/engine/player';
 import { Raid } from '../src/engine/raid';
@@ -137,9 +138,12 @@ export class Bot {
       c.lookX = THREE.MathUtils.clamp(dy * 0.16, -m, m);
       c.lookY = THREE.MathUtils.clamp(dp * 0.16, -m, m);
       c.aim = d > 6 && Math.abs(dy) < 0.5;
-      c.fire = p.assist.on || (Math.abs(dy) < 0.05 && Math.abs(dp) < 0.05);
+      // Nobody wastes two barrels, or a lightning, on somebody across the yard.
+      const g = GUNS[p.loadout.weapon.platform];
+      c.fire = (p.assist.on || (Math.abs(dy) < 0.05 && Math.abs(dp) < 0.05)) && d < g.auto * 1.15;
       if (c.fire) this.stats.shots += dt;
-      if (p.mag === 0 && !p.isReloading) c.reload = true;
+      if (p.mag === 0 && g.rolls && p.reserve > 0) c.roll = true;
+      else if (p.mag === 0 && !p.isReloading) c.reload = true;
       this.sideFor -= dt;
       if (this.sideFor <= 0) {
         this.sideFor = 0.8 + Math.random() * 1.4;
@@ -152,7 +156,9 @@ export class Bot {
         return;
       }
       c.moveX = this.side * 0.8;
-      c.moveY = d > 24 ? 0.6 : d < 9 ? -0.8 : 0;
+      // As far away as its gun likes to be.
+      const like = g.foe.like;
+      c.moveY = d > like + Math.min(8, like * 0.5) ? 1 : d < like * 0.56 ? -0.8 : 0;
       return;
     }
 

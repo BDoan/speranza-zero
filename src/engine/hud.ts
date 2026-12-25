@@ -44,6 +44,8 @@ export class HudState {
   public on = false;
   /** Radius of the circle shots land in, as a share of half the screen's height. */
   public spread = 0;
+  /** What an unusual gun has built up: barrels that turn, a charge, bells in a row. */
+  public gauge: { kind: 'spin' | 'charge' | 'rings'; v: number } | null = null;
   public left = 0;
   public yaw = 0;
   public crouched = false;
