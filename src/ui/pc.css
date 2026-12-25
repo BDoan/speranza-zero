@@ -239,6 +239,23 @@
   animation: beat 0.9s infinite;
 }
 
+.readout .slot.toss img {
+  width: 35px;
+  height: 28px;
+  margin: 0 -3px;
+  object-fit: contain;
+  filter: brightness(1.25);
+}
+
+.readout .slot.toss.none {
+  opacity: 0.5;
+}
+
+.readout .slot.toss.held {
+  background: var(--paper);
+  color: var(--ink);
+}
+
 .readout .slot.pack b {
   color: var(--amber);
 }
@@ -599,21 +616,30 @@
   padding-right: 10px;
 }
 
-.desk .home .page > .scroll::-webkit-scrollbar {
+.desk .panel .rows {
+  scrollbar-gutter: stable;
+  padding-right: 8px;
+}
+
+.desk .home .page > .scroll::-webkit-scrollbar,
+.desk .panel .rows::-webkit-scrollbar {
   width: 6px;
 }
 
-.desk .home .page > .scroll::-webkit-scrollbar-thumb {
+.desk .home .page > .scroll::-webkit-scrollbar-thumb,
+.desk .panel .rows::-webkit-scrollbar-thumb {
   border-radius: 3px;
   background: rgba(242, 239, 230, 0.3);
 }
 
-.desk .home .page > .scroll::-webkit-scrollbar-thumb:hover {
+.desk .home .page > .scroll::-webkit-scrollbar-thumb:hover,
+.desk .panel .rows::-webkit-scrollbar-thumb:hover {
   background: rgba(242, 239, 230, 0.55);
 }
 
 @supports not selector(::-webkit-scrollbar) {
-  .desk .home .page > .scroll {
+  .desk .home .page > .scroll,
+  .desk .panel .rows {
     scrollbar-width: thin;
     scrollbar-color: rgba(242, 239, 230, 0.3) transparent;
   }
