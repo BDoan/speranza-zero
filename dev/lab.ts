@@ -5,6 +5,7 @@ import { Valley } from '../src/world/valley';
 import { GunRack } from '../src/entities/guns';
 import { loadPeople, Person, under } from '../src/entities/people';
 import { CAST_NAMES, lookOf, read, stranger, yourLook } from '../src/entities/look';
+import { Hobby, HOBBIES } from '../src/entities/hobby';
 import { loadMachines, Machine } from '../src/entities/robots';
 import { cutAhead } from '../src/entities/wardrobe';
 
@@ -25,7 +26,7 @@ const lab = {
   people: [] as Person[],
   time: 0,
   machines: [] as Machine[],
-  Person, Machine, CAST_NAMES, lookOf, read, stranger, yourLook, cutAhead, under,
+  Person, Machine, Hobby, HOBBIES, CAST_NAMES, lookOf, read, stranger, yourLook, cutAhead, under,
   async load(what: string[]) {
     const t0 = performance.now();
     const jobs: Promise<unknown>[] = [];

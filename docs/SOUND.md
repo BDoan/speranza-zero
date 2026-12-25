@@ -14,7 +14,7 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
 | `sounds.ogg`, `sounds.json` | 174 recorded sounds in 343 takes, one after another, and where each begins. Twelve of them go round and round: wind, rain, the river, fire, the motor of the lift, a generator, a turbine, music for a lift, a music box, a disco, the hum of the Live Wire and the motor of the Millrace | 2148 KB |
 | `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own. 103 more are written and wait for their recordings | 1115 KB |
-| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,071 lines, and the "Hip, hip, hooray!" of all five | 4.3 MB, 55 to 101 KB each |
+| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,270 lines, and the "Hip, hip, hooray!" of all five | 5.1 MB, 58 to 118 KB each |
 
 What nobody can record (what a hit tells you, shields, the beeps of machines and buttons: 13 sounds) is computed when the game starts
 (`src/audio/clips.ts`). Everything that exists out there is a recording. Nine more, for the four guns out of the household and two odd
@@ -83,7 +83,9 @@ attachments, are computed until their recordings are in (`householdClips.ts`, `o
   is good. And measure how loud it is to the ear (A-weighted) next to what it replaces.
 - **What a rival says:** the words are in `src/config/lines.ts`, how somebody sounds in `WHO` of `tools/audio/voices.py`, how a
   moment is said in `HOW`. After a change `python tools/audio/voices.py <work> public/assets/voices [names]` records what is
-  new and packs those people again. It needs no graphics card and about two seconds for each line.
+  new and packs those people again. It needs no graphics card and about two seconds for each line. Some of these voices swallow
+  the first sound of a line that begins with s, f, h, sh, ch, th, p, t or k ("quad" for "squad"): `spoken()` measures the first
+  breath, and if it is too soft, says the line again with a short pause before it.
 - **A new wisecrack:** a take in `tools/audio/takes`, where it begins and ends in `LINES` of `mix.py`, its words in `LINES` and its
   moment in `MOMENTS` of `quips.ts`. Our own jokes only, none from other games. For the same man again: give the model a dozen
   seconds of `takes/voice.ogg` to listen to, and compare the voices afterwards.
