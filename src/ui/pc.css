@@ -591,15 +591,32 @@
   }
 }
 
-/* What lies on the shelves says its name. */
+/* What lies on the shelves says its name, over its picture. */
 .desk .home .tile::before {
   content: attr(data-name);
   position: absolute;
-  inset: 6px 6px auto 7px;
-  font: 600 13px/1.02 var(--head);
+  inset: 5px 5px auto 6px;
+  overflow: hidden;
+  font: 600 13px/1.1 var(--head);
+  white-space: nowrap;
+  text-overflow: ellipsis;
   text-align: left;
   color: var(--paper);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+/* Two cells high: room for a second line. */
+.desk .home .tile:has(.h2)::before {
+  white-space: normal;
+}
+
+.desk .home .tile .shot {
+  top: 16px;
+  height: calc(100% - 18px);
+}
+
+.desk .home .about {
+  --one: 128px;
+  --feet: 92px;
 }
 
 .desk .home .tile .ic {

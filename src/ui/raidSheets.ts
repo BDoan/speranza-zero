@@ -9,6 +9,7 @@ import { LootItem } from '../types/game';
 import { LootBox } from '../world/loot';
 import { capFor, keyed, press } from './caps';
 import { clock, el, esc, Live, money } from './dom';
+import { show } from './finds';
 import { icon } from './icons';
 import { Chart } from './map/chart';
 import type { Land } from './map/land';
@@ -246,12 +247,13 @@ export class RaidSheets {
   private about(r: Raid, item: LootItem): HTMLElement {
     const inPouch = r.pouch.some((i) => i.id === item.id);
     const info = el(`div.thing.${item.rarity}`);
-    info.innerHTML = `<b>${esc(item.name)}</b><p>${esc(item.description)}</p>`;
+    info.innerHTML = `<i></i><b>${esc(item.name)}</b><p>${esc(item.description)}</p>`;
+    show(info.querySelector('i')!, item);
     info.append(
       el(
         'div.acts',
         {},
-        button(inPouch ? 'TO THE BAG' : 'TO THE POCKET', () => {
+        button(inPouch ? 'BAG' : 'POCKET', () => {
           if (r.shift(item.id)) this.chosen = null;
           this.draw();
         }),

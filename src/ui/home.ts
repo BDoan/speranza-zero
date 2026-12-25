@@ -29,10 +29,10 @@ const ORDER: Tab[] = ['raid', 'gear', 'stash', 'town', 'settings'];
 /** The keys that turn to the tab before and after, where the left hand lies anyway. */
 const TURN = ['KeyQ', 'KeyE'];
 
-/** Moves a long list so that the chosen piece is clear of its faded edges. */
+/** Moves a long list so that the chosen piece, or what can be done with a thing, is clear of its faded edges. */
 function follow(sheet: HTMLElement, behavior: ScrollBehavior): void {
   const list = sheet.querySelector<HTMLElement>('.scroll');
-  const on = list?.querySelector<HTMLElement>('.piece.on');
+  const on = list?.querySelector<HTMLElement>('.piece.on, .about .acts');
   if (!list || !on) return;
   const a = placeOf(list);
   const b = placeOf(on);

@@ -123,7 +123,7 @@ interface Room {
   y1: number;
 }
 
-/** Where the name of a thing has room: over it, further to the side, or below it. Gives the middle of its lower edge. */
+/** Where the name of a thing has room: over it, below it, further to the side, further away. Gives the middle of its lower edge. */
 function label(wide: number, high: number, thing: Room, free: Room, taken: Room[]): [number, number] | null {
   const half = wide / 2 + 3;
   const x = Math.max(free.x0 + half, Math.min(free.x1 - half, (thing.x0 + thing.x1) / 2));
@@ -132,9 +132,10 @@ function label(wide: number, high: number, thing: Room, free: Room, taken: Room[
   const under = thing.y1 + high + 6;
   const near = [0, -14, 14, -28, 28];
   const far = [-44, 44];
-  const tries = [...near.map((d) => at(d, over)), ...near.map((d) => at(d, under)), ...far.map((d) => at(d, over)), ...far.map((d) => at(d, under))].filter(
-    (r) => r.x0 >= free.x0 && r.x1 <= free.x1 && r.y0 >= free.y0 && r.y1 <= free.y1
-  );
+  const rows: [number[], number][] = [[near, over], [near, under], [far, over], [far, under], [near, over - 16], [near, under + 16]];
+  const tries = rows
+    .flatMap(([ds, y]) => ds.map((d) => at(d, y)))
+    .filter((r) => r.x0 >= free.x0 && r.x1 <= free.x1 && r.y0 >= free.y0 && r.y1 <= free.y1);
   const r = tries.find((q) => taken.every((t) => q.x1 < t.x0 || q.x0 > t.x1 || q.y1 < t.y0 || q.y0 > t.y1)) ?? tries[0];
   if (!r) return null;
   taken.push(r);
