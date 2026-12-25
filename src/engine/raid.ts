@@ -21,7 +21,7 @@ import { gear, gearItem, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
 import { LootItem, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
-import { heartOf, LootBox, Scrap } from '../world/loot';
+import { heartOf, LootBox, Scrap, searchable } from '../world/loot';
 import { EntityLight } from '../world/materials';
 import { Mark, Solids, Surface } from '../world/solids';
 import { Valley } from '../world/valley';
@@ -111,16 +111,22 @@ export class Raid implements Arena {
   private covered = true;
   private storm = 9;
   private thunder = -1;
+  /** The name of the place the player is in, and whether it keeps the weather off. */
   private shelter: string | null = null;
+  private dry = false;
   private shelterWait = 0;
   private wind: Loop;
   private rain: Loop | null = null;
-  private fires: { p: THREE.Vector3; loop: Loop; wait: number }[] = [];
+  private fires: { p: THREE.Vector3; size: number; wait: number }[] = [];
+  /** The two fires that can be heard: the closest ones. */
+  private crackle: Loop[] = [];
   private river: Loop;
   private lastHit: { t: Target; age: number } | null = null;
   private weaponName: string;
   private began = false;
   private last = false;
+  /** Seconds until the fire one stands in bites again. */
+  private singe = 0;
   private pending: { at: number; fn: () => void }[] = [];
   private closing = 0;
 
@@ -162,13 +168,17 @@ export class Raid implements Arena {
     const rich = setup.weather === 'cold_snap' ? 1.35 : setup.weather === 'hurricane' ? 1.5 : 1;
     valley.data.crates.forEach((c, i) => {
       const pod = c[4] === 'pod';
-      if (!pod && Math.random() < 0.12) return;
-      this.boxes.push(new LootBox(pod ? 'pod' : 'case', pod ? 'SUPPLY POD' : ['TRAVEL CASE', 'TOOL CASE', 'FIELD CASE'][i % 3], v0.set(c[0], c[1], c[2]), c[3], this, rich));
+      const box = new LootBox(pod ? 'pod' : 'case', pod ? 'SUPPLY POD' : ['TRAVEL CASE', 'TOOL CASE', 'FIELD CASE'][i % 3], v0.set(c[0], c[1], c[2]), c[3], this, rich);
+      if (!pod && Math.random() < 0.12) box.loot();
+      this.boxes.push(box);
     });
+    this.boxes.push(...searchable(valley.house, this, rich));
     this.weather(root);
     this.wind = sound.loop('wind');
     this.river = sound.loop('water');
-    for (const b of valley.data.braziers) this.fires.push({ p: new THREE.Vector3(...b), loop: sound.loop('fire'), wait: 0 });
+    for (const b of valley.data.braziers) this.fires.push({ p: new THREE.Vector3(...b), size: 0, wait: 0 });
+    for (const [x, y, z, size] of valley.house.data.fires) this.fires.push({ p: new THREE.Vector3(x, y, z), size, wait: 0 });
+    this.crackle = [sound.loop('fire'), sound.loop('fire')];
     sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
     sound.score.on = true;
 
@@ -808,11 +818,11 @@ export class Raid implements Arena {
     }
 
     // Things within reach: the closest one in front.
-    let best: { label: string; kind: string; at: THREE.Vector3; act: () => void } | null = null;
+    let best: { label: string; kind: string; sign: THREE.Vector3; act: () => void } | null = null;
     let top = Infinity;
     const fx = -Math.sin(p.yaw);
     const fz = -Math.cos(p.yaw);
-    const offer = (at: THREE.Vector3, reach: number, kind: string, label: string, act: () => void): void => {
+    const offer = (at: THREE.Vector3, reach: number, kind: string, label: string, act: () => void, sign = at): void => {
       const dx = at.x - p.pos.x;
       const dz = at.z - p.pos.z;
       const d = Math.hypot(dx, dz);
@@ -820,17 +830,17 @@ export class Raid implements Arena {
       const s = d - (dx * fx + dz * fz) / (d + 0.3);
       if (s < top) {
         top = s;
-        best = { label, kind, at, act };
+        best = { label, kind, sign, act };
       }
     };
     for (const b of this.boxes) {
       if (b.empty) continue;
-      offer(b.pos, 2.1, b.kind === 'bag' ? 'bag' : 'case', b.opened ? 'LOOK INSIDE' : 'OPEN', () => this.open(b));
+      offer(b.pos, 2.1, b.kind === 'bag' ? 'bag' : 'case', b.opened ? 'LOOK INSIDE' : b.kind === 'safe' ? 'CRACK IT' : 'OPEN', () => this.open(b), b.sign);
     }
     for (const l of this.lifts) if (l.canCall()) offer(l.lever, 2.2, 'lift', 'CALL THE LIFT', () => this.callLift(l));
-    const pick = best as { label: string; kind: string; at: THREE.Vector3; act: () => void } | null;
+    const pick = best as { label: string; kind: string; sign: THREE.Vector3; act: () => void } | null;
     if (pick && !p.task) {
-      this.hud.prompt = { label: pick.label, kind: pick.kind, at: v2.copy(pick.at).setY(pick.at.y + (pick.kind === 'lift' ? 0 : pick.kind === 'bag' ? 0.3 : 0.55)).clone() };
+      this.hud.prompt = { label: pick.label, kind: pick.kind, at: pick.sign.clone() };
       if (c.use) pick.act();
     }
   }
@@ -841,16 +851,26 @@ export class Raid implements Arena {
       this.events.onOpen(b);
       return;
     }
+    const safe = b.kind === 'safe';
+    const long = safe ? 4.4 : b.kind === 'bag' ? 0.7 : 1.1;
     this.sound.play('latch', b.pos, 0.8);
-    p.start('OPENING', b.kind === 'bag' ? 0.7 : 1.1, () => {
+    p.start(safe ? 'CRACKING THE SAFE' : 'OPENING', long, () => {
       b.opened = true;
       this.metrics.cratesSearched++;
-      this.earn(20, 'Searched');
-      if (b.kind !== 'bag') this.sound.play('lid', b.pos, 0.9);
+      this.earn(safe ? 80 : 20, safe ? 'Safe cracked' : 'Searched');
+      if (b.kind !== 'bag') this.sound.play('lid', b.pos, 0.9, safe ? 0.6 : 1);
       this.events.onOpen(b);
       this.noise(b.pos, 9, p, 'thing');
     }, 1.2);
-    p.person.gesture('use', b.kind === 'bag' ? 0.7 : 1.1);
+    p.person.gesture('use', long);
+    // A safe wants to be talked to. Everybody on the floor hears it.
+    const task = p.task;
+    if (safe) for (let t = 0.5; t < long; t += 0.55) this.later(t, () => p.task === task && this.crank(b));
+  }
+
+  private crank(b: LootBox): void {
+    this.sound.play('latch', b.pos, 0.55, rnd(0.7, 1.5));
+    this.noise(b.pos, 13, this.player, 'thing');
   }
 
   private callLift(l: Lift): void {
@@ -872,9 +892,13 @@ export class Raid implements Arena {
     this.shelterWait -= dt;
     if (this.shelterWait <= 0) {
       this.shelterWait = 0.3;
-      this.shelter = null;
-      for (const s of this.valley.data.shelters) if (Math.abs(p.pos.x - s[0]) < s[2] && Math.abs(p.pos.z - s[1]) < s[3]) this.shelter = s[4];
-      for (const s of this.valley.data.stations) if (Math.hypot(p.pos.x - s.center[0], p.pos.z - s.center[2]) < 6) this.shelter = `LIFT ${s.sign}`;
+      const { house, data } = this.valley;
+      const room = house.place(p.pos);
+      const hut = data.shelters.find((q) => Math.abs(p.pos.x - q[0]) < q[2] && Math.abs(p.pos.z - q[1]) < q[3]);
+      const lift = data.stations.find((q) => Math.hypot(p.pos.x - q.center[0], p.pos.z - q.center[2]) < 6);
+      this.shelter = room ?? (lift ? `LIFT ${lift.sign}` : hut ? hut[4] : null);
+      // The roof garden has a name but no roof.
+      this.dry = room ? house.floor(p.pos.y) < 6 : !!this.shelter;
       p.hidden = false;
       if (p.crouched) for (const b of this.valley.data.bushes) if (Math.hypot(p.pos.x - b[0], p.pos.z - b[2]) < 0.95 * b[3] + 0.35) p.hidden = true;
     }
@@ -882,11 +906,11 @@ export class Raid implements Arena {
     this.gust += (this.gustGoal - this.gust) * (1 - Math.exp(-0.7 * dt));
     if (this.began && !this.ride && p.alive && !p.perks.dry) {
       if (w === 'cold_snap') {
-        const warm = this.shelter || this.fires.some((f) => f.p.distanceTo(p.pos) < 5.5);
+        const warm = this.dry || this.fires.some((f) => f.p.distanceTo(p.pos) < 5.5);
         this.frost = THREE.MathUtils.clamp(this.frost + (warm ? -15 : 1.9) * dt, 0, 100);
         if (this.frost > 78) p.wound(1.6 * dt, 'the cold');
       }
-      if (w === 'hurricane' && this.gust > 0.72 && !this.shelter) p.shield = Math.max(0, p.shield - 1.6 * dt);
+      if (w === 'hurricane' && this.gust > 0.72 && !this.dry) p.shield = Math.max(0, p.shield - 1.6 * dt);
     }
     if (w === 'hurricane') {
       this.storm -= dt;
@@ -903,30 +927,19 @@ export class Raid implements Arena {
         if (this.thunder <= 0) this.sound.play('thunder', null, rnd(0.6, 0.9), rnd(0.8, 1.1));
       }
     }
-    const indoors = !!this.shelter && !this.ride;
+    const indoors = this.dry && !this.ride;
     const blow = w === 'hurricane' ? 0.5 + 0.4 * this.gust : w === 'cold_snap' ? 0.34 + 0.2 * this.gust : 0.16 + 0.1 * this.gust;
     this.wind.set(null, blow * (indoors ? 0.45 : 1) * (this.ride ? 1.25 : 1), w === 'hurricane' ? 1.25 : 1);
     this.rain?.set(null, indoors ? 0.2 : 0.42, indoors ? 0.8 : 1);
     this.river.set(v0.set(THREE.MathUtils.clamp(p.pos.x, -24, 24), 0, -62), 0.5);
-    for (const f of this.fires) {
-      const d = f.p.distanceTo(p.pos);
-      f.loop.set(f.p, d < 14 ? 0.8 : 0);
-      f.wait -= dt;
-      if (d < 60 && f.wait <= 0) {
-        f.wait = 0.05;
-        v0.set(f.p.x + rnd(-0.16, 0.16), f.p.y + 0.05, f.p.z + rnd(-0.16, 0.16));
-        this.fx.flame(v0, v1.set(0, 1.1, 0), 0.34);
-        if (Math.random() < 0.2) this.fx.glow(v0.setY(f.p.y + 0.35), 1.7, '#ff8a30', 0.5, 0.2);
-        if (Math.random() < 0.07) this.fx.smoke(v0.setY(f.p.y + 0.9), 0.6, 0.3, 0.14);
-      }
-    }
+    this.burn(dt);
     if (w !== 'clear') {
       this.lookUp -= dt;
       if (this.lookUp <= 0) {
         // Roofs, the bridge and the cabin keep the weather off.
         this.lookUp = 0.12;
         const at = camera.position;
-        this.covered = !!this.ride || !!p.car || !!this.shelter || !!this.solids.ray(at.x, at.y, at.z, 0, 1, 0, 14, undefined, false);
+        this.covered = !!this.ride || !!p.car || this.dry || !!this.solids.ray(at.x, at.y, at.z, 0, 1, 0, 14, undefined, false);
       }
       this.fx.weather(w === 'hurricane' ? 'rain' : 'snow', camera.position, blowing.set(0.13 + this.gust * 0.4, 0.09 + this.gust * 0.22), dt, this.covered);
     }
@@ -952,6 +965,41 @@ export class Raid implements Arena {
         p.die(null, 'missing the last lift');
       }
     }
+  }
+
+  /** Braziers, and what still burns in the hotel. */
+  private burn(dt: number): void {
+    const p = this.player;
+    const near: [number, THREE.Vector3][] = [];
+    for (const f of this.fires) {
+      const d = f.p.distanceTo(p.pos);
+      if (d < 16) near.push([d, f.p]);
+      f.wait -= dt;
+      // Through ceilings nobody sees them.
+      if (d > 60 || f.wait > 0 || (f.size && d > 14 && Math.abs(f.p.y - p.pos.y) > 6)) continue;
+      const wide = 0.16 + f.size * 0.42;
+      f.wait = f.size ? 0.035 : 0.05;
+      const x = rnd(-wide, wide);
+      const z = rnd(-wide, wide);
+      const low = 1 - Math.hypot(x, z) / (wide * 1.6);
+      this.fx.flame(v0.set(f.p.x + x, f.p.y + 0.05, f.p.z + z), v1.set(0, 1.1 + f.size * 0.9 * low, 0), 0.34 + f.size * 0.42 * low);
+      if (Math.random() < 0.2) this.fx.glow(v0.set(f.p.x, f.p.y + 0.35 + f.size * 0.3, f.p.z), 1.7 + f.size * 1.6, '#ff8a30', 0.5, 0.2);
+      if (Math.random() < 0.07) this.fx.smoke(v0.set(f.p.x, f.p.y + 0.9 + f.size * 0.5, f.p.z), 0.6 + f.size * 0.7, 0.3 - f.size * 0.12, 0.14 + f.size * 0.08);
+      if (f.size && Math.random() < 0.03) this.fx.spark(v0.set(f.p.x + x, f.p.y + 0.4, f.p.z + z), 2, '#ffb45a', 1.8);
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    this.crackle.forEach((l, i) => l.set(near[i]?.[1] ?? null, near[i] ? 0.8 : 0));
+    // Hot.
+    if (p.alive && !this.ride) for (const f of this.fires) if (f.size && Math.abs(p.pos.y - f.p.y) < 1 && Math.hypot(p.pos.x - f.p.x, p.pos.z - f.p.z) < 0.3 + f.size * 0.55) this.scorch(dt);
+  }
+
+  /** Standing in a fire. */
+  private scorch(dt: number): void {
+    const p = this.player;
+    this.singe -= dt;
+    if (this.singe > 0) return;
+    this.singe = 0.25;
+    p.hurt({ amount: 3.2, dir: v1.set(0, 1, 0).clone(), point: p.center(v0).clone(), zone: 'body', from: null, kind: 'fire', pen: 0, shield: 1, armor: 1 });
   }
 
   // ------------------------------------------------------------------ the screen
@@ -1030,9 +1078,8 @@ export class Raid implements Arena {
     h.things.length = 0;
     for (const b of this.boxes) {
       const d = b.pos.distanceTo(p.pos);
-      if (b.opened || b.empty || d > 9 || d < 0.4) continue;
-      v2.copy(b.pos).setY(b.pos.y + (b.kind === 'bag' ? 0.3 : 0.55));
-      if (this.solids.clear(camera.position.x, camera.position.y, camera.position.z, v2.x, v2.y + 0.25, v2.z)) h.things.push({ at: v2.clone(), dist: d });
+      if (b.opened || b.empty || d > 9 || d < 0.4 || Math.abs(b.pos.y - p.pos.y) > 2.5) continue;
+      if (this.solids.clear(camera.position.x, camera.position.y, camera.position.z, b.sign.x, b.sign.y + 0.25, b.sign.z)) h.things.push({ at: b.sign.clone(), dist: d });
     }
     // The lift that matters now: first the one that shuts, then one that waits, then one that comes; the closer first.
     const rank = { closing: 0, open: 100, coming: 200 } as Partial<Record<Lift['state'], number>>;
@@ -1082,7 +1129,7 @@ export class Raid implements Arena {
     this.wind.stop();
     this.rain?.stop();
     this.river.stop();
-    this.fires.forEach((f) => f.loop.stop());
+    this.crackle.forEach((l) => l.stop());
     this.scene.removeFromParent();
     this.solids.release(this.solidMark);
     this.stage.hurt = this.stage.faint = this.stage.frost = 0;

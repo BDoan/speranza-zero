@@ -4,6 +4,7 @@ import { rnd } from '../ai/foe';
 import { MachineKind } from '../entities/robots';
 import { findGear } from '../systems/armory';
 import { LOOT_TEMPLATES, LootItem, LootRarity } from '../types/game';
+import type { House } from './house';
 import { Prop, PropKind } from './props';
 
 let serial = 0;
@@ -60,11 +61,10 @@ function draw(kind: BoxKind, indoors: boolean): LootItem {
   let r = Math.random();
   let rarity: LootRarity = 'common';
   for (const k of ['mythic', 'epic', 'rare', 'common'] as const) {
+    if (!table.odds[k]) continue;
+    rarity = k;
     r -= table.odds[k];
-    if (r <= 0) {
-      rarity = k;
-      break;
-    }
+    if (r <= 0) break;
   }
   const fits = (id: string): boolean => (table.only ? table.only.includes(id) : !NOT_IN_BOXES.includes(id) && (indoors || !HOTEL.includes(id)));
   const pool = LOOT_TEMPLATES.filter((t) => t.rarity === rarity && fits(t.templateId));
@@ -129,6 +129,12 @@ export class LootBox {
     return this.opened && this.items.length === 0;
   }
 
+  /** Somebody was here first. */
+  public loot(): void {
+    this.items = [];
+    this.opened = true;
+  }
+
   public update(dt: number, eye: THREE.Vector3): void {
     const d = this.pos.distanceTo(eye);
     const { prop } = this;
@@ -160,6 +166,24 @@ export class LootBox {
   public dispose(): void {
     this.prop?.dispose();
   }
+}
+
+const NAMES: Partial<Record<BoxKind, string>> = { safe: 'SAFE', wardrobe: 'WARDROBE', fridge: 'FRIDGE', locker: 'LOCKERS' };
+/** The higher up, the more is left. From the lobby to the roof garden. */
+const HIGHER = [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2];
+
+/** Everything in a house that can be searched. Somebody has been at some of it before. */
+export function searchable(house: House, arena: Arena, rich: number): LootBox[] {
+  house.shut();
+  return house.data.cases.map(([x, y, z, turn, kind], i) => {
+    const k = kind as BoxKind;
+    const loose = k === 'case';
+    const label = NAMES[k] ?? ['SUITCASE', 'HAT BOX', 'TRAVEL CASE', "PORTER'S CASE"][i % 4];
+    const furniture = loose ? null : { front: house.front(i), open: () => house.open(i) };
+    const box = new LootBox(k, label, v.set(x, y, z), turn, arena, rich * HIGHER[house.floor(y)], furniture, true);
+    if (k !== 'safe' && Math.random() < 0.22) box.loot();
+    return box;
+  });
 }
 
 const v = new THREE.Vector3();

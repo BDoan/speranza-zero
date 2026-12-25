@@ -121,6 +121,14 @@ export class House {
     this.shut();
   }
 
+  /** Just before the doors of a piece that opens, as high as hands are: where its sign hangs. */
+  public front(i: number): THREE.Vector3 {
+    const [, , , turn, , shut] = this.data.cases[i];
+    const [piece, x, y, z] = this.data.rows[shut!];
+    const [, , , , tall, deep] = this.data.boxes[piece];
+    return new THREE.Vector3(x + Math.sin(turn) * (deep + 0.08), y + Math.min(1.05, tall * 0.6), z + Math.cos(turn) * (deep + 0.08));
+  }
+
   /** Opens a wardrobe or a safe: the shut one goes, the same with its doors open takes its place. */
   public open(i: number): void {
     const [shut, open] = this.data.cases[i].slice(5) as number[];
@@ -243,6 +251,12 @@ export class House {
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
+  }
+
+  /** Which floor a height belongs to: 0 = lobby, 6 = roof. */
+  public floor(y: number): number {
+    const [, , , , floors, y0, step] = this.data.people;
+    return Math.max(0, Math.min(floors - 1, Math.floor((y - y0 + 0.9) / step)));
   }
 
   /** The name of the room or floor somebody is in, or null outside. */
