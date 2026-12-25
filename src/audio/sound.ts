@@ -4,16 +4,12 @@ import { options } from '../config/tuning';
 import { WeaponBuild } from '../types/game';
 import { Surface } from '../world/solids';
 import { CLIPS, RATE } from './clips';
-import { HOUSEHOLD_CLIPS, HOUSEHOLD_REACH } from './householdClips';
-import { ODD_CLIPS, ODD_REACH } from './oddClips';
 import { Line, Quips } from './quips';
 import { Score } from './score';
 import { Speech, Voices } from './voices';
 
 /** How far a sound carries, in metres. Everything not listed: 34. */
 const REACH: Record<string, number> = {
-  ...ODD_REACH,
-  ...HOUSEHOLD_REACH,
   boom: 170, bigboom: 300, crash: 130, bigdie: 130, roar: 160, firework: 240, slam: 90, siren: 210, thunder: 400, rocket: 90, pop: 80, gatling: 120, alert: 62, growl: 60, powerdown: 46,
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
   dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20,
@@ -22,6 +18,10 @@ const REACH: Record<string, number> = {
   'on-piano': 60, 'on-toilet': 40, 'on-radio': 40, 'on-safe': 50, 'on-crystal': 46, 'on-ammo': 60, 'on-paper': 18, 'on-clothes': 18, 'on-leaves': 18, 'on-keys': 22,
   'gale-tent': 130, 'gale-pop': 60, 'gale-bell': 50, 'gale-leak': 46, 'gale-ball': 40,
   'land-wood': 26, 'land-metal': 30, 'land-soft': 18, 'land-glass': 24, 'break-wood': 46, 'break-metal': 50, nail: 20, 'picture-falls': 36, 'door-creaks': 30, 'door-falls': 60, 'chain-snaps': 50, 'chandelier-falls': 100, 'takes-off': 60, foam: 50, 'on-sand': 22,
+  'sling-snaps': 200, 'rotor-falls': 300,
+  till: 40, drum: 80, again: 30, shush: 24, boing: 46, bowl: 60, stamp: 40, shutter: 40, 'chord-1': 90, 'chord-2': 100, 'chord-3': 130, drop: 130, bus: 130, gavel: 130, snore: 30, shrink: 40, like: 20,
+  'gps-1': 90, 'gps-2': 90, 'gps-3': 90, 'gps-4': 90, 'gps-5': 90, 'gps-6': 90,
+  toot: 70, cock: 40, 'jack-pop': 60, 'gun-hush': 30, umbrella: 36, carried: 80, clock: 24, alarm: 44, sizzle: 30, mallow: 12, lamp: 64, gull: 60,
   bonk: 40, splat: 26, slip: 46, squeak: 40, quack: 80, peep: 26, freeze: 44, snowman: 40, thaw: 46, scratch: 60, disco: 60
 };
 /** Through walls and ceilings these are dull, although they do not carry far. */
@@ -34,8 +34,6 @@ const GUN_REACH: Record<WeaponBuild['platform'], number> = {
   carbine74: 130, vesper9: 105, ferro308: 190, kestrel12: 150, twiceshy: 180, bellringer: 180, sawtooth: 90, cloudburst: 100, livewire: 70, millrace: 150,
   hush: 30, riveter: 100, stoker: 70, breakwater: 260
 };
-/** The sounds that are made by the game itself, those of the unusual guns and of the odd parts in files of their own. All others are recorded. */
-const MADE = { ...CLIPS, ...ODD_CLIPS, ...HOUSEHOLD_CLIPS };
 /** Written by tools/audio/mix.py: where each recorded sound begins in its file, and how long it is. Several places: several takes. */
 interface Places {
   clips: Record<string, [number, number][]>;
@@ -43,7 +41,11 @@ interface Places {
   lines: Record<Line, [number, number, number]>;
 }
 /** The band steps back for these: how far, and for how many seconds. */
-const DUCK: Record<string, [number, number]> = { bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1], 'shift-horn': [0.45, 1.8], scratch: [0.05, 5.4], 'chandelier-falls': [0.4, 0.9] };
+const DUCK: Record<string, [number, number]> = {
+  bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1], 'shift-horn': [0.45, 1.8], scratch: [0.05, 5.4], 'chandelier-falls': [0.4, 0.9],
+  'sling-snaps': [0.3, 1.9], 'rotor-falls': [0.25, 2.2], 'chord-3': [0.45, 1.2], drop: [0.25, 1.2], gavel: [0.55, 0.5],
+  'gps-1': [0.6, 1.2], 'gps-2': [0.6, 1.7], 'gps-3': [0.6, 2], 'gps-4': [0.6, 2], 'gps-5': [0.6, 1.8], 'gps-6': [0.6, 1.8]
+};
 
 export interface Loop {
   /** Moves it and sets how loud and how fast it runs. No place: it is everywhere. */
@@ -124,10 +126,10 @@ export class Sound {
   public async prepare(tick: () => Promise<void>, progress?: (k: number) => void): Promise<void> {
     if (typeof AudioBuffer === 'undefined') return;
     const recorded = this.recorded().catch((e: unknown) => console.warn('No recorded sounds', e));
-    const names = Object.keys(MADE);
+    const names = Object.keys(CLIPS);
     let t = performance.now();
     for (let i = 0; i < names.length; i++) {
-      this.make(names[i], MADE[names[i]]());
+      this.make(names[i], CLIPS[names[i]]());
       if (performance.now() - t > 24) {
         progress?.(i / names.length);
         await tick();
