@@ -5,6 +5,36 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #021: A circus lives round the station
+- **Date:** 25 December 2026
+- **What it is:** five people behind the lifter in the menus, each with something to do all day, and a welcome for whoever comes home
+  alive: all five throw the lifter into the air. Who they are: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 4. Nothing new to download:
+  they wear pieces that were there already, and their things are made of simple shapes in code.
+
+### Where things are
+- `src/engine/troupe.ts` (`Troupe`): one class for each of their days (`Act`): `Snack`, `Porter`, `Dancer`, `Juggler`, `Fixer`; `Toss` is the
+  welcome. `THROWS` says how many beats of the song a throw takes, how high it goes and how often the lifter turns over.
+- `src/entities/look.ts`, `TROUPE`: what they wear. `bare` means no light on the arm.
+- `src/engine/lobby.ts`, `seen()`: whether the camera sees the road or the station. They change places while it sees neither.
+- `src/entities/people.ts`: `reach` takes a hand to any place, `gaze` turns the head, `fist()` closes the hands, `habit(name, true)`
+  begins a pastime at once. Works for everybody who holds no gun.
+
+### Good to know
+- They are dressed while the title is on the screen, 4 ms of every picture. Who is not ready joins when the camera is far away or
+  looks somewhere else, never in view.
+- More than 9 m away they move in every second picture, and who is outside the picture does not move at all.
+- Two pastimes used to run into each other, because the first one never let go. `Person.weights()` fades them now.
+- The lifter wears no backpack and holds no gun while he flies.
+- In frost the snow settles on them and their things like on everybody else (`entityShading`).
+
+### Checked
+- Raid page, gear, stash, town, home alive and lost, on the inner screen, the cover screen and a wide window; sun, frost and storm.
+- From the title with a tap at once, and from the welcome back to the road: nobody appears or vanishes in view.
+- Raid page 116 to 136 draw calls and about 610,000 triangles (96 and 553,000 before), welcome 88 and 431,000 (71 and 355,000). All five
+  together take 0.2 ms of a picture on the test computer, dressing them 0.3 seconds in all.
+- One robot raid in the valley and one in the hotel, the four pages of the town, both builds: no faults.
+- **Not checked:** speed on the phone.
+
 ## Handoff #020: Real steps, doors and weather, and rooms that echo
 - **Date:** 25 December 2026
 - **What it is:** 44 sounds that the game used to compute are recordings now: feet, reloading, silenced guns, doors, chests, bandages,
