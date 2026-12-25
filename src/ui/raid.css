@@ -1370,8 +1370,25 @@
   flex-direction: row-reverse;
 }
 
+/* Below the aim is no room for points and for words: the points stand beside it, where the buttons are. */
 .raid[data-shape='wide'] .pops {
-  top: 65%;
+  left: calc(50% + 30px);
+  top: calc(50% + 14px);
+  width: 180px;
+  margin: 0;
+}
+
+.raid[data-shape='wide'] .pops div {
+  justify-content: flex-start;
+}
+
+.raid[data-shape='wide'].lefty .pops {
+  left: auto;
+  right: calc(50% + 30px);
+}
+
+.raid[data-shape='wide'].lefty .pops div {
+  justify-content: flex-end;
 }
 
 .raid[data-shape='wide'] .work {
