@@ -992,26 +992,49 @@ def pads(f, k, s):
     for sx, S_ in ((1, 'l'), (-1, 'r')):
         kn, ft = f.at(f'calf_{S_}'), f.at(f'foot_{S_}')
         ax = (kn.x, kn.y)
+        # A hard shell on rubber, with two grooves so that it doesn't look like an eye.
         p, _ = f.around(8 * sx, kn.z + .005, ax, .3)
         m = Matrix.Translation(p + Vector((0, .006, 0))) @ R(8 * sx, 'Z') @ R(90, 'X')
-        k.ball(1, 18, 5, m=m @ S(.064, .082, .030), cut=(8, 90), mat=s['hat'], bone=f'calf_{S_}')
-        k.ball(1, 14, 4, m=m @ T(0, 0, .012) @ S(.040, .050, .026), cut=(20, 90), mat=s['dark'], bone=f'calf_{S_}')
+        dome = m @ T(0, 0, .009) @ S(.050, .066, .030)
+        k.ball(1, 12, 2, m=m @ S(.064, .082, .026), cut=(0, 90), mat=s['rubber'], bone=f'calf_{S_}')
+        k.ball(1, 12, 3, m=dome, cut=(14, 90), mat=s['hat'], bone=f'calf_{S_}')
+        for y in (-.34, .34):
+            x = math.sqrt(.93 - y * y)
+            k.tube([dome @ Vector((x * t, y, math.sqrt(max(0, 1 - y * y - (x * t) ** 2)))) for t in (-1, -.5, 0, .5, 1)], .0045, 4, mat=s['dark'], bone=f'calf_{S_}')
         for dz in (.045, -.045):
-            f.loop(kn.z + dz, .022, .004, s['strap'], ax, .14, n=12, bone=f'calf_{S_}')
+            rough = np.array([(f.around(a, kn.z + dz, ax, .14)[0] - Vector((*ax, kn.z + dz))).length for a in range(0, 360, 30)])
+            r = np.maximum(rough, (np.roll(rough, 1) + rough * 2 + np.roll(rough, -1)) / 4) + .004
+            out = [Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0)) for a in range(0, 360, 30)]
+            k.ribbon([Vector((*ax, kn.z + dz)) + d * q for d, q in zip(out, r)], out, .022, .004, closed=True, lift=.002, mat=s['strap'], bone=f'calf_{S_}')
+        # The gaiter: five rounds down the leg, and a sixth that lies on the shoe in front.
+        ahead = f.at(f'ball_{S_}') - ft
+        ahead = Vector((ahead.x, ahead.y, 0)).normalized()
+
+        def width(a, z, c):
+            # From close by, or it finds the other shoe.
+            return (f.around(a, z, (c.x, c.y), .16 if z > .15 else .11)[0] - Vector((c.x, c.y, z))).length
         secs = []
-        for i in range(7):
-            z, u = .385 - i * .048, i / 6
+        for i in range(6):
+            u, z = i / 5, .385 - i * .065
             c = kn.lerp(ft, (kn.z - z) / (kn.z - ft.z))
             ring = []
-            for j in range(16):
-                p, _ = f.around(j * 22.5, z, (c.x, c.y), .16)
-                d = Vector((p.x - c.x, p.y - c.y, 0))
-                ring.append(Vector((c.x, c.y, z)) + d.normalized() * (max(d.length, .052 + .012 * u) + .007 + .003 * math.sin(j * 2.1 + i * 1.7)))
+            for j in range(14):
+                a = math.radians(j * 360 / 14)
+                q = Vector((math.sin(a), -math.cos(a), 0)) * (max(width(math.degrees(a), z, c), .052 + .012 * u) + .0095 + .003 * math.sin(j * 2.1 + i * 1.7))
+                h = z
+                if i == 5 and math.cos(a) > .4:
+                    q = ahead * .098 * math.cos(a) + ahead.cross(UP) * -.046 * math.sin(a)
+                    h = max(z, f.ray((c.x + q.x, c.y + q.y, .115), -UP, f.whole)[0].z + .008)
+                if i > 3:
+                    # Outside the hem of the trousers, wherever that hangs.
+                    b = math.degrees(math.atan2(q.x, -q.y))
+                    q *= max(1, (max(width(b, y, c) for y in (.090, .102, .114, .126)) + .008) / q.length)
+                ring.append(Vector((c.x + q.x, c.y + q.y, h)))
             secs.append(ring)
         k.loft(secs, cap=False, mat=s['pack'])
-        k.tube(secs[0], .006, 5, closed=True, mat=s['strap'])
-        for i in (1, 4):
-            c = sum(secs[i], Vector()) / 16
+        k.tube(secs[0], .006, 4, closed=True, mat=s['strap'])
+        for i in (1, 3):
+            c = sum(secs[i], Vector()) / 14
             k.ribbon(secs[i], [p - c for p in secs[i]], .020, .004, closed=True, lift=.002, mat=s['leather'])
     el, wr = f.at('lowerarm_l'), f.at('hand_l')
     d = (wr - el).normalized()
@@ -1115,9 +1138,20 @@ def breast(f, k, s, mat, edge, lift, z0=1.12, z1=1.415, half=52, thick=.010, rid
 
 @piece('cloth')
 def plates(f, k, s):
-    """A road sign, bent to fit: no entry. A steel plate behind."""
+    """What holds the road sign, and a steel plate behind."""
     bodice(f, k, s['pouch'], .006)
     breast(f, k, s, s['steel'], s['dark'], .012, rear=True)
+    for sx in (-1, 1):
+        f.over(.092 * sx, .088 * sx, 6, 168, .050, .010, s['strap'], lift=.006, n=14)
+        for z in (1.095, 1.152):
+            ps, qs = zip(*(f.chest(a * sx, z) for a in range(48, 136, 11)))
+            k.ribbon(ps, qs, .032, .005, lift=.012, mat=s['strap'])
+            bit(k, (.022, .040, .010), f.stick(74 * sx, z, .019), s['steel'])
+
+
+@piece('spine_03')
+def sign(f, k, s):
+    """A road sign, bent to fit: no entry. It moves as a whole, a chest beneath it or not."""
     zc, r = 1.262, .148
 
     def disc(u, v, grow=1.0):
@@ -1149,12 +1183,6 @@ def plates(f, k, s):
         m = frame(p + q * .0222, q)
         k.torus(.0072, .0024, 9, 4, m=m, mat=s['steel'])
         k.cyl(.0066, .0012, bevel=0, seg=8, m=m, mat=s['black'])
-    for sx in (-1, 1):
-        f.over(.092 * sx, .088 * sx, 6, 168, .050, .010, s['strap'], lift=.006, n=14)
-        for z in (1.095, 1.152):
-            ps, qs = zip(*(f.chest(a * sx, z) for a in range(48, 136, 11)))
-            k.ribbon(ps, qs, .032, .005, lift=.012, mat=s['strap'])
-            bit(k, (.022, .040, .010), f.stick(74 * sx, z, .019), s['steel'])
 
 
 def breast_at(f, z0=1.12, z1=1.415, half=52):
