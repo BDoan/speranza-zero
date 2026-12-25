@@ -48,8 +48,8 @@ node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.00
   drilled one do their thing.
 
 ### Checked
-- 77 raids by the bot with every odd part, with four at once and with rivals who carry them, in three kinds of weather: no errors, and it
-  got home 65 times. With a plain gun it was 3 of 3, with four odd parts 9 of 11.
+- 81 raids by the bot with every odd part, with four at once and with rivals who carry them, in three kinds of weather: no errors. It got
+  home 67 times (83 %), with a plain gun 18 of 19 times. It does not know the tricks, so for it they are mostly weight.
 - Every odd magazine on all four common guns: shot empty, reloaded, and reloaded half full.
 - Saves: from before the odd parts, with parts nobody owns, with nonsense, lost, insured, bought again, on a gun that does not take them.
 - The rack forgets all guns after a raid; four raids in a row end with the same number of shapes in memory.
