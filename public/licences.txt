@@ -38,12 +38,13 @@ Sounds
   (all CC0 1.0)
   Many of the hotel's things, of the dam's machines, of what a storm carries and
   of what one can throw: earshot by Leon Lin (MIT License, see below), made from
-  CC0 recordings by BigSoundBank (Joseph Sardin), BlueSiren, Breviceps, coalcon,
-  florianreichelt, freesoundjon01, Joao_Janz, Karoryfer Samples, Kenney,
-  Lightnessko, Mrguff, OZØNA, qubodup, richwise, SoundsExciting, Streety and
-  Versilian Studios.
-  The disco band, the music box and the sleigh bells: Fluid R3 GM by Frank Wen
-  and friends (MIT License, see below).
+  CC0 recordings by AO-SoundPawz, BigSoundBank (Joseph Sardin), BlueSiren,
+  Breviceps, Capashen, coalcon, crharvey12, DJT4NN3R, florianreichelt,
+  freesoundjon01, Joao_Janz, Karoryfer Samples, Kenney, Kinoton, Lightnessko,
+  Mrguff, ohrpilot, OZØNA, qubodup, richwise, Sadiquecat, SoundsExciting,
+  Streety and Versilian Studios.
+  The disco band, the music box, the harp, the celesta and the sleigh bells:
+  Fluid R3 GM by Frank Wen and friends (MIT License, see below).
 
 The machines, guns, buildings, the valley and some of the icons were made for
 this game.
@@ -57,7 +58,7 @@ through Higgsfield) and mixed by us. They belong to this game. Please do not tak
 them out of it, use them for something else or put them into a library.
 
 ==============================================================================
-MOST OF THE ICONS: PHOSPHOR ICONS
+MOST OF THE ICONS, AND THE PICTURES ON PAINTED GUNS: PHOSPHOR ICONS
 ==============================================================================
 
 MIT License
@@ -90,7 +91,7 @@ Copyright (c) 2026 Leon Lin, https://github.com/Leonxlnx/earshot
 MIT License, the same text as above.
 
 ==============================================================================
-FLUID R3 GM (the disco band, the music box and the sleigh bells)
+FLUID R3 GM (the disco band, the music box, harp, celesta, sleigh bells)
 ==============================================================================
 
 Copyright (c) 2000-2002, 2008 Frank Wen
@@ -202,6 +203,44 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+==============================================================================
+LETTERS ON PAINTED GUNS
+==============================================================================
+
+Each cut down to the letters that are painted, and given a name of our own.
+
+SIL Open Font License, Version 1.1, the same text as above:
+  Rye: Copyright (c) 2012, Sorkin Type Co (eben@eyebytes.com) with Reserved Font
+  Name 'Rye'
+  Bangers: Copyright 2010 The Bangers Project Authors
+  (https://github.com/googlefonts/bangers)
+  Press Start 2P: Copyright 2012 The Press Start 2P Project Authors
+  (cody@zone38.net), with Reserved Font Name "Press Start 2P"
+  Lobster: Copyright 2010 The Lobster Project Authors
+  (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name "Lobster"
+  Black Ops One: Copyright 2022 The Black-Ops Project Authors
+  (https://github.com/googlefonts/googlefonts-project-template)
+  UnifrakturCook: Copyright (c) 2010 j. 'mach' wust (j.mach.wust@gmail.com) with
+  Reserved Font Name UnifrakturCook. Copyright (c) 2009 Peter Wiegel
+  (wiegel@peter-wiegel.de)
+  Monoton: Copyright (c) 2011, Vernon Adams (vern@newtypography.co.uk) with
+  Reserved Font Name 'Monoton'. All rights reserved.
+  Limelight: Copyright (c) 2010 by Sorkin Type Co (eben@eyebytes.com) with
+  Reserved Font Name Limelight
+  Creepster: Copyright (c) 2011, Font Diner, Inc (diner@fontdiner.com), with
+  Reserved Font Names "Creepster"
+  Rubik Wet Paint: Copyright 2020 The Rubik Filtered Project Authors
+  (https://github.com/NaN-xyz/Rubik-Filtered)
+  Gochi Hand: Copyright (c) 2011, HT Fonts (www.htfonts.com info@htfonts.com),
+  with Reserved Font Names "Gochi" and "Gochi Hand"
+  Alfa Slab One: Copyright 2016 The Alfa Slab One Project Authors
+  (http://www.jmsole.cl | info@jmsole.cl), with Reserved Font Name "Alfa Slab"
+
+Apache License, Version 2.0, the text at the end of this file:
+  Permanent Marker: Copyright (c) 2010 by Font Diner, Inc. All rights reserved.
+  Special Elite: Copyright (c) 2010 by Brian J. Bonislawsky DBA Astigmatic
+  (AOETI). All rights reserved.
 
 ==============================================================================
 THREE.JS (draws the game)

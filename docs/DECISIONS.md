@@ -416,7 +416,18 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Half the steps for a usual way, and 1 of 1,500 random pairs without a way instead of 17 of 600. It costs a third of a second
   while loading. A map of 300 or 400 m will need more: rough ways between buildings first, and fine ones only near by.
 
-## ADR-044: Finds are photographed beforehand, gear by the game itself
+## ADR-044: The game paints the guns that belong to somebody
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons, likes them wild, and loves Borderlands).
+- **Context:** Fifty people should each carry a gun nobody else has. A picture for each would be about 10 MB, and painting them outside the game would
+  mean a new export for every idea. Pictures out of an AI service do not know where on a gun the stock ends, and cannot write.
+- **Decision:** A gun's paint is a strip of 1.28 m by 32 cm for each side, painted by the game with a brush of its own out of a few lines of code per
+  design, and laid round the gun in the shader like paper round a parcel. The models stay as they are. Small pictures come from the icon set
+  we have, letters from 14 free fonts that are cut down to what is written.
+- **Consequences:** All fifty together are 80 KB, and each one is sharp from close by. A design costs ten lines and no tools. What is on a gun already
+  (seams, rivets, scratches) shows through the paint, because it only changes colours. Things on the side of a gun look right, things on top
+  are folded in from there: nothing that has to be read belongs on top.
+
+## ADR-045: Finds are photographed beforehand, gear by the game itself
 - **Status:** Accepted (25 December 2026; the owner wants menus and raid screen to look and feel like those of similar games).
 - **Context:** In games like this the bag is the reward: one looks at things, compares them and is glad about them. Ours showed the same few thin
   line signs for everything, and the best find of a raid was a line in a list. The game can photograph gear itself, because it has models of it.
@@ -425,6 +436,6 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   than the phone could do it, and with nothing to do for it. All pictures are on one sheet of 256 pixels for each cell of the bag, so that a big thing
   has a big picture. Gear is still photographed by the game: there is more of it, it changes, and one wears it. A picture shows the thing alone; how
   rare it is stays the business of the tile. Labels and papers carry jokes, for those who look closely.
-- **Consequences:** One download of about 800 KB that nobody waits for. A new find costs a model of some thirty lines; until it has one it shows its sign.
+- **Consequences:** One download of about 860 KB that nobody waits for. A new find costs a model of some thirty lines; until it has one it shows its sign.
   The models could lie in the cases of the valley one day, but they are made for a picture and would have to become lighter first.
 

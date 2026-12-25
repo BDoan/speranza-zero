@@ -1,4 +1,5 @@
 import { GUN_NAMES } from '../config/names';
+import { OWN_GUNS } from '../config/ownguns';
 import { AmmoId, BarrelId, ComputedWeaponStats, MagId, MuzzleId, OddId, OpticId, WeaponBuild, WeaponPlatformId } from '../types/game';
 
 /** The places on a gun where parts can go. */
@@ -127,6 +128,8 @@ const FREE = { ...PLAIN, mag: 'mag20' } as const;
 export function fitted(b: WeaponBuild): WeaponBuild {
   const out: WeaponBuild = { ...PLAIN, platform: b.platform };
   for (const k of GUNS[b.platform].takes) Object.assign(out, { [k]: suits(b.platform, k, b[k]) ? b[k] : FREE[k] });
+  // Whoever takes the paint off a gun has another gun.
+  if (b.own && OWN_GUNS[b.own]?.gun === b.platform) out.own = b.own;
   return out;
 }
 
@@ -217,7 +220,7 @@ export function computeWeaponStats(build: WeaponBuild): ComputedWeaponStats {
   // A canister is one thing in any wrapping: its rounds change the burst, see CANISTERS.
   const load = p.fires === 'canister' ? CANISTERS[f.ammo].damage : a.damage;
   return {
-    name: GUN_NAMES[f.platform],
+    name: f.own ? OWN_GUNS[f.own].name.toUpperCase() : GUN_NAMES[f.platform],
     rpm: p.rpm,
     fireInterval: 60 / p.rpm,
     pellets: p.pellets * (p.volley ?? 1) * (b.split ?? 1),

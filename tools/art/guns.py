@@ -175,10 +175,11 @@ def mags(k, s, g, size, y, z, curve=0.0, mat='black', drum=True):
             cz = z + .012 - (h + .012) * t
             q = R(math.degrees(a), 'X')
             ring = []
-            for x_, y_ in ((-1, -1), (-1, 1), (1, 1), (1, -1)):
+            for x_, y_ in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                 for dx, dy in (((0, .82), (.18, 1)) if x_ == y_ else ((.18, 1), (0, .82))):
                     ring.append(T(0, cy, cz) @ q @ Vector((x_ * (w / 2) * (1 - dx * .6), y_ * d / 2 * dy, 0)))
-            secs.append(ring)
+            # This way round, or it is inside out.
+            secs.append(ring[::-1])
         k.loft(secs, mat=s[mat])
         for i in (2, 4, 6):
             t = i / (n - 1)

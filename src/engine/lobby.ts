@@ -268,10 +268,10 @@ export class Lobby {
     if (this.worn && !this.worn.startsWith(`[${gunKey}`)) this.drop = 1;
     this.worn = key;
     this.person.wear({ ...yourLook(l.armorClass), worn: wornOf(l) });
-    this.person.hold(this.rack.assemble(l.weapon, this.person.light));
+    this.person.hold(this.rack.assemble(l.weapon, this.person.light, true));
     this.belt(this.person, l);
     this.gun?.group.removeFromParent();
-    this.gun = this.rack.assemble(l.weapon, this.gunLight);
+    this.gun = this.rack.assemble(l.weapon, this.gunLight, true);
     const size = new THREE.Box3().setFromObject(this.gun.group);
     size.getCenter(this.gunMid).setX(0);
     this.gunLong = size.max.z - size.min.z;

@@ -3,7 +3,6 @@ import { assets } from '../assets/loader';
 import { options } from '../config/tuning';
 import { WeaponBuild } from '../types/game';
 import { Surface } from '../world/solids';
-import { ARSENAL_CLIPS, ARSENAL_REACH } from './arsenalClips';
 import { CLIPS, RATE } from './clips';
 import { HOUSEHOLD_CLIPS, HOUSEHOLD_REACH } from './householdClips';
 import { ODD_CLIPS, ODD_REACH } from './oddClips';
@@ -13,13 +12,13 @@ import { Speech, Voices } from './voices';
 
 /** How far a sound carries, in metres. Everything not listed: 34. */
 const REACH: Record<string, number> = {
-  ...ARSENAL_REACH,
   ...ODD_REACH,
   ...HOUSEHOLD_REACH,
   boom: 170, bigboom: 300, crash: 130, bigdie: 130, roar: 160, firework: 240, slam: 90, siren: 210, thunder: 400, rocket: 90, pop: 80, gatling: 120, alert: 62, growl: 60, powerdown: 46,
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
   dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20,
   'main-switch': 130, 'lamps-on': 70, vault: 70, wake: 50, generator: 26, turbine: 44, drip: 14, groan: 90, 'shift-horn': 400, muzak: 16,
+  'millrace-up': 52, 'blade-bounce': 48, 'blade-cut': 34, 'blade-stick': 40, 'zap-jump': 40,
   'on-piano': 60, 'on-toilet': 40, 'on-radio': 40, 'on-safe': 50, 'on-crystal': 46, 'on-ammo': 60, 'on-paper': 18, 'on-clothes': 18, 'on-leaves': 18, 'on-keys': 22,
   'gale-tent': 130, 'gale-pop': 60, 'gale-bell': 50, 'gale-leak': 46, 'gale-ball': 40,
   bonk: 40, splat: 26, slip: 46, squeak: 40, quack: 80, peep: 26, freeze: 44, snowman: 40, thaw: 46, scratch: 60, disco: 60
@@ -35,7 +34,7 @@ const GUN_REACH: Record<WeaponBuild['platform'], number> = {
   hush: 30, riveter: 100, stoker: 70, breakwater: 260
 };
 /** The sounds that are made by the game itself, those of the unusual guns and of the odd parts in files of their own. All others are recorded. */
-const MADE = { ...CLIPS, ...ARSENAL_CLIPS, ...ODD_CLIPS, ...HOUSEHOLD_CLIPS };
+const MADE = { ...CLIPS, ...ODD_CLIPS, ...HOUSEHOLD_CLIPS };
 /** Written by tools/audio/mix.py: where each recorded sound begins in its file, and how long it is. Several places: several takes. */
 interface Places {
   clips: Record<string, [number, number][]>;

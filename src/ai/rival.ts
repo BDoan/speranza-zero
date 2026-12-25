@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { computeWeaponStats, GUNS, ODDITIES } from '../combat/ballistics';
 import { T } from '../config/tuning';
 import { callName, nextNames } from '../config/names';
+import { ownGun } from '../config/ownguns';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
-import { GunFile, GunRack, gunsAmong } from '../entities/guns';
+import { GunRack, gunsAmong, UNUSUAL } from '../entities/guns';
 import { lookOf } from '../entities/look';
 import { Habit, Outfit, Person, under } from '../entities/people';
 import { Shape } from '../entities/robots';
@@ -66,8 +67,10 @@ export const expect = (name: string): void => void called.add(name);
 export const dressed = (name = nextNames(1)[0]): boolean => !!waiting.get(name)?.ready;
 
 /** Works on the next rivals for a moment in every picture, so that a squad can turn up in the middle of a fight without a stutter. */
-export function dressAhead(): void {
-  const name = [...called, ...nextNames(3)].find((n) => !waiting.get(n)?.ready);
+export function dressAhead(rack: GunRack): void {
+  const soon = [...called, ...nextNames(3)];
+  if (soon.some((n) => rack.paint(n))) return;
+  const name = soon.find((n) => !waiting.get(n)?.ready);
   if (!name) return;
   const w = waiting.get(name);
   if (w) w.ready = w.person.fit();
@@ -86,17 +89,22 @@ function comes(name: string, team: Team): Person {
   return p;
 }
 
-/** `special`: the unusual guns that are around in this raid, and whether the odd parts are. */
-function randomGun(special: GunFile[]): WeaponBuild {
+/** The gun that is this one's alone, with whatever parts they have found for it. `likes`: what else they would take. */
+function gunOf(name: string, rack: GunRack, likes: WeaponPlatformId[] = []): WeaponBuild {
+  const special = rack.ready();
   const unusual = gunsAmong(special);
-  const platform = unusual.length && Math.random() < 0.28 ? pick(unusual) : pick(['carbine74', 'carbine74', 'vesper9', 'vesper9', 'ferro308', 'kestrel12'] as const);
+  const here = (g: WeaponPlatformId): boolean => !UNUSUAL.includes(g) || unusual.includes(g);
+  const mine = ownGun(name);
+  const own = mine && here(mine.gun) ? mine : null;
+  const platform = own?.gun ?? likes.find(here) ?? (unusual.length && Math.random() < 0.28 ? pick(unusual) : pick(['carbine74', 'carbine74', 'vesper9', 'vesper9', 'ferro308', 'kestrel12'] as const));
   const gun: WeaponBuild = {
     platform,
     optic: platform === 'ferro308' ? 'scope4x' : pick(['iron', 'holo', 'holo'] as const),
     muzzle: pick(['flash', 'comp', 'suppressor'] as const),
     barrel: pick(['compact', 'standard', 'precision'] as const),
     mag: pick(['mag20', 'mag30', 'drum45'] as const),
-    ammo: 'fmj'
+    ammo: 'fmj',
+    ...(own && { own: own.id })
   };
   // Now and then somebody has been to the wrong shop.
   const { odd } = GUNS[platform];
@@ -113,7 +121,7 @@ export interface Somebody {
   name: string;
   hp: number;
   shield: number;
-  /** What they like to shoot with: the first of these that is around in this raid. */
+  /** What they take when their own gun is not there: the first of these that is around in this raid. */
   guns: WeaponPlatformId[];
   /** Things that are certainly in their pack. */
   carries: string[];
@@ -168,8 +176,7 @@ export class Rival extends Foe {
     squad.members.push(this);
     this.call = who?.name ?? callName();
     this.person = comes(this.call, squad.team);
-    const build = randomGun(rack.ready());
-    if (who) build.platform = who.guns.find((g) => rack.has(g)) ?? 'carbine74';
+    const build = gunOf(this.call, rack, who?.guns);
     this.stats = computeWeaponStats(build);
     this.mag = this.stats.magCapacity;
     this.person.hold(rack.assemble(build, this.person.light));

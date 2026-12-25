@@ -849,7 +849,7 @@ export class Raid implements Arena {
     this.dropped.update(dt, p.pos, p.alive);
     for (const b of this.boxes) b.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
-    dressAhead();
+    dressAhead(this.rack);
     this.sky(dt, camera);
     this.effects(dt, camera);
 
