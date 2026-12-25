@@ -119,6 +119,8 @@ export class Hobby {
   private readonly all: THREE.Mesh[] = [];
   private readonly loose = new Set<THREE.Mesh>();
   private readonly fallen: Fallen[] = [];
+  /** What lies on the lap, and where it lies when there is no lap any more. */
+  private readonly lapped: { mesh: THREE.Mesh; to: THREE.Vector3 }[] = [];
   private readonly want = { l: 0, r: 0, fl: 0, fr: 0 };
   private readonly back = { ahead: 0, left: 0, side: 0 };
   private readonly gaze = { left: 0, up: 0 };
@@ -172,6 +174,11 @@ export class Hobby {
     if (loose) this.loose.add(mesh);
     this.at(place).add(mesh);
     return mesh;
+  }
+
+  /** These lie on the lap. When somebody jumps up they sink down on the seat, so far away. */
+  public lap(by: Point, ...meshes: THREE.Mesh[]): void {
+    for (const mesh of meshes) this.lapped.push({ mesh, to: new THREE.Vector3(...by) });
   }
 
   /** The same thing once more. */
@@ -345,6 +352,7 @@ export class Hobby {
     }
     // A chair stays where it was.
     for (const mesh of [...this.along.children]) if (mesh instanceof THREE.Mesh) this.ground.attach(mesh);
+    for (const l of this.lapped) l.to.add(l.mesh.position);
     this.along.visible = false;
     this.release();
   }
@@ -383,17 +391,32 @@ export class Hobby {
     }
     // Both arms up in the air, and the feet off the ground.
     if (!on && this.startled && p.beat === null) this.hands([[0.42, 1.75 * this.size, 0.1], [0.2, 1, 0], [0, 0, 1]], 1);
+    const hop = !on && this.startled ? 0.2 * bump(this.since, 0, 0.34) : 0;
+    p.root.position.set(off.x * k, 0, off.z * k).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(pos);
+    p.root.position.y += off.y * k + hop;
+    p.root.quaternion.setFromEuler(e0.set(off.pitch * k, yaw + off.turn * k, off.roll * k));
     let { ahead, left: round } = back;
     let { left, up } = this.gaze;
+    let side = 0;
     if (!on) left = up = 0;
     else if (stare) {
       // Up from the work, and round to whoever is there. Seen from the body, for it may lie on its belly.
-      v0.copy(stare).setY(stare.y + EYES - this.heights.eye).sub(p.root.position).applyQuaternion(q0.copy(p.root.quaternion).invert());
-      const to = clamp(Math.atan2(v0.x, v0.z), -2, 2);
+      const lies = Math.abs(off.pitch) > 0.8;
+      v0.copy(stare).setY(stare.y + EYES).sub(p.root.position).applyQuaternion(q0.copy(p.root.quaternion).invert());
+      v0.y -= lies ? EYES * this.size : this.heights.eye - off.y;
       ahead *= 0.5;
-      round = to * 0.3;
-      left = clamp(to * 0.7, -1.2, 1.2);
-      up = clamp(Math.atan2(v0.y, Math.hypot(v0.x, v0.z)) + ahead * 0.25, -0.5, 0.8);
+      if (lies) {
+        // The head goes back, or the chin down on the chest. What is a turn for the others is here a turn round the way the chest looks.
+        const s = v0.y < 0 ? -1 : 1;
+        up = clamp(s * Math.atan2(Math.hypot(v0.x, v0.y), v0.z), -0.5, 1.35);
+        side = clamp(-Math.atan2(v0.x * s, v0.y * s), -0.9, 0.9);
+        left = round = 0;
+      } else {
+        const to = clamp(Math.atan2(v0.x, v0.z), -2, 2);
+        round = to * 0.3;
+        left = clamp(to * 0.7, -1.2, 1.2);
+        up = clamp(Math.atan2(v0.y, Math.hypot(v0.x, v0.z)) + ahead * 0.25, -0.5, 0.8);
+      }
     }
     // How firmly the hands do what they are told.
     const hold = on ? (this.k >= 1 ? 1 : k) : this.startled ? 1 - rise(this.since, FRIGHT.long, FRIGHT.down) : k;
@@ -411,14 +434,11 @@ export class Hobby {
     p.bow.side = damp(p.bow.side, back.side * k, 11, dt);
     p.gaze.left = damp(p.gaze.left, left * k, stare ? 16 : 9, dt);
     p.gaze.up = damp(p.gaze.up, up * k, stare ? 16 : 9, dt);
-    const hop = !on && this.startled ? 0.2 * bump(this.since, 0, 0.34) : 0;
-    p.root.position.set(off.x * k, 0, off.z * k).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(pos);
-    p.root.position.y += off.y * k + hop;
-    p.root.quaternion.setFromEuler(e0.set(off.pitch * k, yaw + off.turn * k, off.roll * k));
+    p.gaze.side = damp(p.gaze.side, side * k, stare ? 16 : 9, dt);
     if (!on && this.k <= 0 && (!this.startled || this.since >= FRIGHT.long + FRIGHT.down)) {
       this.over = true;
       p.root.rotation.set(0, yaw, 0);
-      p.bow.ahead = p.bow.left = p.bow.side = p.gaze.left = p.gaze.up = 0;
+      p.bow.ahead = p.bow.left = p.bow.side = p.gaze.left = p.gaze.up = p.gaze.side = 0;
       p.foot.l.w = p.foot.r.w = 0;
       p.stoops = false;
       if (p.beat === null) {
@@ -462,6 +482,7 @@ export class Hobby {
   }
 
   private fall(dt: number): void {
+    if (this.state === 'dropped') for (const l of this.lapped) l.mesh.position.lerp(l.to, 1 - Math.exp(-dt * 12));
     for (const f of this.fallen) {
       if (f.still) continue;
       f.v.y -= 11 * dt;
