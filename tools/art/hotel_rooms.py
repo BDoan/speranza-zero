@@ -82,6 +82,7 @@ def kit(d):
     D('fireplace', t.fireplace)
     D('coats', t.coats, (1.7, .5, 1.7))
     D('stall', t.stall)
+    D('embers', t.embers)
     D('scrap', t.scrap)
     D('scrap_big', lambda w: t.scrap(w, 5, 1.35))
     D('scrap_small', lambda w: t.scrap(w, 9, .62))
@@ -144,6 +145,9 @@ class Room:
     def works(self, u, v, yaw=0, color=CAMP, power=6.0):
         self.put('lamp_works', u, v, yaw, HIGH, solid=False)
         self.lamp(u, v, HIGH - 1.55, color, power, 8)
+
+    def fire(self, u, v, k=1.0):
+        self.d.fire(*self.xy(u, v), self.z, k)
 
     def case(self, u, v, yaw=0, kind='case'):
         self.d.case(*self.xy(u, v), self.z, self.yaw(yaw), kind)
@@ -700,7 +704,7 @@ def camp(d, ROOMS):
 # ------------------------------------------------------------------ floor 2: burnt out
 def burnt(d, ROOMS):
     w, z = d.w, S * 3
-    dark = .34
+    dark = .52
     corridors(d, 3, False, dark)
     board(w, 'floor2', .85, 10, 26.0, z + 2.82)
     for x, y, n in ((5.1, 22.5, (1, 0, 0)), (14.9, 25.5, (-1, 0, 0)), (14.9, 19.5, (-1, 0, 0)), (5.1, 28.5, (1, 0, 0))):
@@ -709,9 +713,10 @@ def burnt(d, ROOMS):
         w.decal('oil', 2.0, (x, y, z), (0, 0, 1), up=(0, 1, 0), lift=.018)
     d.put('door_fallen', 5.1, 22.5, z, 90, shade=dark, solid=False)
     d.put('lamp_works', 6.0, 20.6, z + HIGH, shade=.6)
-    d.lamp(6.0, 20.6, z + 1.6, ALARM, 5, 9)
+    d.lamp(6.0, 20.6, z + 1.6, ALARM, 7, 11)
     d.put('lamp_works', 14.0, 27.6, z + HIGH, 40, shade=.6)
-    d.lamp(14.0, 27.6, z + 1.6, ALARM, 5, 9)
+    d.lamp(14.0, 27.6, z + 1.6, ALARM, 7, 11)
+    d.fire(9.4, 10.6, z)
 
     w.zone = R2
     for n, sx, sy, bed, extra in (('D', 1, 1, 'bed_broken', 0), ('G', 1, 1, 'bed_broken', 1), ('F', -1, 1, 'bed_broken', 2), ('H', -1, 1, None, 3)):
@@ -738,13 +743,15 @@ def burnt(d, ROOMS):
         r.put('armchair', .95, 4.9, 60, tint='#6a5a48') if extra != 3 else r.put('armchair', .9, 5.0, 30, .3, tilt=(-90, 10), tint='#6a5a48', solid=False)
         r.put('papers0', 2.9, 3.6)
         bathroom(r, (4.0, .52, 180), (3.1, 1.70, 90), (4.9, 2.0, -90))
-    # Embers that never went out.
+    # Fires that never went out.
     ember = Room(d, ROOMS['G'], z, 1, 1, dark)
-    ember.lamp(1.4, 1.6, .9, EMBER, 4, 6)
+    ember.fire(2.3, 3.9)
     ember.case(.65, 3.2, 90)
     back = Room(d, ROOMS['F'], z, -1, 1, dark)
-    back.lamp(1.6, 1.4, 1.0, EMBER, 4, 6)
+    back.fire(.95, 3.35, .85)
     back.case(4.4, 5.4, -90)
+    for n, sx, u, v in (('D', 1, 2.3, 3.9), ('H', -1, 2.2, 2.6)):
+        Room(d, ROOMS[n], z, sx, 1, dark).fire(u, v, .8)
 
     salon = Room(d, ROOMS['M'], z, shade=dark)
     salon.put('sofa_long', 3.6, .75, 172)
@@ -758,7 +765,8 @@ def burnt(d, ROOMS):
     salon.picture('soot', 2.6, 'E', 3.0, 1.7, h=3.0, lift=.02)
     salon.picture('oil', 4.0, 'F', (3.4, 3.6), 0, lift=.018)
     salon.picture('oil', 3.6, 'C', (3.4, 3.0), 0, lift=.018)
-    salon.lamp(3.4, 3.4, .9, EMBER, 5, 7)
+    salon.fire(4.4, 5.6, 1.25)
+    salon.lamp(2.0, 2.0, 1.7, EMBER, 3, 7)
     salon.case(6.3, 1.0, -90)
     salon.put('papers1', 2.2, 5.0)
     bathroom(salon, (5.5, 8.42, 0), (4.1, 7.3, 90), (6.9, 7.1, -90))
@@ -895,7 +903,8 @@ def suite(d, ROOMS):
     for v in (1.5, 4.5):
         l.wall('curtain_b', 'W', v, tint='#274f86', solid=False)
     l.put('chandelier_small', 3.6, 3.2, 0, HIGH)
-    l.lamp(3.6, 3.2, 1.9, WARM, 7, 8)
+    l.lamp(3.6, 3.2, 1.9, WARM, 9, 9)
+    l.globe(4.9, 7.4, power=5)
     bathroom(l, (1.25, 8.42, 0), (.02, 7.2, 90), (2.9, 7.6, -90))
     l.globe(1.6, 7.3, power=3)
 
@@ -917,7 +926,8 @@ def suite(d, ROOMS):
     for u in (1.5, 4.5):
         m.wall('curtain', 'S', u, tint='#274f86', solid=False)
     m.put('chandelier_small', 4.2, 3.2, 0, HIGH)
-    m.lamp(4.2, 3.2, 1.9, WARM, 8, 9)
+    m.lamp(4.2, 3.2, 1.9, WARM, 10, 10)
+    m.globe(2.3, 6.9, power=5)
     bathroom(m, (5.5, 8.42, 0), (4.1, 7.3, 90), (6.9, 7.1, -90))
     m.globe(5.3, 7.4, power=3)
 

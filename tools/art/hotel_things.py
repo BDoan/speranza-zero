@@ -319,6 +319,24 @@ def scrap(w, seed=1, k=1.0):
 
 
 @piece
+def embers(w, seed=3):
+    """What a fire left: charred beams over coals that still glow. The game lets it burn."""
+    r = random.Random(seed)
+    for i in range(9):
+        a = i * 40 + r.uniform(-14, 14)
+        w.lathe([(0, .02), (.13, .03), (.11, .09), (0, .13)], 6, m=T(r.uniform(-.32, .32), r.uniform(-.30, .30), 0) @ R(a, 'Z'), mat='lamp', tint=rgb('#ff6a1e'))
+    for i in range(8):
+        a = i * 45 + r.uniform(-12, 12)
+        L = r.uniform(.55, 1.05)
+        bx(w, 'wood', (L, .09, .08), (0, 0, 0), rgb('#2a2320'), .006, m=R(a, 'Z') @ T(L * .30, 0, .16 + .03 * (i % 3)) @ R(r.uniform(14, 34), 'Y'))
+    for i in range(10):
+        a, d = r.uniform(0, math.tau), r.uniform(.35, .85)
+        s = r.uniform(.08, .22)
+        bx(w, 'wood', (s, s * .6, .05), (0, 0, 0), rgb('#332a26'), 0, m=T(d * math.cos(a), d * math.sin(a), .025) @ R(r.uniform(0, 180), 'Z'))
+    w.solid((.9, .9, .3), (0, 0, .15), 0, METAL, 2)
+
+
+@piece
 def cable(w, seed=1, L=2.6):
     """Cables hanging from the ceiling (z = 0) with a dim light at one end."""
     r = random.Random(seed)

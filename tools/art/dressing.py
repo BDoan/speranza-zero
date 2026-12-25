@@ -4,6 +4,7 @@ import json
 import math
 
 import bpy
+import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -18,10 +19,27 @@ def hexa(c):
     return c if c is None or isinstance(c, str) else '#' + ''.join(f'{round(max(0, min(1, v)) * 255):02x}' for v in c)
 
 
+def joined(a, b):
+    """One mesh of two, with the materials of both."""
+    me = a.copy()
+    bm = bmesh.new()
+    bm.from_mesh(a)
+    n, k = len(bm.faces), len(a.materials)
+    bm.from_mesh(b)
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces[n:]:
+        f.material_index += k
+    bm.to_mesh(me)
+    bm.free()
+    for m in b.materials:
+        me.materials.append(m)
+    return me
+
+
 class Dressing:
     def __init__(self, w, mats, tex):
         self.w, self.mats = w, mats
-        self.rows, self.lamps, self.cases = [], [], []
+        self.rows, self.lamps, self.cases, self.fires = [], [], [], []
         self.kit, self.boxes, self.default, self.size = {}, {}, {}, {}
         self.make = {}
         info = json.load(open(f'{tex}/furniture.json'))
@@ -32,6 +50,7 @@ class Dressing:
                 continue
             name = ob.name
             me = ob.data
+            me.name, me.use_fake_user = 'kit_' + name, True
             me.transform(ob.matrix_world)
             me.uv_layers[0].name = 'tile'
             glass = name.endswith('_glass')
@@ -55,6 +74,15 @@ class Dressing:
             bpy.data.objects.remove(ob)
         for ob in set(bpy.data.objects) - old:
             bpy.data.objects.remove(ob)
+        # A lamp's glass belongs to the lamp; without it the lamp is dead.
+        for name in [n for n in self.kit if n.endswith('_glass')]:
+            glass, lamp = self.kit.pop(name), name[:-6]
+            self.default.pop(name)
+            dead = lamp + '_dead'
+            self.kit[dead], self.size[dead], self.boxes[dead], self.default[dead] = self.kit[lamp], self.size[lamp], self.boxes[lamp], self.default[lamp]
+            self.kit[lamp] = joined(self.kit[lamp], glass)
+            self.kit[dead].name = 'kit_' + dead
+            self.kit[lamp].name = 'kit_' + lamp
 
     def define(self, name, build, size=(0, 0, 0)):
         """A piece made by a function of tools/art/furnish.py or one like it."""
@@ -68,7 +96,7 @@ class Dressing:
         self.make[name](k)
         k.flush()
         ob = merge(k.parts, self.mats)
-        ob.data.name = 'kit_' + name
+        ob.data.name, ob.data.use_fake_user = 'kit_' + name, True
         ob.data.transform(ob.matrix_world)
         self.kit[name] = ob.data
         self.boxes[name] = [((b[0], b[1], b[2]), (b[3] * 2, b[4] * 2, b[5] * 2), math.degrees(b[6]), b[7], b[8]) for b in k.boxes]
@@ -106,6 +134,13 @@ class Dressing:
         p = self.w.space @ Vector((x, y, z))
         self.lamps.append([round(p.x, 2), round(p.z, 2), round(-p.y, 2), color, power, reach])
 
+    def fire(self, x, y, z=0.0, k=1.0):
+        """Embers with flames over them (the flames are the game's) and the light they give."""
+        self.put('embers', x, y, z, x * 90 % 360, scale=k)
+        self.lamp(x, y, z + .75 * k, '#ff8a40', 7 * k, 8)
+        p = self.w.space @ Vector((x, y, z))
+        self.fires.append([round(p.x, 2), round(p.z + .12 * k, 2), round(-p.y, 2), k])
+
     def case(self, x, y, z=0.0, yaw=0.0, kind='case'):
         """Something to search. 'case' is a loose box; other kinds are furniture that stands there anyway."""
         p = self.w.space @ Vector((x, y, z))
@@ -121,7 +156,7 @@ class Dressing:
         if me:
             return me
         me = self.kit[name].copy()
-        me.name = key
+        me.name, me.use_fake_user = key, False
         if tint or shade != 1:
             a = me.attributes['tint'].data
             c = np.zeros(len(me.loops) * 4, np.float32)
@@ -142,6 +177,17 @@ class Dressing:
             ob.matrix_world = m
             bpy.context.scene.collection.objects.link(ob)
             out.append(ob)
+        return out
+
+    def frames(self, names):
+        """The box round each piece, in the axes of the game: least and greatest x, y, z."""
+        out = []
+        for n in names:
+            me = self.kit[n]
+            p = np.zeros(len(me.vertices) * 3, np.float32)
+            me.vertices.foreach_get('co', p)
+            p = p.reshape(-1, 3)[:, [0, 2, 1]] * (1, 1, -1)
+            out.append([round(float(v), 3) for v in (*p.min(0), *p.max(0))])
         return out
 
     def table(self):

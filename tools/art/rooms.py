@@ -240,6 +240,12 @@ class Storey:
             a, b = o.at - o.width / 2, o.at + o.width / 2
             r = box(a, o.c + o.d0, b, o.c + o.d1) if o.axis == 'x' else box(o.c + o.d0, a, o.c + o.d1, b)
             sheet(w, r, (0, 0, z), (1, 0, 0), (0, 1, 0), Z, 'planks', (.62, .5, .42))
+        # The sides of the holes in inner walls.
+        for o in self.b.openings:
+            m = Point(o.at, o.c) if o.axis == 'x' else Point(o.c, o.at)
+            if o.d0 > -.2 and o.d1 < .2 and not o.blind and z - .1 < o.sill < top and not (self.cut is not None and self.cut.contains(m)):
+                w.zone = self.zone_at(m)
+                o.reveal(w, floor=z if o in doors else None)
         self.edges(w, holes)
         self.ends(w, gone)
 

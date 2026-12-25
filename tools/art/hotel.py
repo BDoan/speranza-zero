@@ -46,7 +46,7 @@ CARPETS = {2: rgb('#a8332e'), 3: rgb('#b8802f'), 4: rgb('#437f59'), 5: rgb('#335
 # ------------------------------------------------------------------ floor plans
 def black(c, k):
     """What the fire on the second floor left of a colour."""
-    return c if k != 3 else tuple(.30 * a + b for a, b in zip(c or (1, 1, 1), (.05, .035, .025)))
+    return c if k != 3 else tuple(.44 * a + b for a, b in zip(c or (1, 1, 1), (.07, .045, .03)))
 
 
 def corridor(k):
@@ -588,7 +588,7 @@ def main():
     print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles; by zone',
           [sum(size[names[r[0]]] for r in rows if r[9] == z) for z in range(8)], flush=True)
-    write_json(f'{out}/hotel.json', {**w.solids(), 'pieces': names, 'rows': rows, 'lamps': d.lamps, 'cases': d.cases})
+    write_json(f'{out}/hotel.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'cases': d.cases, 'fires': d.fires})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/hotel.raw.blend', compress=False, relative_remap=False)
 
