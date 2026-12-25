@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { House } from '../world/house';
+import type { HouseData } from '../world/house';
 
 /**
  * Furniture that comes apart. A piece in the joined mesh of a room is made of many parts that only happen to stand in
@@ -19,6 +19,14 @@ const GRAVITY = 11;
 const SOFT = 0.12;
 /** What lies on the floor and is at least this large (square metres) has things come to rest on top of it. */
 const SLAB = 0.07;
+
+/** Where pieces come from: a house full of furniture, or whatever stands about outdoors (`Yard`). */
+export interface Home {
+  name: string;
+  data: Pick<HouseData, 'pieces' | 'boxes' | 'rows' | 'cases' | 'loose' | 'swaps'>;
+  /** Hands out the corners of a piece for whoever moves them one by one. */
+  take(row: number): { shape: THREE.BufferGeometry; first: number; count: number; home: Float32Array } | null;
+}
 
 /** One part of a kind of furniture, in the axes of the piece. */
 export interface Part {
@@ -101,8 +109,8 @@ const q0 = new THREE.Quaternion();
 const m0 = new THREE.Matrix4();
 
 export class Wrecks {
-  private kinds = new Map<House, Map<number, Part[]>>();
-  private all = new Map<House, Map<number, Wreck>>();
+  private kinds = new Map<Home, Map<number, Part[]>>();
+  private all = new Map<Home, Map<number, Wreck>>();
   private moving: Body[] = [];
   private lying: Body[] = [];
   /** Lying things so large that others come to rest on them. */
@@ -118,7 +126,7 @@ export class Wrecks {
   }
 
   /** The piece in this row, ready to be moved. Null while its room has not been built yet. */
-  public take(house: House, row: number): Wreck | null {
+  public take(house: Home, row: number): Wreck | null {
     const known = this.all.get(house)?.get(row);
     if (known) return known;
     const t = house.take(row);
@@ -213,6 +221,15 @@ export class Wrecks {
   public loosen(b: Body, parts: Part[]): Body {
     b.parts = b.parts.filter((p) => !parts.includes(p));
     return this.follow(b, this.body(b.wreck, parts));
+  }
+
+  /** Some of its parts are gone for good: a new box for what is left. Only while it stands where it belongs. */
+  public refit(b: Body): void {
+    const { home, axes, half } = this.body(b.wreck, b.parts);
+    b.home.copy(home);
+    b.p.copy(home);
+    b.axes.copy(axes);
+    b.half.copy(half);
   }
 
   /** It comes apart: every part goes its own way, as fast as it was. */

@@ -37,19 +37,21 @@ Sounds
   Trombone: VSCO 2 Community Edition by Sam Gossner and Versilian Studios.
   (all CC0 1.0)
   Many of the hotel's things, whole and broken, of the dam's machines, of what a
-  storm carries, of what one can throw and of the odder guns: earshot by Leon Lin
-  (MIT License, see below), made from CC0 recordings by AO-SoundPawz,
-  BenjaminNelan, BigSoundBank (Joseph Sardin), BlueSiren, Breviceps, Capashen,
-  clubmydia+, coalcon, crharvey12, DJT4NN3R, egomassive, EpicSoundEffects,
-  florianreichelt, freesoundjon01, Joao_Janz, Karoryfer Samples, Kenney, Kinoton,
-  Lightnessko, lorenzgillner, martian, Mrguff, ohrpilot, OZØNA, qubodup, richwise,
-  Sadiquecat, SoundsExciting, Streety, thatkellytrna, Versilian Studios, vsco and
-  Zott820.
-  The disco band, the angry guitar, the music box, the harp, the celesta, the
-  slide whistle and the sleigh bells: Fluid R3 GM by Frank Wen and friends
-  (MIT License, see below).
-  The navigation system and everybody who is not the player's lifter are spoken by
-  Kokoro-82M, a free speech model by hexgrad (Apache License 2.0).
+  storm carries, of what one can throw, of the odder guns, of cars and of the
+  town: earshot by Leon Lin (MIT License, see below), made from CC0 recordings by
+  AO-SoundPawz, BenjaminNelan, BigSoundBank (Joseph Sardin), BlueSiren, Breviceps,
+  Bruno_Garcez, Capashen, clubmydia+, coalcon, crharvey12, DJT4NN3R, dslrguide,
+  egomassive, EpicSoundEffects, florianreichelt, freesoundjon01, idomusics,
+  Joao_Janz, Karoryfer Samples, Kenney, Kinoton, Lightnessko, lorenzgillner,
+  martian, Mrguff, ohrpilot, OZØNA, qubodup, Qvantor, richwise, rombart,
+  Sadiquecat, SoundsExciting, Streety, thatkellytrna, TRP, Versilian Studios,
+  visionear, vsco, XfiXy8 and Zott820.
+  The disco band, the polka band, the angry guitar, the music box, the harp, the
+  celesta, the slide whistle and the sleigh bells: Fluid R3 GM by Frank Wen and
+  friends (MIT License, see below).
+  The navigation system, the car, the lorry, the bus and everybody who is not the
+  player's lifter are spoken by Kokoro-82M, a free speech model by hexgrad (Apache
+  License 2.0).
 
 The machines, guns, buildings, the valley and some of the icons were made for
 this game.

@@ -59,7 +59,15 @@ const PRICES: Item[] = [
   ['extinguisher', 'Fire extinguisher', 85, 'We have lift-off'],
   ['goods0 goods1 goods2', 'Parcels, undelivered', 150, 'Return to sender'],
   ['drum drum_flat', 'Cable drum', 240, 'Unwound'],
-  ['scrap scrap_big scrap_small', 'Scrap (it was scrap before)', 1, 'Scrapped, again']
+  ['scrap scrap_big scrap_small', 'Scrap (it was scrap before)', 1, 'Scrapped, again'],
+  // Outdoors.
+  ['crate_big', 'Crate, large', 55, 'Signed for'],
+  ['brazier', 'Barbecue', 35],
+  ['solar', 'Solar panel, lightly used', 1300, 'Sunset'],
+  ['lamp_post', 'Street lamp', 900, 'Lights out'],
+  ['car', 'Small car, one careful owner', 2400, 'No parking'],
+  ['truck', 'Lorry and everybody’s parcels', 19000, 'Delivery attempted'],
+  ['bus', 'Bus, line 42', 64000, 'All change, please']
 ];
 const ITEMS = new Map(PRICES.flatMap((item) => item[0].split(' ').map((kind) => [kind, item] as const)));
 

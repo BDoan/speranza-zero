@@ -1,21 +1,23 @@
 import * as THREE from 'three';
 import type { Charge } from '../types/game';
-import { House } from '../world/house';
 import { Bill } from './bill';
 import { Junk } from './debris';
 import { Effects } from './effects';
 import { bubbles } from './gadgets';
 import { Ruins } from './ruins';
 import { Film } from './sheet';
+import type { Speaker } from './speaker';
 import { Tile } from './sprites';
 import { Thing } from './shapes';
 import { HOUSEHOLD, Stuff } from './stuff';
+import type { Home } from './wrecks';
+import { Yard } from './yard';
 
 /** What a part of a piece of furniture does when it is shot or blown up. */
 type Answer =
   | 'soft' | 'bottles' | 'crystal' | 'bulb' | 'china' | 'mirror' | 'toilet' | 'basin' | 'bath' | 'steam' | 'letters' | 'books' | 'clothes' | 'counter'
   | 'piano' | 'billiards' | 'radio' | 'pans' | 'fridge' | 'safe' | 'brass' | 'keys' | 'leaves' | 'canvas' | 'embers' | 'fuel' | 'ammo' | 'wire' | 'wood' | 'iron'
-  | 'tins' | 'foam' | 'powder' | 'sand' | 'shower';
+  | 'tins' | 'foam' | 'powder' | 'sand' | 'shower' | 'shell' | 'sun';
 
 /** Which part of the piece it is: from one height to another above its foot, and how deep from the wall. Nothing: all of it. */
 type Part = [Answer, number?, number?, number?];
@@ -74,7 +76,13 @@ const PARTS = new Map<string, Part[]>([
   ...each('transformer server_rack control_desk control_wall cabinet cabinet_open switch_off switch_on', ['wire']),
   ...each('cage_lamp red_lamp white_lamp', ['bulb']),
   ...each('drum drum_flat crates crates_low mess_table workbench hat hat_rack', ['wood']),
-  ...each('flat_car bars', ['iron'])
+  ...each('flat_car bars', ['iron']),
+  // Outdoors.
+  ...each('car truck bus', ['shell']),
+  ...each('solar', ['sun', 0.5]),
+  ...each('crate_big', ['wood']),
+  ...each('lamp_post', ['iron']),
+  ...each('brazier', ['embers', 0.5])
 ]);
 
 /** Each answer has a sound of its own: how loud, and how many seconds until it may be heard again. */
@@ -84,7 +92,8 @@ const HEARD: Partial<Record<Answer, [string, number, number]>> = {
   clothes: ['on-clothes', 0.8, 0.16], counter: ['on-bell', 0.9, 0.12], piano: ['on-piano', 1, 0.16], billiards: ['on-balls', 0.9, 0.16], pans: ['on-pots', 0.8, 0.16], fridge: ['on-pots', 0.6, 0.16],
   safe: ['on-safe', 0.8, 0.12], brass: ['on-brass', 0.7, 0.08], keys: ['on-keys', 0.8, 0.14], leaves: ['on-leaves', 0.7, 0.1], canvas: ['on-canvas', 0.7, 0.1], ammo: ['on-ammo', 0.9, 0.5],
   fuel: ['flame', 0.7, 0.9], wire: ['zap', 0.35, 0.12], wood: ['on-wood', 0.5, 0.05], iron: ['on-metal', 0.5, 0.05],
-  tins: ['on-pots', 0.45, 0.1], foam: ['on-water', 0.7, 0.3], powder: ['on-pipes', 0.9, 0.3], sand: ['on-sand', 0.6, 0.12], shower: ['on-water', 0.9, 0.8]
+  tins: ['on-pots', 0.45, 0.1], foam: ['on-water', 0.7, 0.3], powder: ['on-pipes', 0.9, 0.3], sand: ['on-sand', 0.6, 0.12], shower: ['on-water', 0.9, 0.8],
+  shell: ['motor-hit', 0.8, 0.06], sun: ['on-glass', 0.8, 0.09]
 };
 
 /** Seconds a piece needs between two answers. */
@@ -95,7 +104,7 @@ const FAR = 46;
 const BLAMED = 30;
 
 export interface Piece {
-  house: House;
+  house: Home;
   row: number;
   /** What the house calls it, and the box round it in its own axes. */
   kind: string;
@@ -156,41 +165,49 @@ const TAGS = ['#a3272f', '#23543a', '#23385f'];
 export interface Room {
   ground(x: number, z: number, y: number): number;
   light(at: THREE.Vector3, amb: THREE.Color, glow: THREE.Color): void;
-  /** Its solid boxes, and a way to take one out or put it back. */
+  /** Its solid boxes, and a way to take one out or put it back. The same for its posts and barrels: x, y, z, how thick, how high. */
   boxes: readonly number[][];
   solid(box: number, on: boolean): void;
+  posts: readonly number[][];
+  post(i: number, on: boolean): void;
   /** Hurts everybody near a place. `mine`: it was the player's doing; `bare`: without fire and thunder of its own. */
   hurt(at: THREE.Vector3, radius: number, damage: number, mine: boolean, bare: boolean, note: string): void;
   /** Something to read for the player. */
   note(text: string): void;
+  /** Everybody within so many metres comes and looks what is so loud there. */
+  lure(at: THREE.Vector3, reach: number, mine: boolean): void;
+  /** Is there somebody here who would mind being run over? */
+  near(at: THREE.Vector3, radius: number): boolean;
+  /** A thing says something: its recording, and the words. Gives back what interrupts it, if it is heard at all. */
+  speak(who: Speaker, id: string, text: string): (() => void) | null;
 }
 
 /** Furniture that answers: what it is full of flies out, and in the end it breaks (`Ruins`). */
 export class Furniture {
-  private pieces: Piece[] = [];
+  /** What stands in each house, and the box round all of it. */
+  private homes: { pieces: Piece[]; box: THREE.Box3 }[] = [];
   private stuff: Stuff;
   private ruins: Ruins;
   /** The last bullet: some are told twice, once on their way and once where they end. */
   private last = { to: new THREE.Vector3(), time: -1, met: new Set<Piece>() };
   private now = 0;
   private said = new Map<string, number>();
-  private boxes: THREE.Box3[] = [];
   private readonly charges = new Bill();
   /** How much larger than life everything is drawn, so that one still sees across a hall that it was a sock. */
   private big = 1;
 
   constructor(
     private fx: Effects,
-    houses: House[],
+    houses: Home[],
     private room: Room,
-    private play: (sound: string, at: THREE.Vector3, volume: number, rate: number) => void
+    private play: (sound: string, at: THREE.Vector3, volume: number, rate: number) => (() => void) | null
   ) {
     for (const house of houses) this.fill(house);
     this.stuff = new Stuff({ ...room, sight: (p, d, max) => fx.sight(p, d, max) }, HOUSEHOLD);
     this.stuff.onHop = (kind, at, speed, times) => this.hop(kind, at, speed, times);
     fx.group.add(this.stuff.group);
     this.ruins = new Ruins(fx, {
-      ...room, pieces: this.pieces, stuff: this.stuff,
+      ...room, pieces: this.homes.flatMap((h) => h.pieces), stuff: this.stuff,
       burst: (p, at, out, hard) => p.parts.forEach((part) => this.answer(p, part, at, out, null, hard)),
       say: (id, at, volume, rate, rest) => this.say(id, at, volume, rate, rest),
       broke: (p) => this.charge(p)
@@ -208,12 +225,12 @@ export class Furniture {
     if (note) this.room.note(note);
   }
 
-  private fill(house: House): void {
+  private fill(house: Home): void {
     const { pieces, boxes, rows, cases, loose = {}, swaps = {} } = house.data;
     // What opens, turns or is searched stays as it is.
     const kept = new Set([...cases.flatMap((c) => c.slice(5) as number[]), ...Object.values(loose), ...Object.values(swaps).flat()]);
     const box = new THREE.Box3();
-    const from = this.pieces.length;
+    const all: Piece[] = [];
     rows.forEach(([kind, x, y, z, qx, qy, qz, qw, size], row) => {
       const parts = PARTS.get(pieces[kind]);
       if (!parts) return;
@@ -223,7 +240,7 @@ export class Furniture {
       const at = new THREE.Vector3(x, y, z);
       const turn = new THREE.Quaternion(qx, qy, qz, qw);
       const mid = min.clone().lerp(max, 0.5).multiplyScalar(size).applyQuaternion(turn).add(at);
-      this.pieces.push({
+      all.push({
         house, row, kind: pieces[kind], min, max, at, turn, size, mid,
         back: turn.clone().invert(),
         reach: (min.distanceTo(max) / 2) * size + 0.05,
@@ -234,18 +251,18 @@ export class Furniture {
       box.expandByPoint(mid);
     });
     // Whatever carries something to search has to go on carrying it.
-    for (const p of this.pieces.slice(from)) {
+    for (const p of all) {
       p.fixed ||= cases.some(([x, y, z]) => {
         a1.set(x, y, z).sub(p.at).applyQuaternion(p.back).divideScalar(p.size);
         return a1.y > 0.2 && a1.y < p.max.y + 0.2 && a1.x > p.min.x && a1.x < p.max.x && a1.z > p.min.z && a1.z < p.max.z;
       });
     }
-    this.boxes.push(box.expandByScalar(3));
+    this.homes.push({ pieces: all, box: box.expandByScalar(5) });
   }
 
-  /** Is this place in one of the houses? */
-  private within(p: THREE.Vector3): boolean {
-    return this.boxes.some((b) => b.containsPoint(p));
+  /** Everything in the houses that hold one of these places. */
+  private around(...places: THREE.Vector3[]): Piece[] {
+    return this.homes.filter(({ box }) => places.some((p) => box.containsPoint(p))).flatMap((h) => h.pieces);
   }
 
   public update(dt: number): void {
@@ -259,7 +276,7 @@ export class Furniture {
     this.stuff.clear();
     this.said.clear();
     this.charges.clear();
-    for (const p of this.pieces) {
+    for (const p of this.homes.flatMap((h) => h.pieces)) {
       p.ready = 0;
       for (const b of p.parts) b.hits = 0;
     }
@@ -272,7 +289,7 @@ export class Furniture {
 
   /** Was there something here that has come down since? */
   public away(at: THREE.Vector3): boolean {
-    return this.within(at) && this.ruins.away(at);
+    return this.around(at).length > 0 && this.ruins.away(at);
   }
 
   // ---------------------------------------------------------------- who is hit
@@ -282,13 +299,14 @@ export class Furniture {
    * many rifle bullets one of the player's counts for; 0 = it is somebody else's.
    */
   public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2, worth = 0): void {
-    if (!this.within(to) && !this.within(from)) return;
+    const pieces = this.around(to, from);
+    if (!pieces.length) return;
     const way = a0.subVectors(to, from);
     const long = way.length();
     if (long < 0.01) return;
     way.divideScalar(long);
     const found: { piece: Piece; part: Bit; near: number; far: number }[] = [];
-    for (const p of this.pieces) {
+    for (const p of pieces) {
       if (p.over) continue;
       // The nearest point of the way to the middle of the piece.
       a1.subVectors(p.mid, from);
@@ -327,11 +345,12 @@ export class Furniture {
 
   /** Something has gone off here. `size` 1 is a blast of five metres. */
   public blast(at: THREE.Vector3, size: number): void {
-    if (!this.within(at)) return;
+    const pieces = this.around(at);
+    if (!pieces.length) return;
     const wide = 1 + 3.2 * size;
     const from = at.clone();
     this.fx.soon(0.03, () => this.ruins.stir(from, wide, 5 * Math.sqrt(size), 60));
-    const near = this.pieces
+    const near = pieces
       .map((p) => ({ p, d: Math.max(0, p.mid.distanceTo(from) - p.reach * 0.6) }))
       .filter(({ p, d }) => !p.over && d < wide && Math.abs(p.mid.y - from.y) < 2.4)
       .sort((a, b) => a.d - b.d)
@@ -367,10 +386,10 @@ export class Furniture {
     part.hits++;
   }
 
-  private say(id: string, at: THREE.Vector3, volume: number, rate = 1, rest = 0.08): void {
-    if (this.now < (this.said.get(id) ?? 0)) return;
+  private say(id: string, at: THREE.Vector3, volume: number, rate = 1, rest = 0.08): (() => void) | null {
+    if (this.now < (this.said.get(id) ?? 0)) return null;
     this.said.set(id, this.now + rest);
-    this.play(id, at, volume, rate);
+    return this.play(id, at, volume, rate);
   }
 
   private hop(kind: Thing, at: THREE.Vector3, speed: number, times: number): void {
@@ -735,6 +754,23 @@ export class Furniture {
 
   private iron(h: Hit): void {
     this.fx.sparks(h.at, h.out, Math.ceil(9 * h.n), 3, 11, 0.8, '#ffc27a', 9, 0.018, 0.5);
+  }
+
+  /** Flakes of the paint that somebody polished every Sunday. */
+  private shell(h: Hit): void {
+    this.iron(h);
+    const { house, row } = h.piece;
+    const paint = house instanceof Yard ? house.paint(row) : '#b9b2a6';
+    const n = Math.ceil(5 * h.hard * h.n);
+    for (let i = 0; i < n; i++) this.fx.chip(h.at, a1.copy(h.out).multiplyScalar(rnd(1, 4)).add(a2.set(rnd(-1.6, 1.6), rnd(0.8, 3.2), rnd(-1.6, 1.6))), rnd(0.03, 0.07), 0.004, rnd(0.05, 0.1), i % 4 ? paint : '#4a4038', 2.2);
+  }
+
+  /** Blue glass, and a little of the light that was in it. */
+  private sun(h: Hit): void {
+    this.burst(h, 'shard', 12 * h.hard, 2.4, 1.6, 2, ['#16305e', '#24508c', '#0f1f3d', '#8fc4ea'], 1.4);
+    this.fx.arc(h.at, a3.set(h.at.x + rnd(-1, 1), h.at.y - rnd(0, 0.5), h.at.z + rnd(-1, 1)).clone(), '#9fd8ff', 0.12, 0.2);
+    this.fx.sparks(h.at, h.out, Math.ceil(10 * h.n), 2, 8, 1.2, '#a8e4ff', 9, 0.02, 0.6);
+    this.fx.blink(h.at, '#9fd8ff', 5, 0.14);
   }
 }
 

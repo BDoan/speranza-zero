@@ -1244,8 +1244,125 @@ def found():
     spare('carried', -12.0, *[glide(played('recorder', 72, 3.7), 1.3, path) for path in ([(0, 1), (0.08, 1), (0.8, 4.4), (1, 4.4)], [(0, 0.82), (0.32, 1.9), (0.46, 1.35), (0.94, 3.7), (1, 4)])], out=0.06)
 
 
+def traffic():
+    """What stands about in the valley, and does not like to be shot."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    of = lambda name, long=0.8, rate=1.0, start=None, out=0.08: even(free(name, long, start, rate, out))
+    # The alarm of a small car, the beep of a lorry that comes backwards, the bell of a bus, and the chime of an open door.
+    sound('motor-horn', -9.0, *[stack((of('car-horn', 0.34, k, None, 0.05), 1, 0), (of('car-horn', 0.34, 1.26 * k, None, 0.05), 0.6, 0.004)) for k in (1.1, 1.09)], out=0.05)
+    sound('motor-beep', -10.0, of('truck-reverse', 0.4, 1, 1.88, 0.06), out=0.05)
+    sound('motor-bell', -11.5, of('elevator-ding', 1.3, 1.5, None, 0.4), out=0.3)
+    sound('motor-chime', -12.0, played('celesta', 93, 0.9, 0.3), out=0.2)
+    # Bullets in a car door, in a bonnet, in a wing.
+    sound('motor-hit', -10.5, *[stack((of('trunk', 0.3, 1.5 * k), 1, 0), (of(tin, 0.35, 0.9 * k), 0.6, 0.002), (of(steel, 0.3, 1.1 * k), 0.35, 0), (CRACK()[0], 0.3, 0)) for tin, steel, k in (('tin-0', 'step-metal-0', 1), ('tin-1', 'metal-light-0', 1.12), ('tin-1', 'step-metal-0', 0.88), ('tin-2', 'metal-light-4', 1.05))])
+    # The radiator boils like a kettle: higher and higher until it is over.
+    boils = of('kettle-whistle', 2.65, 1, 3, 0.03)
+    up = np.linspace(0.3, 1, len(boils))
+    hiss = even(np.resize(free('steam', 1.7, 0.1), len(up)))
+    sound('motor-boils', -11.5, stack((boils, 1, 0), (hiss * up, 0.35, 0), (of('drain-gurgle', 1.6, 1.4), 0.2, 0.2)), out=0.03)
+    # What goes up comes down again, and whistles as it does.
+    sound('motor-falls', -13.5, glide(played('recorder', 72, 3.7), 1.05, [(0, 2.6), (1, 0.7)]), out=0.05)
+    # A small car from five metres up. A nut rolls away last.
+    blow = lambda k: stack((of('impact-car', 0.5, 0.8 * k), 1, 0), (of('impact-slam', 1, 0.6 * k), 1, 0), (of('smash-1', 1, 0.8 * k), 0.7, 0.01), (of('trunk', 0.5, 0.7 * k), 0.8, 0))
+    bits = ((of('shatter', 1.2, 0.9), 0.55, 0.03), (of('crash', 1.6, 1.1), 0.35, 0.02), (of('metal-drop', 0.8), 0.4, 0.42), (of('tin-1', 0.5), 0.3, 0.62), (of('metal-light-4', 0.5), 0.25, 0.8), (of('gear', 0.7, 0.8), 0.25, 0.8), (of('gear', 0.7), 0.15, 1.1))
+    sound('motor-lands', -6.5, *[echo(warm(dense(stack((blow(k), 1, 0), (blow(1.2 * k), 0.4, 0.34), *bits), 0.7)), (0.14, 0.2), (0.31, 0.12)) for k in (1, 0.88)], out=0.4)
+    # Rubber on the road, with a rim in it.
+    sound('motor-tyre', -13.0, *[warm(stack((of('ball-bounce', 0.3, 0.62 * k), 1, 0), (of('drop-sack', 0.25, 0.8 * k), 0.7, 0), (of('brake-drum', 0.5, 0.9 * k), 0.12, 0.004))) for k in (1, 1.1, 0.92)])
+    # A post that has stood there for sixty years gives up, and comes down.
+    creak = lambda k: of('floor-creak', 0.36 / k, k, 0, 0.12)
+    sound('post-creaks', -11.0, stack((of('clang', 0.4, 0.8), 0.35, 0), (creak(0.35), 1, 0.03), (creak(0.4), 1.1, 0.85), (creak(0.47), 1.2, 1.5)), out=0.1)
+    pole = lambda k: stack((of('brake-drum', 1.2, 0.5 * k), 0.8, 0), (of('clang', 1.2, 0.7 * k), 0.8, 0), (of('impact-slam', 0.8, 0.75 * k), 0.9, 0))
+    sound('post-falls', -7.5, *[echo(warm(stack((pole(k), 1, 0), (pole(1.12 * k), 0.4, 0.3), (pole(1.2 * k), 0.16, 0.52), (of('bulb', 0.5), 0.5, 0.02), (of('glass-heavy-1', 0.6), 0.3, 0.05))), (0.13, 0.18), (0.3, 0.1)) for k in (1, 0.9)], out=0.3)
+    # A sunny afternoon, all at once: hot fat, a hundred times a second, and a fly in it.
+    arcs = np.concatenate([np.full(int(n * SR), g) for n, g in ((0.07, 1), (0.03, 0.1), (0.1, 0.9), (0.05, 0.05), (0.16, 1), (0.06, 0.1), (0.05, 0.8), (0.09, 0), (0.2, 1), (0.05, 0.1), (0.12, 0.7), (0.1, 0), (0.06, 0.8), (0.11, 0))])
+    arcs = uniform_filter1d(arcs, 90)
+    saws = np.abs(np.sin(np.pi * 100 * np.arange(len(arcs)) / SR)) ** 5
+    fat = even(np.resize(band(free('frying', 1.2, 1), 900, None), len(arcs)) * saws)
+    fly = even(drive(np.resize(free('fly', 1.2, 0.4), len(arcs)), 4))
+    snaps = ((of('hammer-crack', 0.2, 1.1), 0.7, 0), (of('slapstick', 0.2, 1.2), 0.6, 0.33), (of('popper', 0.3), 0.5, 0.62), (of('bulb', 0.4, 0.8), 0.6, 1.02))
+    sound('short-circuit', -8.0, stack((fat * arcs, 1, 0), (fly * arcs, 0.25, 0), *snaps), out=0.1)
+    # What they have to say, each out of its own loudspeaker: one in the dashboard, one behind the grille, one over the seats. `tools/audio/machines.py` speaks it.
+    tail = lambda x: x[:np.flatnonzero(np.abs(x) > 0.02 * np.abs(x).max())[-1] + int(0.02 * SR)]
+    for kind, low, high, hard, ids in (('car', 380, 4600, 1.7, ('1', '2', '3', '4', 'fire', 'after')), ('truck', 300, 3300, 2.6, ('1', '2', 'fire', 'bang', 'after')), ('bus', 260, 4800, 1.5, ('1', '2', 'fire', 'after'))):
+        for i in ids:
+            x = take(f'{kind}-{i}', 4, out=0.01)
+            sound(f'{kind}-{i}', -10.0, tail(dense(drive(band(x / np.abs(x).max(), low, high, 3), hard), 0.8)), out=0.01)
+
+
+def town():
+    """Stillwater: its night train, its bells, its cows, and what they play."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    of = lambda name, long=0.8, rate=1.0, start=None, out=0.08: even(free(name, long, start, rate, out))
+    # Wheels over the ends of the rails, two by two, and a great weight behind them.
+    pair = stack((of('trunk', 0.2, 0.7), 0.8, 0), (of('step-metal-0', 0.2, 0.7), 0.8, 0), (of('trunk', 0.2, 0.75), 0.7, 0.14), (of('step-metal-1', 0.2, 0.7), 0.7, 0.14))
+    roll = stack((of('train-passes', 3, 1, 1.5, 0.05), 1, 0), (of('quake', 3, 0.9, 1, 0.05), 0.3, 0))
+    endless('train-rolls', -17.0, stack((roll, 1, 0), *[(pair, 0.45, at) for at in (0.1, 0.72, 1.35, 1.97)])[:int(2.9 * SR)], 0.4)
+    # Iron on iron, slower and slower, a jolt through all the wagons, and the air goes out of the brakes.
+    scream = band(of('tyres', 2.5, 0.8, None, 0.7), 1500, None)
+    jolts = [(of('trunk', 0.4, 0.6 + 0.05 * i), 0.7 - 0.1 * i, 2.2 + 0.13 * i) for i in range(5)]
+    sound('train-brakes', -10.0, echo(stack((of('subway', 2.6, 1, 0.8, 0.6), 0.9, 0), (even(scream), 0.3, 0.1), *jolts, (of('steam', 1.3, 0.8), 0.7, 2.5)), (0.2, 0.18), (0.45, 0.1)), out=0.6)
+    # A little hammer between two bells.
+    strokes = [(of('desk-bell', 1.1, k), 1, 0.34 * i) for i, k in enumerate((0.8, 0.71) * 5)]
+    endless('level-crossing', -15.0, stack(*strokes)[int(0.68 * SR):int((0.68 + 4 * 0.34 + 0.05) * SR)], 0.05)
+    sound('cow', -9.5, *[warm(free('cow', 3, 0, k, 0.2)) for k in (1, 1.06, 1.14)], out=0.2)
+    sound('church-bell', -8.0, echo(warm(stack((of('tubular-bell', 4.4, 0.8, None, 2), 1, 0), (of('anvil', 0.6, 0.5), 0.12, 0))), (0.35, 0.22), (0.8, 0.12)), out=1.6)
+    # Stone on cobbles, a little out of round, and what a ton of cheese does to whoever does not step aside.
+    knocks = [(of(f'step-concrete-{i % 5}', 0.18, 0.5 + 0.03 * (i % 4)), 0.2 + 0.1 * (i % 3), 0.105 * i) for i in range(20)]
+    turns = [(of('drop-sack', 0.4, 0.5), 1.1, at) for at in (0.05, 1.0)]
+    endless('wheel-rolls', -15.0, stack((of('quake', 2.2, 1, 1, 0.05), 1, 0), (of('skateboard', 2.2, 0.8, 2.9, 0.05), 0.4, 0), *knocks, *turns)[:int(2.15 * SR)], 0.25)
+    wet = lambda name, k: of(name, 0.7, k)
+    sound('squash', -7.5, *[warm(dense(stack((wet('splash-plunge', 0.6 * k), 1, 0), (wet('squish-2', 0.55 * k), 1, 0.01), (wet('squish-4', 0.5 * k), 0.9, 0.09), (of('drop-sack', 0.4, 0.5 * k), 1, 0), (wet('squish-5', 0.6 * k), 0.6, 0.27), (of('water-plop', 0.9, 0.8 * k), 0.5, 0.42)), 0.7)) for k in (1, 1.15)], out=0.2)
+    polka()
+
+
+def polka():
+    """Eight bars for a wheezy accordion, a tuba and a cow. A sixteenth takes an eighth of a second."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    six = 0.125
+    long = 8 * 8 * six
+    y = np.zeros(int((long + 0.6) * SR))
+
+    def put(x, gain, at):
+        i = int(at * SR)
+        y[i:i + len(x)] += gain * x[:len(y) - i]
+
+    # Whoever plays it squeezes: every note begins a little too low, and there is air between the notes.
+    def squeeze(key, n, k=1.0):
+        x = even(played('accordion', key, 0.5, 0.04))
+        x = x[:int((n * six - 0.012) * SR)]
+        t = np.arange(len(x)) / SR
+        bent = np.interp(np.cumsum(k * (1 - 0.035 * np.exp(-t / 0.03)) + 0.006 * np.sin(2 * np.pi * 5.6 * t)), np.arange(len(x)), x, right=0)
+        return fade(bent, 0.03, 0.006)
+
+    tune = ((67, 1), (69, 1), (71, 1), (72, 1), (76, 2), (74, 1), (72, 1)), ((79, 1), (77, 1), (76, 2), (72, 2), (None, 2)), \
+           ((77, 2), (74, 1), (73, 1), (74, 2), (69, 2)), ((71, 1), (72, 1), (74, 2), (67, 2), (None, 2)), \
+           ((67, 1), (69, 1), (71, 1), (74, 1), (77, 2), (76, 1), (74, 1)), ((79, 2), (77, 1), (76, 1), (74, 2), (71, 2)), \
+           ((72, 1), (71, 1), (72, 1), (74, 1), (76, 1), (74, 1), (76, 1), (77, 1)), ((79, 2), (71, 2), (72, 2), (None, 2))
+    for i, bar in enumerate(tune):
+        at = i * 8
+        for key, n in bar:
+            if key:
+                put(squeeze(key, n), 0.9 if n > 1 else 0.75, at * six + 0.004 * (at % 3))
+            at += n
+    home, away = (48, 43, (64, 67, 72)), (50, 43, (65, 67, 71))
+    for i, (low, other, chord) in enumerate((home, home, away, away, away, away, home, home)):
+        for beat, root in enumerate((low, other)):
+            at = (i * 8 + beat * 4) * six
+            put(even(played('tuba', root, 0.34, 0.06)), 0.95, at)
+            put(played('drums', 36, 0.3), 0.35, at)
+            for key in chord:
+                put(squeeze(key, 1.3), 0.3, at + 2 * six)
+            put(played('drums', 38, 0.12, 0.08), 0.12, at + 2 * six)
+            put(even(free('cowbell', 0.2, None, 1.1 if beat else 0.95)), 0.13, at + (3 if beat else 2) * six)
+    # She comes in two sixteenths before the end, as rehearsed.
+    put(even(free('cow', 0.62, 1.75, 1.05, 0.2)), 0.75, long - 2.4 * six)
+    n = int(long * SR)
+    y[:len(y) - n] += y[n:]
+    endless('polka', -15.5, warm(y[:n], 0.6), 0)
+
+
 def main():
-    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco, leftovers, ruins, rotor, ownguns, found):
+    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco, leftovers, ruins, rotor, ownguns, found, traffic, town):
         f()
     OUT.mkdir(parents=True, exist_ok=True)
     places = write(OUT / 'sounds.ogg', [(v, k in ENDLESS) for k, vs in S.items() for v in vs], '40k')

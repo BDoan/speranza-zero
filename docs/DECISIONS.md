@@ -513,3 +513,16 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   everybody's secrets. The small pictures are photographs, taken by a tool from the game itself: 48 living people would be too much for a phone.
 - **Consequences:** There is a reason to creep up on somebody instead of shooting, and it takes many raids to fill the page. New clothes need new
   photographs, or the page and the person beside it do not match. Whoever is new in the game needs a hint, a hobby, a line for being caught and a remark by Grandma.
+
+## ADR-052: What stands outdoors is looked up by its size, and says something before it explodes
+- **Status:** Accepted (25 December 2026; the owner asked for outrageous effects and sounds, laughed out loud at the humour, and loves Borderlands and Duke Nukem).
+- **Context:** Indoors everything that is shot answers and breaks. Outdoors, where a raid begins and ends, a car was a rock in the shape of a car. The valley is one
+  model in a few large pieces, built by the thread that makes the world, which changes it often. Nothing in it says which triangles are a car.
+- **Decision:** The game finds them itself. Every car, crate, barrel, lamp post and panel comes from the same few functions in `tools/art/build.py`, so each has a
+  solid box of a size of its own. `Yard` looks for those boxes when the first raid begins, and takes whatever hangs together inside the bounds of such a thing. It stays part
+  of the valley, and costs nothing, until the first bullet; only then does it get a shape of its own. From there on it is a piece of furniture like all others.
+  A vehicle is a small character: it calls for help, warns, and has a last word. Its alarm lures enemies, so that shooting a car is a plan and not only a noise, and
+  between the fire and the bang there are three to five seconds in which one can run, or chase somebody there.
+- **Consequences:** Whoever moves cars about in the level, or adds one, has nothing to do for it. Whoever changes the size of a car's box in `build.py` has to change it in
+  `SORTS` in `src/fx/yard.ts` as well, or the car is a rock again. The search takes about a tenth of a second, once. The shadows and the light that were painted into the
+  valley beforehand stay on the ground when a car is gone. Machines that talk have voices of their own; the player's lifter keeps his.

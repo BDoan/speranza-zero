@@ -31,7 +31,7 @@ const FALL: Record<Thing, Fall> = {
   ball: { most: 26, gravity: 12, drag: 0.1, hops: 0.55, rolls: true, lies: 0.045, stays: 9 },
   sock: { most: 26, gravity: 8, drag: 1.3, lies: 0.012, stays: 11 },
   shorts: { most: 14, gravity: 5.5, drag: 2, sails: 0.4, lies: 0.016, stays: 13 },
-  duck: { most: 4, gravity: 11, drag: 0.2, hops: 0.6, rolls: true, stands: true, lies: 0.062, stays: 14 },
+  duck: { most: 16, gravity: 11, drag: 0.2, hops: 0.6, rolls: true, stands: true, lies: 0.062, stays: 14 },
   roll: { most: 5, gravity: 11, drag: 0.4, hops: 0.4, rolls: true, lies: 0.055, stays: 12 },
   pan: { most: 12, gravity: 13, drag: 0.2, hops: 0.34, rolls: true, stands: true, lies: 0.02, stays: 8 },
   key: { most: 22, gravity: 13, drag: 0.3, hops: 0.3, lies: 0.01, stays: 8 },
