@@ -55,7 +55,8 @@ export class Home implements Desk {
   private car = el('div.car');
   private turns = TURN.map((_, n) => el(`i.turn${n ? '.next' : ''}`));
   private main = el('main');
-  private touch = el('div.spinner');
+  /** Between the plates: here a finger turns what the camera shows. */
+  public readonly touch = el('div.spinner');
   private toastBox = el('div.toasts');
   private purse = el('b');
   private shownTokens = -1;

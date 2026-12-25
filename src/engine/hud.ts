@@ -87,6 +87,8 @@ export class HudState {
   /** Cases close by that nobody has opened. */
   public things: { at: THREE.Vector3; dist: number; screen?: OnScreen }[] = [];
   public bag = { n: 0, cap: 0, worth: 0 };
+  /** The thing to throw that was brought along, by its key in the armory, and how many are left. */
+  public gadget: { key: string; n: number } | null = null;
   public talk = false;
   public frost = 0;
   public shelter: string | null = null;

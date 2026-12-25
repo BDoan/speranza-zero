@@ -122,8 +122,9 @@ somebody's suitcase, is paid in mints and would rather be elsewhere. They are al
 **A circus lives round the station.** It missed the last lift and has been there ever since. Henk eats the sandwich the lifter has
 been looking for, and hides it behind his back as soon as the lifter turns round (turn him with a finger). Lupe, the ringmaster,
 dances on a road barrier. Arvid carries a crate back and forth, because nobody has told him where to put it. Kit repairs a toaster
-that shoots back. The fifth is no circus artist but the lifter's Grandma, who juggles bombs. Whoever comes home alive is thrown into
-the air by all of them.
+that shoots back. The fifth is no circus artist but the lifter's Grandma, who juggles bombs. Tap any of them and they answer; now and
+then they say something without being asked. Whoever comes home alive is thrown into the air by all of them, on the beat of the song.
+When the song asks who has got the sandwich, the lifter waits for the answer up there, and everybody looks at Henk.
 
 - The jokes are our own, none from other games, films or real people, and none about where somebody is from, how old they
   are, or whether they are a man or a woman. They are about what somebody wants, thinks of themselves, or gets wrong.
@@ -247,7 +248,8 @@ The middle stays free, and what matters most is where the eyes are already.
 - **In the valley:** a dot on every case that nobody has opened, and a sign on the thing within reach.
 
 Five buttons are always there: FIRE, AIM, ROLL, CROUCH, RELOAD with your gun above its ammunition. HEAL, OPEN / CALL / GET IN
-and TALK come when they make sense. ROLL turns cream and shows an arrow over a block while something stands in front that it would
+and TALK come when they make sense. THROW is there for somebody who carries something to throw: it shows the thing itself and how many are
+left, holding it and sliding aims, letting go throws, and the bag or the pause menu puts the thing away again. ROLL turns cream and shows an arrow over a block while something stands in front that it would
 take you over; with a keyboard SPACE CLIMB appears. Bag and pause sit in the top corner. Every button can be moved, resized and made paler, separately for the inner screen,
 the cover screen held sideways and held upright.
 

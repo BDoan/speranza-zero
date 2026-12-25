@@ -21,7 +21,7 @@ const LOOK_MOUSE = 0.0012;
 /** What a sheet over the raid does with a key: it answers it, leaves it to the browser, or has no use for it. */
 export type Answer = 'used' | 'browser' | 'pass';
 
-type Role = 'stick' | 'look' | 'fire' | 'aim' | 'tap';
+type Role = 'stick' | 'look' | 'fire' | 'aim' | 'toss' | 'tap';
 
 interface Finger {
   role: Role;
@@ -59,6 +59,10 @@ export class Input {
   private keys = new Map<string, Act>();
   /** Sprinting from one press of the key to the next. */
   private run = false;
+  /** THROW was pressed: however short that was, it counts. */
+  private flick = false;
+  /** What was held ready to be thrown has to be put away. */
+  private slip = false;
   private pad: boolean[] = [];
   private padUsed = false;
   private look = { x: 0, y: 0 };
@@ -153,7 +157,8 @@ export class Input {
     this.fingers.forEach((f) => f.el?.classList.remove('down'));
     this.fingers.clear();
     this.keys.clear();
-    this.run = false;
+    this.run = this.flick = false;
+    this.slip ||= !!this.controls.toss;
     this.look.x = this.look.y = 0;
     this.stick.active = false;
     this.pushed = 0;
@@ -184,7 +189,7 @@ export class Input {
     const f: Finger = { role: 'look', id: '', x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, down: e.timeStamp, el };
     if (el) {
       f.id = el.dataset.b!;
-      f.role = f.id === 'fire' ? 'fire' : f.id === 'aim' ? 'aim' : 'tap';
+      f.role = f.id === 'fire' || f.id === 'aim' || f.id === 'toss' ? f.id : 'tap';
       el.classList.add('down');
       this.press(f.id);
     } else {
@@ -253,6 +258,7 @@ export class Input {
     else if (id === 'roll') c.roll = true;
     else if (id === 'crouch') c.crouch = true;
     else if (id === 'reload') c.reload = true;
+    else if (id === 'toss') this.flick = true;
     else if (id === 'heal') c.heal = true;
     else if (id === 'use') c.use = true;
     else if (id === 'talk') c.talk = true;
@@ -311,6 +317,7 @@ export class Input {
     if (act === 'aim') this.aimOn = options.aimKey === 'tap' && !this.aimOn;
     else if (act === 'sprint') this.run = !this.run;
     else if (act === 'crouch') c.crouch = options.crouchKey === 'tap';
+    else if (act === 'toss') this.flick = true;
     else if (act === 'roll' || act === 'reload' || act === 'use' || act === 'talk' || act === 'heal') c[act] = true;
     else if (act === 'bag' || act === 'menu') this.onButton?.(act);
     else if (act !== 'fire' && act !== 'ahead' && act !== 'back' && act !== 'left' && act !== 'right') c.med = act;
@@ -355,7 +362,7 @@ export class Input {
     this.tilt = { b: e.beta, g: e.gamma };
   }
 
-  private gamepad(dt: number): { x: number; y: number; fire: boolean; aim: boolean; sprint: boolean } | null {
+  private gamepad(dt: number): { x: number; y: number; fire: boolean; aim: boolean; toss: boolean; sprint: boolean } | null {
     const p = [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected);
     if (!p) return null;
     const ax = (i: number) => (Math.abs(p.axes[i] ?? 0) > 0.13 ? p.axes[i] : 0);
@@ -382,7 +389,7 @@ export class Input {
     this.look.x += curve(rx) * 3.1 * dt;
     this.look.y -= curve(ry) * 2.2 * dt;
     if (on.some(Boolean) || ax(0) || ax(1) || rx || ry) this.padUsed = true;
-    return this.padUsed ? { x: ax(0), y: -ax(1), fire: on[7], aim: on[6], sprint: on[10] } : null;
+    return this.padUsed ? { x: ax(0), y: -ax(1), fire: on[7], aim: on[6], toss: on[5], sprint: on[10] } : null;
   }
 
   // ------------------------------------------------------------------ every frame
@@ -428,6 +435,9 @@ export class Input {
     const held = [...this.fingers.values()];
     c.fire = this.holds('fire') || !!g?.fire || held.some((f) => f.role === 'fire');
     c.aim = this.aimOn || (options.aimKey === 'hold' && this.holds('aim')) || !!g?.aim;
+    const ready = this.flick || this.holds('toss') || !!g?.toss || held.some((f) => f.role === 'toss');
+    c.toss = ready || (this.slip ? null : false);
+    this.flick = this.slip = false;
     c.mouse = this.device === 'mouse';
     c.low = c.mouse && options.crouchKey === 'hold' ? this.holds('crouch') : null;
     c.lookX = this.look.x;
