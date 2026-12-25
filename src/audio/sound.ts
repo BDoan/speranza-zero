@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { assets } from '../assets/loader';
 import { options } from '../config/tuning';
 import { WeaponBuild } from '../types/game';
 import { Surface } from '../world/solids';
+import { Announcer, Line } from './announcer';
 import { ARSENAL_CLIPS, ARSENAL_REACH } from './arsenalClips';
 import { CLIPS, RATE } from './clips';
 import { Score } from './score';
@@ -9,7 +11,7 @@ import { Score } from './score';
 /** How far a sound carries, in metres. Everything not listed: 34. */
 const REACH: Record<string, number> = {
   ...ARSENAL_REACH,
-  boom: 170, crash: 130, slam: 90, siren: 210, thunder: 400, rocket: 90, pop: 80, gatling: 120, alert: 62, growl: 60, powerdown: 46,
+  boom: 170, bigboom: 300, crash: 130, bigdie: 130, roar: 160, firework: 240, slam: 90, siren: 210, thunder: 400, rocket: 90, pop: 80, gatling: 120, alert: 62, growl: 60, powerdown: 46,
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
   dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20
 };
@@ -17,14 +19,31 @@ const REACH: Record<string, number> = {
 const GUN_REACH: Record<WeaponBuild['platform'], number> = {
   carbine74: 130, vesper9: 105, ferro308: 190, kestrel12: 150, twiceshy: 180, bellringer: 180, sawtooth: 90, cloudburst: 100, livewire: 70, millrace: 150
 };
-/** Every sound of the game; those of the unusual guns have a file of their own. */
-const ALL = { ...CLIPS, ...ARSENAL_CLIPS };
+/** The sounds that are made by the game itself, those of the unusual guns in a file of their own. All others are recorded. */
+const MADE = { ...CLIPS, ...ARSENAL_CLIPS };
+/** Written by tools/audio/mix.py: where each recorded sound begins in its file, and how long it is. Several places: several takes. */
+interface Places {
+  clips: Record<string, [number, number][]>;
+  lines: Record<Line, [number, number]>;
+}
+/** The band steps back for these: how far, and for how many seconds. */
+const DUCK: Record<string, [number, number]> = { bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1] };
 
 export interface Loop {
   /** Moves it and sets how loud and how fast it runs. No place: it is everywhere. */
   set(p: THREE.Vector3 | null, volume: number, rate?: number): void;
   stop(): void;
 }
+
+/** A stretch of a longer recording, or a whole clip. */
+export interface Take {
+  b: AudioBuffer;
+  at: number;
+  long: number;
+}
+
+/** How loud the valley answers. */
+const HALL = 0.55;
 
 const v = new THREE.Vector3();
 
@@ -35,40 +54,74 @@ export class Sound {
   private world!: GainNode;
   private dull!: BiquadFilterNode;
   private hall!: GainNode;
-  private bank = new Map<string, AudioBuffer>();
+  private bank = new Map<string, Take[]>();
+  /** Which take of a sound was heard last. */
+  private heard = new Map<string, number>();
   private voices: { gain: number; end: number; src: AudioBufferSourceNode }[] = [];
   private ear = new THREE.Vector3();
   private right = new THREE.Vector3(1, 0, 0);
   private front = new THREE.Vector3(0, 0, -1);
   private loops = new Set<{ update(): void }>();
   private muffle = 0;
-  private stepTurn = 0;
   private last = new Map<string, number>();
   public readonly score = new Score();
+  public readonly announcer = new Announcer(this.score);
   /** Tells whether something solid is between the ear and a place. */
   public blocked: ((p: THREE.Vector3) => boolean) | null = null;
   private muted = false;
 
-  /** Makes every clip, a few at a time so that the loading screen keeps moving. */
+  /** Unpacks the recorded sounds and makes the others, a few at a time so that the loading screen keeps moving. */
   public async prepare(tick: () => Promise<void>, progress?: (k: number) => void): Promise<void> {
     if (typeof AudioBuffer === 'undefined') return;
-    const names = Object.keys(ALL);
+    const recorded = this.recorded().catch((e: unknown) => console.warn('No recorded sounds', e));
+    const names = Object.keys(MADE);
     let t = performance.now();
     for (let i = 0; i < names.length; i++) {
-      if (!this.bank.has(names[i])) this.keep(names[i], ALL[names[i]]());
+      this.make(names[i], MADE[names[i]]());
       if (performance.now() - t > 24) {
         progress?.(i / names.length);
         await tick();
         t = performance.now();
       }
     }
-    await this.score.prepare(tick);
+    await recorded;
   }
 
-  private keep(name: string, data: Float32Array): void {
+  private async recorded(): Promise<void> {
+    const [places, file] = await Promise.all([assets.json<Places>('audio/sounds.json'), assets.binary('audio/sounds.ogg')]);
+    const b = await unpack(file);
+    for (const [id, all] of Object.entries(places.clips)) this.bank.set(id, all.map(([at, long]) => ({ b, at, long })));
+  }
+
+  /** What may come later: music, and the voice of the announcer. */
+  public async fetch(): Promise<void> {
+    try {
+      const [places, file] = await Promise.all([assets.json<Places>('audio/sounds.json'), assets.sound('audio/voice.ogg')]);
+      const b = await unpack(file);
+      for (const [id, [at, long]] of Object.entries(places.lines)) this.announcer.learn(id as Line, { b, at, long });
+    } catch (e) {
+      console.warn('No announcer', e);
+    }
+    await this.score.fetch();
+  }
+
+  /** Clips named `step-0`, `step-1`... are takes of the same sound. */
+  private make(name: string, data: Float32Array): void {
     const b = new AudioBuffer({ length: data.length, sampleRate: RATE, numberOfChannels: 1 });
     b.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
-    this.bank.set(name, b);
+    const id = name.replace(/-\d$/, '');
+    const all = this.bank.get(id) ?? [];
+    all.push({ b, at: 0, long: b.duration });
+    this.bank.set(id, all);
+  }
+
+  /** Never the same take twice in a row, if there are several. */
+  private pick(id: string): Take | undefined {
+    const all = this.bank.get(id);
+    if (!all || all.length < 2) return all?.[0];
+    const i = ((this.heard.get(id) ?? 0) + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length;
+    this.heard.set(id, i);
+    return all[i];
   }
 
   /** Browsers only start sound after a touch: call this from one. */
@@ -90,11 +143,12 @@ export class Sound {
       this.world.connect(this.dull).connect(this.master);
       this.master.connect(limit).connect(c.destination);
       this.hall = c.createGain();
-      this.hall.gain.value = 0.55;
+      this.hall.gain.value = HALL;
       const room = c.createConvolver();
       room.buffer = this.valley(c);
       this.hall.connect(room).connect(this.dull);
       this.score.start(c, this.master);
+      this.announcer.start(c, this.master);
       this.apply();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
@@ -108,10 +162,15 @@ export class Sound {
 
   public apply(): void {
     if (!this.ctx) return;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : options.volume, this.ctx.currentTime, 0.04);
+    const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(options.volume, t, 0.04);
+    this.world.gain.setTargetAtTime(this.muted ? 0 : 1, t, 0.04);
+    this.hall.gain.setTargetAtTime(this.muted ? 0 : HALL, t, 0.04);
     this.score.volume(options.music);
+    this.score.aside(this.muted);
   }
 
+  /** The game waits: the valley falls silent, the band plays on next door. */
   public mute(on: boolean): void {
     this.muted = on;
     this.apply();
@@ -155,7 +214,9 @@ export class Sound {
     const f = 20000 * Math.pow(0.028, Math.min(1, this.muffle));
     this.dull.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.05);
     this.loops.forEach((l) => l.update());
-    this.score.update(dt);
+    this.announcer.update();
+    this.score.deaf = Math.min(1, this.muffle) * 0.6;
+    this.score.update();
   }
 
   /** After a blast close by the world goes quiet for a moment. */
@@ -180,8 +241,7 @@ export class Sound {
     const c = this.ctx;
     if (!c || c.state !== 'running') return;
     if (id === 'step') {
-      this.stepTurn = (this.stepTurn + 1) % 3;
-      this.start(`step-${this.stepTurn}`, p, vol, rate, REACH.step);
+      this.start(id, p, vol, rate, REACH.step);
       return;
     }
     // The same sound ten times in one moment is only louder, not better.
@@ -193,8 +253,7 @@ export class Sound {
 
   private start(clip: string, p: THREE.Vector3 | null | undefined, vol: number, rate: number, reach: number): void {
     const c = this.ctx;
-    const buffer = this.bank.get(clip);
-    if (!c || c.state !== 'running' || !buffer) return;
+    if (!c || c.state !== 'running' || !this.bank.has(clip)) return;
     const now = c.currentTime;
     let g = vol;
     let pan = 0;
@@ -221,8 +280,11 @@ export class Sound {
       low.src.stop();
       this.voices.splice(this.voices.indexOf(low), 1);
     }
+    const duck = DUCK[clip];
+    if (duck && g > 0.25) this.score.duck(1 - (1 - duck[0]) * Math.min(1, g), duck[1]);
+    const take = this.pick(clip)!;
     const src = c.createBufferSource();
-    src.buffer = buffer;
+    src.buffer = take.b;
     src.playbackRate.value = rate;
     const gain = c.createGain();
     gain.gain.value = g;
@@ -240,14 +302,15 @@ export class Sound {
       s.pan.value = pan;
       node = node.connect(s);
     }
-    node.connect(this.world);
+    // While the game waits, only its buttons make a sound.
+    node.connect(this.muted ? this.master : this.world);
     if (send > 0.02) {
       const e = c.createGain();
       e.gain.value = send;
       gain.connect(e).connect(this.hall);
     }
-    src.start();
-    this.voices.push({ gain: g, end: now + buffer.duration / rate, src });
+    src.start(0, take.at, take.long);
+    this.voices.push({ gain: g, end: now + take.long / rate, src });
   }
 
   /** A gunshot. Without a place it is your own: full, close, with the valley's answer. */
@@ -261,21 +324,20 @@ export class Sound {
       return;
     }
     this.start(clip, null, quiet ? 0.5 : 0.62, rate, 1);
-    const b = this.bank.get(clip);
-    if (!b || quiet) return;
+    const take = quiet ? undefined : this.pick(clip);
+    if (!take) return;
     const s = c.createBufferSource();
-    s.buffer = b;
+    s.buffer = take.b;
     s.playbackRate.value = rate * 0.94;
     const e = c.createGain();
     e.gain.value = 0.3;
     s.connect(e).connect(this.hall);
-    s.start();
+    s.start(0, take.at, take.long);
   }
 
   /** Your own feet, by what you stand on. */
   public foot(kind: Surface, vol: number): void {
-    this.stepTurn++;
-    const id = kind === Surface.Ground ? `step-${this.stepTurn % 3}` : kind === Surface.Metal ? `steel-${this.stepTurn % 2}` : `stone-${this.stepTurn % 2}`;
+    const id = kind === Surface.Ground ? 'step' : kind === Surface.Metal ? 'steel' : 'stone';
     this.start(id, null, vol, 0.92 + Math.random() * 0.14, 1);
   }
 
@@ -284,8 +346,7 @@ export class Sound {
     const now = this.ctx?.currentTime ?? 0;
     if (now - (this.last.get('impact') ?? -1) < 0.035) return;
     this.last.set('impact', now);
-    const two = Math.random() < 0.5 ? 0 : 1;
-    const id = kind === Surface.Metal ? `on-metal-${two}` : kind === Surface.Wood ? 'on-wood' : kind === Surface.Ground ? 'on-ground' : `on-stone-${two}`;
+    const id = kind === Surface.Metal ? 'on-metal' : kind === Surface.Wood ? 'on-wood' : kind === Surface.Ground ? 'on-ground' : 'on-stone';
     this.start(id, p, 0.5, 0.9 + Math.random() * 0.25, 30);
   }
 
@@ -306,12 +367,12 @@ export class Sound {
     const me = {
       update: (): void => {
         const c = this.ctx;
-        const buffer = this.bank.get(id);
-        if (!c || !buffer) return;
+        const take = this.bank.get(id)?.[0];
+        if (!c || !take) return;
         if (!src) {
           if (vol <= 0) return;
           src = c.createBufferSource();
-          src.buffer = buffer;
+          src.buffer = take.b;
           src.loop = true;
           tone = c.createBiquadFilter();
           tone.type = 'lowpass';
@@ -320,7 +381,7 @@ export class Sound {
           gain.gain.value = 0;
           pan = c.createStereoPanner();
           src.connect(tone).connect(gain).connect(pan).connect(this.world);
-          src.start(0, Math.random() * buffer.duration);
+          src.start(0, Math.random() * take.long);
         }
         const t = c.currentTime;
         let g = vol;
@@ -355,4 +416,9 @@ export class Sound {
       }
     };
   }
+}
+
+/** Recordings are unpacked without a running player, because that needs a touch first. */
+function unpack(file: ArrayBuffer): Promise<AudioBuffer> {
+  return new OfflineAudioContext(1, 1, 48000).decodeAudioData(file.slice(0));
 }

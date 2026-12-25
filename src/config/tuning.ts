@@ -96,9 +96,11 @@ export interface Options {
   speed: boolean;
   volume: number;
   music: number;
+  /** The loud man who comments on everything. */
+  announcer: boolean;
 }
 
-export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, haptics: true, detail: 'auto', autoDetail: 'high', fast: false, speed: false, volume: 0.9, music: 0.6 };
+export const options: Options = { autoFire: false, autoSprint: true, gyro: false, shakeOff: false, leftHanded: false, haptics: true, detail: 'auto', autoDetail: 'high', fast: false, speed: false, volume: 0.9, music: 0.6, announcer: true };
 
 const OPT = 'sz_options_v1';
 

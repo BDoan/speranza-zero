@@ -39,12 +39,12 @@ function squeeze(): Plugin {
   };
 }
 
-/** Page hosts may refuse to serve models and raw data, so a copy for one carries them as text (`loader.ts` turns them back). */
+/** Page hosts may refuse to serve models, sounds and raw data, so a copy for one carries them as text (`loader.ts` turns them back). */
 const asText: Plugin = {
   name: 'as-text',
   apply: 'build',
   closeBundle() {
-    for (const f of filesIn('dist-page').filter((n) => ['.glb', '.bin'].includes(extname(n)))) {
+    for (const f of filesIn('dist-page').filter((n) => ['.glb', '.bin', '.ogg'].includes(extname(n)))) {
       writeFileSync(`${f}.txt`, readFileSync(f).toString('base64'));
       rmSync(f);
     }
