@@ -516,8 +516,157 @@ def bread(w, S=1.1, seed=1):
     w.solid((S, S, S), (0, 0, S / 2), 0, WOOD)
 
 
+# ------------------------------------------------------------------ what the open shops sell
+def rack(w, W, H, D, n, tint=f.PINE):
+    """Shelves without a back, against a wall. Returns the heights of the boards."""
+    for x in (-W / 2 + .03, W / 2 - .03):
+        bx(w, 'wood', (.05, D, H), (x, 0, H / 2), tint, 0)
+    at = [.12 + (H - .16) * i / n for i in range(n + 1)]
+    for z in at:
+        bx(w, 'wood', (W - .08, D, .035), (0, 0, z), tint, 0)
+    face(w, box(-W / 2 + .05, .1, W / 2 - .05, H), D / 2 - .01, 'wood', tuple(c * .7 for c in tint))
+    w.solid((W, D, H), (0, 0, H / 2), 0, WOOD)
+    return [z + .018 for z in at[:-1]]
+
+
+@piece
+def bread_rack(w):
+    """Baskets of bread, 2.3 m wide. It is as hard as stone by now."""
+    r = random.Random(4)
+    for k, z in enumerate(rack(w, 2.3, 2.15, .46, 4)):
+        for i in range(6):
+            if r.random() < .82:
+                long = k % 2 == 0
+                loaf(w, T(-.92 + i * .37, r.uniform(-.05, .03), z) @ R(90 + r.uniform(-9, 9) if long else r.uniform(-20, 20), 'Z'), .40 if long else .29, 1.15 if long else 1.5, r.choice([rgb('#b9783a'), rgb('#9a5d2a'), rgb('#cf9a56')]))
+
+
+@piece
+def shoe_rack(w, seed=1):
+    """Boxes of shoes up to the ceiling, 2.3 m wide. Only left ones are gone."""
+    r = random.Random(seed)
+    for z in rack(w, 2.3, 2.3, .38, 6, f.OAK):
+        x = -1.06
+        while x < .78:
+            if r.random() < .84:
+                for k in range(r.choice((1, 2, 2))):
+                    bx(w, 'paint', (.32, .22, .115), (x + .17, -.03 + r.uniform(-.03, .03), z + .06 + k * .118), rgb(r.choice(('#e6dcc4', '#c9713a', '#5f8f86', '#e6dcc4', '#8c3a35', '#d8b13a'))), 0, rot=(0, 0, r.uniform(-7, 7)))
+            x += .36
+
+
+def shoe(w, m, k=1.0, tint=MAIN):
+    """One man's shoe; its toe points to -y."""
+    m = m @ f.xf((0, 0, 0), (0, 0, 0), (k, k, k))
+    w.loft([[(x * a, y, z) for x, z in ((-1, 0), (1, 0), (1, h * .6), (.6, h), (-.6, h), (-1, h * .6))] for a, y, h in ((.030, -.15, .035), (.048, -.11, .055), (.050, -.04, .075), (.040, .04, .12), (.040, .10, .13), (.034, .13, .12))], m=m @ T(0, 0, .02), mat='leather', tint=tint)
+    w.box((.10, .28, .02), .006, 1, m=m @ T(0, -.01, .01), mat='plain', tint=IRON)
+    w.box((.075, .07, .035), .004, 1, m=m @ T(0, .095, .012), mat='plain', tint=IRON)
+
+
+@piece
+def survivor(w):
+    """The last shoe of the sale on a pillar of marble, under a glass that was too small for the price."""
+    w.lathe([(0, 0), (.30, 0), (.30, .10), (.22, .16), (.19, .90), (.27, .98), (.27, 1.06), (0, 1.06)], 12, mat='plain', tint=(.90, .88, .82))
+    shoe(w, T(0, .02, 1.07) @ R(24, 'Z'), 1.9, rgb('#d3a13c'))
+    w.solid((.56, .56, 1.3), (0, 0, .65), 0, STONE)
+
+
+@piece
+def toy_rack(w, seed=1):
+    """Shelves of toys, 2.3 m wide: blocks, balls, ducks and tin robots without batteries."""
+    r = random.Random(seed)
+    colours = [rgb(c) for c in ('#c8443c', '#d8b13a', '#3f7f8c', '#5f8f4a', '#d9763a', '#e6dcc4')]
+    for z in rack(w, 2.3, 2.0, .42, 4, rgb('#d9c49a')):
+        x = -.98
+        while x < 1.0:
+            c, what = r.choice(colours), r.choice('bbbdrro')
+            if what == 'b':
+                for k in range(r.choice((1, 2, 3))):
+                    bx(w, 'paint', (.13, .13, .13), (x, -.04, z + .066 + .131 * k), r.choice(colours), 0, rot=(0, 0, r.uniform(-20, 20)))
+            elif what == 'o':
+                w.ball(.10, 8, 6, m=T(x, -.03, z + .10), mat='plain', tint=c)
+            elif what == 'd':
+                duckling(w, T(x, -.03, z) @ R(r.uniform(-50, 50), 'Z'), .17)
+            else:
+                tin_robot(w, T(x, -.03, z) @ R(r.uniform(-25, 25), 'Z'), .30, c)
+            x += .235
+
+
+def duckling(w, m, h, tint=rgb('#e9b52f')):
+    """A rubber duck of this height; it looks to -y."""
+    m = m @ f.xf((0, 0, 0), (0, 0, 0), (h, h, h))
+    seg = 16 if h > .5 else 7
+    k = dict(mat='plain', tint=tint)
+    w.ball(1, seg, seg // 2 + 1, m=m @ f.xf((0, .06, .30), (0, 0, 0), (.36, .46, .31)), **k)
+    w.ball(1, seg, seg // 2 + 1, m=m @ f.xf((0, -.17, .73), (0, 0, 0), (.25, .25, .25)), **k)
+    w.ball(1, seg, seg // 2, m=m @ f.xf((0, .45, .44), (-38, 0, 0), (.16, .20, .09)), **k)
+    w.ball(1, 8, 4, m=m @ f.xf((0, -.43, .69), (0, 0, 0), (.13, .14, .04)), mat='plain', tint=rgb('#d9632a'))
+    for s in (-1, 1):
+        w.ball(1, 8, 5, m=m @ f.xf((s * .33, .10, .36), (0, s * 14, 0), (.07, .26, .16)), **k)
+        w.ball(1, 6, 4, m=m @ f.xf((s * .13, -.36, .80), (0, 0, 0), (.035, .03, .045)), mat='plain', tint=IRON)
+
+
+@piece
+def duck(w):
+    """The prize of the shop's lottery, 1.7 m high. Nobody dared to win it."""
+    duckling(w, T(0, 0, 0), 1.7)
+    w.solid((1.15, 1.5, 1.0), (0, .05, .5), 0, WOOD)
+    w.solid((.8, .8, .75), (0, -.28, 1.3), 0, WOOD)
+
+
+def tin_robot(w, m, h, tint):
+    """A toy robot of this height; it looks to -y."""
+    m = m @ f.xf((0, 0, 0), (0, 0, 0), (h, h, h))
+    mat = 'metal' if h > .5 else 'paint'
+    grey = rgb('#a9adab')
+    for size, at, t in (((.44, .30, .36), (0, 0, .46), tint), ((.32, .28, .24), (0, 0, .80), grey), ((.15, .22, .22), (-.13, 0, .15), grey), ((.15, .22, .22), (.13, 0, .15), grey),
+                        ((.18, .30, .06), (-.13, -.03, .03), tint), ((.18, .30, .06), (.13, -.03, .03), tint)):
+        bx(w, mat, size, at, t, 0, m=m)
+    for s in (-1, 1):
+        bx(w, mat, (.09, .11, .34), (s * .28, -.04, .46), grey, 0, m=m, rot=(-24 if s > 0 else 12, 0, 0))
+        w.ball(.045, 7, 4, m=m @ T(s * .075, -.14, .82), mat='lamp' if h > .5 else 'plain', tint=rgb('#ff5a3a'))
+    if h > .5:
+        w.tube([m @ Vector((.0, 0, .92)), m @ Vector((0, 0, 1.0))], .012, 5, mat='metal')
+        w.ball(.05, 8, 5, m=m @ T(0, 0, 1.01), mat='plain', tint=rgb('#c8443c'))
+        for i in range(3):
+            w.lathe([(.035, 0), (.035, .02), (0, .02)], 8, m=m @ T(-.10 + i * .10, -.15, .54) @ R(90, 'X'), mat='plain', tint=rgb(('#e9b52f', '#ece3cd', '#c8443c')[i]))
+        w.lathe([(.09, 0), (.09, .01), (0, .01)], 14, m=m @ T(0, -.15, .40) @ R(90, 'X'), mat='plain', tint=rgb('#ece3cd'))
+
+
+@piece
+def big_robot(w):
+    """The shop's own robot, as tall as a customer. Its key is missing, too."""
+    tin_robot(w, T(0, 0, 0), 1.9, MAIN)
+    w.solid((.9, .7, 1.9), (0, 0, .95), 0, METAL)
+
+
+@piece
+def cubes(w):
+    """Building blocks as large as stools: a pyramid of six."""
+    c = [rgb(k) for k in ('#c8443c', '#d8b13a', '#3f7f8c', '#5f8f4a', '#d9763a', '#8a5a86')]
+    for i, (x, z, a) in enumerate(((-.64, 0, 4), (.02, 0, -6), (.68, 0, 9), (-.30, .6, -8), (.36, .6, 5), (.02, 1.2, 14))):
+        bx(w, 'paint', (.58, .58, .58), (x, 0, z + .30), c[i], .03, rot=(0, 0, a))
+        bx(w, 'paint', (.36, .60, .36), (x, 0, z + .30), (.93, .88, .78), .02, rot=(0, 0, a))
+    w.solid((1.95, .6, .6), (.02, 0, .3), 0, WOOD)
+    w.solid((1.3, .6, .6), (.02, 0, .9), 0, WOOD)
+    w.solid((.6, .6, .6), (.02, 0, 1.5), 0, WOOD)
+
+
+@piece
+def grille(w, W=1.0, H=2.5):
+    """Bars of a cell, a metre of them."""
+    for i in range(8):
+        w.tube([(-W / 2 + (i + .5) * W / 8, 0, 0), (-W / 2 + (i + .5) * W / 8, 0, H)], .013, 5, mat='iron', tint=IRON, cap=False)
+    for z in (.12, 1.05, H - .04):
+        bx(w, 'iron', (W, .045, .03), (0, 0, z), IRON, 0)
+    w.solid((W, .08, H), (0, 0, H / 2), 0, METAL, 2)
+
+
 def define(d):
     """Tells a Dressing about all of it. Names of windows: win or door, look, leaves."""
+    for name, make, size in (('bread_rack', bread_rack, (2.3, .46, 2.15)), ('survivor', survivor, (.6, .6, 1.4)), ('duck', duck, (1.2, 1.6, 1.7)), ('big_robot', big_robot, (.9, .7, 1.9)), ('cubes', cubes, (2, .6, 1.8)), ('grille', grille, (1, .05, 2.5))):
+        d.define(name, make, size)
+    for i in range(3):
+        d.define(f'shoe_rack{i}', lambda w, k=i: shoe_rack(w, k + 1), (2.3, .38, 2.3))
+        d.define(f'toy_rack{i}', lambda w, k=i: toy_rack(w, k + 1), (2.3, .42, 2.0))
     for look in ('curtain', 'dark', 'broken', 'blind', 'board', 'lit'):
         for leaves in ('open', 'shut', 'none'):
             if leaves == 'shut' and look != 'dark':

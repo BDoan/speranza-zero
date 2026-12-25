@@ -22,6 +22,8 @@ import ground
 import hotel_rooms
 import town_houses as houses
 import town_plan as plan
+import town_rooms as rooms
+import town_square as square
 import town_things
 import town_works as works
 from build import World, materials, merge, triangles, write_json
@@ -37,6 +39,7 @@ def zone_of(r):
 
 def build(tex, mats):
     atlas = json.load(open(f'{tex}/town.json'))
+    atlas['rustleak'] = atlas['leak0']
     w = World(atlas, 31)
     w.trim = None
     w.fonts = os.path.join(os.path.dirname(os.path.abspath(tex)), 'fonts')
@@ -52,7 +55,13 @@ def build(tex, mats):
     with w.at(0, 0, ground.TOWN):
         for h in rows:
             w.zone = zone_of(h.r)
-            houses.build(w, d, h, [q for q in heights if q[0] != h.r])
+            _, bays = houses.build(w, d, h, [q for q in heights if q[0] != h.r])
+            if h.room:
+                rooms.inside(w, d, h, bays)
+        w.zone = NORTH
+        rooms.courtyard(w, d)
+        w.zone = CANAL
+        rooms.ruin(w, d)
         w.zone, w.room = WALLS, .8
         works.wall(w, d)
         works.stairs(w)
@@ -75,6 +84,14 @@ def build(tex, mats):
         works.watertower(w, -66, -225)
         w.room = .4
         works.rocks(w)
+        w.zone, w.room = SQUARE, .8
+        square.pot(w, d)
+        square.market(w, d)
+        square.stage(w, d)
+        square.garlands(w)
+        square.street(w, d)
+        square.cows(w, d)
+        square.traffic(w)
     w.flush()
     return w, d
 
@@ -85,7 +102,10 @@ CAMERAS = {
     'south': ((2, -152, T + 2), (-28, -168, T + 5), 20), 'far': ((46, -116, T + 2.5), (66, -108, T + 4), 20), 'far2': ((47, -160, T + 2.5), (66, -176, T + 4), 20),
     'inn': ((-52, -90, T + 2), (-52, -100, T + 5), 14), 'stairs': ((6, -99, T + 2.0), (-1, -80, T + 3), 18), 'ramp': ((-8, -89.5, T + 1.8), (-46, -81, T + 3), 20), 'arches': ((14, -89.5, T + 1.8), (40, -80, T + 3), 18),
     'canal': ((54, -117, T - 1.0), (54, -90, T + 1), 18), 'canal2': ((46, -128, T + 2.6), (56, -104, T - 1), 18), 'rails': ((-3, -195, T + 2), (-60, -208, T + 2), 18), 'yard2': ((-10, -214, T + 2), (24, -214, T + 3), 18),
-    'title': ((0, -150, 24), (0, -80, -2), 22), 'signal': ((-46, -206, T + 2), (-66, -216, T + 3), 20), 'promenade': ((-24, -74.5, 1.8), (30, -80, 0), 20), 'air': ((24, -160, T + 34), (18, -106, T + 2), 26), 'yard': ((22, -108, T + 1.8), (30, -101, T + 4), 18),
+    'title': ((0, -150, 24), (0, -80, -2), 22), 'title0': ((0, -170, 24), (0, -138, -4), 20), 'pot': ((-17, -127.5, T + 1.8), (0, -142, T + 3.2), 20), 'cheese': ((-3.6, -139.0, T + 5.3), (2, -143, T + 3.6), 16),
+    'bakery': ((23.3, -91.7, T + 1.75), (22.6, -97.5, T + 1.2), 17), 'shoes': ((10.6, -105.4, T + 1.75), (16, -105.6, T + 1.2), 16), 'police': ((-49.6, -163.8, T + 1.75), (-52.4, -170, T + 1.2), 16),
+    'cafe': ((-10.8, -167.0, T + 1.75), (-15, -174, T + 1.2), 16), 'toys': ((61.7, -115.4, T + 1.75), (67, -116, T + 1.1), 16), 'court': ((35.4, -103.0, T + 1.8), (22, -110, T + 4), 17), 'ruin': ((56.4, -139.6, T + 1.8), (66, -144, T + 3), 20),
+    'roof': ((28.2, -112.2, T + 12.1), (6, -138, T + 1), 20), 'stage': ((11, -144, T + 1.9), (17.5, -131.5, T + 2.4), 24), 'market': ((22, -155.4, T + 1.8), (-6, -138, T + 2.4), 20), 'signal': ((-46, -206, T + 2), (-66, -216, T + 3), 20), 'promenade': ((-24, -74.5, 1.8), (30, -80, 0), 20), 'air': ((24, -160, T + 34), (18, -106, T + 2), 26), 'yard': ((22, -108, T + 1.8), (30, -101, T + 4), 18),
 }
 
 
@@ -109,12 +129,14 @@ def main():
         for name in (sys.argv[4:] or CAMERAS):
             loc, tgt, lens = CAMERAS[name]
             bl.camera(s, loc, tgt, lens)
-            bl.render(s, sys.argv[3].replace('.jpg', f'_{name}.jpg'), 1000, 750, 12)
+            bl.render(s, sys.argv[3].replace('.jpg', f'_{name}.jpg'), 800, 600, 10)
 
 
 def scene(s, tex, work):
     """The ground, the station above the town if it is built already, sun and sky for quick looks."""
+    import light
     import terrain
+    light.lamps(f'{work}/town.json')
     terrain.stand(tex, work)
     if os.path.exists(f'{work}/level.raw.blend'):
         with bpy.data.libraries.load(f'{work}/level.raw.blend') as (there, here):

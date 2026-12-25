@@ -50,7 +50,7 @@ HOUSES = [dict(at=at, high=high, wall=wall, leaves=leaves, roof=roof, style=styl
     ((35, -102, 44, -91), 3, 'terracotta', 'green', 'hip', 'rich', dict(N='shop:barber door', E='win door win win')),
     ((7, -111.5, 18, -102), 3, 'rose', 'teal', 'y', 'plain', dict(arcade='W', W='open:shoes door win', room=(10.3, -108.6, 17.4, -102.3))),
     ((7, -121, 18, -111.5), 4, 'white', 'blue', 'hip', 'rich', dict(arcade='WS', W='shop:pharmacy door', S='shop:flowers door win')),
-    ((18, -121, 29, -111), 3, 'mint', 'brown', 'flat', 'plain', dict(S='shop:dentist door shop:lawyer')),
+    ((18, -121, 29, -111), 3, 'mint', 'brown', 'flat', 'plain', dict(S='shop:dentist door shop:lawyer', gap=('N', 2.75, 3.95))),
     ((29, -121, 36, -111), 2, 'ochre', 'brown', 'x', 'half', dict(S='passage win', pitch=.85)),
     ((36, -121, 44, -109), 3, 'cream', 'teal', 'hip', 'plain', dict(S='shop:grave door', E='win win door win')),
     # Behind the department store.

@@ -125,7 +125,9 @@ def heights(x, y):
     h = np.where(y < EDGE + 1, low + (h - low) * step(y, EDGE, EDGE + 1), h)
     # Valley sides. Behind the dam they step back in bays.
     bays = step(y, 90, 125) * (1 - step(y, 215, 300)) * (15 + 30 * noise(y / 37 + 40, x / 170, 52) + 10 * noise(x / 21, y / 21, 53))
-    side = np.maximum(ax - 71 - np.maximum(bays, 0), 0)
+    # Where the railway goes into the mountain it is hollow.
+    bays = np.maximum(np.maximum(bays, 0), 6 * (1 - step(np.abs(y + 204.75), 6.2, 8.2)))
+    side = np.maximum(ax - 71 - bays, 0)
     south = np.maximum(-y - 232, 0)
     big = ridged(x / 420, y / 420, 40)
     mid = ridged(x / 120, y / 120, 60, 4)

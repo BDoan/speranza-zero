@@ -595,16 +595,13 @@ def shed(w, d):
         x = m[0] + s + on * 3.1
         w.b('planks', (wide, .08, high + .1), (x, y1 + .16, F + high / 2), tint=rgb('#7a4b3a'), bevel=0, solid=False, turn=True)
         w.beam('steel', (m[0] + s - 1.7, y1 + .16, F + high + .12), (x + on * 1.7, y1 + .16, F + high + .12), .06)
-    steps(w, (x0 + .6, y1 + 1.1 + 2.0, 0), (x0 + 2, y1 + 1.1, F), .1, 1) if False else None
     for x, dx in ((x0 + 2, -1), (x1 - 2, 1)):
         steps(w, (x + dx * 1.55, y1 + 1.1, 0), (x, y1 + 1.1, F), 2.2, 5, sides_=(1, 1))
-    for y, dy in ((m[1], -1),):
-        a = Vector((x0 - 4.2, y, 0))
-        quad(w, (x0 - 4.2, y - 1.6, 0), (x0, y - 1.6, F), (x0, y + 1.6, F), (x0 - 4.2, y + 1.6, 0), 'concrete', SLAB)
-        w.floor((4.2, 3.2), (x0 - 2.1, y), .02, F, kind=STONE)
-        for s in (-1, 1):
-            sheet(w, Polygon([(0, 0), (4.2, 0), (4.2, F)]), (x0 - 4.2, y + s * 1.6, 0), (1, 0, 0), Z, (0, s, 0), 'brick', (.9, .84, .8))
-    return x0, y0, x1, y1
+    y = m[1]
+    quad(w, (x0 - 4.2, y - 1.6, 0), (x0, y - 1.6, F), (x0, y + 1.6, F), (x0 - 4.2, y + 1.6, 0), 'concrete', SLAB)
+    w.floor((4.2, 3.2), (x0 - 2.1, y), .02, F, kind=STONE)
+    for s in (-1, 1):
+        sheet(w, Polygon([(0, 0), (4.2, 0), (4.2, F)]), (x0 - 4.2, y + s * 1.6, 0), (1, 0, 0), Z, (0, s, 0), 'brick', (.9, .84, .8))
 
 
 def signalbox(w, d):
@@ -643,9 +640,7 @@ def signalbox(w, d):
     floors(w, box(x1, y - .85, x1 + 1.35, y + .75), F, 'planks', (.8, .7, .6), thick=.2, kind=WOOD)
     curbs(w, box(x1, y - .85, x1 + 1.35, y + .75), F, .2, 'planks', (.6, .5, .42))
     w.rail([(x1 + 1.3, y1 - .1, .1), (x1 + 1.3, y + .75, F), (x1 + 1.3, y - .8, F), (x1 + .05, y - .8, F)], 1.0, 1.7, GREEN)
-    for x in (x1 + 1.25,):
-        w.b('planks', (.14, .14, F), (x, y - .7, F / 2), tint=(.6, .5, .42), bevel=0)
-    return x0, y0, x1, y1
+    w.b('planks', (.14, .14, F), (x1 + 1.25, y - .7, F / 2), tint=(.6, .5, .42), bevel=0)
 
 
 def watertower(w, x, y):
@@ -668,6 +663,6 @@ def rocks(w):
     """The foot of the cliffs along both sides, and in the south."""
     r = w.rng
     for i, (x, y) in enumerate([(-73.2, y) for y in range(-94, -196, -8)] + [(73.4, y) for y in range(-126, -164, -7)] + [(x, -234.2) for x in (-66, -56, -46, -34, -22, -11, 12, 24, 36, 46)]
-                               + [(-73, -84), (-73.4, -220), (-73, -228), (63, -200), (68, -198.5), (66, -214), (62, -222), (69, -224), (62.5, -230)]):
+                               + [(-73, -84), (-73.4, -220), (-73, -228), (66, -215.5), (62, -222), (69, -224), (62.5, -230)]):
         big = r.uniform(4.2, 6.4)
         w.rock((big, big * r.uniform(1.0, 1.4), r.uniform(3.0, 5.6)), (x + r.uniform(-.5, .5), y + r.uniform(-1, 1), -.6), 400 + i, r.uniform(0, 360), detail=2, tint=tuple([r.uniform(.86, 1.06)] * 3))

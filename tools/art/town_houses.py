@@ -421,11 +421,12 @@ def ground_floor(w, d, f, text, rng, leaves, door='#5f4632', awnings=True, base=
 
 # ------------------------------------------------------------------ a house
 class House:
-    def __init__(self, at, high, wall, leaves, roof='x', pitch=.72, style='plain', up=0.0, tint=None, seed=None, arcade='', room=None, **fronts):
+    def __init__(self, at, high, wall, leaves, roof='x', pitch=.72, style='plain', up=0.0, tint=None, seed=None, arcade='', room=None, gap=None, **fronts):
         self.r, self.high, self.wall, self.leaves = at, high, WALLS[wall], LEAVES[leaves]
         self.kind, self.pitch, self.style, self.tint = roof, pitch, style, tint
         self.eaves = GROUND + UPPER * (high - 1) + .30 + up
         self.arcade, self.room = arcade, room      # room: the rectangle of the shop one can go into
+        self.gap = gap                             # where stairs lead through the parapet of a flat roof: side, from, to
         self.fronts = fronts                       # side -> what its ground floor is made of
         self.seed = seed if seed is not None else int(at[0] * 13 - at[1] * 7) & 1023
         self.sides = sides(at)
@@ -758,11 +759,18 @@ def terrace(w, h, near):
     z = h.eaves
     T = .35
     inner = box(x0 + T, y0 + T, x1 - T, y1 - T)
+    side, a, b = h.gap or ('', 0, 0)
+    if side:
+        inner = inner.union(patch(h.sides[side], a, b, -T - .01, 0))
     floors(w, inner, z, 'glaze', rgb('#c98a66'), thick=.4)
     for k, f in h.sides.items():
-        f.sheet(w, box(0, z - .05, f.len, z + 1.0), 0, 'plaster', h.wall)
-        f.sheet(w, box(T, z, f.len - T, z + 1.0), -T, 'plaster', h.wall, back=True)
+        way = box(a, z, b, z + 2) if k == side else Polygon()
+        f.sheet(w, box(0, z - .05, f.len, z + 1.0).difference(way), 0, 'plaster', h.wall)
+        f.sheet(w, box(T, z, f.len - T, z + 1.0).difference(way), -T, 'plaster', h.wall, back=True)
         band(w, f, z - .45, EAVES, turn=(True, True))
-        q = f.p(f.len / 2, z + .5, -T / 2)
-        w.solid((f.len, T, 1.0) if abs(f.along.x) > .5 else (T, f.len, 1.0), q, 0, STONE)
-        w.b('stone', (f.len + .1, T + .12, .09) if abs(f.along.x) > .5 else (T + .12, f.len + .1, .09), f.p(f.len / 2, z + 1.04, -T / 2), tint=PLINTH, bevel=0, solid=False)
+        if k == side:
+            reveal(w, f, box(a, z, b, z + 1), -T, 0, 'plaster', h.wall, sill=False)
+        for s0, s1 in ((0, a), (b, f.len)) if k == side else ((0, f.len),):
+            size = lambda t, high: (s1 - s0 + t, T + t, high) if abs(f.along.x) > .5 else (T + t, s1 - s0 + t, high)
+            w.solid(size(0, 1.0), f.p((s0 + s1) / 2, z + .5, -T / 2), 0, STONE)
+            w.b('stone', size(.1, .09), f.p((s0 + s1) / 2, z + 1.04, -T / 2), tint=PLINTH, bevel=0, solid=False)
