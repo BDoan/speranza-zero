@@ -1,0 +1,120 @@
+/* The doors of the cabin, over the whole screen. --k: 0 open, 1 shut. */
+
+.doors {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.1%;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.1), transparent 18%, transparent 62%, rgba(20, 4, 0, 0.45)),
+    linear-gradient(90deg, #d9571f, #f0682c 22%, #ec6428 78%, #cf5019);
+  will-change: transform;
+}
+
+.leaf.l {
+  left: 0;
+  transform: translate3d(calc((var(--k) - 1) * 101%), 0, 0);
+}
+
+.leaf.r {
+  right: 0;
+  transform: translate3d(calc((1 - var(--k)) * 101%), 0, 0);
+}
+
+/* The cream stripe, and ribs pressed into the metal below it. */
+.leaf::before {
+  content: '';
+  position: absolute;
+  inset: 63% 0 0;
+  background:
+    linear-gradient(var(--paper) 0 16px, transparent 16px 24px, rgba(30, 6, 0, 0.35) 24px 27px, transparent 27px),
+    repeating-linear-gradient(90deg, transparent 0 7%, rgba(50, 12, 0, 0.3) 7% 7.6%, rgba(255, 214, 180, 0.22) 7.6% 8.3%, transparent 8.3% 14%);
+}
+
+/* Rubber where they meet. */
+.leaf::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 13px;
+  background: linear-gradient(90deg, #05080a, #232c30 45%, #0c1215);
+}
+
+.leaf.l::after {
+  right: 0;
+}
+
+.leaf.r::after {
+  left: 0;
+}
+
+.pane {
+  position: absolute;
+  top: 11%;
+  height: 42%;
+  left: 12%;
+  right: 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 26px;
+  background:
+    linear-gradient(116deg, transparent 22%, rgba(255, 255, 255, 0.09) 22% 36%, transparent 36% 42%, rgba(255, 255, 255, 0.05) 42% 47%, transparent 47%),
+    linear-gradient(#17333b, #0a161b);
+  box-shadow:
+    0 0 0 9px #b8450f,
+    0 0 0 11px rgba(255, 196, 160, 0.35),
+    0 6px 26px 8px rgba(60, 12, 0, 0.4),
+    inset 0 8px 34px rgba(0, 0, 0, 0.75);
+  text-align: center;
+  color: var(--paper);
+}
+
+.pane small {
+  font: 700 clamp(14px, 3.6vmin, 20px) / 1.1 var(--head);
+  letter-spacing: 0.14em;
+  color: var(--dim);
+}
+
+.pane b {
+  font: 800 clamp(24px, 8.6vmin, 58px) / 1 var(--wide);
+  white-space: nowrap;
+}
+
+.pane i {
+  margin-left: 0.16em;
+  font-size: 0.52em;
+  font-style: normal;
+  color: var(--dim);
+}
+
+.pane .ic {
+  width: clamp(40px, 13vmin, 84px);
+  height: clamp(40px, 13vmin, 84px);
+  color: var(--orange);
+  animation: sink 0.9s ease-in-out infinite alternate;
+}
+
+.doors.up .pane .ic {
+  animation-direction: alternate-reverse;
+}
+
+@keyframes sink {
+  from {
+    transform: translateY(-7px);
+  }
+  to {
+    transform: translateY(7px);
+  }
+}
