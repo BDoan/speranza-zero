@@ -5,14 +5,11 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
-## Handoff #022: The menus on a computer, and the first raid
+## Handoff #023: The menus on a computer, and the first raid
 - **Date:** 25 December 2026
 - **What it is:** the menus have keys and use a wide window: pages at the top in the middle, names on the things in the stash, a title
   screen with a camera place of its own. Somebody who has never come home is led through the first raid by one line, on the phone too.
-  The roll button shows when it climbs. New loading pictures with the hotel. Why the first raid is like this: ADR-035.
-- **Repaired:** since the hotel came in (#018) a raid did not start with ten of the 6,115 guns one can build, for example a Sawtooth
-  with its iron sight. A rival with one of them was enough. `simplify()` of meshoptimizer refuses to be asked for more triangles than a
-  shape has; `fewer()` in `src/engine/detail.ts` now asks for no more than there are.
+  The roll button shows when it climbs. New loading pictures with the hotel. Why the first raid is like this: ADR-036.
 
 ### Where things are
 - `src/ui/home.ts`, `key()`: the keys of the menus. They press buttons, nothing else: Enter the one with the class `enter`, Esc `.back`.
@@ -30,16 +27,61 @@ the first version, "Speranza Zero", oldest first.
   it: open `/?still&title` in the four shapes, set `game.lobby.time = 0` and `game.lobby.ride = 100`, take a few steps with
   `game.step(1 / 60, true)`, and save what is on the canvas.
 - After a click no button keeps the focus on a computer, or Enter would press it again.
+- The mouse is asked for before the full screen, and the full screen waits for the answer (`Mouse.answered`): it uses the click up.
+- Between #018 and #022 a raid did not start with ten of the guns one can build, for example a Sawtooth with its iron sight: `simplify()`
+  of meshoptimizer stops the game when it is asked for more triangles than a shape has. Always hand it `Math.min()`.
 
 ### Checked
-- In full Chromium with nothing but real keys and mouse moves, from the title to the menu after it: two raids won at 1920 × 1080, one
-  lost at 1366 × 768. Enter leads down again, and after coming home the steps are gone. For the two that were won the player could not
+- In full Chromium with nothing but real keys and mouse moves, from the title to the menu after it: three raids won at 1920 × 1080, one
+  lost at 1366 × 768. Enter leads down again, and after coming home the steps are gone. For those that were won the player could not
   die and whatever came close fell by itself: they show that the way works, not how hard it is.
 - 25 presses of the menu keys. All menu pages in four sizes of window, the title in seven, the first raid in five.
-- All 6,115 guns are put together without an error, and a raid with the Sawtooth starts.
+- All 6,133 guns one can build, the four of #022 among them, are put together without an error, and a raid with the Sawtooth starts.
 - On the phone nothing has moved: 6,506 buttons and texts in four shapes compared with the version before. The touch tests went
   through, one raid won and one lost among them.
 - **Not checked:** a real computer, a real gamepad, Firefox and Safari, and how somebody new gets on with it.
+
+## Handoff #022: Four guns out of the household
+- **Date:** 25 December 2026
+- **What it is:** Hush (a coat hanger that shoots cocktail umbrellas), Riveter (a stapler with an alarm clock), Stoker (a barbecue) and
+  Breakwater (a lighthouse), for the player and for rivals. That makes ten unusual guns. What they do: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md),
+  section 5. Why like this: ADR-035.
+
+### Where things are
+- `src/combat/trick.ts`: `Trick`, what such a gun does once its trigger is pulled (`fire()` for the player, `rival()` for the others,
+  `update()`), and `Grip`, which keeps something stuck in a body that moves. `hush.ts`, `riveter.ts`, `stoker.ts`, `breakwater.ts` are one
+  each, with their numbers at the top. `Arsenal` keeps them, asks them for the ring round the aim (`gauge`) and has the small jobs that
+  all share: `begin()`, `meant()`, `seen()`, `word()`, `once()` (a hint the first time).
+- `src/entities/quirks.ts` (`Quirk`): the second part that moves on each of them, be it umbrella, hand of the clock, marshmallow or gull.
+- `src/fx/household.ts`: what one sees. `Many` draws any number of the same small thing in one go.
+- `src/audio/householdClips.ts`: seven computed sounds. A recording of the same name takes the place of each (see #020 for what waits);
+  the other five are recordings already. The lamp of the Breakwater is timed so that its sound ends with the shot (`LAMP`).
+- `tools/art/household.py` builds the four, `gunparts.py` is what they share with `arsenal.py`. Built the same way as the others (#007).
+
+### Good to know
+- Adding a gun with a trick: as in #007, then a class that is a `Trick`, and its name in `Arsenal.tricks`.
+- Whoever dies of an umbrella is `carried`: their body belongs to `Hush` until it is out of sight. The bag with their things stays below.
+  Heavy machines stay where they are.
+- Whoever burns is stunned, and `Stoker.panic()` runs them round in circles with the gun on their back. Whoever sees the player within
+  the light of the Breakwater starts to aim anew (`Track.watched = 0`).
+- An umbrella counts as a round. Picked up, it goes back to the spare ones, so 20 of them last a whole raid.
+- `test.raid.arsenal.rivets.ring()` on the test page lets all rivets go off.
+- A gun with a short rail needs `iron` in its sockets: how much further forward the open sight sits.
+- `refine()` keeps the seams of the paint now, or striped and lettered things look torn from a few steps away. Only the hotel's furniture
+  may tear (`refine(g, true)`): nobody sees it there, and it saves more.
+- The rough shapes for the shadows are white and hang on every gun, on a layer of their own. Whoever sets the layers of a whole gun
+  leaves them out (`isShade`). The small pictures in the armory did not, and black barrels had white patches.
+
+### Checked
+- About 450 raids by the bot, no errors. It came home from 87 % of them with the Riveter, 83 % with the Breakwater, 73 % with the
+  Hush and 72 % with the Stoker (15 to 40 raids each); with the carbine from 80 to 93 %.
+- A big fight with eight rivals who carry these guns: 255 draw calls and 790,000 triangles at most.
+- Buying, making, losing and insuring them, old saves, the armory and the workbench on four shapes of the screen.
+- The finished build by touch: down with the lift, and fire.
+- **Not checked:** speed and feel on the phone. Balance is the bot's opinion only. It holds the trigger of a gun that charges now
+  (`dev/bot.ts`), and since then the Breakwater does as well as the carbine; before, it let go too early.
+- **Left to do:** the pads on the chest strap of the Rucksack show through the doctor's coat. It has to sit 4 mm further out
+  (`lift` in `bodice()`, `tools/art/gear.py`) when gear is baked the next time.
 
 ## Handoff #021: A circus lives round the station
 - **Date:** 25 December 2026

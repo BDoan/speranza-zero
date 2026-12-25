@@ -17,7 +17,8 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople and two people from the hotel say: 989 lines, 30 minutes | 3.9 MB, 55 to 98 KB each |
 
 What nobody can record (signals, shields, zaps, buttons, some 40 sounds) is computed when the game starts (`src/audio/clips.ts`,
-`arsenalClips.ts`, `oddClips.ts`). Everything that exists out there is a recording.
+`arsenalClips.ts`, `oddClips.ts`). Everything that exists out there is a recording. Seven more, for the four guns out of the
+household, are computed until their recordings are in (`householdClips.ts`).
 
 - **`src/audio/score.ts`** plays the music. Every piece is cut on its bar lines, so any piece can follow any other: a change
   waits for the next bar (after at most 2.4 seconds), loops go round without a gap, and the drums before a lift start so that

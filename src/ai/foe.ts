@@ -70,6 +70,8 @@ export abstract class Foe implements Target {
   /** How simple it is drawn: 0 with every triangle. */
   public step = 0;
   public stunned = 0;
+  /** Something else moves it now, after its end. */
+  public carried = false;
   /** While this lasts it slides on, and its own feet do little. */
   private thrown = 0;
   /** Set for flyers. */
@@ -413,7 +415,7 @@ export abstract class Foe implements Target {
   /** The dead slide on a little, and come down when they were in the air. */
   private slump(dt: number): void {
     const A = this.arena;
-    if (this.flying || (!this.feet.falling && this.vel.x ** 2 + this.vel.z ** 2 < 0.05)) return;
+    if (this.flying || this.carried || (!this.feet.falling && this.vel.x ** 2 + this.vel.z ** 2 < 0.05)) return;
     const k = Math.exp(-(this.feet.falling ? 0.5 : 6) * dt);
     this.vel.x *= k;
     this.vel.z *= k;

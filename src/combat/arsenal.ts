@@ -1,15 +1,22 @@
 import * as THREE from 'three';
 import { Arena } from '../ai/arena';
 import { Foe } from '../ai/foe';
+import type { About } from '../audio/quips';
 import { Loop } from '../audio/sound';
 import { T } from '../config/tuning';
 import type { Player } from '../engine/player';
 import { Person } from '../entities/people';
 import { cloudburst, lightning, lob, steam, strike, thunderclap, toll } from '../fx/arsenal';
 import { WeaponPlatformId } from '../types/game';
+import { EntityLight } from '../world/materials';
 import { CANISTERS, GUNS } from './ballistics';
+import { Breakwater } from './breakwater';
+import { Hush } from './hush';
+import { Riveter } from './riveter';
 import { DROP, ShotSpec } from './shots';
+import { Stoker } from './stoker';
 import { Damage, enemies, HitResult, missAngle, Target } from './targets';
+import { Trick } from './trick';
 
 const RAD = Math.PI / 180;
 /** Seconds within which the Bellringer has to ring again. */
@@ -72,9 +79,18 @@ function high(a: THREE.Vector3, b: THREE.Vector3, most: number, out: THREE.Vecto
   return x / along;
 }
 
+/** What the raid lends to the guns. */
+export interface Counter {
+  /** Shows and counts a hit. */
+  seen(d: Damage, t: Target, r: HitResult): void;
+  tell(text: string): void;
+  /** The shape and the paint of a loose part of a gun, to be seen in numbers. */
+  loose(gun: WeaponPlatformId, part: string, light: EntityLight): { shape: THREE.BufferGeometry; paint: THREE.MeshStandardMaterial } | null;
+}
+
 /**
  * What the unusual guns do, in the player's hands and in those of rivals: saw blades, canisters, lightning,
- * the shove of two barrels, the Bellringer's bells. One for each raid.
+ * the shove of two barrels, the Bellringer's bells. What is a trick of its own has a file of its own. One for each raid.
  */
 export class Arsenal {
   /** Hits on heads and weak spots in a row, 0 to 2: the third one shakes the ground. */
@@ -90,17 +106,40 @@ export class Arsenal {
   private steamFor = 0;
   /** Seconds since the trigger of a gun with lightning was last held, for its hum. */
   private zapped = 9;
+  private rivets = new Riveter(this);
+  private tricks: Partial<Record<WeaponPlatformId, Trick>> = { hush: new Hush(this), riveter: this.rivets, stoker: new Stoker(this), breakwater: new Breakwater(this) };
+  private told = new Set<string>();
 
   constructor(
-    private arena: Arena,
-    private seen: (d: Damage, t: Target, r: HitResult) => void
+    public readonly arena: Arena,
+    private counter: Counter
   ) {
     this.whirr = arena.sound.loop('millrace-spin');
     this.hum = arena.sound.loop('livewire-hum');
   }
 
-  private get me(): Player {
+  public get me(): Player {
     return this.arena.player as Player;
+  }
+
+  public seen(d: Damage, t: Target, r: HitResult): void {
+    this.counter.seen(d, t, r);
+  }
+
+  public loose(...part: Parameters<Counter['loose']>): ReturnType<Counter['loose']> {
+    return this.counter.loose(...part);
+  }
+
+  /** Says how a gun works, once in a raid. */
+  public once(key: string, text: string): void {
+    if (this.told.has(key)) return;
+    this.told.add(key);
+    this.counter.tell(text);
+  }
+
+  /** The lifter has something to say about it. */
+  public word(about: About, after = 0): void {
+    this.arena.sound.quips.say(about, after);
   }
 
   private get gun(): WeaponPlatformId {
@@ -119,7 +158,7 @@ export class Arsenal {
     const p = this.me;
     if (GUNS[this.gun].spinUp) return p.spun > 0.02 ? { kind: 'spin', v: p.spun } : null;
     if (this.gun === 'bellringer') return { kind: 'rings', v: this.rings / 3 };
-    return null;
+    return this.tricks[this.gun]?.gauge ?? null;
   }
 
   /** The player's gun has thrown something that is not a bullet. */
@@ -128,6 +167,7 @@ export class Arsenal {
     if (fires === 'blade') this.saw(dir, eye, muzzle);
     else if (fires === 'canister') this.canister(dir, eye, muzzle);
     else if (fires === 'arc') this.zap(dir, eye, muzzle);
+    else this.tricks[this.gun]?.fire?.(dir, eye, muzzle);
   }
 
   /** Everything of one shot has left the gun. */
@@ -143,6 +183,7 @@ export class Arsenal {
       if (this.shove(g.push) && g.rolls) p.load();
     }
     if (g.kickback) p.vel.addScaledVector(way.copy(dir).setY(0), -g.kickback);
+    if (this.gun === 'riveter') this.rivets.fired();
     if (g.fires === 'blade') {
       A.fx.spark(muzzle, 9, '#ffc56a', 6);
       A.fx.glow(muzzle, 0.5, '#ffb050', 2.6, 0.07);
@@ -160,6 +201,7 @@ export class Arsenal {
       if (s) s.n++;
       else this.struck.set(t, { n: 1, near: Math.max(0, 1 - far / 13), dir: d.dir.clone() });
     }
+    if (this.gun === 'riveter') this.rivets.stick(this.me, t, d.point, d.dir);
     if (this.gun !== 'bellringer') return;
     if (r.feel !== 'weak' && !r.killed) {
       this.rings = 0;
@@ -176,9 +218,15 @@ export class Arsenal {
     this.quake(d.point.clone(), t);
   }
 
-  /** A bullet of the player has met nobody. */
-  public missed(): void {
+  /** A bullet of the player has met nobody. `at`: the wall it is in. */
+  public missed(at: THREE.Vector3 | null, dir: THREE.Vector3): void {
     this.rings = 0;
+    if (at && this.gun === 'riveter') this.rivets.stick(this.me, null, at, dir);
+  }
+
+  /** Something out of a rival's gun stays where it hit. */
+  public stuck(s: ShotSpec, at: THREE.Vector3, dir: THREE.Vector3, on: Target | null): void {
+    this.rivets.stick(s.from, on, at, dir);
   }
 
   /** The third ring: everybody round it reels. */
@@ -217,7 +265,7 @@ export class Arsenal {
   }
 
   /** Off its feet for `seconds`, thrown along `dir` and into the air. */
-  private daze(t: Target, seconds: number, push = 0, dir = way, up = 0): void {
+  public daze(t: Target, seconds: number, push = 0, dir = way, up = 0): void {
     if (!(t instanceof Foe)) return;
     t.daze(seconds * (t.maxHp > 1000 ? 0.5 : 1));
     if (push || up) t.toss(dir, push * 1.5, up);
@@ -236,8 +284,8 @@ export class Arsenal {
     this.shake(t);
   }
 
-  /** What the player means to hit: writes the place into `to`. */
-  private meant(dir: THREE.Vector3, eye: THREE.Vector3, speed: number, max: number): Target | null {
+  /** What the player means to hit: writes the place into `out`. */
+  public meant(dir: THREE.Vector3, eye: THREE.Vector3, speed: number, max: number, out = to): Target | null {
     const A = this.arena;
     const f = this.me.assist.focus;
     if (f && f.alive) {
@@ -245,24 +293,24 @@ export class Arsenal {
       if (missAngle(eye, dir, c, Math.min(0.8, f.reach * 0.5)) < 1.2 * RAD) {
         // Moved ahead while it runs.
         const t = c.distanceTo(eye) / speed;
-        to.copy(eye).addScaledVector(dir, c.distanceTo(eye)).lerp(c, 0.35).addScaledVector(f.vel, t);
+        out.copy(eye).addScaledVector(dir, c.distanceTo(eye)).lerp(c, 0.35).addScaledVector(f.vel, t);
         return f;
       }
     }
     const wall = A.solids.ray(eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, max);
-    to.copy(eye).addScaledVector(dir, wall ? wall.dist : max);
+    out.copy(eye).addScaledVector(dir, wall ? wall.dist : max);
     return null;
   }
 
   /** Where something may start: at the muzzle, or before the wall that the barrel pokes through. */
-  private begin(who: Target, muzzle: THREE.Vector3): void {
+  public begin(who: Target, muzzle: THREE.Vector3, out = from): THREE.Vector3 {
     who.center(c);
     way.subVectors(muzzle, c);
     const d = way.length() || 1;
     way.divideScalar(d);
     const h = this.arena.solids.ray(c.x, c.y, c.z, way.x, way.y, way.z, d);
-    from.copy(muzzle);
-    if (h) from.copy(c).addScaledVector(way, Math.max(0, h.dist - 0.1));
+    out.copy(muzzle);
+    return h ? out.copy(c).addScaledVector(way, Math.max(0, h.dist - 0.1)) : out;
   }
 
   private saw(dir: THREE.Vector3, eye: THREE.Vector3, muzzle: THREE.Vector3): void {
@@ -498,7 +546,7 @@ export class Arsenal {
       strike(A.fx, c, 0.6);
       const d: Damage = { amount: damage, dir: dir.clone(), point: c.clone(), zone: 'body', from: who, kind: 'shock', pen: 40, shield: 1.6, armor: 1 };
       this.seen(d, target, target.hurt(d));
-    }
+    } else this.tricks[gun]?.rival?.(who, muzzle, at, dir, target);
     if (g.push && target === this.me && target.pos.distanceTo(muzzle) < 7) this.me.vel.addScaledVector(way.copy(dir).setY(0), g.push * 0.6);
   }
 
@@ -521,7 +569,7 @@ export class Arsenal {
       if ((a.left -= dt) <= 0) this.arcs.splice(i, 1);
     }
     // Barrels that turn, a wire that hums.
-    const turns = p.alive && g.spinUp ? p.spun : 0;
+    const turns = p.alive && g.up ? p.spun : 0;
     this.whirr.set(null, turns > 0.03 ? 0.42 * turns : 0, 0.35 + 0.85 * turns);
     this.zapped += dt;
     this.hum.set(null, p.alive && g.fires === 'arc' ? (this.zapped < 0.2 ? 0.5 : 0.1 * p.aimK) : 0, this.zapped < 0.2 ? 1.1 : 0.8);
@@ -538,11 +586,13 @@ export class Arsenal {
       const load = CANISTERS[p.loadout.weapon.ammo];
       lob(A.fx, from, v, DROP, time, load.radius, load.color, (x, z, y) => A.solids.height(x, z, y));
     }
+    for (const t of Object.values(this.tricks)) t.update(dt);
   }
 
   public dispose(): void {
     this.whirr.stop();
     this.hum.stop();
     this.arcs.length = 0;
+    for (const t of Object.values(this.tricks)) t.dispose();
   }
 }

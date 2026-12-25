@@ -418,7 +418,7 @@ export class Game {
 
   /** Chooses the unusual guns that rivals bring next time, and fetches them and the odd parts while there is time. */
   private rumors(): void {
-    const pool: WeaponPlatformId[] = this.profile.level < 3 ? ['twiceshy', 'bellringer', 'sawtooth'] : [...UNUSUAL];
+    const pool: WeaponPlatformId[] = this.profile.level < 3 ? ['twiceshy', 'bellringer', 'sawtooth', 'riveter'] : [...UNUSUAL];
     while (pool.length > 2) pool.splice(Math.floor(Math.random() * pool.length), 1);
     this.rack.around = [...pool, 'oddities'];
     void this.rack.need(this.rack.around);

@@ -37,7 +37,7 @@ export interface ContractDef {
 }
 
 /** What goes into something made at home: any thing of a category, or one certain thing. */
-export type Need = LootCategory | 'servo_pair' | 'ion_battery' | 'firefly_fuel_cell' | 'leaper_gyro_core';
+export type Need = LootCategory | 'servo_pair' | 'ion_battery' | 'firefly_fuel_cell' | 'leaper_gyro_core' | 'bathrobe' | 'optic_prism';
 
 export const CATEGORY_NAME: Record<Need, string> = {
   arc_core: 'machine parts',
@@ -48,7 +48,9 @@ export const CATEGORY_NAME: Record<Need, string> = {
   servo_pair: template('servo_pair').name,
   ion_battery: template('ion_battery').name,
   firefly_fuel_cell: template('firefly_fuel_cell').name,
-  leaper_gyro_core: template('leaper_gyro_core').name
+  leaper_gyro_core: template('leaper_gyro_core').name,
+  bathrobe: template('bathrobe').name,
+  optic_prism: template('optic_prism').name
 };
 
 export const TRADERS: Record<TraderId, TraderSpec> = {
@@ -174,6 +176,10 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
   build('cloudburst', 2, 3600, 'firefly_fuel_cell', 1, 'Lobs canisters over walls'),
   build('livewire', 2, 4600, 'ion_battery', 2, 'Lightning that jumps'),
   build('millrace', 3, 3400, 'leaper_gyro_core', 1, 'Six barrels round a machine heart'),
+  build('hush', 1, 1900, 'bathrobe', 1, 'A coat hanger that shoots little umbrellas'),
+  build('riveter', 2, 3300, 'weapon_part', 3, 'A desk stapler with an alarm clock'),
+  build('stoker', 2, 3900, 'firefly_fuel_cell', 1, 'A barbecue you can point at people'),
+  build('breakwater', 3, 7200, 'optic_prism', 2, 'A lighthouse, gull included'),
   {
     id: 'craft_trauma_bundle',
     station: 'medstation',
