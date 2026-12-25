@@ -10,7 +10,7 @@ import { Act, Bits, breathe, crumbs, Curtains, curve, drilled, puff, roses, smou
 import { OddId, WeaponBuild } from '../types/game';
 import { Surface } from '../world/solids';
 import { computeWeaponStats, GUNS, oddOn } from './ballistics';
-import type { Ground } from './kit';
+import type { Ground, Sign } from './kit';
 import { Damage, enemies, firstTarget, HitResult, Target } from './targets';
 
 const RAD = Math.PI / 180;
@@ -506,6 +506,15 @@ export class Oddities {
   /** What the ring round the aim shows: how far up the scale the trombone is. */
   public get gauge(): { kind: 'charge'; v: number } | null {
     return this.on.has('trombone') && this.row ? { kind: 'charge', v: this.row / TUNE.top } : null;
+  }
+
+  /** Small signs for the raid screen: how far up the scale the trombone is, and how much of its song the box has played. */
+  public get signs(): Sign[] {
+    const { mag, stats } = this.me;
+    const out: Sign[] = [];
+    if (this.on.has('trombone')) out.push({ key: 'barrel:trombone', on: this.row >= TUNE.top, v: this.row / TUNE.top });
+    if (this.on.has('jack')) out.push({ key: 'mag:jack', on: mag === 1, v: mag ? 1 - mag / stats.magCapacity : 0 });
+    return out;
   }
 
   public update(dt: number): void {

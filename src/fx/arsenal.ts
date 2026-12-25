@@ -235,7 +235,7 @@ export function jet(fx: Effects, at: THREE.Vector3, down: THREE.Vector3): void {
 }
 
 /** Yellow ones. */
-export function feathers(fx: Effects, at: THREE.Vector3): void {
-  for (let i = 0; i < 12; i++) fx.chip(at, a0.set(rnd(-2.6, 2.6), rnd(1.4, 5), rnd(-2.6, 2.6)), rnd(0.05, 0.09), 0.006, rnd(0.018, 0.03), i % 4 ? '#ffd21f' : '#fff0a0', rnd(1.2, 2));
-  fx.star(at, 1.3, '#ffe27a', 0.35);
+export function feathers(fx: Effects, at: THREE.Vector3, n = 12, colors = ['#ffd21f', '#ffd21f', '#ffd21f', '#fff0a0'], star = true): void {
+  for (let i = 0; i < n; i++) fx.chip(at, a0.set(rnd(-2.6, 2.6), rnd(1.4, 5), rnd(-2.6, 2.6)), rnd(0.05, 0.09), 0.006, rnd(0.018, 0.03), colors[i % colors.length], rnd(1.2, 2));
+  if (star) fx.star(at, 1.3, '#ffe27a', 0.35);
 }

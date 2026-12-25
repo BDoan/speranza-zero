@@ -5,6 +5,48 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #022: Four guns out of the household
+- **Date:** 25 December 2026
+- **What it is:** Hush (a coat hanger that shoots cocktail umbrellas), Riveter (a stapler with an alarm clock), Stoker (a barbecue) and
+  Breakwater (a lighthouse), for the player and for rivals. That makes ten unusual guns. What they do: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md),
+  section 5. Why like this: ADR-035.
+
+### Where things are
+- `src/combat/trick.ts`: `Trick`, what such a gun does once its trigger is pulled (`fire()` for the player, `rival()` for the others,
+  `update()`), and `Grip`, which keeps something stuck in a body that moves. `hush.ts`, `riveter.ts`, `stoker.ts`, `breakwater.ts` are one
+  each, with their numbers at the top. `Arsenal` keeps them, asks them for the ring round the aim (`gauge`) and has the small jobs that
+  all share: `begin()`, `meant()`, `seen()`, `word()`, `once()` (a hint the first time).
+- `src/entities/quirks.ts` (`Quirk`): the second part that moves on each of them, be it umbrella, hand of the clock, marshmallow or gull.
+- `src/fx/household.ts`: what one sees. `Many` draws any number of the same small thing in one go.
+- `src/audio/householdClips.ts`: seven computed sounds. A recording of the same name takes the place of each (see #020 for what waits);
+  the other five are recordings already. The lamp of the Breakwater is timed so that its sound ends with the shot (`LAMP`).
+- `tools/art/household.py` builds the four, `gunparts.py` is what they share with `arsenal.py`. Built the same way as the others (#007).
+
+### Good to know
+- Adding a gun with a trick: as in #007, then a class that is a `Trick`, and its name in `Arsenal.tricks`.
+- Whoever dies of an umbrella is `carried`: their body belongs to `Hush` until it is out of sight. The bag with their things stays below.
+  Heavy machines stay where they are.
+- Whoever burns is stunned, and `Stoker.panic()` runs them round in circles with the gun on their back. Whoever sees the player within
+  the light of the Breakwater starts to aim anew (`Track.watched = 0`).
+- An umbrella counts as a round. Picked up, it goes back to the spare ones, so 20 of them last a whole raid.
+- `test.raid.arsenal.rivets.ring()` on the test page lets all rivets go off.
+- A gun with a short rail needs `iron` in its sockets: how much further forward the open sight sits.
+- `refine()` keeps the seams of the paint now, or striped and lettered things look torn from a few steps away. Only the hotel's furniture
+  may tear (`refine(g, true)`): nobody sees it there, and it saves more.
+- The rough shapes for the shadows are white and hang on every gun, on a layer of their own. Whoever sets the layers of a whole gun
+  leaves them out (`isShade`). The small pictures in the armory did not, and black barrels had white patches.
+
+### Checked
+- About 450 raids by the bot, no errors. It came home from 87 % of them with the Riveter, 83 % with the Breakwater, 73 % with the
+  Hush and 72 % with the Stoker (15 to 40 raids each); with the carbine from 80 to 93 %.
+- A big fight with eight rivals who carry these guns: 255 draw calls and 790,000 triangles at most.
+- Buying, making, losing and insuring them, old saves, the armory and the workbench on four shapes of the screen.
+- The finished build by touch: down with the lift, and fire.
+- **Not checked:** speed and feel on the phone. Balance is the bot's opinion only. It holds the trigger of a gun that charges now
+  (`dev/bot.ts`), and since then the Breakwater does as well as the carbine; before, it let go too early.
+- **Left to do:** the pads on the chest strap of the Rucksack show through the doctor's coat. It has to sit 4 mm further out
+  (`lift` in `bodice()`, `tools/art/gear.py`) when gear is baked the next time.
+
 ## Handoff #021: A circus lives round the station
 - **Date:** 25 December 2026
 - **What it is:** five people behind the lifter in the menus, each with something to do all day, and a welcome for whoever comes home

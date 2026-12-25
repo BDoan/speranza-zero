@@ -289,9 +289,9 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   are 8,000 to 15,000 each, and most of them stand far away or behind walls. Simple versions made by the tools would be one more
   thing that every thread has to make for every piece, and more to download.
 - **Decision:** The game makes them itself while it loads (`src/engine/detail.ts`, with the simplifier of meshoptimizer). A step is only
-  another list of triangles on the same corners, so it needs no picture, no bones and hardly any memory of its own. The
-  shadow of a person, a machine, a gun or a building comes from a rough shape that nobody ever sees. Who has nothing in sight,
-  checked along nine lines, is not drawn at all.
+  another list of triangles on the same corners, so it needs no picture, no bones and hardly any memory of its own. Where two
+  pieces of paint meet, the corners stay, or stripes and letters tear. The shadow of a person, a machine, a gun or a building comes
+  from a rough shape that nobody ever sees. Who has nothing in sight, checked along nine lines, is not drawn at all.
 - **Consequences:** Between 430,000 and 770,000 triangles instead of up to 1.5 million, with 41 enemies in the valley. New models
   get all of it without anybody doing anything. It takes about 6 thousandths of a second for a person and half a second for all
   furniture, once. Whoever adds something that shows people through walls has to make them visible again, as `Curtains` does.
@@ -308,3 +308,16 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Half a megabyte more to download and 17 MB more memory, but 52 clips fewer to compute at every start. So far only
   a machine has judged them, and no person. Whoever adds a sound looks for a recording first.
 
+## ADR-035: Four guns are about what comes after the shot
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons and gear, and loves the wild ones).
+- **Context:** The first six unusual guns differ in how they shoot. More of those would only have been variations, and the file that
+  holds their rules was already 550 lines long.
+- **Decision:** Each of the four new guns asks for a decision after or before the shot: fetch the umbrella back, stop shooting so that
+  the clock rings, let go while the marshmallow is golden, hold until the lamp is bright. They are made of things from the household, as
+  the odd attachments are, because one understands a stapler or a barbecue without being told. Each one is a class of its own with one small
+  interface (`src/combat/trick.ts`), and the same class serves the rivals, who give more warning: a line of light before the beam, a
+  fuse on every rivet. Whoever is beaten in silence leaves by air, so that the quietest gun has the loudest joke.
+- **Consequences:** One more such gun is one more file, besides the lists that every gun is in. They cost 0.5 to 0.6 MB each and are
+  loaded only when somebody carries them. The bot walks up to everything and never waits for the golden marshmallow, so it comes home
+  from fewer raids with the Stoker than a person should: what flies out of its reach and what shoots from afar hurts it most. Whoever
+  makes the Stoker stronger on the bot's word may make it too strong.
