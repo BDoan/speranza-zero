@@ -5,6 +5,43 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #042: Tricks for the guns there is only one of
+- **Date:** 25 December 2026
+- **What it is:** 28 of the fifty guns that belong to somebody (#034, #038) do something now that no other gun does, and say so in comic words over whoever
+  is hit. What each of them does: `GAME_DEV_BIBLE.md` section 5. Why like this: ADR-050. They play the recordings of #040.
+- **What comes next:** the other 22: Osk, Ludo, Petra, Rike, Vik, Zuri, Noor, Yun, Greta, Dalia, Suri, Imani, Mei, Carla, Ngozi, Runa, Vesna, Goran, Mato, Ulf,
+  Dario and Femi. Those need things and people of their own: a bus, a judge's hammer, gnomes. The sounds for them exist and are silent so far. After that a gun
+  from Grandma for a full album (#041), which needs a `mine` line in `src/config/lines.ts`.
+
+### Where things are
+- In the code such a trick is a *knack*. `src/combat/knack.ts`: what one can do (`aim` before a hit counts, `hit` after it, `killed`, `fired`, `loaded`, `free`,
+  `update`, a `gauge` round the aim, a `sign` beside the health).
+- `src/combat/own/`: the tricks. `scores.ts` counts something, `bills.ts` has to do with money and luggage, `moods.ts` looks after its owner, `grudges.ts` has it
+  in for others. The numbers stand at the top of each file.
+- `src/combat/knacks.ts` (`Knacks`, `raid.knacks`): calls the one that belongs to the gun in the hands, and lends all of them the same tools: `over()` writes over
+  somebody's head, `badge()` keeps something there, `gun()` writes beside the gun, `deal()`, `shove()`, `trip()`, `pay()`, `heal()`, `guard()`, `near()`, `after()`.
+- `src/fx/comic.ts` (`Comic`): the words themselves. All of them are written onto one sheet when a gun is taken into the hands, and drawn in one go.
+- `src/config/ownguns.ts`: `line` is what the card says about the trick.
+
+### Good to know
+- **A new trick:** a line in one of the lists in `src/combat/own/` under the owner's id, its words in `cuts`, a `line` in `LIST`. Nothing else has to know about it.
+- `killed` comes before the `hit` of the same shot. Whatever `hit` writes then wipes out the word for the kill, so most tricks do nothing in `hit` when `killed` is set.
+- Only what comes straight out of the gun counts (`Damage.gun`). What a trick does itself must not set it, or it calls itself.
+- All pellets of one shot arrive in `hit` as one blow. `aim` is asked for each of them.
+- A knack lives as long as the raid and goes on when another gun is out: whoever is in the slow cooker stays in there.
+- Letters: A to Z, figures and ` !?+-%.,:'&/`. `|` begins a new line. Long words belong in two lines, or they lie under the buttons on the cover screen.
+- Words go up in a pile over a head, stay below the compass, step aside when there is no room, and make way when their owner begins to talk.
+- `dev/raid.ts` can put any gun into the hands: a loadout with `own: 'mara'`.
+
+### Checked
+- Every trick by itself, shot by shot, with the damage of each hit. The special cases: machines, giants, shields, empty magazines, a full backpack, somebody who dies
+  in the middle of it.
+- 84 raids by the bot, 56 with the tricks and 28 with the same guns without: no errors, nothing impossible in health, shield or magazines. A shot does between 1 and 1.9 times what
+  it does without the trick, mostly 1.1 to 1.4. The bot is patient and stands still a lot, so Inner Peace and Monologue look stronger with it than they are.
+- Changing guns in the middle of everything, with all fifty and with the fourteen from the shop.
+- The words of all 28 in 728 × 656 and 840 × 330, also while somebody is talking. The finished website by touch: a gun taken off somebody, used, changed, brought home.
+- **Not checked:** the real phone, how loud and how bright all of it is there, and how strong it feels to a person.
+
 ## Handoff #041: Grandma's album
 - **Date:** 25 December 2026
 - **What it is:** an album of everything one has ever carried home, as a second view of the stash (STASH | ALBUM). Five pages with a sticker for each
