@@ -61,8 +61,10 @@ export function onSwipe(e: HTMLElement, act: (dir: 1 | -1) => void): void {
     const dy = p.clientY - from.clientY;
     from = null;
     if (Math.abs(dx) < 46 || Math.abs(dx) < 1.3 * Math.abs(dy)) return;
-    // What lies under the finger was not tapped.
-    e.addEventListener('click', (c) => c.stopPropagation(), { capture: true, once: true });
+    // What lies under the finger was not tapped. The browser asks at once or not at all.
+    const deaf = (c: Event): void => c.stopPropagation();
+    e.addEventListener('click', deaf, true);
+    setTimeout(() => e.removeEventListener('click', deaf, true), 80);
     act(dx < 0 ? 1 : -1);
   });
 }

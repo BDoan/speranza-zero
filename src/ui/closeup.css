@@ -221,6 +221,7 @@
 
 .closeup .pager > span {
   min-width: 62px;
+  text-align: center;
 }
 
 .closeup .pager .btn {

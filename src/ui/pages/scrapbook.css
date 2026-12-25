@@ -42,6 +42,7 @@
 
 .home .views .room {
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .home .views u,
@@ -390,6 +391,10 @@
   pointer-events: none;
 }
 
+.home .places > .approved {
+  display: none;
+}
+
 .home .paper:has(.approved) {
   animation: none;
 }
@@ -472,6 +477,117 @@
   --least: 104px;
 }
 
+/* ---------------------------------------------------------------- after a raid */
+
+/* A strip of the same paper: what has got its place in the book. */
+.home .clipping {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 4px;
+  background:
+    radial-gradient(rgba(82, 62, 24, 0.2) 0.9px, transparent 1.3px) 0 0 / 13px 13px,
+    linear-gradient(100deg, #f3ecdb, #e2d6bb);
+  box-shadow: 0 3px 0 #a89a7c;
+  color: var(--ink);
+  text-align: left;
+}
+
+.home .clipping:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #a89a7c;
+}
+
+.home .clipping > span:not(.minis) {
+  flex: 1;
+  min-width: 0;
+}
+
+.home .clipping b,
+.home .clipping small {
+  display: block;
+}
+
+.home .clipping b {
+  font: 700 17px/1.1 var(--head);
+}
+
+.home .clipping small {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 1px;
+  padding-bottom: 2px;
+  color: #2a4a92;
+  font: 700 18px/0.92 var(--hand);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.home .clipping em {
+  display: inline-block;
+  margin-left: 3px;
+  color: #b23c08;
+  font: 800 12px/1 var(--wide);
+}
+
+.home .clipping > .ic {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.home .minis {
+  flex: none;
+  display: flex;
+  padding: 0 4px;
+}
+
+.home .minis i {
+  width: 42px;
+  height: 42px;
+  border: 2.5px solid #fffdf7;
+  border-radius: 5px;
+  background: radial-gradient(66% 62% at 50% 44%, color-mix(in srgb, var(--r) 34%, #fff), color-mix(in srgb, var(--r) 78%, #33434a));
+  box-shadow: 0 1px 4px rgba(48, 32, 4, 0.5);
+  transform: rotate(-7deg);
+}
+
+.home .minis i + i {
+  margin-left: -12px;
+  transform: rotate(5deg);
+}
+
+.home .minis i + i + i {
+  transform: rotate(-3deg);
+}
+
+.home .minis .shot,
+.home .minis .ic {
+  width: 100%;
+  height: 100%;
+}
+
+.home .clipping.fresh i {
+  animation: slapped 0.32s 1.5s cubic-bezier(0.3, 0.1, 0.3, 1) backwards;
+}
+
+.home .clipping.fresh i + i {
+  animation-delay: 1.72s;
+}
+
+.home .clipping.fresh i + i + i {
+  animation-delay: 1.94s;
+}
+
+@keyframes slapped {
+  from {
+    opacity: 0;
+    transform: rotate(-24deg) scale(2.2);
+  }
+}
+
 /* ---------------------------------------------------------------- the phone held upright and folded */
 
 @media (max-width: 519px) and (max-aspect-ratio: 1/1) {
@@ -536,13 +652,24 @@
     --least: 112px;
   }
 
+  .home .views {
+    gap: 4px;
+  }
+
   /* Three in a row leave the ninth place free. */
-  .home .approved {
-    right: 13px;
-    bottom: 88px;
+  .home .full .paper > .approved {
+    display: none;
+  }
+
+  .home .full .places > .approved {
+    position: static;
+    display: block;
+    grid-column: 3;
+    place-self: center;
     width: min-content;
-    font-size: 13px;
-    line-height: 1.15;
+    padding: 7px 7px 6px;
+    font-size: 10.5px;
+    line-height: 1.2;
     text-align: center;
     transform: rotate(-9deg);
   }

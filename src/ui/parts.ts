@@ -1,3 +1,4 @@
+import { isGear } from '../systems/armory';
 import { LootItem } from '../types/game';
 import { el, esc, money } from './dom';
 import { isNew, show } from './finds';
@@ -12,6 +13,13 @@ interface Tiles {
   cls?: string;
   /** What was never carried home before, when the scrapbook does not know it any more. */
   fresh?: (i: LootItem) => boolean;
+}
+
+/** The picture of a thing; a tap shows it from close up. */
+export function picture(i: LootItem, onTap: () => void): HTMLElement {
+  const b = show(el('button.pic', { 'aria-label': 'Look closer', click: onTap }), i);
+  if (!isGear(i)) b.insertAdjacentHTML('beforeend', `<u>${icon('zoom')}</u>`);
+  return b;
 }
 
 /** Things in a grid, each as wide and tall as it is in the bag. */
@@ -47,7 +55,7 @@ function tile(i: LootItem, style: string, opts: Tiles): HTMLElement {
 export function row(i: LootItem, onTap: (i: LootItem) => void): HTMLElement {
   const b = el(`button.line.${i.rarity}`, { 'data-item': i.id });
   b.append(show(el('i'), i), el('span', {}, i.name), el('b', {}, money(i.value)));
-  if (isNew(i)) b.children[1].insertAdjacentHTML('beforeend', NEW);
+  if (isNew(i)) b.firstElementChild!.insertAdjacentHTML('beforeend', NEW);
   b.addEventListener('click', () => onTap(i));
   return b;
 }

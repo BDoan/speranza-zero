@@ -449,11 +449,21 @@ def label_kit(w=512, h=128):
     return im
 
 
+def label_forks(w=512, h=256):
+    im = aged(w, h, 72, (250, 206, 62), (196, 140, 40), .10)
+    d = ImageDraw.Draw(im)
+    d.rectangle((12, 12, w - 13, h - 13), outline=INK, width=9)
+    text(d, (w / 2, h * .40), 'NO FORKS!', 'barlow700', 122, INK)
+    text(d, (w / 2, h * .76), 'WE KNOW IT WAS YOU.', 'barlow700', 47, INK)
+    return im
+
+
 DRAWN = {
     'survey': survey, 'plans': plans, 'cableway': cableway, 'page0': lambda: page(0), 'page1': lambda: page(1), 'seed': label_seed, 'oil': label_oil,
     'bottle': label_bottle, 'pills': label_pills, 'soap': label_soap, 'tape': label_tape, 'dressing': label_dressing, 'battery': label_battery,
     'lunch': label_lunch, 'memo': memo, 'portrait': portrait, 'month': label_month, 'tag0': lambda: tag(0), 'tag1': lambda: tag(1), 'tag2': lambda: tag(2),
-    'plaster0': lambda: plaster(0), 'plaster1': lambda: plaster(1), 'time': label_time, 'ruler': ruler, 'kit': label_kit
+    'plaster0': lambda: plaster(0), 'plaster1': lambda: plaster(1), 'time': label_time, 'ruler': ruler, 'kit': label_kit,
+    'forks': label_forks
 }
 
 

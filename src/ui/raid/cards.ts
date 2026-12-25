@@ -124,7 +124,7 @@ export class Cards {
     // Several things taken at once follow each other.
     if ((this.wait -= dt) <= 0 && this.queue.length) {
       const i = this.queue.shift()!;
-      show(this.card(`.pick.${i.rarity}`, `<i></i><span>${esc(i.name)}${isNew(i) ? NEW : ''}</span><b>${money(i.value)}</b>`).querySelector('i')!, i);
+      show(this.card(`.pick.${i.rarity}`, `<i></i><span>${esc(i.name)}</span><b>${money(i.value)}</b>${isNew(i) ? NEW : ''}`).querySelector('i')!, i);
       this.wait = 0.09;
     }
     this.where(h);

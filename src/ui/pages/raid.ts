@@ -2,6 +2,7 @@ import { GAME } from '../../config/names';
 import { LobbyView } from '../../engine/lobby';
 import { fillMeds, fillPrice, freeKit, gear, insurePrice, kitWorth, MED_FULL, rebuy, rebuyPrice, worn } from '../../systems/armory';
 import { levelOf, levelShare } from '../../systems/saveGame';
+import { titleOf } from '../../systems/scrapbook';
 import { RaidMode, WeatherCondition } from '../../types/game';
 import { menuKey } from '../caps';
 import { el, esc, money } from '../dom';
@@ -151,7 +152,7 @@ export class RaidPage implements Page {
   private me(): HTMLElement {
     const p = this.d.a.profile();
     const box = el('div.me', { 'data-in': '' });
-    box.innerHTML = `<b>${levelOf(p.xp)}</b><span>LIFTER<small>${p.raidsCompleted} ${p.raidsCompleted === 1 ? 'raid' : 'raids'} survived</small></span>`;
+    box.innerHTML = `<b>${levelOf(p.xp)}</b><span>${esc(titleOf(p) ?? 'LIFTER')}<small>${p.raidsCompleted} ${p.raidsCompleted === 1 ? 'raid' : 'raids'} survived</small></span>`;
     box.append(progress(levelShare(p.xp)));
     return box;
   }

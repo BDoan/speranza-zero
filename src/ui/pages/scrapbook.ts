@@ -1,8 +1,9 @@
 import { DREAMS, Leaf, SAYS, WHERE } from '../../config/scrapbook';
 import { LobbyView } from '../../engine/lobby';
+import { isGear } from '../../systems/armory';
 import { CATEGORY_NAME } from '../../systems/hideoutData';
 import { ALL, BOOK, calls, dreams, found, has, lookAt, scrapbookOf, takePrize, waits } from '../../systems/scrapbook';
-import { LifterProfile, LOOT_TEMPLATES, LootRarity } from '../../types/game';
+import { LifterProfile, LOOT_TEMPLATES, LootItem, LootRarity } from '../../types/game';
 import { CloseUp } from '../closeup';
 import { el, esc, money } from '../dom';
 import { find, sharp, sizeOf } from '../finds';
@@ -52,6 +53,12 @@ export function closeUp(p: LifterProfile, id: string): CloseUp {
   if (!t) return { ...base, dark: true, kind: "ON GRANDMA'S LIST", title: DREAMS[id].name, text: DREAMS[id].text, hand: true };
   if (!n) return { ...base, dark: true, rarity: t.rarity, kind: 'NOT FOUND YET', title: '? ? ?', text: WHERE[id] ?? '', hand: true };
   return { ...base, rarity: t.rarity, kind: CATEGORY_NAME[t.category].toUpperCase(), title: t.name, text: t.description, facts: [['WORTH', money(t.value)], ['CARRIED HOME', `×${n}`]] };
+}
+
+/** Shows one of these things from close up, and the others after it. */
+export function showAll(d: Desk, list: LootItem[], at: LootItem): void {
+  const ids = [...new Set(list.filter((i) => !isGear(i)).map((i) => i.templateId))];
+  if (ids.includes(at.templateId)) d.look(ids.map((id) => closeUp(d.a.profile(), id)), ids.indexOf(at.templateId));
 }
 
 /** Things out of the valley. A tap shows them from close up. */
@@ -150,6 +157,8 @@ export class Scrapbook {
   private paper(p: LifterProfile, chapter: Chapter, fresh: string[]): HTMLElement {
     const { leaf } = chapter;
     const chosen = chapter.chosen?.();
+    // There are two of them, because on the upright cover screen it takes the free place after the last sticker. One shows.
+    const stamp = (): HTMLElement | null => (scrapbookOf(p).paid.includes(leaf.id) ? el('span.approved', {}, SAYS.approves) : null);
     // The prize waits until the last new thing sticks.
     const late = fresh.length ? SLAP.first + fresh.length * SLAP.next : 0;
     return el(
@@ -159,11 +168,12 @@ export class Scrapbook {
       el(
         'div.places.scroll',
         {},
-        ...chapter.places(p).map((x, n) => this.place(x, n, fresh.indexOf(x.id), x.id === chosen, () => chapter.tap(this.d, n)))
+        ...chapter.places(p).map((x, n) => this.place(x, n, fresh.indexOf(x.id), x.id === chosen, () => chapter.tap(this.d, n))),
+        stamp()
       ),
       chapter.foot?.(p) ?? null,
       this.prize(p, leaf, late),
-      scrapbookOf(p).paid.includes(leaf.id) ? el('span.approved', {}, SAYS.approves) : null
+      stamp()
     );
   }
 
@@ -198,7 +208,7 @@ export class Scrapbook {
     const paid = scrapbookOf(p).paid.includes(leaf.id);
     const box = el(`p.coupon${paid ? '.paid' : ''}`, { style: `--share:${(found(p, leaf) / leaf.things.length).toFixed(3)}` });
     box.innerHTML = paid
-      ? `${icon('check')}<span><b>${esc(leaf.title)}</b> ${money(leaf.tokens)} tokens paid</span>`
+      ? `${icon('check')}<span><b>${esc(leaf.title)}</b> ${money(leaf.tokens)} paid</span>`
       : `${icon('token')}<span>Fill the page for <b>${money(leaf.tokens)}</b> tokens and the name <b>${esc(leaf.title)}</b></span>`;
     return box;
   }

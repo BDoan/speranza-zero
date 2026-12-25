@@ -15,8 +15,8 @@ Blender axes: up is +Z, the front looks along -Y, the origin lies on the floor u
 as large as they lie in a case, about 0.2 to 0.3 m, whatever they are: a phone is small.
 
 A new thing needs a line in LOOT_TEMPLATES (src/types/game.ts), a place in the scrapbook (src/config/scrapbook.ts), a
-function here, and its name in THINGS and PAGES; then only it has to be photographed, and `atlas` and `scrapbook` pack
-all of them again.
+function here, and its name in THINGS and PAGES; then only it has to be photographed, and `atlas` and `scrapbook` make
+room for it. They take all others from the sheets there are.
 """
 import json
 import math
@@ -1161,8 +1161,8 @@ def lunch_box(k, s):
     k.tube([m @ p for p in smooth([V((-.046, 0, top - .004)), V((-.044, 0, top + .018)), V((-.030, 0, top + .026)), V((.030, 0, top + .026)), V((.044, 0, top + .018)), V((.046, 0, top - .004))], 5)], .0074, 10, mat=s['dark'])
     panel(k, .112, .035, s['p_lunch'], m @ T(-.010, -D / 2 - .0006, H * .69) @ R(-3, 'Y'))
     # The sandwich on its paper: two halves, one on the other's shoulder.
-    k.box((.172, .104, .0016), .0004, 1, m=T(.030, -.082, .0014) @ R(7, 'Z'), mat=s['white3'])
-    for q in (T(-.012, -.084, .003) @ R(-16, 'Z') @ S(.90, .90, .90), T(.062, -.098, .003) @ R(12, 'Z') @ S(.90, .90, .90)):
+    k.box((.172, .104, .0016), .0004, 1, m=T(.030, -.086, .0014) @ R(7, 'Z'), mat=s['white3'])
+    for q in (T(-.014, -.066, .003) @ R(-16, 'Z') @ S(.90, .90, .90), T(.062, -.112, .003) @ R(12, 'Z') @ S(.90, .90, .90)):
         sandwich(k, s, q)
 
 
@@ -1176,9 +1176,7 @@ def sandwich(k, s, m):
     for i in range(2):
         slab2(tri(.056), .0150, 'crumb', .0024)
         # Its crust runs round the two short sides.
-        for sx in (-1, 1):
-            q = m @ T(sx * .0285, .0285, z + .0075) @ R(-45 * sx, 'Z')
-            k.box((.082, .0050, .0156), .0022, 2, m=q, mat=s['crust2'])
+        slab2([(-.0610, 0), (-.0540, 0), (0, .0540), (.0540, 0), (.0610, 0), (0, .0610)], .0156, 'crust2', .0020)
         z += .0150
         if i:
             break
@@ -1261,11 +1259,11 @@ def crew_photo(k, s):
     lean = T(0, .034, .004) @ R(-9, 'X')
     W, H, b = .184, .314, .021
     k.box((W - .010, .008, H - .010), .001, 1, m=lean @ T(0, .006, H / 2), mat=s['dark'])
-    k.box((W - 2 * b, .0030, H - 2 * b), 0, 1, m=lean @ T(0, -.0004, H / 2), mat=s['mount'])
+    k.box((W - 2 * b + .008, .0030, H - 2 * b + .008), 0, 1, m=lean @ T(0, -.0004, H / 2), mat=s['mount'])
     for x, z, a, L in ((0, b / 2, 0, W), (0, H - b / 2, 180, W), (-W / 2 + b / 2, H / 2, 90, H), (W / 2 - b / 2, H / 2, -90, H)):
         # One side of the frame, cut at 45 degrees at both ends.
         q = lean @ T(x, -.006, z) @ R(a, 'Y')
-        for lo, hi, y, mat in ((0, b, 0, 'walnut'), (b * .16, b * .40, -.0055, 'gilded'), (b * .82, b, -.0040, 'gilded')):
+        for lo, hi, y, mat in ((0, b, 0, 'walnut'), (b * .16, b * .40, -.0055, 'gilded'), (b * .82, b * 1.03, -.0040, 'gilded')):
             k.prism([(-L / 2 + lo, lo - b / 2), (L / 2 - lo, lo - b / 2), (L / 2 - hi, hi - b / 2), (-L / 2 + hi, hi - b / 2)], .018, .0018, 2, m=q @ T(0, y, 0), axis='Y', mat=s[mat])
     pw = .138
     panel(k, pw, pw * 720 / 512, s['p_portrait'], lean @ T(0, -.0026, H - b - .003 - pw * 360 / 512))
@@ -1274,7 +1272,7 @@ def crew_photo(k, s):
     # A rosette for the winner.
     c = lean @ T(W / 2 - .020, -.0200, H - .040) @ R(8, 'Y')
     for sx in (-1, 1):
-        p = smooth([V((sx * .004, .004, -.010)), V((sx * .012, .002, -.040)), V((sx * .017, .004, -.074))], 6)
+        p = smooth([V((sx * .004, .0055, -.010)), V((sx * .009, .0045, -.028)), V((sx * .012, -.0045, -.043)), V((sx * .017, -.0030, -.074))], 6)
         k.ribbon([c @ q for q in p], [c.to_3x3() @ V((0, -1, 0))] * len(p), .019, .0012, mat=s['ribbonred'])
 
     def ruffle(u, v, r0=.0100, r1=.0300, y=0.0):
@@ -1344,9 +1342,64 @@ def last_bulb(k, s):
     b = q0 @ V((-.030, 0, 0))
     c = smooth([a, V((.012, -.040, .005)), V((-.034, -.066, .005)), V((-.040, -.096, .005)), V((.004, -.104, .005)), V((.030, -.078, .006)), V((.040, -.030, .009)), b], 7)
     k.tube(c, .0046, 9, mat=s['blacktape'])
-    k.lathe([(0, -.032), (.0060, -.032), (.0075, -.020), (.0150, -.012), (.0165, .004), (.0165, .014), (.0145, .017), (0, .017)], 24, m=q0 @ R(90, 'Y'), mat=s['bakelite'])
+    plug(k, s, q0)
+
+
+def plug(k, s, m):
+    """It points along +X."""
+    k.lathe([(0, -.032), (.0060, -.032), (.0075, -.020), (.0150, -.012), (.0165, .004), (.0165, .014), (.0145, .017), (0, .017)], 24, m=m @ R(90, 'Y'), mat=s['bakelite'])
     for sy in (-1, 1):
-        k.cyl(.0032, .026, bevel=.0012, seg=12, m=q0 @ T(.029, sy * .0082, 0), axis='X', mat=s['oldbrass'])
+        k.cyl(.0032, .026, bevel=.0012, seg=12, m=m @ T(.029, sy * .0082, 0), axis='X', mat=s['oldbrass'])
+
+
+def microwave(k, s):
+    """The one on Grandma's list. Its light is on and the plug lies in front of it."""
+    m = T(0, .030, .012)
+    W, D, H = .310, .200, .190
+    f = -D / 2
+    ring = lambda a, b, r, y, x=0.0: [V((x + p, y, H / 2 + q)) for p, q in rounded(a, b, r, 7)]
+    # The body with a hole in front, and what one sees through it.
+    wx, wa, wb = -.040, .094, .063
+    k.loft([ring(W / 2 - .008, H / 2 - .008, .024, -f), ring(W / 2, H / 2, .030, -f - .008), ring(W / 2, H / 2, .030, f + .008), ring(W / 2 - .003, H / 2 - .003, .028, f + .002),
+            ring(W / 2 - .008, H / 2 - .008, .024, f), ring(wa + .004, wb + .004, .018, f, wx), ring(wa, wb, .015, f + .005, wx)], m=m, cap=False, mat=s['tomato2'], sharp=50)
+    k.loft([ring(wa, wb, .015, f + .005, wx), ring(wa, wb, .015, -f - .030, wx)], m=m, cap=False, mat=s['ovenwall'], sharp=50)
+    k.box((2 * wa, .002, 2 * wb), 0, 1, m=m @ T(wx, -f - .031, H / 2), mat=s['ovenwall'])
+    k.box((W - .02, .003, H - .02), 0, 1, m=m @ T(0, -f - .002, H / 2), mat=s['dark'])
+    k.box((.090, .050, .002), .0004, 1, m=m @ T(wx, .010, H / 2 + wb - .002), mat=s['ovenlamp'])
+    # Somebody's lunch, on a glass plate.
+    k.lathe([(0, 0), (.060, 0), (.078, .005), (.078, .0065), (.059, .0020), (0, .0020)], 48, m=m @ T(wx, .004, H / 2 - wb + .007), mat=s['crystal'])
+    k.cyl(.022, .006, bevel=.001, seg=24, m=m @ T(wx, .004, H / 2 - wb + .003), mat=s['capwhite'])
+    sandwich(k, s, m @ T(wx, -.020, H / 2 - wb + .010) @ R(-9, 'Z') @ S(1.18, 1.18, 1.18))
+    # The door: glass, a rim of chrome, a seam, and a handle to pull.
+    k.box((2 * wa, .003, 2 * wb), .001, 1, m=m @ T(wx, f + .008, H / 2), mat=s['window'])
+    k.tube([m @ p for p in ring(wa + .003, wb + .003, .017, f - .0006, wx)], .0034, 8, closed=True, mat=s['pin'])
+    k.box((.0016, .003, H - .012), 0, 1, m=m @ T(.076, f + .0010, H / 2), mat=s['dark'])
+    hx = .066
+    k.tube([m @ p for p in smooth([V((hx, f + .002, .150)), V((hx, f - .012, .148)), V((hx, f - .019, .130)), V((hx, f - .019, .060)), V((hx, f - .012, .042)), V((hx, f + .002, .040))], 6)], .0052, 12, mat=s['pin'])
+    right, up = V((1, 0, 0)), V((0, 0, 1))
+    letters(k, 'DINGMASTER', .0170, m @ V((-.064, f - .0008, H - .0165)), right, up, s['white3'], spacing=1.12)
+    # What one presses.
+    cx = .112
+    k.box((.060, .006, .156), .005, 3, m=m @ T(cx, f - .0006, H / 2), mat=s['capwhite'])
+    k.box((.052, .004, .030), .003, 2, m=m @ T(cx, f - .0030, .150), mat=s['dark'])
+    letters(k, '12:00', .0190, m @ V((cx, f - .0056, .150)), right, up, s['led'])
+    for i, (word, mat) in enumerate((('POPCORN', 'cheese2'), ('SOUP', 'teal3'), ('SORRY', 'marker'))):
+        z = .1205 - i * .0205
+        k.box((.050, .008, .0165), .003, 3, m=m @ T(cx, f - .0040, z), mat=s[mat])
+        letters(k, word, .0098, m @ V((cx, f - .0083, z)), right, up, s['dark' if i == 0 else 'white3'])
+    k.cyl(.0190, .004, bevel=.001, seg=40, m=m @ T(cx, f - .0030, .042), axis='Y', mat=s['pin'])
+    k.cyl(.0150, .016, r2=.0135, bevel=.002, seg=32, m=m @ T(cx, f - .0100, .042), axis='Y', mat=s['bakelite'])
+    k.box((.0030, .002, .012), 0, 1, m=m @ T(cx, f - .0186, .042) @ R(38, 'Y') @ T(0, 0, .006), mat=s['white3'])
+    # A sticker on the glass. There has been an incident.
+    panel(k, .072, .036, s['p_forks'], m @ T(wx - .052, f + .0060, H / 2 - wb + .024) @ R(5, 'Y'))
+    for x in (-1, 1):
+        for y in (-1, 1):
+            k.cyl(.012, .012, bevel=.002, seg=18, m=m @ T(x * (W / 2 - .034), y * (D / 2 - .030), -.0055), mat=s['dark'])
+    # The cord comes round from behind.
+    q0 = T(.106, -.112, .0165) @ R(-162, 'Z')
+    c = smooth([m @ V((.120, -f - .004, .030)), V((.166, .130, .008)), V((.196, .060, .005)), V((.190, -.030, .005)), V((.172, -.096, .005)), V((.150, -.108, .012)), q0 @ V((-.030, 0, 0))], 8)
+    k.tube(c, .0046, 9, mat=s['blacktape'])
+    plug(k, s, q0)
 
 
 # ---------------------------------------------------------------- medicine
@@ -1519,6 +1572,8 @@ THINGS = {
     'guest_book': (guest_book, 2, 1, -10, 46), 'champagne': (champagne, 1, 2, -10, 10), 'gold_bar': (gold_bar, 2, 1, -26, 24), 'ledger': (ledger, 1, 2, -22, 14),
     'lunch_box': (lunch_box, 1, 1, -14, 24), 'safety_memo': (safety_memo, 1, 1, -12, 14), 'foreman_whistle': (foreman_whistle, 1, 1, -20, 22),
     'crew_photo': (crew_photo, 1, 2, -14, 8), 'copper_bar': (copper_bar, 2, 1, -14, 30), 'last_bulb': (last_bulb, 1, 1, -8, 18),
+    # Nobody has found it yet. Its outline stands on Grandma's shopping list.
+    'microwave': (microwave, 2, 2, -20, 16),
     # What the bag has rings of: medicine.
     'bandage': (bandage, 1, 1, -10, 34), 'tourniquet': (tourniquet, 1, 1, -10, 20), 'splint': (splint, 1, 1, -14, 12),
     'medkit': (medkit, 1, 1, -18, 16), 'shieldCell': (shield_cell, 1, 1, -22, 12)
@@ -1721,6 +1776,13 @@ def main():
     s['enamel'] = paint('enamel', '#f4efe2', .2, 0, chips=.5, under='#4a4038', under_metal=.3, edge=.0024, vary=.08, grime=.4, scale=15, bevel=.0014, grime_dist=.02)
     s['medgreen'] = paint('medgreen', '#1f9a5c', .3, 0, chips=0, vary=.1, grime=.25, scale=20, bevel=0)
     s['cell'] = glow('cell', '#28dcff', 1.9)
+    s['tomato2'] = paint('tomato2', '#d2331f', .30, 0, chips=.4, under='#b8b2a6', edge=.0022, vary=.12, grime=.4, scale=15, bevel=.0010, grime_dist=.02)
+    s['ovenwall'] = paint('ovenwall', '#f6ead0', .35, 0, chips=0, vary=.1, grime=.35, scale=20, bevel=0)
+    s['teal3'] = paint('teal3', '#1f8a7c', .3, 0, vary=.05, grime=.2, scale=20, **clean)
+    s['cheese2'] = paint('cheese2', '#ffbe1e', .3, 0, vary=.05, grime=.2, scale=20, **clean)
+    s['led'] = glow('led', '#5dff9a', 1.7)
+    s['ovenlamp'] = glow('ovenlamp', '#ffd9a0')
+    SURFACES['ovenlamp']['shader'].inputs['Emission Strength'].default_value = 14.0
     rig = light(sc)
     bl.camera(sc, (0, -2, 1), (0, 0, 0))
     floor = bpy.data.objects.new('floor', bpy.data.meshes.new('floor'))
@@ -1772,20 +1834,40 @@ def lay(sizes, cols):
     return spots, 1 + max(y for _, y in use)
 
 
-def paste(out, spots, cols, rows, cell, picture):
+def paste(out, spots, cols, rows, cell, picture, before, fade=0):
+    """What was not photographed anew is taken out of the sheet there is, where `before` says that it lies.
+    fade: so many pixels before its edge a picture begins to vanish. The last of a soft shadow would end in a line there."""
     from PIL import Image
     im = Image.new('RGBA', (cols * cell, rows * cell))
+    old = Image.open(picture).convert('RGBA') if os.path.exists(picture) else None
+    if old and old.size == im.size and all(before.get(n) == at and not os.path.exists(f'{out}/{n}.png') for n, at in spots.items()):
+        return print(picture, 'stays as it is')
     for n, (x, y, w, h) in spots.items():
+        if not os.path.exists(f'{out}/{n}.png'):
+            if not old or n not in before:
+                sys.exit(f'There is no picture of {n} yet: photograph it first')
+            u, v = before[n][0] * cell, before[n][1] * cell
+            im.paste(old.crop((u, v, u + w * cell, v + h * cell)), (x * cell, y * cell))
+            continue
         t = Image.open(f'{out}/{n}.png')
-        im.paste(t if t.size == (w * cell, h * cell) else t.resize((w * cell, h * cell), Image.LANCZOS), (x * cell, y * cell))
+        if t.size != (w * cell, h * cell):
+            t = t.resize((w * cell, h * cell), Image.LANCZOS)
+        if fade:
+            a = np.minimum(*np.meshgrid(*(np.minimum(np.arange(q), np.arange(q)[::-1]) for q in t.size)))
+            t.putalpha(Image.fromarray((np.asarray(t.getchannel('A')) * np.clip(a / fade, 0, 1)).astype(np.uint8)))
+        im.paste(t, (x * cell, y * cell))
     im.save(picture, quality=82, alpha_quality=88, method=6)
     print(picture, im.size, os.path.getsize(picture) // 1024, 'KB')
 
 
+def noted(places):
+    with open(places) as f:
+        return json.load(f)
+
+
 def note(places, **parts):
     """Puts into the list of places what has changed, one thing on each line."""
-    with open(places) as f:
-        old = json.load(f)
+    old = noted(places)
     old.update(parts)
     row = lambda d: ',\n'.join(f'    "{n}": {json.dumps(v)}' for n, v in d.items())
     text = ',\n'.join(f'  "{k}": ' + (f'{{\n{row(v)}\n  }}' if isinstance(v, dict) else json.dumps(v)) for k, v in old.items())
@@ -1796,16 +1878,16 @@ def note(places, **parts):
 def atlas(out, folder, places, cell=256, cols=8):
     """Everything in one picture, and where each thing lies in it: column, row, cells wide, cells high."""
     spots, rows = lay({n: v[1:3] for n, v in THINGS.items()}, cols)
-    paste(out, spots, cols, rows, cell, f'{folder}/finds.webp')
+    paste(out, spots, cols, rows, cell, f'{folder}/finds.webp', noted(places)['at'])
     note(places, cols=cols, rows=rows, at={n: spots[n] for n in THINGS})
 
 
 def scrapbook(out, folder, places, cell=80, cols=40):
     """The larger pictures of each page of the scrapbook in one file, because one looks at them one after the other."""
-    large, sheets = {}, {}
+    large, sheets, before = {}, {}, noted(places).get('large', {})
     for page, names in PAGES.items():
         spots, rows = lay({n: (THINGS[n][1] * LARGE[THINGS[n][1] * THINGS[n][2]] // cell, THINGS[n][2] * LARGE[THINGS[n][1] * THINGS[n][2]] // cell) for n in names}, cols)
-        paste(out, spots, cols, rows, cell, f'{folder}/{page}.webp')
+        paste(out, spots, cols, rows, cell, f'{folder}/{page}.webp', {n: v[1:] for n, v in before.items() if v[0] == page}, 28)
         sheets[page] = [cols, rows]
         large.update({n: [page, *spots[n]] for n in names})
     note(places, sheets=sheets, large=large)

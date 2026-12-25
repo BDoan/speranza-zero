@@ -5,10 +5,9 @@ import { cells, normalizeGridItems, pack, POUCH_COLS, POUCH_ROWS, STASH_COLS, ST
 import { LootItem } from '../../types/game';
 import { press } from '../caps';
 import { el, esc, money } from '../dom';
-import { show } from '../finds';
-import { button, grid } from '../parts';
+import { button, grid, picture } from '../parts';
 import { Desk, Page } from './desk';
-import { closeUp, Scrapbook, share } from './scrapbook';
+import { Scrapbook, share, showAll } from './scrapbook';
 
 /** What was carried home, on its shelves, the pocket that nobody can take, and the album of all that ever came home. */
 export class StashPage implements Page {
@@ -137,12 +136,8 @@ export class StashPage implements Page {
     const inPocket = p.securePouch.some((i) => i.id === item.id);
     const o = bestOffer(p, item);
     const box = el(`div.about.${item.rarity}`);
-    box.innerHTML = `<button class="pic" aria-label="Look closer"></button><b>${esc(item.name)}</b><small>${esc(CATEGORY_NAME[item.category].toUpperCase())}</small><p>${esc(item.description)}</p>`;
-    const pic = show(box.querySelector('button')!, item);
-    pic.addEventListener('click', () => {
-      const all = [...new Set([...p.stash, ...p.securePouch].map((i) => i.templateId))];
-      this.d.look(all.map((id) => closeUp(p, id)), all.indexOf(item.templateId));
-    });
+    box.innerHTML = `<b>${esc(item.name)}</b><small>${esc(CATEGORY_NAME[item.category].toUpperCase())}</small><p>${esc(item.description)}</p>`;
+    box.prepend(picture(item, () => showAll(this.d, [...p.stash, ...p.securePouch], item)));
     box.append(
       el(
         'div.acts',
