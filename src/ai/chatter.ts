@@ -170,7 +170,7 @@ export class Chatter {
   /** The voices of those who are here, and of those who come next. One name in every picture. */
   private fetch(squads: readonly Squad[]): void {
     const names = [...squads.flatMap((q) => q.members.map((m) => m.call)), ...nextNames(3)];
-    this.sound.cast.fetch(names[this.round++ % names.length]);
+    void this.sound.cast.fetch(names[this.round++ % names.length]);
   }
 
   /** Two who feel unwatched pass the time. */

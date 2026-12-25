@@ -22,6 +22,7 @@ import { RaidSheets } from '../ui/raidSheets';
 import { copyButton, SettingsActions } from '../ui/settings';
 import { loadProps } from '../world/props';
 import { Valley } from '../world/valley';
+import { Gossip } from './gossip';
 import { Lobby } from './lobby';
 import { Raid, RAID_SECONDS, VALLEY } from './raid';
 import { chipName, Meter } from './meter';
@@ -62,6 +63,7 @@ export class Game {
   private nav!: Nav;
   private rack!: GunRack;
   private lobby!: Lobby;
+  private gossip = new Gossip(this.sound, (who, seconds) => this.lobby.talk(who, seconds));
   private last = 0;
   private opened = false;
   private faces: Record<TraderId, string> | null = null;
@@ -121,11 +123,14 @@ export class Game {
       profile: () => this.profile,
       changed: () => this.changed(),
       deploy: (w, m) => this.deploy(w, m),
-      view: (v) => this.lobby?.show(v),
+      view: (v) => {
+        if (this.lobby?.show(v)) this.gossip.hush();
+      },
       weather: (w) => this.lobby?.weather(w),
       dress: (l) => this.lobby?.dress(l),
       drag: (dx) => this.lobby?.drag(dx),
       portraits: () => (this.faces ??= this.lobby.portraits()),
+      talk: (who, line) => this.talk(who, line),
       gun: (b) => this.pictures.gun(b),
       piece: (key, gun) => this.pictures.gear(key, gun),
       trip: () => ({ minutes: RAID_SECONDS / 60, lifts: this.valley.data.stations.filter((x) => x.exit).length }),
@@ -151,8 +156,15 @@ export class Game {
     window.addEventListener('pagehide', () => this.save());
   }
 
+  /** Somebody in town says something. When it is about money, the lifter has the last word. */
+  private async talk(who: TraderId, line: string): Promise<number> {
+    const long = await this.gossip.say(who, line);
+    if (long && line.startsWith('paid')) this.sound.quips.say('paid', long + 0.3);
+    return long;
+  }
+
   private click(kind: string): void {
-    this.sound.play(kind === 'poor' ? 'deny' : kind, null, kind === 'ui' || kind === 'back' ? 0.5 : 0.6);
+    this.sound.play(kind === 'poor' ? 'deny' : kind === 'pay' ? 'rare' : kind, null, kind === 'ui' || kind === 'back' ? 0.5 : 0.6);
     if (this.mode !== 'home') return;
     // The lifter has something to say about what is bought, put on and sold, and about prices.
     const spent = this.profile.credits < this.purse;
@@ -273,6 +285,7 @@ export class Game {
     if (this.opened) return;
     this.opened = true;
     this.rumors();
+    this.gossip.prepare();
     if (quick) {
       this.lobby.settle();
       this.home.show('raid');
@@ -401,6 +414,8 @@ export class Game {
       else p.loadout.insured = false;
     }
     this.click('lever');
+    this.gossip.hush();
+    this.gossip.away = true;
     this.sound.quips.say('leave', 0.5);
     this.fullscreen(false);
     void this.stayAwake();
@@ -435,6 +450,7 @@ export class Game {
     this.raid = null;
     this.rack.clear();
     this.mode = 'home';
+    this.gossip.away = false;
     this.fade = s.outcome === 'EXTRACTED' ? 0 : 1;
     this.fadeTo = 0;
     const { level } = this.profile;

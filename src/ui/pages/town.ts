@@ -8,6 +8,7 @@ import { el, esc, money } from '../dom';
 import { icon } from '../icons';
 import { progress } from '../parts';
 import { buyRow, coins, Desk, gunPicture, head, Page } from './desk';
+import { Talk } from './talk';
 
 type Place = TraderId | 'bench' | 'line';
 
@@ -26,8 +27,11 @@ export class TownPage implements Page {
   private at: Place = 'shani';
   /** The door plates come in with the page, not again with every person. */
   private fresh = true;
+  private talk: Talk;
 
-  constructor(private d: Desk) {}
+  constructor(private d: Desk) {
+    this.talk = new Talk(d);
+  }
 
   public view(): LobbyView {
     return this.at;
@@ -38,11 +42,19 @@ export class TownPage implements Page {
     // Whoever has money for the player is seen first.
     const p = this.d.a.profile();
     this.at = PLACES.find((x) => x in TRADERS && ready(p, x as TraderId)) ?? this.at;
+    this.meet();
+  }
+
+  /** Whoever the player comes to has something to say. */
+  private meet(): void {
+    if (this.at === 'bench' || this.at === 'line') this.talk.hush();
+    else this.talk.greet(this.at);
   }
 
   public draw(): HTMLElement {
     const p = this.d.a.profile();
     const body = this.at === 'bench' ? this.bench(p) : this.at === 'line' ? this.line(p) : this.trader(p, this.at);
+    if (this.at !== 'bench' && this.at !== 'line') body.append(this.talk.stage(this.at));
     body.append(this.doors(p, this.fresh));
     this.fresh = false;
     return body;
@@ -64,6 +76,7 @@ export class TownPage implements Page {
           const dir = n > PLACES.indexOf(this.at) ? 1 : -1;
           this.at = id;
           this.d.step(dir);
+          this.meet();
         } });
         b.innerHTML = `${who ? `<img alt="" src="${faces[id as TraderId]}">` : icon(id === 'bench' ? 'bench' : 'lift')}<span>${label}</span>${who && ready(p, id as TraderId) ? '<u></u>' : ''}`;
         return b;
@@ -82,8 +95,9 @@ export class TownPage implements Page {
       const b = el(`button.job${done ? '.ready' : ''}`, { 'data-job': c.id, click: () => {
         if (!done) return a.click();
         claim(p, c);
-        a.click('rare');
+        a.click('pay');
         a.changed();
+        this.talk.say(id, 'paid', 0.35);
         this.d.toast(`${t.name} paid ${money(c.rewardCredits)} tokens`, 'good');
         this.d.draw();
       } });

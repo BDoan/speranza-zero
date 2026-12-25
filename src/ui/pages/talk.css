@@ -1,0 +1,122 @@
+/* What the people of the town say: paper with a tip that points up to whoever is talking, or a note with their picture. */
+
+.home .page > .talk {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.home .page.out .talk {
+  visibility: hidden;
+}
+
+.talk .poke {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.talk .said {
+  position: absolute;
+  width: max-content;
+  padding: 10px 15px 12px;
+  border-radius: 13px;
+  background: var(--paper);
+  box-shadow:
+    0 3px 0 rgba(10, 15, 18, 0.5),
+    0 14px 30px rgba(0, 0, 0, 0.42);
+  color: var(--ink);
+  font: 600 19px/1.14 var(--head);
+  text-align: center;
+  text-wrap: balance;
+  transform: rotate(-1.4deg);
+  transform-origin: 50% -16px;
+  transition: opacity 0.3s;
+  animation: speak 0.36s var(--late, 0s) cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+
+.talk .said::before {
+  content: '';
+  position: absolute;
+  left: calc(50% - 7px);
+  top: -14px;
+  border: solid transparent;
+  border-width: 0 4px 15px 15px;
+  border-bottom-color: var(--paper);
+}
+
+.talk .said.off {
+  opacity: 0;
+}
+
+.talk .said span {
+  animation: word 0.14s calc(var(--late, 0s) + 0.1s + var(--n) * var(--pace)) backwards;
+}
+
+.talk .note {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  text-align: left;
+  transform-origin: 40px 100%;
+}
+
+.talk .note::before {
+  content: none;
+}
+
+.talk .note img {
+  width: 74px;
+  height: 100%;
+  min-height: 74px;
+  object-fit: cover;
+}
+
+.talk .note div {
+  align-self: center;
+  padding: 9px 15px 11px 13px;
+}
+
+.talk .note b {
+  display: block;
+  margin-bottom: 4px;
+  color: #b8400f;
+  font: 800 11.5px/1 var(--wide);
+  text-transform: uppercase;
+}
+
+@keyframes speak {
+  from {
+    opacity: 0;
+    transform: rotate(7deg) scale(0.4);
+  }
+}
+
+@keyframes word {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Folded and on its side there is little height. */
+@media (max-height: 519px) and (min-aspect-ratio: 1/1) {
+  .talk .said {
+    padding: 7px 12px 9px;
+    font-size: 17px;
+  }
+
+  .talk .note {
+    grid-template-columns: 58px 1fr;
+    padding: 0;
+  }
+
+  .talk .note img {
+    width: 58px;
+    min-height: 58px;
+  }
+
+  .talk .note div {
+    padding: 7px 12px 9px 11px;
+  }
+}

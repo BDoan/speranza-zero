@@ -5,6 +5,32 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #016: The town talks back
+- **Date:** 25 December 2026
+- **What it is:** Odile, Bram and Dr. Seva greet the player, comment on the pay for a job, and have a word when a raid is over, on paper and
+  with the voices recorded in #014.
+
+### Where things are
+- `src/ui/pages/talk.ts` (`Talk`, one for each page that needs it): which line comes next, the speech bubble in town and the note with a
+  face after a raid. `stage()` belongs into every drawing of the page. A tap on the person gets another line.
+- `src/engine/gossip.ts` (`Gossip`): the voice and the nod, and that nobody talks into the lifter's sentence. Silent while `away`.
+- `src/config/lines.ts`: `WELCOMES` says who speaks after a raid, and who answers.
+- Which lines somebody has had is in the browser's own memory (`sz_town_v1`), not in the save.
+
+### Good to know
+- After a job is paid, the trader speaks first and the lifter has the last word (`Game.talk()`).
+- `Desk.free()` is the part of the screen that no plate covers. The bubble hangs at the belt of whoever stands there; if the camera in
+  `Lobby.aim()` changes for them, `SHOWN` in `talk.ts` has to follow.
+- `sound.cast.fetch(name)` gives back a promise now.
+- The raid screen is brought up to date after the raid itself. Whatever a raid hands to the stage may be gone when the picture is drawn:
+  that was a fault at the end of every card (`Portrait.take()`).
+
+### Checked
+- Town, pay, winning, losing, and leaving while somebody is about to speak, in the real game; the pages on the inner screen and on the
+  cover screen upright and sideways.
+- A listener understood the lines over the song.
+- **Not checked:** how it sounds to a person.
+
 ## Handoff #015: Thirteen odd attachments
 - **Date:** 25 December 2026
 - **What it is:** a rooster, opera glasses, a crystal ball, a party horn, a dragon's head, a tea cosy, a trombone, a corkscrew, a
@@ -65,7 +91,7 @@ node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.00
   ADR-028. Where the voices come from: [SOUND.md](SOUND.md).
 
 ### Where things are
-- `src/config/lines.ts`: every word. `VOICES` for rivals, `TOWN_VOICES` for Odile, Bram and Dr. Seva (recorded, not in the game yet),
+- `src/config/lines.ts`: every word. `VOICES` for rivals, `TOWN_VOICES` for Odile, Bram and Dr. Seva (see #016),
   `script(name)` for all lines of a person by moment.
 - `src/ai/chatter.ts` (`Chatter`, one for each raid): who gets a word in. `RULES` has the weight of every moment, how long it still makes
   sense, and when the same person may say it again. The rest of the game only calls `raid.say(rival, moment)`.
