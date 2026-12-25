@@ -3,6 +3,8 @@ scrap. Built like the pieces in furnish.py: middle at the origin, front to -y, w
 import math
 import random
 
+from mathutils import Vector
+
 import furnish as f
 from build import METAL, STONE, WOOD, rgb
 from furnish import R, T, bx, heap, number, piece, picture, pillow
@@ -105,15 +107,6 @@ def candles(w):
         w.lathe([(.002, h), (.011, h + .014), (.003, h + .045), (0, h + .05)], 5, m=T(x, y, 0), mat='lamp', tint=rgb('#ffc070'))
 
 
-@piece
-def lockers(w):
-    """Three steel lockers, 0.9 x 0.45 x 1.9 m, front to -y."""
-    bx(w, 'paint', (.92, .44, 1.86), (0, .01, .97), f.GREENISH, .006)
-    for i in range(3):
-        picture(w, 'locker', (.29, 1.80), T((i - 1) * .305, -.2125, .97), tint=rgb('#c9d3c6'))
-    w.solid((.92, .46, 1.9), (0, 0, .95), 0, METAL)
-
-
 # ------------------------------------------------------------------ offices, cards, books
 @piece
 def desk(w):
@@ -136,25 +129,43 @@ def desk(w):
 
 
 @piece
-def safe(w):
-    """A steel safe, 0.74 x 0.66 x 1.15 m, front to -y."""
+def safe(w, state='shut'):
+    """A steel safe, 0.74 x 0.66 x 1.15 m, front to -y. state: shut or open."""
     green = rgb('#3f5a4c')
-    bx(w, 'paint', (.74, .62, 1.05), (0, .02, .60), green, .035)
     for sx in (-1, 1):
         for sy in (-1, 1):
             w.cyl(.05, .08, seg=8, bevel=0, m=T(sx * .28, sy * .22, .04), mat='iron', tint=SOOTY)
-    bx(w, 'paint', (.62, .05, .92), (0, -.305, .60), tuple(c * 1.12 for c in green), .020)
-    bx(w, 'metal', (.54, .012, .84), (0, -.330, .60), f.OLDBRASS, .004)
-    bx(w, 'paint', (.52, .016, .82), (0, -.332, .60), green, .004)
-    w.lathe([(0, 0), (.075, 0), (.085, .02), (.05, .035), (.045, .05), (0, .05)], 14, m=T(-.10, -.34, .72) @ R(90, 'X'), mat='metal', tint=f.STEEL)
-    w.torus(.10, .010, 14, 5, m=T(.12, -.40, .56) @ R(90, 'X'), mat='metal', tint=f.OLDBRASS)
+    if state == 'shut':
+        bx(w, 'paint', (.74, .62, 1.05), (0, .02, .60), green, .035)
+        q = T(0, 0, 0)
+    else:
+        for s in (-1, 1):
+            bx(w, 'paint', (.07, .62, 1.05), (s * .335, .02, .60), green, .020)
+            bx(w, 'paint', (.74, .62, .07), (0, .02, .60 + s * .49), green, .020)
+        bx(w, 'paint', (.64, .06, .95), (0, .29, .60), rgb('#a89a78'), 0)
+        for z in (.42, .74):
+            bx(w, 'metal', (.60, .50, .012), (0, .04, z), STEEL, 0)
+        for i, (x, y, z, a) in enumerate(((-.17, -.02, .13, 4), (-.17, .0, .19, -5), (-.02, .02, .13, 9), (.15, -.03, .13, -3), (.15, -.02, .19, 5), (.14, .0, .25, -8))):
+            bx(w, 'paint', (.12, .24, .055), (x, y, z + .03), rgb('#b9c49a'), .004, (0, 0, a))
+            bx(w, 'paint', (.125, .05, .057), (x, y, z + .03), rgb('#e9dcb8'), 0, (0, 0, a))
+        for x, z in ((-.20, .45), (-.10, .45), (-.15, .49)):
+            bx(w, 'metal', (.085, .22, .036), (x, .02, z), rgb('#e0ad3c'), .008)
+        bx(w, 'wood', (.24, .18, .12), (.15, .02, .488), f.MAHOGANY, .008)
+        picture(w, 'page', (.30, .22), T(-.05, .02, .752) @ R(12, 'Z') @ R(-90, 'X'))
+        w.lathe([(0, 0), (.05, 0), (.055, .01), (.015, .03), (.012, .09), (.05, .13), (.055, .19), (0, .19)], 10, m=T(.19, .06, .75), mat='metal', tint=f.OLDBRASS)
+        q = T(-.33, -.29, 0) @ R(-112, 'Z') @ T(.33, .29, 0)
+    bx(w, 'paint', (.62, .05, .92), (0, -.305, .60), tuple(c * 1.12 for c in green), .020, m=q)
+    bx(w, 'metal', (.54, .012, .84), (0, -.330, .60), f.OLDBRASS, .004, m=q)
+    bx(w, 'paint', (.52, .016, .82), (0, -.332, .60), green, .004, m=q)
+    w.lathe([(0, 0), (.075, 0), (.085, .02), (.05, .035), (.045, .05), (0, .05)], 14, m=q @ T(-.10, -.34, .72) @ R(90, 'X'), mat='metal', tint=f.STEEL)
+    w.torus(.10, .010, 14, 5, m=q @ T(.12, -.40, .56) @ R(90, 'X'), mat='metal', tint=f.OLDBRASS)
     for a in (0, 60, 120):
-        q = T(.12, -.40, .56) @ R(a, 'Y')
-        w.tube([q @ T(-.10, 0, 0).translation, q @ T(.10, 0, 0).translation], .008, 5, mat='metal', tint=f.OLDBRASS)
-    w.tube([(.12, -.34, .56), (.12, -.41, .56)], .018, 7, mat='metal', tint=f.OLDBRASS)
+        k = q @ T(.12, -.40, .56) @ R(a, 'Y')
+        w.tube([k @ T(-.10, 0, 0).translation, k @ T(.10, 0, 0).translation], .008, 5, mat='metal', tint=f.OLDBRASS)
+    w.tube([q @ Vector((.12, -.34, .56)), q @ Vector((.12, -.41, .56))], .018, 7, mat='metal', tint=f.OLDBRASS)
     for z in (.30, .90):
         w.cyl(.022, .14, seg=7, bevel=0, m=T(-.335, -.31, z), mat='metal', tint=f.OLDBRASS)
-    picture(w, 'badge', (.20, .083), T(0, -.342, .94))
+    picture(w, 'badge', (.20, .083), q @ T(0, -.342, .94))
     w.solid((.74, .66, 1.15), (0, 0, .575), 0, METAL)
 
 

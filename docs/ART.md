@@ -10,9 +10,11 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 | Bodies, faces, skins, eyes, hair, clothes | MakeHuman assets (Data Collection AB, Joel Palmius, Jonas Hauquier) and its community packs suits01 and hair01 (Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski), npm package `ara3d-data` | CC0 1.0 |
 | Movements of people | Universal Animation Library 1 and 2, Quaternius | CC0 1.0 |
 | Surfaces: concrete, rust, stone, soil, grass, bark | Poly Haven and ambientCG, npm package `aframe-enviropacks` | CC0 1.0 |
+| Furniture, lamps, vases, plants and cloth in the hotel | 35 models and three surfaces by 17 Poly Haven artists, npm package `fitout-assets`, thinned out and painted again by `furniture.py` and `fittings.py`. Who made which: [`tools/art/furniture-sources.txt`](../tools/art/furniture-sources.txt) | CC0 1.0 |
 | Sky and its light | "Table Mountain 1 (Pure Sky)", Greg Zaal and Jarod Guest, Poly Haven | CC0 1.0 |
 | Letters | Barlow and Barlow Condensed, The Barlow Project Authors, npm `@fontsource` | SIL OFL 1.1 |
 | Wide letters of headings | Archivo at width 125 and weight 800, cut down to 7 KB (`src/ui/fonts`), The Archivo Project Authors | SIL OFL 1.1 |
+| Letters on the hotel's signs (in the picture `public/assets/hotel/signs.webp`) | Cinzel, The Cinzel Project Authors; Limelight, Nicole Fally and Sorkin Type, npm `@fontsource` | SIL OFL 1.1 |
 | Most icons (`src/ui/icons.ts`) | Phosphor Icons 2.1, npm `@phosphor-icons/core` | MIT |
 | Wardens, guns, lift cabins, cases, buildings, terrain, plants, the other icons | made for this game | as this repository |
 | Loading pictures (`public/cover*.webp`), pictures of the dam (`src/ui/pictures`) | taken in the game; snow and rain drawn over it | as this repository |
@@ -47,8 +49,13 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `gear.py` | Helmets, vests and backpacks on the common body, each a node of its own, all in one file with one picture of 2048² (`public/assets/gear/worn.glb`), and a light version of the same for people from 4 m on |
 | `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
 | `terrain.py`, `ground.py`, `level.py`, `kit.py`, `bl.py`, `decals.py`, `plants.py`, `props.py` | The valley, its buildings, plants, cabin and cases, and the simple solids for walking and shooting |
-| `light.py` | Light and shade of the valley, computed once with path tracing and cleaned with a denoiser |
-| `textures.py`, `sky.py` | Surfaces (packed: colour, bumps, roughness), sky and reflections |
+| `rooms.py` | Any building from floor plans: rooms painted on a grid of metres become walls, floors, doors, windows and the simple solids; a cut tears a corner away |
+| `hotel.py`, `hotel_inside.py`, `hotel_signs.py`, `hotel_out.py` | The Grand Hotel Acquaferma: plans of its seven floors, stairs, columns, railings, the fallen corner, signs, and its files for the game |
+| `hotel_rooms.py`, `dressing.py`, `hotel_things.py` | What stands in its rooms, floor by floor. Every piece of furniture is kept once and copied when the game loads |
+| `furniture.py`, `furnish.py`, `fittings.py` | The furniture: thinned out from free models, or made with the shapes of `build.py`, all on two sets of pictures. `furnish.py` also holds the machines for the hall in the dam |
+| `light.py` | Light and shade of the valley and of the hotel with its 87 lamps, computed once with path tracing and cleaned with a denoiser |
+| `world.sh` | All of it in the right order: the valley's buildings and the hotel, their light, packed and put into `public/assets` |
+| `textures.py`, `shrink.py`, `sky.py` | Surfaces (packed: colour, bumps, roughness), sky and reflections |
 | `gltf_out.py`, `pack.mjs` | Files for the game: rounded numbers, meshopt compression, a light version for the distance (`--error` = how far a surface may move, as a share of the piece, `--most` = the same in metres, `--least` = loose parts smaller than this are left out) |
 | `../fx/sheets.py`, `../fx/fluid.py` | A fireball, a puff of smoke and a flame, simulated and photographed picture by picture onto one sheet |
 | `../audio/mix.py` | The recorded sounds, see [SOUND.md](SOUND.md) |
@@ -60,7 +67,8 @@ not turned.
 
 | | Now | Goal for the Fold 7 |
 | :--- | ---: | ---: |
-| Draw calls, calm raid / big fight | about 100 / 185 | 200 to 300 |
-| Triangles, calm raid / big fight | about 435,000 / 920,000 | 1,000,000 |
-| Download | about 26 MB, 2.5 MB of it music that comes after the start, and 0.5 MB for each unusual gun that is met | 25 MB |
+| Draw calls, 41 enemies in the valley | 105 (relay house) to 228 (in front of the hotel) | 200 to 300 |
+| Triangles, 41 enemies in the valley | 430,000 to 770,000, of which 150,000 to 200,000 for the shadows | 1,000,000 |
+| Download before the title | 23.4 MB | 25 MB |
+| Download after it | 6 MB of music, jokes and guns while one looks around at home. 0.5 MB for each unusual gun and 75 KB for each voice that is met | as little as possible |
 | Biggest picture | 2048² | 2048² |

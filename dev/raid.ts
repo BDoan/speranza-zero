@@ -1,6 +1,7 @@
 // Runs a raid without the menus: npx vite, then /dev/raid.html. Time only moves when test.run() is called.
 import '../src/ui/style.css';
 import '../src/ui/raid.css';
+import '../src/ui/pc.css';
 import * as THREE from 'three';
 import { Nav } from '../src/ai/nav';
 import { Rival } from '../src/ai/rival';
@@ -20,6 +21,8 @@ import { newEntityLight } from '../src/world/materials';
 import { Valley } from '../src/world/valley';
 import { Input } from '../src/controls/input';
 import { RaidHud } from '../src/ui/raidHud';
+import { el } from '../src/ui/dom';
+import { fitLayer, playWith } from '../src/ui/scale';
 import { AVERAGE, Bot, ROOKIE } from './bot';
 
 const scene = new THREE.Scene();
@@ -27,7 +30,11 @@ const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.08, 2
 const host = document.getElementById('game')!;
 const stage = new Stage(host);
 const input = new Input(stage.renderer.domElement);
-const hud = new RaidHud(host, input);
+const layer = el('div.ui');
+host.append(layer);
+fitLayer(layer);
+playWith(layer, input.device);
+const hud = new RaidHud(layer, input);
 stage.exposure = 1.55;
 const errors: string[] = [];
 const log = console.error;

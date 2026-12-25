@@ -37,6 +37,8 @@ type Cloud = typeof import('../cloud/firebase');
 
 /** Metres above the sea of the home town, as on the signs of the cableway. */
 const TOWN = 2140;
+/** How long the film is lit, when the player likes the picture as it is meant. */
+const EXPOSURE = 1.55;
 
 /** Asks before the page is closed in the middle of a raid. */
 const stay = (e: Event): void => e.preventDefault();
@@ -105,7 +107,6 @@ export class Game {
     this.profile = saved?.profile ?? repair(createDefaultProfile());
     this.touched = !!saved?.touched;
     this.stage = new Stage(host);
-    this.stage.exposure = 1.55;
     const { layer } = this;
     host.append(layer);
     fitLayer(layer);
@@ -557,6 +558,7 @@ export class Game {
   private applyOptions(): void {
     this.sound.apply();
     this.speed.hidden = !options.speed;
+    this.stage.exposure = EXPOSURE * options.bright;
     const d: Detail = options.detail === 'auto' ? options.autoDetail : options.detail;
     if (d !== this.stage.detail) {
       this.stage.setDetail(d);

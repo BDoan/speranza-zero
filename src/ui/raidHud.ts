@@ -153,7 +153,7 @@ export class RaidHud {
       : first
         ? [`${side[0]} THUMB: walk. Push it all the way up to sprint.`, `${side[1]} THUMB: look around. You can also drag on FIRE.`, 'AIM: one tap to aim, one more to stop.', 'They hear shots and running. Crouch to be quiet.']
         : second
-          ? ['Yellow arrows: something is noticing you. Red: it has seen you.', 'Shoot the glowing parts of machines.', 'Lead machines to other lifters. They fight each other.']
+          ? ['Yellow arrows: something is noticing you. Red: it has seen you.', 'Shoot the glowing parts of machines.', 'Lead machines to other lifters. They fight each other.', 'Run or roll against a low wall to get over it.']
           : [];
     this.hintAge = 0;
     this.read.teach(!touch && p.raidsCompleted + p.raidsKia < 3);

@@ -49,6 +49,8 @@ export class Stage {
   public frost = 0;
   public fade = 0;
   public exposure = 1;
+  /** How far the eyes have got used to a dark room: 1 outdoors, more inside. */
+  public eyes = 1;
   /** 0..1: blown out by a blast, and colours that come apart towards the edges. */
   public flash = 0;
   public punch = 0;
@@ -266,7 +268,7 @@ export class Stage {
     const g = this.grade.uniforms;
     g.uMap.value = this.main.texture;
     g.uGlow.value = src.texture;
-    g.uExposure.value = this.exposure;
+    g.uExposure.value = this.exposure * this.eyes;
     g.uTime.value = time % 100;
     g.uHurt.value = this.hurt;
     g.uFaint.value = this.faint;

@@ -129,6 +129,19 @@ class AssetStore {
     });
   }
 
+  /** The decoded picture in a certain size, or its left (0) or right (1) half. Hand it to the graphics chip once, then it is gone. */
+  public picture(path: string, size: number, half?: 0 | 1): Promise<ImageBitmap> {
+    return this.once('picture', path, (b) => new Blob([b], { type: mime(path) })).then(async (blob) => {
+      const plain: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+      const whole = await createImageBitmap(blob, plain);
+      const w = half === undefined ? whole.width : whole.width / 2;
+      if (w === size && whole.width === size && whole.height === size) return whole;
+      const part = await createImageBitmap(whole, (half ?? 0) * w, 0, w, whole.height, { ...plain, resizeWidth: size, resizeHeight: size, resizeQuality: 'high' });
+      whole.close();
+      return part;
+    });
+  }
+
   public texture(path: string, set: Partial<{ srgb: boolean; repeat: boolean; mips: boolean; aniso: number; red: boolean; flip: boolean; channel: number }> = {}): Promise<THREE.Texture> {
     return this.once('texture', path, async (b) => {
       const im = await createImageBitmap(new Blob([b], { type: mime(path) }), {
