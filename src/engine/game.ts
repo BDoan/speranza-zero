@@ -4,7 +4,7 @@ import { assets } from '../assets/loader';
 import { About, FIRST } from '../audio/quips';
 import { Sound } from '../audio/sound';
 import { loadOptions, loadTuning, options, saveOptions, tuningText } from '../config/tuning';
-import { Input } from '../controls/input';
+import { HANDHELD, Input } from '../controls/input';
 import { filesOf, GunRack, UNUSUAL } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
@@ -19,6 +19,7 @@ import { Doors } from '../ui/doors';
 import { CloudState, Home } from '../ui/home';
 import { RaidHud } from '../ui/raidHud';
 import { RaidSheets } from '../ui/raidSheets';
+import { fitLayer, playWith } from '../ui/scale';
 import { copyButton, SettingsActions } from '../ui/settings';
 import { loadProps } from '../world/props';
 import { Valley } from '../world/valley';
@@ -36,6 +37,9 @@ type Cloud = typeof import('../cloud/firebase');
 
 /** Metres above the sea of the home town, as on the signs of the cableway. */
 const TOWN = 2140;
+
+/** Asks before the page is closed in the middle of a raid. */
+const stay = (e: Event): void => e.preventDefault();
 
 const breathe = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
 
@@ -83,6 +87,8 @@ export class Game {
   private cloudState: CloudState = { name: null, text: '', busy: false, off: import.meta.env.MODE === 'page' || import.meta.env.VITE_NO_CLOUD === '1' };
   private lock: { release(): Promise<void> } | null = null;
   private finished: { s: RaidResultSummary; wait: number } | null = null;
+  /** Holds the whole interface, over the picture. */
+  private layer = el('div.ui');
   private speed = el('div.speed', { hidden: true });
   /** A cloud save that came in during a raid. */
   private arrived: LifterProfile | null = null;
@@ -100,8 +106,12 @@ export class Game {
     this.touched = !!saved?.touched;
     this.stage = new Stage(host);
     this.stage.exposure = 1.55;
+    const { layer } = this;
+    host.append(layer);
+    fitLayer(layer);
     this.input = new Input(this.stage.renderer.domElement);
-    this.hud = new RaidHud(host, this.input);
+    playWith(layer, this.input.device);
+    this.hud = new RaidHud(layer, this.input);
     this.stage.onDetail = (d) => {
       options.autoDetail = d;
       saveOptions();
@@ -118,8 +128,14 @@ export class Game {
       forgetPads: () => this.hud.forget(),
       click: (kind = 'ui') => this.click(kind)
     };
-    this.sheets = new RaidSheets(this.hud.sheets, () => this.raid, { ...act, pause: (on) => this.pause(on), giveUp: () => this.raid?.abort(), gun: () => this.gunPicture });
-    this.home = new Home(host, {
+    this.sheets = new RaidSheets(this.hud.sheets, () => this.raid, {
+      ...act,
+      pause: (on) => this.pause(on),
+      arrow: (on) => (on ? this.input.mouse.free() : this.fighting && this.input.grab()),
+      giveUp: () => this.raid?.abort(),
+      gun: () => this.gunPicture
+    });
+    this.home = new Home(layer, {
       ...act,
       profile: () => this.profile,
       changed: () => this.changed(),
@@ -141,18 +157,23 @@ export class Game {
       fullscreen: () => this.fullscreen(true),
       wipe: () => this.wipe()
     });
-    this.doors = new Doors(host, (kind, loud) => this.sound.play(kind, null, loud));
-    host.append(this.speed);
-    this.faults(host);
+    this.doors = new Doors(layer, (kind, loud) => this.sound.play(kind, null, loud));
+    layer.append(this.speed);
+    this.faults(layer);
     this.input.onButton = (id) => {
       if (this.mode !== 'raid' || !this.raid) return;
       if (id === 'bag' && this.raid.player.alive) this.sheets.bag();
       if (id === 'menu') this.sheets.pause();
     };
+    this.input.onAct = (act) => (this.mode === 'raid' ? this.sheets.key(act) : 'pass');
+    this.input.onLost = () => this.fighting && !this.sheets.isPaused && this.sheets.pause();
+    this.input.onDevice = () => this.hands();
     this.applyOptions();
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('pointerdown', () => this.sound.unlock(), { capture: true });
     window.addEventListener('pointerup', () => this.sound.unlock(), { capture: true });
+    window.addEventListener('keydown', () => this.sound.unlock(), { capture: true });
+    document.addEventListener('fullscreenchange', () => this.unfold());
     document.addEventListener('visibilitychange', () => this.seen(!document.hidden));
     window.addEventListener('pagehide', () => this.save());
   }
@@ -177,6 +198,22 @@ export class Game {
     if (fresh && this.sound.quips.say('first', 0.25, [FIRST[fresh]])) return;
     const about: About | null = kind === 'equip' ? (spent ? 'bought' : 'fit') : kind === 'scrap' ? 'sold' : kind === 'rare' ? 'paid' : kind === 'poor' ? 'denied' : null;
     if (about) this.sound.quips.say(about, 0.25);
+  }
+
+  /** True while the player is down there and alive. */
+  private get fighting(): boolean {
+    return this.mode === 'raid' && !!this.raid && !this.raid.over && this.raid.player.alive;
+  }
+
+  /** Thumbs, a mouse, a gamepad: each has its own signs on the screen. */
+  private hands(): void {
+    const { device } = this.input;
+    playWith(this.layer, device);
+    if (this.mode === 'home') this.home.refresh();
+    if (this.mode !== 'raid') return;
+    if (this.sheets.isOpen) this.sheets.refresh();
+    else if (device === 'mouse') this.input.mouse.need();
+    else this.input.mouse.free();
   }
 
   // ------------------------------------------------------------------ loading
@@ -271,7 +308,7 @@ export class Game {
       shown = t;
       gap = wait < gap ? wait : gap + (Math.min(wait, 40) - gap) * 0.02;
       // About 60 pictures a second keep the phone cool: a 120 Hz screen shows every second one.
-      if (!options.fast && gap < 9.6 && t - this.last < 1000 / 60 - 3) return;
+      if (HANDHELD && !options.fast && gap < 9.6 && t - this.last < 1000 / 60 - 3) return;
       const dt = Math.min(0.25, Math.max(0, (t - this.last) / 1000));
       this.last = t;
       if (this.manual) return;
@@ -340,7 +377,10 @@ export class Game {
 
   private raidStep(dt: number): void {
     const r = this.raid!;
-    if (!this.paused) {
+    // While the browser still has the mouse nobody can look about: the valley waits.
+    const away = this.input.away && this.fighting && !this.sheets.isOpen;
+    this.hud.wait(away);
+    if (!this.paused && !away) {
       const c = this.input.poll(dt);
       if (this.sheets.isOpen) c.fire = c.aim = c.heal = c.use = false;
       r.update(dt, c, this.camera);
@@ -349,7 +389,7 @@ export class Game {
       this.sheets.update();
       this.hud.root.classList.toggle('busy', this.sheets.isOpen);
       if (this.raid !== r) return;
-    }
+    } else this.input.rest();
     if (r.player.alive && r.fade > 0) {
       // Safe in the cabin: its doors shut on the valley and open at home.
       this.doors.shut({ way: 'GOING UP', place: GAME.town.toUpperCase(), from: r.height ?? VALLEY, to: TOWN }, () => undefined, { until: () => this.mode === 'home' });
@@ -423,7 +463,10 @@ export class Game {
     this.gossip.hush();
     this.gossip.away = true;
     this.sound.quips.say('leave', 0.5);
+    // The mouse first: going to the full screen uses the click up.
+    this.input.grab();
     this.fullscreen(false);
+    if (this.input.device !== 'touch') window.addEventListener('beforeunload', stay);
     void this.stayAwake();
     this.changed();
     const files = [...this.rack.around, ...filesOf(p.loadout.weapon)];
@@ -450,6 +493,7 @@ export class Game {
     const { s } = this.finished!;
     this.finished = null;
     this.input.setActive(false);
+    window.removeEventListener('beforeunload', stay);
     this.sheets.close();
     this.hud.show(false);
     this.raid!.dispose();
@@ -479,6 +523,8 @@ export class Game {
 
   private pause(on: boolean): void {
     this.paused = on;
+    // Some browsers leave the full screen together with the mouse.
+    if (!on && this.fighting && this.input.device !== 'touch') this.fullscreen(false);
     this.hud.root.classList.toggle('held', on);
     this.input.release();
     this.sound.pause(on && document.hidden);
@@ -502,6 +548,7 @@ export class Game {
     // The town sets this every frame; in a raid nothing else does when the phone is folded or turned.
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
+    fitLayer(this.layer);
     this.hud.fit();
     this.lobby?.settle();
     if (this.mode === 'home') this.home.refresh();
@@ -553,8 +600,17 @@ export class Game {
       if (asked) void document.exitFullscreen().catch(() => undefined);
       return;
     }
-    if (!asked && !window.matchMedia('(pointer: coarse)').matches) return;
-    void e.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined);
+    if (!asked && !HANDHELD && (!options.full || window.matchMedia('(display-mode: fullscreen)').matches)) return;
+    this.input.calm();
+    void e.requestFullscreen?.({ navigationUI: 'hide' }).then(() => this.input.keepEsc()).catch(() => undefined);
+  }
+
+  /** On a computer Esc belongs to the game while it fills the screen. Whoever leaves that all the same wants it so. */
+  private unfold(): void {
+    if (document.fullscreenElement || !this.input.hasEsc) return;
+    this.input.hasEsc = false;
+    options.full = false;
+    saveOptions();
   }
 
   /** The screen may not go dark in the middle of a raid. */

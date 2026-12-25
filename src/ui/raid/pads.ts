@@ -4,8 +4,9 @@ import { el, Live, money } from '../dom';
 import { icon } from '../icons';
 import { forgetPads, loadPads, PADS, PadId, Pads, PAD_NAME, Preset, savePads, Shape, SIZE, standard } from '../layout';
 import { replay } from '../motion';
+import { ui } from '../scale';
 
-const MED_ICON: Record<string, string> = { shieldCell: 'cell', splint: 'bone', medkit: 'heal', bandage: 'bandage', tourniquet: 'strap' };
+export const MED_ICON: Record<string, string> = { shieldCell: 'cell', splint: 'bone', medkit: 'heal', bandage: 'bandage', tourniquet: 'strap' };
 
 /** The buttons for the thumbs. The player can drag each to another place and make it larger or smaller. */
 export class PadLayer {
@@ -88,6 +89,23 @@ export class PadLayer {
     }
   }
 
+  /** From where to where the middle of the screen is free of buttons between two heights. */
+  public gap(top: number, bottom: number): [number, number] {
+    let from = 0;
+    let to = this.w;
+    for (const id of PADS) {
+      const s = this.place.spots[id];
+      const r = (SIZE[id] * s.s) / 2;
+      const y = s.y * this.h;
+      if (y + r < top || y - r > bottom) continue;
+      // The button with a word on it is more than twice as wide as high.
+      const half = id === 'use' ? r * 2.2 : r;
+      if (s.x > 0.5) to = Math.min(to, s.x * this.w - half);
+      else from = Math.max(from, s.x * this.w + half);
+    }
+    return [from, to];
+  }
+
   /** Back to the standard places on this screen. */
   public forget(): void {
     forgetPads(this.shape);
@@ -153,13 +171,13 @@ export class PadLayer {
     const id = b.dataset.b as PadId;
     this.choose(id);
     const s = this.place.spots[id];
-    const ox = e.clientX - s.x * this.w;
-    const oy = e.clientY - s.y * this.h;
+    const ox = e.clientX / ui.k - s.x * this.w;
+    const oy = e.clientY / ui.k - s.y * this.h;
     const r = (SIZE[id] * s.s) / 2;
     const move = (m: PointerEvent): void => {
       if (m.pointerId !== e.pointerId) return;
-      s.x = Math.max(r, Math.min(this.w - r, m.clientX - ox)) / this.w;
-      s.y = Math.max(r, Math.min(this.h - r, m.clientY - oy)) / this.h;
+      s.x = Math.max(r, Math.min(this.w - r, m.clientX / ui.k - ox)) / this.w;
+      s.y = Math.max(r, Math.min(this.h - r, m.clientY / ui.k - oy)) / this.h;
       b.style.left = `${s.x * 100}%`;
       b.style.top = `${s.y * 100}%`;
     };

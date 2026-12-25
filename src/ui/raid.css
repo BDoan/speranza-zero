@@ -43,7 +43,7 @@
   background:
     linear-gradient(transparent calc(50% - 0.6px), rgba(10, 14, 14, 0.85) 0 calc(50% + 0.6px), transparent 0),
     linear-gradient(90deg, transparent calc(50% - 0.6px), rgba(10, 14, 14, 0.85) 0 calc(50% + 0.6px), transparent 0),
-    radial-gradient(circle at center, transparent 0 40vmin, rgba(0, 0, 0, 0.35) 42vmin, #050808 43.2vmin);
+    radial-gradient(circle at center, transparent 0 40cqmin, rgba(0, 0, 0, 0.35) 42cqmin, #050808 43.2cqmin);
   transition: opacity 0.1s;
 }
 
@@ -528,7 +528,7 @@
   position: absolute;
   left: 12px;
   top: 40px;
-  width: min(262px, 44vw);
+  width: min(262px, 44cqw);
   pointer-events: none;
   transition: transform 0.3s var(--ease);
 }
@@ -1032,7 +1032,7 @@
 }
 
 .raid .arrival b {
-  font: 800 clamp(26px, 7.6vmin, 54px) / 1.06 var(--wide);
+  font: 800 clamp(26px, 7.6cqmin, 54px) / 1.06 var(--wide);
   text-transform: uppercase;
   letter-spacing: -0.01em;
 }
@@ -1045,7 +1045,7 @@
 
 .raid .arrival .rope {
   display: block;
-  width: min(46vw, 330px);
+  width: min(46cqw, 330px);
   height: 11px;
   margin-bottom: 12px;
   background: linear-gradient(var(--orange) 0 7px, transparent 7px 9px, var(--paper) 9px 11px);
@@ -1112,8 +1112,7 @@
 .raid[data-phase='dead'] .vitals,
 .raid[data-phase='dead'] .pad,
 .raid[data-phase='dead'] .place,
-.raid[data-phase='dead'] .pops,
-.raid.mouse .pad:not(.reload):not(.use):not(.bag):not(.menu):not(.heal) {
+.raid[data-phase='dead'] .pops {
   opacity: 0;
   visibility: hidden;
 }
@@ -1326,7 +1325,7 @@
 /* Below the lift and the bar of whoever is being shot at. */
 .raid[data-shape='tall'] .side {
   top: 184px;
-  width: 66vw;
+  width: 66cqw;
 }
 
 .raid[data-shape='tall'].due .side {

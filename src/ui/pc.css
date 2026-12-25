@@ -1,0 +1,475 @@
+/* With a keyboard and a mouse, or a gamepad: then the layer has the class `desk`. Thumbs never see any of this. */
+
+/* ---------------------------------------------------------------- keys */
+
+.cap {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 1.62em;
+  height: 1.62em;
+  padding: 0 0.4em 0.1em;
+  border-radius: 0.3em;
+  background: var(--paper);
+  box-shadow: inset 0 -0.15em 0 #b9b4a6;
+  color: var(--ink);
+  font-family: var(--wide);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.cap.long {
+  padding-inline: 0.55em;
+  font-family: var(--head);
+  font-size: 1.06em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.cap.pic {
+  padding: 0 0.1em 0.08em;
+}
+
+.cap.pic .ic {
+  width: 1.32em;
+  height: 1.32em;
+}
+
+.cap.pic.up .ic {
+  rotate: 90deg;
+}
+
+.cap.pic.down .ic {
+  rotate: -90deg;
+}
+
+.cap.round {
+  border-radius: 1em;
+}
+
+/* The key that does the same as a button. */
+.btn > .cap {
+  position: absolute;
+  right: 12px;
+  font-size: 13.5px;
+}
+
+.dose > .cap {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  font-size: 10.5px;
+}
+
+/* ---------------------------------------------------------------- the raid screen */
+
+.readout,
+.plate {
+  display: none;
+}
+
+.desk .raid .pad {
+  display: none;
+}
+
+.desk .readout {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.desk .raid .side {
+  left: 26px;
+  top: 24px;
+  width: 300px;
+  transform: none;
+}
+
+/* The card of somebody new stands above it. */
+.desk .raid .meet {
+  left: 26px;
+  top: 24px;
+}
+
+.desk .raid.meets .side {
+  transform: translateY(98px);
+}
+
+.desk .raid .top {
+  top: 14px;
+}
+
+.desk .raid .vitals {
+  left: 26px;
+  bottom: 26px;
+  width: 316px;
+  margin: 0;
+}
+
+.desk .raid .vitals::before {
+  inset: -60px -110px -26px -26px;
+  background: radial-gradient(100% 100% at 0 100%, rgba(5, 11, 15, 0.62), transparent 72%);
+}
+
+.desk .raid .chips {
+  justify-content: flex-start;
+}
+
+/* The gun, what is left in it, and what lies ready to the hand. */
+.readout .arms {
+  position: absolute;
+  right: 26px;
+  bottom: 24px;
+  width: 250px;
+  transition: opacity 0.45s, transform 0.5s var(--ease);
+}
+
+.readout .arms::before {
+  content: '';
+  position: absolute;
+  inset: -40px -26px -24px -120px;
+  background: radial-gradient(100% 100% at 100% 100%, rgba(5, 11, 15, 0.66), transparent 72%);
+}
+
+.readout .arms > * {
+  position: relative;
+}
+
+.readout .arms img {
+  display: block;
+  width: 176px;
+  margin: 0 0 -8px auto;
+  filter: brightness(1.35) drop-shadow(0 1px 2px rgba(5, 9, 10, 0.9));
+}
+
+.readout .count {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 9px;
+  text-shadow: 0 0 6px rgba(5, 9, 10, 0.8);
+}
+
+.readout .count b {
+  font: 800 38px/1 var(--wide);
+  font-variant-numeric: tabular-nums;
+}
+
+.readout .count small {
+  min-width: 34px;
+  font: 700 21px/1 var(--head);
+  color: #c2c9c7;
+}
+
+.readout .arms .bar {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 1px;
+}
+
+.readout .arms .bar i {
+  transform-origin: 100% 50%;
+  background: var(--paper);
+}
+
+.readout .low .count b {
+  color: var(--amber);
+}
+
+.readout .low .bar i,
+.readout .busy .bar i {
+  background: var(--amber);
+}
+
+.readout .slots {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.readout .slot {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 5px;
+  border-radius: 6px;
+  background: rgba(8, 14, 17, 0.72);
+  font: 700 15px/1 var(--head);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.readout .slot.on,
+.readout .slot.pack {
+  display: flex;
+}
+
+.readout .slot .cap {
+  font-size: 13px;
+}
+
+.readout .slot .ic {
+  width: 19px;
+  height: 19px;
+}
+
+.readout .slot b {
+  font: 800 13px/1 var(--wide);
+}
+
+.readout .slot.load {
+  color: var(--amber);
+}
+
+.readout .slot.heal {
+  background: rgba(46, 84, 40, 0.86);
+  box-shadow: inset 0 0 0 1.5px rgba(166, 220, 116, 0.7);
+}
+
+.readout .slot.heal.urgent {
+  animation: beat 0.9s infinite;
+}
+
+.readout .slot.pack b {
+  color: var(--amber);
+}
+
+.readout .slot.full {
+  box-shadow: inset 0 0 0 1.5px var(--amber);
+}
+
+.readout .slot.took {
+  animation: hop 0.34s var(--ease);
+}
+
+/* What the hand can do here, beside the thing. */
+.readout .do {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: -110px;
+  width: 220px;
+  justify-content: center;
+  font: 700 18px/1 var(--head);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 5px rgba(5, 9, 10, 0.95), 0 1px 2px rgba(5, 9, 10, 0.9);
+  opacity: 0;
+}
+
+.readout .do.show {
+  opacity: 1;
+}
+
+.readout .do.wave {
+  left: 50%;
+  top: auto;
+  bottom: 30px;
+}
+
+/* The keys at a glance, on the ride down. */
+.readout .lesson {
+  position: absolute;
+  right: 26px;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  gap: 7px;
+  padding: 18px 24px 20px 20px;
+  border-radius: 10px;
+  background: rgba(8, 14, 17, 0.78);
+  box-shadow: inset 4px 0 0 var(--orange);
+  transition: opacity 0.8s 1.5s;
+}
+
+.readout .lesson.gone {
+  opacity: 0;
+}
+
+.readout .lesson div {
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  align-items: center;
+  gap: 14px;
+  font: 600 18px/1.1 var(--head);
+}
+
+.readout .lesson span {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: 13.5px;
+}
+
+.raid[data-phase='down'] .readout .arms,
+.raid[data-phase='up'] .readout .arms {
+  opacity: 0;
+  transform: translateY(26px);
+}
+
+.raid[data-phase='down'] .readout .do,
+.raid[data-phase='up'] .readout .do,
+.raid[data-phase='dead'] .readout,
+.raid.busy .readout,
+.raid.held .readout {
+  visibility: hidden;
+}
+
+/* The browser has the mouse: everything waits for a click. */
+.desk .plate.show {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  background: rgba(5, 11, 15, 0.5);
+  animation: dusk 0.3s 0.25s backwards;
+}
+
+@keyframes dusk {
+  from {
+    opacity: 0;
+  }
+}
+
+.plate .ic {
+  width: 46px;
+  height: 46px;
+}
+
+.plate b {
+  font: 800 24px/1 var(--wide);
+}
+
+/* ---------------------------------------------------------------- sheets */
+
+/* No thumbs to keep clear of: the bag lies in the middle. */
+.desk [data-shape='inner'] .haul {
+  --pack: min(456px, 50cqw);
+  top: 47%;
+  translate: -50% -50%;
+  width: min(880px, calc(100% - 40px));
+  min-height: 430px;
+}
+
+.desk [data-shape='inner'] .haul :is(.pack, .rows, header) {
+  padding-inline: 18px;
+}
+
+.desk [data-shape='inner'] .half.worn {
+  padding-bottom: 18px;
+}
+
+.desk [data-shape='inner'] .half.worn > :not(header) {
+  margin-inline: 18px;
+}
+
+.desk [data-shape='inner'] .haul .btn.big {
+  margin: 8px 18px 18px;
+}
+
+.desk .dose {
+  justify-content: center;
+  padding-block: 12px 6px;
+}
+
+/* ---------------------------------------------------------------- what the arrow lies on */
+
+.desk .btn:hover,
+.desk .key:hover,
+.desk .dose:hover {
+  background: var(--f3);
+}
+
+.desk .btn.go:hover,
+.desk .key.go:hover {
+  background: #ff8450;
+}
+
+.desk .dose.now:hover {
+  background: rgba(92, 150, 76, 0.85);
+}
+
+.desk .switch:hover,
+.desk .slide:hover {
+  background: var(--f2);
+}
+
+.desk .choice button:not(.on):hover {
+  background: var(--f2);
+  color: var(--paper);
+}
+
+.desk .line:hover {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--r) 46%, transparent), var(--f2) 72%);
+}
+
+.desk .tile:not(.chosen):hover {
+  outline: 2px solid color-mix(in srgb, var(--r) 40%, #fff);
+  outline-offset: -1px;
+}
+
+.desk :focus-visible {
+  outline: 2.5px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- the list of keys */
+
+.key-line {
+  display: grid;
+  grid-template-columns: 1fr 118px 118px;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding-left: 12px;
+  border-radius: 5px;
+  background: var(--f1);
+  font: 600 17px/1.1 var(--head);
+}
+
+.key-line.none {
+  box-shadow: inset 3px 0 0 var(--amber);
+}
+
+.key-line.new {
+  animation: lit 1.2s ease-out;
+}
+
+@keyframes lit {
+  from {
+    background: rgba(255, 193, 59, 0.5);
+  }
+}
+
+.slot-key {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-radius: 5px;
+  font: 700 15px/1 var(--head);
+}
+
+.slot-key .cap {
+  font-size: 14px;
+}
+
+.slot-key:hover {
+  background: var(--f3);
+}
+
+.slot-key.wait {
+  background: var(--orange);
+  color: var(--ink);
+}
+
+.keys .rows h3,
+.settings .key-line + h3 {
+  margin-top: 10px;
+}

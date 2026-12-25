@@ -82,13 +82,13 @@
 }
 
 .pane small {
-  font: 700 clamp(14px, 3.6vmin, 20px) / 1.1 var(--head);
+  font: 700 clamp(14px, 3.6cqmin, 20px) / 1.1 var(--head);
   letter-spacing: 0.14em;
   color: var(--dim);
 }
 
 .pane b {
-  font: 800 clamp(24px, 8.6vmin, 58px) / 1 var(--wide);
+  font: 800 clamp(24px, 8.6cqmin, 58px) / 1 var(--wide);
   white-space: nowrap;
 }
 
@@ -100,8 +100,8 @@
 }
 
 .pane .ic {
-  width: clamp(40px, 13vmin, 84px);
-  height: clamp(40px, 13vmin, 84px);
+  width: clamp(40px, 13cqmin, 84px);
+  height: clamp(40px, 13cqmin, 84px);
   color: var(--orange);
   animation: sink 0.9s ease-in-out infinite alternate;
 }

@@ -5,6 +5,39 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #017: Mouse and keyboard
+- **Date:** 25 December 2026
+- **What it is:** the raid can be played on a computer: the mouse turns the view without end, every action has a key that can be
+  changed, the raid screen shows keys instead of touch buttons, and everything grows with the window. The phone is as it was.
+  The menus work with a mouse, but are not made for a wide window yet: that comes next. Why like this: ADR-030.
+
+### Where things are
+- `src/controls/keys.ts`: which key does what (`KEYS`), its name, changing it (`bind`). Only changed keys are saved (`options.keys`).
+- `src/controls/mouse.ts` (`Mouse`): takes the mouse for a raid and gives it back, tries again where the browser wants patience, and
+  leaves the arrow free where the page may not have it (`loose`): then the edges of the window turn the view.
+- `src/controls/input.ts`: `device` is what was used last. `away` means that the raid waits for the mouse. `rest()` reads the
+  gamepad while the raid stands still.
+- `src/ui/scale.ts`: how large the interface is drawn (`ui.k`), and with what the player plays (`ui.device`).
+- `src/ui/pc.css`: everything that looks different on a computer hangs on the class `.desk`. No other style sheet has to know.
+- `src/ui/raid/readout.ts` (gun, medicine and bag with their keys), `src/ui/keyList.ts` (the list of keys), `src/ui/caps.ts` (a key as a picture).
+
+### Good to know
+- The interface counts in its own pixels. In styles take `cqw`, `cqh` and `cqmin`, never `vw`, `vh` and `vmin`; in code take `ui.w`, `ui.h`
+  and `placeOf()`, because `getBoundingClientRect()` gives pixels of the window.
+- A mouse that is held sends its clicks to the element that holds it. That is why `Input` listens on the window.
+- After Esc a browser refuses the mouse for a good second. `Mouse.grab()` keeps asking for 1.7 seconds.
+- What rivals and the lifter say stands between the buttons (`Pads.gap()`), wherever these have been moved to.
+- Ctrl crouches too, but only where Ctrl and W do not shut the page: on a Mac, and on a full screen in Chromium.
+- For tests in a large window take the full Chromium (`executablePath: '/opt/pw-browsers/chromium'` and `--headless=new`). Playwright's
+  small headless one stands still for up to 40 seconds now and then at 1920 × 1080; the full one did not in 20 raids.
+
+### Checked
+- In full Chromium with real presses and clicks: every key, both buttons, changing keys and changing them back, the bag, a case,
+  pause and going on, losing the mouse; a simulated gamepad; a page that may not hold the mouse.
+- On the phone nothing has moved: 6,834 buttons and texts on 15 screens in four shapes were compared with the version before, and
+  the touch tests, one raid won and one lost among them, went through.
+- **Not checked:** a real computer, a real gamepad, Firefox and Safari, and how the mouse feels in a hand.
+
 ## Handoff #016: The town talks back
 - **Date:** 25 December 2026
 - **What it is:** Odile, Bram and Dr. Seva greet the player, comment on the pay for a job, and have a word when a raid is over, on paper and

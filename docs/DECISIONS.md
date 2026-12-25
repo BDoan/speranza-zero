@@ -244,3 +244,17 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** All 13 are one file of 1.3 MB that is loaded when somebody carries one or opens the armory. An odd part costs
   up to 4 draw calls and 8,000 triangles, its shadow included, and a gun with four of them 14 and 20,000. What they do is one class (`src/combat/oddities.ts`), their numbers are in `ballistics.ts` like those
   of plain parts. Tunes that everybody knows have to be old enough to belong to nobody.
+
+## ADR-030: A computer gets keys and a larger picture, not a second interface
+- **Status:** Accepted (25 December 2026; the owner asked whether mouse and keyboard work, and wants to show the game to
+  friends, some of them probably at a computer. The phone stays the main device).
+- **Context:** Keys and mouse were half there. With a real mouse the gun fired once and never again, there were touch buttons in the
+  way, keys could not be changed, and at 1920 × 1080 everything was as small as on a phone held at arm's length.
+- **Decision:** One interface for all. Its layer has its own pixels and is drawn larger as a whole on big windows, instead of a
+  second set of sizes. What the player used last decides about signs and settings, not what kind of device the browser reports:
+  tablets have keyboards and laptops have touch screens. All that differs is in one style sheet and hangs on one class, so the
+  phone cannot be changed by accident. The mouse is held by the browser during a raid; where that is not allowed the arrow
+  stays free. A mouse gets a third of the bending of shots and no other help, thumbs keep all of it.
+- **Consequences:** Styles must not use the size of the window (`vw`, `vh`), and code has to ask `src/ui/scale.ts` where things
+  are. Text is drawn at its real size, so growing costs no sharpness. Full screen and the mouse need a click, so a raid that starts
+  without one shows CLICK TO GO ON and waits.

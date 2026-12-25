@@ -10,9 +10,9 @@
 
 /* ---------------------------------------------------------------- the bag, and what is beside it */
 
-.haul {
+.sheets .haul {
   /* Room for the grid of the bag and the pocket next to it. */
-  --pack: min(400px, 55vw);
+  --pack: min(400px, 55cqw);
   position: absolute;
   left: 50%;
   top: 8px;
@@ -27,15 +27,15 @@
   max-height: calc(100% - 16px);
 }
 
-.haul.lefty {
+.sheets .haul.lefty {
   grid-template-columns: minmax(0, 1fr) calc(var(--pack) + 28px);
 }
 
-.haul.lefty .mine {
+.sheets .haul.lefty .mine {
   order: 2;
 }
 
-.haul.fresh {
+.sheets .haul.fresh {
   animation: hang 0.24s var(--ease);
 }
 
@@ -46,36 +46,36 @@
   }
 }
 
-.haul > .x {
+.sheets .haul > .x {
   position: absolute;
   right: 1px;
   top: 0;
 }
 
-.half {
+.sheets .half {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
 
-.half.theirs,
-.half.worn {
+.sheets .half.theirs,
+.sheets .half.worn {
   background: rgba(242, 239, 230, 0.05);
 }
 
-.half header {
+.sheets .half header {
   min-height: 48px;
   padding: 0 14px;
 }
 
-.half header h2 {
+.sheets .half header h2 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.haul:not(.lefty) .half:not(.mine) header,
-.haul.lefty .mine header {
+.sheets .haul:not(.lefty) .half:not(.mine) header,
+.sheets .haul.lefty .mine header {
   padding-right: 52px;
 }
 
@@ -83,18 +83,18 @@
   margin-right: 0;
 }
 
-.haul .room i,
-.haul .arm i {
+.sheets .haul .room i,
+.sheets .haul .arm i {
   font-style: normal;
   color: var(--dim);
 }
 
-.haul .room.full,
-.haul .room.full i {
+.sheets .haul .room.full,
+.sheets .haul .room.full i {
   color: var(--amber);
 }
 
-.pack {
+.sheets .pack {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 11px 14px;
@@ -102,20 +102,20 @@
   padding: 0 14px 14px;
 }
 
-.pack .grid {
+.sheets .pack .grid {
   --cell: calc((var(--pack) - 14px - 3px * var(--n)) / (var(--n) + 2));
 }
 
 /* A pocket with more than two columns lies below the bag. */
-.pack.broad .grid {
+.sheets .pack.broad .grid {
   --cell: min(48px, calc((var(--pack) - 3px * var(--n)) / var(--n)));
 }
 
-.pack.broad > .grid {
+.sheets .pack.broad > .grid {
   grid-column: 1 / 3;
 }
 
-.pack .grid.full {
+.sheets .pack .grid.full {
   animation: refuse 0.3s;
   box-shadow: 0 0 0 1.5px var(--amber);
 }
@@ -129,65 +129,65 @@
   }
 }
 
-.pack .pocket {
+.sheets .pack .pocket {
   width: min-content;
 }
 
-.pack .pocket h3 {
+.sheets .pack .pocket h3 {
   margin: 1px 0 6px;
   color: var(--teal);
 }
 
-.pack .grid.safe {
+.sheets .pack .grid.safe {
   --gap: #102022;
   background-color: rgba(83, 199, 189, 0.16);
   box-shadow: 0 0 0 1.5px rgba(83, 199, 189, 0.62);
 }
 
-.haul .tip {
+.sheets .haul .tip {
   font: 500 14px/1.36 var(--body);
   color: var(--dim);
 }
 
-.haul .tip.warn {
+.sheets .haul .tip.warn {
   color: var(--amber);
 }
 
-.pack > .tip,
-.pack > .thing {
+.sheets .pack > .tip,
+.sheets .pack > .thing {
   grid-column: 1 / 3;
 }
 
-.pack.broad > .tip,
-.pack.broad > .thing {
+.sheets .pack.broad > .tip,
+.sheets .pack.broad > .thing {
   grid-column: 2;
   align-self: stretch;
 }
 
-.thing {
+.sheets .thing {
   padding: 9px 11px 10px 14px;
   border-radius: 5px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--r) 26%, transparent), var(--f1) 62%);
   box-shadow: inset 3px 0 0 var(--r);
 }
 
-.thing b {
+.sheets .thing b {
   font: 700 18px/1.1 var(--head);
 }
 
-.thing p {
+.sheets .thing p {
   margin-top: 2px;
   font: 500 13.5px/1.3 var(--body);
   color: var(--dim);
 }
 
-.thing .acts {
+.sheets .thing .acts {
   display: flex;
   gap: 6px;
   margin-top: 8px;
 }
 
-.thing .btn {
+.sheets .thing .btn {
   flex: 1;
   min-height: 42px;
   padding: 0 8px;
@@ -195,20 +195,20 @@
 }
 
 /* A case: its things come to light one after the other. */
-.haul .rows {
+.sheets .haul .rows {
   flex: 1;
   padding: 0 12px 6px;
   gap: 5px;
 }
 
-.haul .line {
+.sheets .haul .line {
   position: relative;
   overflow: hidden;
   gap: 8px;
   flex: none;
 }
 
-.haul .line u {
+.sheets .haul .line u {
   flex: none;
   width: calc(var(--w) * 8px - 1.5px);
   height: calc(var(--h) * 8px - 1.5px);
@@ -218,16 +218,16 @@
   mask: linear-gradient(#000 6.5px, transparent 0) 0 0 / 100% 8px;
 }
 
-.haul .line b {
+.sheets .haul .line b {
   min-width: 32px;
   text-align: right;
 }
 
-.rows.found .line {
+.sheets .rows.found .line {
   animation: found 0.34s calc(var(--i) * 150ms + 130ms) var(--ease) backwards;
 }
 
-.rows.found .line::after {
+.sheets .rows.found .line::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -250,21 +250,21 @@
   }
 }
 
-.haul .btn.big {
+.sheets .haul .btn.big {
   flex: none;
   margin: 6px 12px 12px;
 }
 
 /* What the player carries: the gun, how whole one is, the medicine to use at once. */
-.half.worn {
+.sheets .half.worn {
   padding-bottom: 12px;
 }
 
-.half.worn > :not(header) {
+.sheets .half.worn > :not(header) {
   margin-inline: 12px;
 }
 
-.arm {
+.sheets .arm {
   position: relative;
   flex: 0 1 112px;
   min-height: 74px;
@@ -273,7 +273,7 @@
   background: radial-gradient(80% 90% at 50% 40%, #30414a, #151e22);
 }
 
-.arm img {
+.sheets .arm img {
   position: absolute;
   left: 8px;
   top: 7px;
@@ -283,23 +283,23 @@
   filter: brightness(1.18);
 }
 
-.arm b,
-.arm span {
+.sheets .arm b,
+.sheets .arm span {
   position: absolute;
   bottom: 9px;
 }
 
-.arm b {
+.sheets .arm b {
   left: 10px;
   font: 700 17px/1 var(--head);
 }
 
-.arm span {
+.sheets .arm span {
   right: 10px;
   font: 800 14px/1 var(--wide);
 }
 
-.stat {
+.sheets .stat {
   display: grid;
   grid-template-columns: 19px 1fr auto;
   align-items: center;
@@ -308,39 +308,39 @@
   font: 600 16px/1.1 var(--head);
 }
 
-.stat .ic {
+.sheets .stat .ic {
   width: 18px;
   height: 18px;
 }
 
-.stat b {
+.sheets .stat b {
   font: 800 13.5px/1 var(--wide);
 }
 
-.stat .bar {
+.sheets .stat .bar {
   grid-column: 1 / 4;
   height: 6px;
 }
 
-.stat.hp .bar i {
+.sheets .stat.hp .bar i {
   background: var(--paper);
 }
 
-.stat.sh .bar i {
+.sheets .stat.sh .bar i {
   background: #6fd6cd;
 }
 
-.half.worn h3 {
+.sheets .half.worn h3 {
   margin-block: 5px 7px;
 }
 
-.doses {
+.sheets .doses {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
 }
 
-.dose {
+.sheets .dose {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -352,38 +352,38 @@
   background: var(--f2);
 }
 
-.dose .ic {
+.sheets .dose .ic {
   width: 23px;
   height: 23px;
 }
 
-.dose b {
+.sheets .dose b {
   position: absolute;
   right: 5px;
   top: 5px;
   font: 800 11.5px/1 var(--wide);
 }
 
-.dose small {
+.sheets .dose small {
   font: 600 11.5px/1 var(--head);
   text-align: center;
   color: var(--dim);
 }
 
-.dose.now {
+.sheets .dose.now {
   background: rgba(70, 118, 58, 0.72);
   box-shadow: inset 0 0 0 1.5px rgba(166, 220, 116, 0.75);
 }
 
-.dose.now small {
+.sheets .dose.now small {
   color: var(--paper);
 }
 
-.dose[disabled] {
+.sheets .dose[disabled] {
   opacity: 0.36;
 }
 
-.dose:active {
+.sheets .dose:active {
   transform: scale(0.95);
 }
 
@@ -409,32 +409,32 @@
   width: min(560px, calc(100% - 16px));
 }
 
-.pause.fresh .menu > *,
-.pause.fresh .rows > * {
+.sheets .pause.fresh .menu > *,
+.sheets .pause.fresh .rows > * {
   animation: slip 0.26s var(--ease) backwards;
 }
 
-.pause.fresh .menu > :nth-child(3),
-.pause.fresh .rows > :nth-child(2) {
+.sheets .pause.fresh .menu > :nth-child(3),
+.sheets .pause.fresh .rows > :nth-child(2) {
   animation-delay: 0.03s;
 }
 
-.pause.fresh .menu > :nth-child(4),
-.pause.fresh .rows > :nth-child(3) {
+.sheets .pause.fresh .menu > :nth-child(4),
+.sheets .pause.fresh .rows > :nth-child(3) {
   animation-delay: 0.06s;
 }
 
-.pause.fresh .menu > :nth-child(5),
-.pause.fresh .rows > :nth-child(4) {
+.sheets .pause.fresh .menu > :nth-child(5),
+.sheets .pause.fresh .rows > :nth-child(4) {
   animation-delay: 0.09s;
 }
 
-.pause.fresh .menu > :nth-child(6),
-.pause.fresh .rows > :nth-child(5) {
+.sheets .pause.fresh .menu > :nth-child(6),
+.sheets .pause.fresh .rows > :nth-child(5) {
   animation-delay: 0.12s;
 }
 
-.tune.fresh {
+.sheets .tune.fresh {
   animation: slip 0.24s var(--ease);
 }
 
@@ -445,7 +445,7 @@
   }
 }
 
-.pause .menu {
+.sheets .pause .menu {
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -453,34 +453,34 @@
   padding: 0 14px 14px;
 }
 
-.pause header {
+.sheets .pause header {
   padding: 0 0 0 2px;
 }
 
-.pause .menu .btn {
+.sheets .pause .menu .btn {
   justify-content: flex-start;
   padding-inline: 14px;
 }
 
-.pause .told {
+.sheets .pause .told {
   display: flex;
   justify-content: space-between;
   margin: 0 2px 7px;
 }
 
-.pause .told small {
+.sheets .pause .told small {
   display: block;
   font: 600 13.5px/1.1 var(--head);
   letter-spacing: 0.03em;
   color: var(--dim);
 }
 
-.pause .told b {
+.sheets .pause .told b {
   font: 800 15px/1.2 var(--wide);
   font-variant-numeric: tabular-nums;
 }
 
-.pause .rows {
+.sheets .pause .rows {
   padding: 14px;
   background: rgba(242, 239, 230, 0.05);
 }
@@ -562,7 +562,7 @@
 /* ---------------------------------------------------------------- the phone folded and held wide */
 
 .raid[data-shape='wide'] .haul {
-  --pack: min(494px, calc(100vw - 336px));
+  --pack: min(494px, calc(100cqw - 336px));
   width: min(840px, calc(100% - 16px));
   height: calc(100% - 16px);
   min-height: 0;
@@ -731,7 +731,7 @@
 /* ---------------------------------------------------------------- the phone folded and held upright */
 
 .raid[data-shape='tall'] .haul {
-  --pack: calc(100vw - 44px);
+  --pack: calc(100cqw - 44px);
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
