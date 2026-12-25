@@ -52,7 +52,7 @@ export class Overlay {
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
     g.lineCap = 'round';
-    if (h.phase === 'dead') return;
+    if (h.phase === 'dead') return this.captions(h);
     if (h.phase !== 'up') this.thumb();
     if (h.phase === 'raid') {
       const x = this.w / 2;
@@ -365,27 +365,62 @@ export class Overlay {
     if (m.text) write(g, m.text, x, y - 18, 13, color, { wide: true });
   }
 
+  /** What people say, over their heads. Those one cannot see are written at the bottom. */
   private captions(h: HudState): void {
     const g = this.g;
     let low = this.h * 0.76;
-    const said: { x: number; y: number; half: number }[] = [];
+    const said: { x: number; y: number; w: number; h: number }[] = [];
     for (const c of h.captions) {
       g.globalAlpha = Math.min(1, c.left * 2.5);
       const color = TEAM[c.team] ?? CREAM;
-      if (c.screen && c.screen.x > 0.04 && c.screen.x < 0.96 && c.screen.y > 0.1) {
-        const x = Math.max(70, Math.min(this.w - 70, c.screen.x * this.w));
-        let y = c.screen.y * this.h - 6;
+      const mine = c.team === 'player';
+      const seen = !!c.screen && c.screen.x > 0.04 && c.screen.x < 0.96 && c.screen.y > 0.1;
+      const lines = split(g, seen || mine ? c.text : `${c.name}: ${c.text}`, seen ? Math.min(236, this.w * 0.44) : Math.min(420, this.w * 0.8));
+      const wide = Math.max(...lines.map((l) => g.measureText(l).width));
+      const tall = lines.length * 17;
+      if (seen) {
+        const x = Math.max(wide / 2 + 14, Math.min(this.w - wide / 2 - 14, c.screen!.x * this.w));
+        let y = c.screen!.y * this.h - 8;
         // Two people side by side: one line goes above the other.
-        const half = c.text.length * 3.8 + 8;
-        for (const o of said) if (Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < 35) y = o.y - 36;
-        said.push({ x, y, half });
-        write(g, c.name.toUpperCase(), x, y - 17, 10, color, { wide: true });
-        write(g, c.text, x, y, 16, CREAM);
+        for (const o of said) if (Math.abs(o.x - x) < (o.w + wide) / 2 + 20 && y > o.y - o.h - 24 && y - tall < o.y + 6) y = o.y - o.h - 26;
+        y = Math.max(y, tall + 30);
+        said.push({ x, y, w: wide, h: tall });
+        // A plate, because white letters are lost on snow.
+        g.fillStyle = 'rgba(8,14,17,.62)';
+        g.beginPath();
+        g.roundRect(x - wide / 2 - 9, y - tall - 3, wide + 18, tall + 8, 5);
+        g.moveTo(x - 6, y + 5);
+        g.lineTo(x + 6, y + 5);
+        g.lineTo(x, y + 11);
+        g.fill();
+        write(g, c.name.toUpperCase(), x, y - tall - 8, 10, color, { wide: true });
+        lines.forEach((l, i) => write(g, l, x, y - tall + 13 + i * 17, 16, CREAM));
       } else {
-        write(g, c.team === 'player' ? c.text : `${c.name}: ${c.text}`, this.w / 2, low, 16, c.team === 'player' ? CREAM : color);
-        low -= 21;
+        lines.reverse().forEach((l, i) => write(g, l, this.w / 2, low - i * 18, 16, mine ? CREAM : color));
+        low -= lines.length * 18 + 3;
       }
       g.globalAlpha = 1;
     }
   }
+}
+
+/** Breaks a sentence where it gets too wide, into parts of about the same length. */
+function split(g: CanvasRenderingContext2D, text: string, wide: number): string[] {
+  g.font = '600 16px "Barlow Condensed", "Arial Narrow", sans-serif';
+  const all = g.measureText(text).width;
+  if (all <= wide) return [text];
+  const goal = all / Math.ceil(all / wide);
+  const out: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const more = line ? `${line} ${word}` : word;
+    const w = g.measureText(more).width;
+    // The word goes where it makes less of a mess.
+    if (line && (w > wide || (w > goal && w - goal > goal - g.measureText(line).width))) {
+      out.push(line);
+      line = word;
+    } else line = more;
+  }
+  out.push(line);
+  return out;
 }

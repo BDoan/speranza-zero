@@ -129,6 +129,8 @@ export interface HideoutState {
   lastKit?: string;
   /** Hints that have been shown. */
   told?: string[];
+  /** Names of the rivals who have been met so far. */
+  met?: string[];
 }
 
 export interface LifterProfile {

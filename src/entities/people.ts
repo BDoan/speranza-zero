@@ -178,6 +178,8 @@ export class Person {
   private flinchSpeed = V();
   private kick = 0;
   private kickUp = 0;
+  /** Seconds they go on talking. */
+  private words = 0;
   private full: { name: FullBody; time: number; rate: number; hold: boolean; w: number } | null = null;
   private upper: { name: UpperBody; time: number; rate: number; w: number } | null = null;
   private hands: { r: HandFrame; l: HandFrame };
@@ -386,6 +388,11 @@ export class Person {
     if (this.upper) this.upper.time = 1e9;
   }
 
+  /** Nobody talks without moving their head. */
+  public talk(seconds: number): void {
+    this.words = seconds;
+  }
+
   public recoil(strength: number): void {
     this.kick = Math.min(1.6, this.kick + 0.75 * strength);
     this.kickUp = Math.min(1.4, this.kickUp + 0.5 * strength);
@@ -510,6 +517,7 @@ export class Person {
 
   public update(dt: number): void {
     this.weights(dt);
+    this.words = Math.max(0, this.words - dt);
     const f = this.full;
     // Arm gestures only take over the arms: they are read first and laid on top of the legs' pose.
     const u = this.upper;
@@ -574,7 +582,16 @@ export class Person {
       spine('spine_01', low, 0.35, 0.35);
       spine('spine_02', mid, 0.7, 0.12);
       spine('spine_03', chest, 1, 0);
-      const look = Q().setFromEuler(new THREE.Euler(-this.pitch * 0.8 + 0.06 + this.flinch.x * 0.5, -0.05 * this.aim, -0.16 * this.aim * this.grip, 'YXZ'));
+      const s = clamp(this.words * 4, 0, 1);
+      const t = this.idleTime;
+      const look = Q().setFromEuler(
+        new THREE.Euler(
+          -this.pitch * 0.8 + 0.06 + this.flinch.x * 0.5 + s * (0.07 * Math.sin(t * 11.3) * Math.sin(t * 2.9) + 0.035 * Math.sin(t * 5.1)),
+          -0.05 * this.aim + s * 0.08 * Math.sin(t * 3.7 + 1),
+          -0.16 * this.aim * this.grip + s * 0.05 * Math.sin(t * 4.3),
+          'YXZ'
+        )
+      );
       const nk = I('neck_01');
       this.place(nk);
       const hd = I('Head');

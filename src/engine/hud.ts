@@ -32,6 +32,20 @@ export interface Caption {
   screen: OnScreen;
 }
 
+/** The card of somebody new: their face as it is now, their name, and what one has to know about them. */
+export interface Meeting {
+  who: Target;
+  name: string;
+  tag: string;
+  /** Above the name. */
+  note: string;
+  age: number;
+  /** Seconds until the card goes. */
+  long: number;
+  /** Where the screen has left room for the face: left, top, width and height as shares of the whole. */
+  room: { x: number; y: number; w: number; h: number } | null;
+}
+
 const v = new THREE.Vector3();
 
 /** Everything the raid screen shows, renewed every frame. */
@@ -82,6 +96,7 @@ export class HudState {
   /** The lift that comes, waits or shuts its doors: how long until then, and how far that is, 0..1. */
   public goal: { state: 'coming' | 'open' | 'closing'; lift: string; left: number; share: number } | null = null;
   public captions: Caption[] = [];
+  public meeting: Meeting | null = null;
   public news: News[] = [];
   /** Asks the screen to shut open sheets. */
   public closeAll = false;
@@ -103,6 +118,7 @@ export class HudState {
       this.title.age += dt;
       if (this.title.age > 7.5) this.title = null;
     }
+    if (this.meeting && (this.meeting.age += dt) > this.meeting.long) this.meeting = null;
     for (const c of this.captions) c.left -= dt;
     this.captions = this.captions.filter((c) => c.left > 0);
   }

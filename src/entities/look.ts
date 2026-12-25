@@ -104,7 +104,7 @@ const CAST: Record<string, string> = {
   Zuri: 'f 26 afr fit 1.04 tee puffer over:chevron slim sneakers afro visor raver black free',
   Noor: 'f 33 cau+asi thin 1.01 shirt cloak breeches boots shafts long shemagh goggles sand darkbrown free',
   Yun: 'f 72 asi thin .87 parka cargo boots bucket pageboy glasses mint white satchel free',
-  Greta: 'f 41 cau strong 1.03 boiler boots pageboy goggles up pouches petrol auburn plate',
+  Greta: 'f 41 cau strong 1.03 boiler boots pony goggles up pouches petrol auburn plate',
   Oona: 'f 20 cau soft .95 jumper top:stripes shorts sneakers bob scarf candy pink',
   Dalia: 'f 30 afr+cau slim 1.03 coat breeches boots shafts long glasses scarf ivory darkbrown free',
   Suri: 'f 23 asi fit .92 tee cargo bottom:camo sneakers slick mask gloves forest black plate',
