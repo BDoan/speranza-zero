@@ -111,7 +111,7 @@ export class Banana implements Antic {
     const { fx, sound } = arena;
     way.copy(t.vel).setY(0).normalize();
     slipped(fx, x.p, way);
-    sound.play('slip', t === this.g.me ? null : x.p, 1, t instanceof Warden ? 0.7 : rnd(0.92, 1.12));
+    sound.play('slip', t === this.g.me ? null : x.p, t === this.g.me ? 0.55 : 1, t instanceof Warden ? 0.7 : rnd(0.92, 1.12));
     // The peel goes the other way.
     x.v = way.clone().multiplyScalar(-rnd(5, 8)).setY(rnd(3, 5));
     arena.noise(x.p, 16, t, 'thing');
