@@ -44,8 +44,10 @@ def fade(x, out=0.05, into=0.0):
 
 
 def take(name, long=9.0, start=None, rate=1.0, out=0.08):
-    """A recording from where it begins to sound, played faster or slower, no longer than `long` seconds."""
-    x = load(HERE / 'takes' / f'{name}.ogg')
+    """A recording from where it begins to sound, played faster or slower, no longer than `long` seconds.
+    One that is not here yet is not a number, and neither is anything made from it: `sound` leaves that out."""
+    path = HERE / 'takes' / f'{name}.ogg'
+    x = load(path) if path.exists() else np.full(30 * SR, np.nan)
     return cut(x, long, start, rate, out)
 
 
@@ -207,10 +209,33 @@ def finish(x, want, out=0.06):
 
 CRACK = lambda g=1.0: (noise(0.05, 2600, tau=0.004, kind='hp', attack=0.0002), g, 0.001)
 S = {}
+# These go round and round.
+ENDLESS = set()
 
 
 def sound(name, want, *versions, out=0.06):
+    if any(np.isnan(v).any() for v in versions):
+        print(f'{name}: waits for a recording')
+        return
     S[name] = [finish(v, want, out) for v in versions]
+
+
+def endless(name, want, x, fold):
+    """Its last `fold` seconds are laid over its beginning, so that one round leads into the next. `want`: how loud it is on a phone all in all, in dB."""
+    n = int(fold * SR)
+    u = np.linspace(0, 1, n)
+    x = x / np.abs(x).max()
+    y = x[:-n].copy()
+    y[:n] = y[:n] * np.sqrt(u) + x[-n:] * np.sqrt(1 - u)
+    gain = 1.0
+    for _ in range(12):
+        z = limit(np.tanh(y * gain * 0.8) / 0.8)
+        d = want - 10 * np.log10((band(z, 180, None) ** 2).mean())
+        if abs(d) < 0.1:
+            break
+        gain *= 10 ** (np.clip(d, -6, 6) / 20)
+    S[name] = [z]
+    ENDLESS.add(name)
 
 
 def guns():
@@ -379,6 +404,90 @@ def household():
     sound('carried', -12.0, glide(whistle, 1.3, [(0, 0.5), (0.12, 0.52), (0.9, 1.5), (1, 1.75)]), glide(whistle, 1.4, [(0, 0.5), (0.32, 1.0), (0.46, 0.72), (0.94, 1.5), (1, 1.7)]))
 
 
+def everyday():
+    """What is heard all the time: feet, hands on a gun, doors, falls, machines, weather."""
+    five = range(5)
+    of = lambda n, i, long=0.4, rate=1.0: free(f'{n}-{i}', long, None, rate)
+
+    # Feet, by what they walk on: dry grass and gravel, stone, a steel stair, floorboards, snow.
+    sound('step', -18.3, *[warm(stack((of('step-grass', i), 1, 0), (of('gravel', i % 2), 0.2, 0.012)), 0.5) for i in five])
+    sound('stone', -18.2, *[(lambda x: x + 2 * band(x, 700, None))(of('step-concrete', i)) for i in five])
+    sound('steel', -19.2, *[stack((of('step-metal', i), 1, 0), (of('step-concrete', i), 0.5, 0)) for i in range(3)])
+    sound('wood', -18.0, *[stack((of('chop', i % 3), 1, 0), (warm(of('step-wood', i), 1.5), 0.6, 0)) for i in five])
+    sound('snow', -19.0, *[stack((band(of('step-snow', i), 200, None), 1, 0), (of('grit', i % 3), 0.1, 0.02)) for i in five])
+
+    # The body: a jump that ends, a roll, a dive over something, a blow, somebody who falls down with all they carry.
+    thud = lambda i, g, at: (warm(of('soft-heavy', i, 0.5), 1.2), g, at)
+    gear = lambda g, at: (free('gear', 0.6), g, at)
+    sound('land', -18.5, *[stack(thud(i, 1, 0), (of('step-concrete', i), 0.8, 0), (free('cloth-3', 0.3), 0.35, 0.02)) for i in (0, 2)])
+    sound('roll', -15.5, *[stack((free(cloth, 0.6), 1, 0), thud(i, 1, 0.19), gear(0.2, 0.18), (of('step-grass', i), 0.5, 0.37)) for cloth, i in (('cloth-1', 1), ('cloth-3', 3))])
+    sound('dive', -15.0, *[stack((free('breath-2', 0.3, None, rate), 0.7, 0), (free('cloth-1', 0.6), 0.6, 0.06), thud(i, 1, 0.42), (of('step-grass', i), 0.5, 0.42), gear(0.3, 0.44)) for i, rate in ((1, 1), (3, 0.92))], out=0.12)
+    sound('hurt', -14.8, *[stack((of('punch-heavy', i), 1, 0), (free('cloth-2', 0.36), 0.4, 0.02), (tone(0.3, 150, 58, 0.03, 0.07), 0.5, 0)) for i in (0, 2, 4)])
+    sound('fallen', -16.5, *[stack((free('cloth-3', 0.5), 0.6, 0), (of('step-concrete', i), 0.5, 0.16), thud(i, 1.2, 0.36), thud(i + 1, 0.6, 0.52), (free('leather-drop', 0.4), 0.5, 0.4), gear(0.45, 0.42)) for i in (0, 2)])
+    sound('throw', -17.0, stack((free('click-metal', 0.4), 0.5, 0), (free('cloth-4', 0.38), 1, 0.12)))
+    sound('whizz', -21.0, *[stack((noise(0.05, 3000, tau=0.004, kind='hp', attack=0.0002), 0.8, 0), (free('whoosh-fast', 0.3, None, rate), 1, 0.01)) for rate in (1.3, 1.5, 1.7)])
+
+    # Hands on a gun, and on what one wears.
+    out_ = stack((free('typewriter-3', 0.3), 1, 0), (free('leather', 0.3), 0.5, 0.03))
+    in_ = stack((free('leather-2', 0.2), 0.4, 0), (free('typewriter-4', 0.25), 1, 0.07), (of('generic-light', 1), 0.35, 0.075), (free('latch-metal', 0.2), 0.3, 0.08))
+    back = free('reload-1', 0.5)
+    sound('magout', -20.0, out_)
+    sound('magin', -18.0, in_)
+    sound('rack', -16.5, back)
+    sound('reload', -17.0, stack((out_, 0.8, 0.05), (in_, 1, 0.8), (back, 0.9, 1.15)))
+    sound('equip', -19.0, *[stack((free('click-metal', 0.3, None, rate), 0.7, 0), (free('cloth-4', 0.38), 0.6, 0.02), (free('latch-metal', 0.2), 0.5, 0.1)) for rate in (1, 0.9)])
+
+    # A silencer takes the crack out of a shot. What is left: a thump, some gas, and the gun that works.
+    def hush(gun, i, long, dull, gas, *parts):
+        return stack((band(take(f'gun-{gun}-{i}', long), 60, dull), 1, 0), (noise(0.2, gas, 380, 0.03, 0.035), 0.8, 0), *[(free(n, 0.2), g, at) for n, g, at in parts])
+    sound('quiet-carbine74', -17.0, *[hush('carbine', i, 0.3, 1200, 2600, ('typewriter-4', 0.5, 0.045)) for i in range(2)])
+    sound('quiet-vesper9', -16.5, *[hush('smg', i, 0.25, 1200, 3200, ('reload-3', 0.6, 0.04)) for i in range(2)])
+    sound('quiet-ferro308', -17.0, *[hush('rifle', i, 0.4, 900, 2000, ('latch-metal', 0.5, 0.08)) for i in range(2)])
+    sound('quiet-kestrel12', -17.5, *[hush('pump', i, 0.4, 900, 2200, ('reload-3', 0.4, 0.09)) for i in range(2)])
+    brass = lambda: (ring(bell(311), 0.14), 0.07, 0.004)
+    sound('quiet-bellringer', -17.0, *[stack((hush('lever', i, 0.4, 1000, 2200, ('typewriter-4', 0.35, 0.2), ('latch-metal', 0.45, 0.42)), 1, 0), brass()) for i in range(2)])
+
+    # Things that open. The lift comes to rest, and its bell.
+    slam = lambda i, g, at: (stack((of('plate-heavy', i, 0.5), 1, 0), (warm(of('soft-heavy', i), 1.5), 0.7, 0)), g, at)
+    sound('latch', -18.0, free('click-metal', 0.4), free('unlock', 0.6))
+    sound('lid', -18.0, stack((free('creak-3', 0.3), 0.6, 0.02), (free('door-open', 0.8), 1, 0.1)), stack((free('creak-1', 0.6), 0.35, 0), (free('door-open', 0.8, None, 0.9), 1, 0.2)))
+    sound('lever', -14.5, stack((free('creak-3', 0.3), 0.4, 0), (free('unlock', 0.6), 0.6, 0.02), slam(4, 1, 0.3)))
+    sound('doors', -14.0, stack((free('door-slide', 0.55, None, 0.55), 0.8, 0), slam(4, 1, 0.95)))
+    sound('dock', -15.0, stack((of('plate-heavy', 4, 0.7, 0.7), 1, 0), (free('crash', 1.2, None, 0.9), 0.5, 0.02), (free('chain', 0.4), 0.3, 0.2)), out=0.3)
+    ding = take('bell-1', 1.3, None, 1.35)
+    sound('bell', -14.0, stack((ding, 1, 0), (ding, 0.8, 0.27)), out=0.5)
+
+    # What a bullet does to it.
+    crumbs = lambda i, g: (of('grit', i % 3), g, 0.04)
+    sound('on-stone', -21.0, *[stack((free('shatter', 0.3, None, rate), 1, 0), crumbs(i, 0.4)) for i, rate in enumerate((1.2, 1.4, 1.6))])
+    sound('on-metal', -16.0, *[stack((of('metal-light', i), 0.7, 0), (of('plate-light', i), 1, 0), (noise(0.05, 2600, tau=0.006, kind='hp'), 0.3, 0)) for i in (0, 2, 4)])
+    sound('on-wood', -16.0, *[stack((of('wood-medium', i, 0.3), 1, 0), (of('chop', i, 0.28, 1.2), 0.5, 0)) for i in range(2)])
+    sound('on-ground', -19.5, *[stack((of('gravel', i), 1, 0), (of('step-grass', i), 0.8, 0), crumbs(i, 0.3)) for i in range(2)])
+
+    # First aid: tape off the roll, and a pouch that is zipped shut.
+    sound('heal', -17.0, stack((free('tape', 0.6), 0.7, 0), (free('cloth-2', 0.36), 0.5, 0.42), (free('zip', 0.6, 2.05), 0.8, 0.7)))
+
+    # Machines: steam, a motor that speeds up, the blades of a drone, a heavy wheel, a short circuit, a jet of fire.
+    steam = free('steam', 1.9, None, 0.8)
+    sound('hiss', -16.6, stack((fade(steam[:int(0.8 * SR)], 0.12, 0.06), 1, 0), (free('chain', 0.3), 0.2, 0.2)))
+    sound('vent', -12.6, stack((fade(steam, 1.1, 0.02), 1, 0), (of('plate-heavy', 0, 0.5), 0.5, 0)), out=0.3)
+    sound('spinup', -15.0, glide(dense(free('drill', 1.6, 0.2), 0.35, 0.03), 1.3, [(0, 0.35), (1, 1.5)]) * np.linspace(0.35, 1, int(1.3 * SR)))
+    swell = lambda x: x * np.sin(np.pi * np.arange(len(x)) / len(x)) ** 2
+    sound('hover', -18.5, *[swell(free('blades', 1.0, a, 1.6)) for a in (1, 5, 9)], out=0.02)
+    sound('rumble', -19.0, *[swell(free('motor', 0.62, a, 0.5)) for a in (0.2, 0.8, 1.3)], out=0.02)
+    sound('stagger', -9.5, stack((take('zap-gun-0', 0.8, None, 0.8), 1, 0), slam(0, 0.5, 0)))
+    sound('flame', -13.5, stack((free('gust', 2.1, None, 0.6), 0.8, 0), (noise(2.1, 900, 500, 1, 9, attack=0.06), 0.4, 0), (dense(free('fireplace', 2.1, 0), 0.6, 0.02), 0.8, 0)), out=0.2)
+
+    # What goes on and on: a gale, rain, a fire, the motor of the lift.
+    gale = band(free('wind', 9.5, 4), 100, None)
+    endless('wind', -12.5, dense(gale + 0.6 * band(gale, 900, None), 0.7, 0.4), 1.5)
+    drops = free('rain-3', 3.9, 0)
+    endless('rain', -14.0, np.r_[drops, drops][:7 * SR] + 0.5 * free('rain-2', 7, 0), 1.0)
+    logs = stack((free('campfire-3', 2.87, 0), 1, 0), (free('campfire-2', 3.55, 0), 1, 2.7))
+    endless('fire', -20.0, dense(stack((logs, 1, 0), (free('fireplace', len(logs) / SR, 0), 0.8, 0)), 0.8, 0.03), 0.5)
+    endless('winch', -20.0, free('motor', 3.4, 0.2, 0.8), 0.6)
+
+
 # What is said, and where it is in the recordings, in seconds.
 LINES = {
     'voice': {
@@ -503,7 +612,11 @@ def brisk(x):
 def voice():
     out = {}
     for name, lines in LINES.items():
-        x = load(HERE / f'takes/{name}.ogg')
+        path = HERE / f'takes/{name}.ogg'
+        if not path.exists():
+            print(f'{name}: {len(lines)} lines wait for the recording')
+            continue
+        x = load(path)
         for id, (a, b) in lines.items():
             y = x[max(0, int((a - 0.025) * SR)):int((b + 0.09) * SR)]
             y = band(brisk(y) if name in SLOW else y, 110, None)
@@ -522,12 +635,16 @@ def opus(x, rate):
 
 
 def write(path, parts, rate):
-    """One sound after another with a little silence between, and where each one is."""
+    """One sound after another with a little silence between, and where each one is. `parts`: (sound, whether it goes round and round)."""
     where = []
     all_ = [np.zeros(int(0.05 * SR))]
     at = len(all_[0])
-    for x in parts:
-        where.append([round(at / SR, 4), round(len(x) / SR, 4)])
+    for x, round_ in parts:
+        # Packing smears a little at both ends. What goes round has the next round there and not the silence.
+        n = int(0.1 * SR) if round_ else 0
+        where.append([round((at + n) / SR, 4), round(len(x) / SR, 4)])
+        if n:
+            x = np.r_[fade(x[-n:][::-1], 0.05)[::-1], x, fade(x[:n], 0.05)]
         gap = np.zeros(int(0.06 * SR) + (-(at + len(x)) % 48))
         all_ += [x, gap]
         at += len(x) + len(gap)
@@ -551,10 +668,10 @@ def chain(path, parts, rate):
 
 
 def main():
-    for f in (guns, rewards, bangs, machines, lifts, defeat, household):
+    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday):
         f()
     OUT.mkdir(parents=True, exist_ok=True)
-    places = write(OUT / 'sounds.ogg', [v for vs in S.values() for v in vs], '40k')
+    places = write(OUT / 'sounds.ogg', [(v, k in ENDLESS) for k, vs in S.items() for v in vs], '40k')
     it = iter(places)
     clips = {k: [next(it) for _ in vs] for k, vs in S.items()}
     lines = voice()

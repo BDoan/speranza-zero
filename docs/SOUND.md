@@ -12,12 +12,12 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `prowl-a`, `prowl-b`, `brass-sneak`, `circus-sneak` | Nobody has seen you | 620 KB |
 | `brass-hunted`, `circus-hunted`, `brass-fight`, `circus-fight` | Somebody looks for you; somebody has found you | 583 KB |
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
-| `sounds.ogg`, `sounds.json` | 44 recorded sounds in 79 takes, one after another, and where each begins | 588 KB |
-| `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own | 1115 KB |
+| `sounds.ogg`, `sounds.json` | 98 recorded sounds in 185 takes, one after another, and where each begins. Four of them go round and round: wind, rain, fire, the motor of the lift | 1104 KB |
+| `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own. 103 more are written and wait for their recordings | 1115 KB |
 | `public/assets/voices`: one file per person, `voices.json` | What 48 rivals and three townspeople say: 951 lines, 29 minutes | 3.7 MB, 55 to 98 KB each |
 
-The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, wind), are still computed when the game starts
-(`src/audio/clips.ts`, `arsenalClips.ts`).
+What nobody can record (signals, shields, zaps, buttons, some 40 sounds) is computed when the game starts (`src/audio/clips.ts`,
+`arsenalClips.ts`, `oddClips.ts`). Everything that exists out there is a recording.
 
 - **`src/audio/score.ts`** plays the music. Every piece is cut on its bar lines, so any piece can follow any other: a change
   waits for the next bar (after at most 2.4 seconds), loops go round without a gap, and the drums before a lift start so that
@@ -33,6 +33,10 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
   understood: half as loud after 28 metres. Who gets a word in: `src/ai/chatter.ts`.
 - **`src/audio/sound.ts`** plays everything else, with direction, distance and echo. Walls make it duller, a blast close by
   makes the ears ring, and the music steps back for the loudest things (`DUCK`).
+- **Echo** (`ECHOES`): the valley answers late and softly, a room with carpets at once and briefly, a hall of marble long and
+  brightly. Three times a second `Raid.walls()` measures how far the walls are, and `Sound.around()` mixes the two kinds of rooms:
+  walls 3 m away are a room, 9 m a hall. A new building needs nothing for that but a roof and a name.
+- **Feet** (`Sound.foot()`) sound like what they stand on, rivals' too: ground, stone, metal, wood, and snow outdoors in a cold snap.
 - Music and voice are fetched after the game has started. Without them it plays on in silence.
 - Of the voice only the bytes are kept. A line is unpacked in the quarter of a second before it is said: all 334 seconds
   unpacked would take 64 MB.
@@ -47,9 +51,14 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
   sound; the game never plays the same one twice in a row.
 - **A new sound:** one entry in `mix.py`, then `sound.play('name', place)`. How far it carries: `REACH` in `sound.ts`. A recorded
   sound takes the place of a computed one with the same name, so a game can start with a computed one.
-- **Does it sound like what it should be?** Whoever cannot listen can ask a sound recogniser, for example
-  `ast-finetuned-audioset` (free, runs without a graphics card): fill its ten seconds with the sound and uneven pauses. It heard
-  the rooster at once, and that the first foghorn was a drum.
+- **A recording that is not here yet** stops nobody: `mix.py` leaves out what is made of it and says so. The game keeps the
+  computed sound of that name, if there is one.
+- **A sound that goes round and round:** `endless()` in `mix.py`, `sound.loop('name')` in the game.
+- **Does it sound like what it should be?** Whoever cannot listen can ask a sound recogniser: YAMNet (`yamnet.tflite` of MediaPipe,
+  4 MB, with the Python package `ai-edge-litert`) or `ast-finetuned-audioset`. Both are free and run without a graphics card.
+  Repeat the sound with uneven pauses, take away everything below 250 Hz as a phone does, and compare with the old one. It
+  took our computed footsteps for a drum machine, the wind for the sea and the quiet guns for breaking glass. It cannot say what
+  is good. And measure how loud it is to the ear (A-weighted) next to what it replaces.
 - **What a rival says:** the words are in `src/config/lines.ts`, how somebody sounds in `WHO` of `tools/audio/voices.py`, how a
   moment is said in `HOW`. After a change `python tools/audio/voices.py <work> public/assets/voices [names]` records what is
   new and packs those people again. It needs no graphics card and about two seconds for each line.
@@ -82,13 +91,21 @@ him from getting on one's nerves (`Quips.say()`):
 | Voice of the player's lifter | made for this game with Seed Audio through Higgsfield | for this game |
 | Recorded sounds (`tools/audio/takes`) | made for this game with Mirelo Text to SFX 2 through Higgsfield, mixed by `mix.py` | for this game |
 | Cash register, springs, applause, bites, bubbles, clown's horn, clock, frying pan, laugh, gull, squish, wings (`cash-1`, `spring-*`, `applause`, `eat-*`, `bubbles-*`, `bicycle_horn-1`, `clock_tick-*`, `frying`, `laugh-1`, `seagull-4`, `squish-2`, `wing_flap-2`) | npm `game-sound-effects` 0.2.5 (Kenney, OpenGameArt, Freesound) | CC0 1.0 |
-| Coins, fireworks | npm `sfx-brain-kit` 1.0.1 | CC0 1.0 |
+| Feet, falls and blows (`step-concrete-*`, `step-grass-*`, `step-snow-*`, `step-wood-*`, `soft-heavy-*`, `punch-heavy-*`, `plate-*`, `metal-light-*`, `wood-medium-*`, `generic-light-1`), cloth, leather, latches and doors (`cloth-*`, `gear`, `leather*`, `click-metal`, `latch-metal`, `creak-*`, `door-*`), tape (`tape`) | Kenney: Impact Sounds, RPG Audio, Casino Audio; npm `game-sound-effects` 0.2.5 | CC0 1.0 |
+| `blades`, `breath-2`, `campfire-*`, `chain`, `crash`, `drill`, `gust`, `motor`, `rain-*`, `reload-*`, `shatter`, `steam`, `typewriter-*`, `unlock`, `zip` | OpenGameArt; npm `game-sound-effects` 0.2.5 | CC0 1.0 |
+| Steel stairs (`step-metal-*`) | mypantsfelldown, freesound.org 398937, from Minetest Game 5.6.1 | CC0 1.0 |
+| Gravel (`gravel-*`, `grit-*`) | lolamadeus, freesound.org 179341, from Minetest Game 5.6.1 | CC0 1.0 |
+| Chopping wood (`chop-*`) | Sheyvan, freesound.org 476113, from Minetest Game 5.6.1 | CC0 1.0 |
+| Wind (`wind`) | Felix Blume, freesound.org 217506, from Blanket 0.8.0 | CC0 1.0 |
+| Fireplace (`fireplace`, eight seconds of it) | ezwa, soundbible.com 1543, from Blanket 0.8.0 | public domain |
+| Coins, fireworks, whoosh (`whoosh-fast`) | npm `sfx-brain-kit` 1.0.1 | CC0 1.0 |
 | Record that is spun back | samples of Sonic Pi (`vinyl_backspin`) | CC0 1.0 |
 | Sad trombone (`trombone-*`) | VSCO 2 Community Edition, Sam Gossner and Versilian Studios | CC0 1.0 |
 | Voices of rivals and townspeople (`public/assets/voices`) | made for this game with Kokoro-82M, a free speech model that runs on any computer (weights: npm `kokoro-fp32a-shards`, `-b-`, `-c-` 1.0.0; speakers: npm `kokoro-js` 1.2.1), then changed by `tools/audio/voices.py` | model Apache 2.0; the recordings: as this repository |
 | Everything computed in `src/audio` | made for this game | as this repository |
 
-Rules for more: CC0 or made for this game. Sound libraries that are licensed for videos only (such as the Epidemic Sound tool
+Rules for more: CC0 or made for this game. Ubuntu's archive is a good place to look (`minetest-data`, the sources of `blanket`), but
+read the licence of every single file: next to those above lie others that ask for more. Sound libraries that are licensed for videos only (such as the Epidemic Sound tool
 inside Higgsfield) may not be used. Prompts go into the list below. Using credits the owner already has is fine for what free
 sources do not offer; buying more is not.
 

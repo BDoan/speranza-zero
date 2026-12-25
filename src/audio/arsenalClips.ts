@@ -2,25 +2,10 @@ import { Clip } from './clips';
 
 /** The unusual guns between their shots, and the gear: layers of noise, tones and ringing metal. The shots themselves are recordings. */
 
-const PARTIALS = [1, 2.0, 2.4, 3.0, 4.07, 5.33];
-/** A bell of this pitch: the hum below, the strike note, the bright partials that die first. */
-const bell = (f: number): number[] => PARTIALS.map((k) => f * k);
-
 /** How far they carry, in metres. */
 export const ARSENAL_REACH: Record<string, number> = { 'millrace-up': 52, 'blade-bounce': 48, 'blade-cut': 34, 'blade-stick': 40, 'zap-jump': 40 };
 
 export const ARSENAL_CLIPS: Record<string, () => Float32Array> = {
-  // Bellringer with a silencer: the lever, and brass that rings along.
-  'quiet-bellringer': () =>
-    new Clip(0.8)
-      .noise({ f0: 2100, f1: 320, sweep: 0.02, tau: 0.03, g: 0.9, q: 0.9 })
-      .tone({ f0: 190, f1: 60, sweep: 0.012, tau: 0.05, g: 0.6 })
-      .drive(1.4)
-      .ring(0.004, bell(311), 0.14, 0.07)
-      .ring(0.2, [1350, 2240, 3600], 0.02, 0.28)
-      .ring(0.42, [980, 1720, 2900, 4400], 0.022, 0.36)
-      .done(0.72),
-
   // Sawtooth: the blade eats its way through, or stays where it hit.
   'blade-cut': () =>
     new Clip(0.4)

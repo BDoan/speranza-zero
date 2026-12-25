@@ -5,6 +5,38 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #020: Real steps, doors and weather, and rooms that echo
+- **Date:** 25 December 2026
+- **What it is:** 44 sounds that the game used to compute are recordings now: feet, reloading, silenced guns, doors, chests, bandages,
+  falls, hits on walls, motors, steam, wind, rain, fire. Rooms and halls have an echo of their own. Before it, in pull request 22:
+  the words and moments of 103 more jokes, for wild attachments, for whatever one puts on for the first time, and for the four guns
+  that come next. Why like this: ADR-034. How it is done, and whose recordings they are: [SOUND.md](SOUND.md).
+
+### Where things are
+- `tools/audio/mix.py`: `everyday()` makes them, from `tools/audio/free`. `endless()` is for what goes round and round.
+- `src/audio/sound.ts`: `ECHOES`, `around()`, `foot(what, how loud, whose)`, `DULLED` (what is muffled by ceilings although it does not
+  carry far), `snow`.
+- `src/engine/raid.ts`: `walls()` measures a room. `burn()`: fires are heard on their own floor only.
+- `src/audio/banter.ts`: `ROOMS`, his remarks about places. Every room of the hotel that has one was tried.
+
+### What waits
+- 30 recordings (jokes l to s, a rooster, a pig, a gull, a stapler, an alarm clock, an umbrella, flames, a foghorn, a slide whistle) are
+  finished but not here: they have to come through the owner. They go into `tools/audio/takes`, then `mix.py` puts in 103 lines and nine
+  sounds (`cock`, `coin`, `alarm`, `gull`, `umbrella`, `carried`, `gun-riveter`, `gun-stoker`, `gun-breakwater`). Until then he keeps
+  quiet at those moments, and rooster and pig are computed. Afterwards `cock` and `coin` can go from `oddClips.ts`.
+- `pop`, `tada`, `honk`, `crystal` and `cork` are asked for since pull request 22.
+
+### Good to know
+- A floor sounds like the `kind` of its solid. For steel stairs or floorboards in a new building nothing else has to be done.
+- A place with a roof counts as indoors when `House.place()` or a shelter has a name for it (`Raid.dry`).
+
+### Checked
+- Loudness of every new sound next to the one it replaces, out of the packed file. What a sound recogniser takes them for, before and after.
+- Shots, steps and a chest in the open, in a bedroom, the ballroom, the lobby and the turbine hall: half a second later the lobby is
+  about 6 dB louder than the bedroom.
+- Three raids of the bot, one in each weather, and both finished builds by touch: no errors.
+- **Not checked:** how it sounds to a person.
+
 ## Handoff #018: The Grand Hotel
 - **Date:** 25 December 2026
 - **What it is:** the first huge building: seven floors, 824 pieces of furniture, 31 things to search and up to 25 inhabitants on the

@@ -271,8 +271,10 @@ A rowdy party band plays along with the raid. Changes come on the beat.
   "Wisecracks" in the settings turns him off.
 - **Rivals speak** from where they stand. They are understood up to about 40 metres, never more than two at once unless it
   cannot wait. The band steps back for them, and your lifter lets them finish.
-- The guns, blasts and voices of the machines are recordings, made for this game. Everything in the valley has direction,
-  distance and echo, and walls make it duller. How it is made: [SOUND.md](SOUND.md).
+- The guns, blasts and voices of the machines are recordings, made for this game. Steps, doors, hands on a gun, wind, rain and fire
+  are real too. One hears what somebody walks on: gravel and grass, stone, steel stairs, floorboards, and snow in a cold snap.
+- Everything in the valley has direction, distance and echo, and walls make it duller. A shot rolls between the mountains, cracks
+  in a bedroom and thunders in the lobby of the hotel. How it is made: [SOUND.md](SOUND.md).
 
 ## 8. Picture
 
