@@ -552,21 +552,28 @@ def station(w, x, y, yaw, sign, exit_=True):
         return w.space @ Vector((7.7, 0, 5.62)), w.space @ Vector((-6.4, 0, 5.62))
 
 
+ASIDE = 2.7        # metres from the rope to the mast of a pylon
+
+
 def pylon(w, x, y, h, yaw):
+    """The mast stands beside the rope so that the cabin gets past it; a long arm carries the rollers."""
     z = G(x, y)
+    a = math.radians(yaw)
+    g = G(x - math.sin(a) * ASIDE, y + math.cos(a) * ASIDE) - z     # the ground at the foot of the mast
     w.room = .4
     with w.at(x, y, z, yaw):
-        w.b('concrete', (2.6, 2.6, 1.6), (0, 0, .2), bevel=.08, solid=False)
-        w.lathe([(.52, 0), (.34, h)], 12, mat='plate', tint=CREAM)
-        w.b('plate', (.6, 4.0, .4), (0, 0, h), tint=ORANGE, bevel=.04, solid=False)
+        w.b('concrete', (2.6, 2.6, 1.6), (0, ASIDE, g + .2), bevel=.08, solid=False)
+        w.lathe([(.52, g), (.34, h)], 12, m=xf((0, ASIDE, 0)), mat='plate', tint=CREAM)
+        w.b('plate', (.6, ASIDE + 2.55, .4), (0, (ASIDE - 1.45) / 2, h), tint=ORANGE, bevel=.04, solid=False)
         for s in (-1, 1):
             w.b('plate', (2.2, .16, .26), (0, s * 1.15, h + .36), tint=ORANGE, bevel=.02, solid=False)
-            w.beam('plate', (0, s * 1.9, h), (0, s * .2, h - 1.6), .14, tint=ORANGE)
+        for out, foot in ((-1.9, -.2), (.5, .2)):
+            w.beam('plate', (0, ASIDE + out, h), (0, ASIDE + foot, h - 1.6), .14, tint=ORANGE)
         w.b('plate', (2.6, .3, .34), (0, 0, h + .55), tint=ORANGE, bevel=.03, solid=False)
-        for i in range(int(h / .9)):
-            w.beam('steel', (-.8, -.2, 1 + i * .9), (-.8, .2, 1 + i * .9), .03)
+        for i in range(int((h - g) / .9)):
+            w.beam('steel', (-.8, ASIDE - .2, g + 1 + i * .9), (-.8, ASIDE + .2, g + 1 + i * .9), .03)
         for s in (-1, 1):
-            w.beam('steel', (-.8, s * .2, .8), (-.8, s * .2, h - .2), .03)
+            w.beam('steel', (-.8, ASIDE + s * .2, g + .8), (-.8, ASIDE + s * .2, h - .2), .03)
     w.room = 1.0
     return Vector((x, y, z + h + .74))
 
