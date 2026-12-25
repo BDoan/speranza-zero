@@ -1,5 +1,6 @@
 import { LIFTERS } from '../config/names';
 import { createDefaultProfile, DEFAULT_HIDEOUT, LootItem, LOOT_TEMPLATES, LifterProfile, RaidResultSummary } from '../types/game';
+import { scrapbookOf, stick } from './scrapbook';
 import { add, checkWorn, Gear, gear, gearKey, giveWorn, isGear, loseKit } from './armory';
 import { applyRaidSummaryToContracts } from './hideoutData';
 import { findFreePlacement, normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from './stashGrid';
@@ -39,6 +40,7 @@ export function repair(p: LifterProfile): LifterProfile {
   checkWorn(out);
   out.hideout.kit ??= 'free';
   out.hideout.met = [...new Set(p.hideout?.met ?? [])].filter((n) => LIFTERS.includes(n));
+  scrapbookOf(out);
   return out;
 }
 
@@ -96,6 +98,8 @@ export interface Homecoming {
   back: Gear[];
   insured: boolean;
   jobs: string[];
+  /** Things that were never carried home before, by their id. */
+  fresh: string[];
   xpBefore: number;
   xpAfter: number;
 }
@@ -105,7 +109,10 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary): Homecoming {
   const own = !s.freeKit;
   const insured = own && !!p.loadout.insured;
   const xpBefore = p.xp;
-  p.xp += s.xpEarned;
+  // What was in the inner pocket before does not come home a second time.
+  const old = new Set(p.securePouch.map((i) => i.id));
+  const { fresh, xp } = stick(p, [...(won ? s.extractedLoot : []), ...s.securedLoot].filter((i) => !old.has(i.id)));
+  p.xp += s.xpEarned + xp;
   p.level = levelOf(p.xp);
   p.arcKills += s.arcKills;
   p.rivalEncounters += s.rivalKills + s.trucesFormed;
@@ -150,5 +157,5 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary): Homecoming {
   const jobs = applyRaidSummaryToContracts(p, s);
   checkWorn(p);
   p.updatedAt = new Date().toISOString();
-  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, xpBefore, xpAfter: p.xp };
+  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, fresh, xpBefore, xpAfter: p.xp };
 }

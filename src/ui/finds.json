@@ -45,5 +45,7 @@
     "splint": [4, 8, 1, 1],
     "medkit": [5, 8, 1, 1],
     "shieldCell": [6, 8, 1, 1]
-  }
+  },
+  "sheets": {},
+  "large": {}
 }

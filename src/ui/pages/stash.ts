@@ -1,28 +1,87 @@
 import { LobbyView } from '../../engine/lobby';
 import { bestOffer, CATEGORY_NAME, offerFor, sell } from '../../systems/hideoutData';
+import { BOOK, calls } from '../../systems/scrapbook';
 import { cells, normalizeGridItems, pack, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from '../../systems/stashGrid';
 import { LootItem } from '../../types/game';
 import { press } from '../caps';
 import { el, esc, money } from '../dom';
 import { show } from '../finds';
 import { button, grid } from '../parts';
-import { Desk, head, Page } from './desk';
+import { Desk, Page } from './desk';
+import { closeUp, Scrapbook, share } from './scrapbook';
 
-/** What was carried home, on its shelves, and the pocket that nobody can take. */
+/** What was carried home, on its shelves, the pocket that nobody can take, and the album of all that ever came home. */
 export class StashPage implements Page {
   private chosen: string | null = null;
+  private album: Scrapbook;
+  private inAlbum = false;
+  /** The page of the album that somebody asked for from outside. */
+  private asked: string | null = null;
+  /** The title comes in with the page, not again with the other view. */
+  private moving = true;
 
-  constructor(private d: Desk) {}
+  constructor(private d: Desk) {
+    this.album = new Scrapbook(d);
+  }
+
+  /** The next time the page opens, the album lies on it. */
+  public wants(page: string): void {
+    this.asked = page;
+  }
 
   public enter(): void {
     this.chosen = null;
+    this.moving = true;
+    this.inAlbum = this.asked !== null;
+    if (this.asked !== null) this.album.open(this.asked);
+    this.asked = null;
   }
 
   public view(): LobbyView {
-    return 'stash';
+    return this.inAlbum ? this.album.view() : 'stash';
+  }
+
+  public arrow(dir: 1 | -1): void {
+    if (this.inAlbum) this.album.turn(dir);
   }
 
   public draw(): HTMLElement {
+    const page = this.inAlbum ? this.album.draw(this.head()) : this.shelves();
+    this.moving = false;
+    return page;
+  }
+
+  /** Two titles side by side: the shelves and the album. */
+  private head(): HTMLElement {
+    const { a } = this.d;
+    const p = a.profile();
+    const used = cells(p.stash);
+    const room = STASH_COLS * STASH_ROWS;
+    const tab = (album: boolean, title: string, dot = false): HTMLElement => {
+      const b = el(`button${album === this.inAlbum ? '.on' : ''}`, { 'data-view': album ? 'album' : 'shelves', click: () => {
+        if (album === this.inAlbum) return;
+        a.click(album ? 'ui' : 'back');
+        this.inAlbum = album;
+        this.chosen = null;
+        if (album) this.album.open();
+        this.d.step(album ? 1 : -1);
+      } });
+      if (this.inAlbum && !album) b.dataset.back = '';
+      b.innerHTML = `<h2><span>${title}</span></h2>${dot ? '<u></u>' : ''}`;
+      return b;
+    };
+    const full = !this.inAlbum && used >= room;
+    return el(
+      `header.head.views${this.moving ? '' : '.still'}`,
+      {},
+      el('i.mk'),
+      tab(false, 'STASH'),
+      tab(true, 'ALBUM', !this.inAlbum && BOOK.some((x) => calls(p, x))),
+      el(`span.room${full ? '.warn' : ''}`, {}, this.inAlbum ? share(p) : `${used} / ${room}`)
+    );
+  }
+
+  private shelves(): HTMLElement {
     const { a } = this.d;
     const p = a.profile();
     const item = [...p.stash, ...p.securePouch].find((i) => i.id === this.chosen) ?? null;
@@ -32,12 +91,10 @@ export class StashPage implements Page {
       this.d.draw();
     };
     const all = offerFor(p, p.stash);
-    const used = cells(p.stash);
-    const room = STASH_COLS * STASH_ROWS;
     return el(
       'section.page.full.stash',
       {},
-      head('STASH', el(`span.room${used >= room ? '.warn' : ''}`, {}, `${used} / ${room}`)),
+      this.head(),
       el(
         'div.scroll.cols',
         {},
@@ -80,8 +137,12 @@ export class StashPage implements Page {
     const inPocket = p.securePouch.some((i) => i.id === item.id);
     const o = bestOffer(p, item);
     const box = el(`div.about.${item.rarity}`);
-    box.innerHTML = `<i></i><b>${esc(item.name)}</b><small>${esc(CATEGORY_NAME[item.category].toUpperCase())}</small><p>${esc(item.description)}</p>`;
-    show(box.querySelector('i')!, item);
+    box.innerHTML = `<button class="pic" aria-label="Look closer"></button><b>${esc(item.name)}</b><small>${esc(CATEGORY_NAME[item.category].toUpperCase())}</small><p>${esc(item.description)}</p>`;
+    const pic = show(box.querySelector('button')!, item);
+    pic.addEventListener('click', () => {
+      const all = [...new Set([...p.stash, ...p.securePouch].map((i) => i.templateId))];
+      this.d.look(all.map((id) => closeUp(p, id)), all.indexOf(item.templateId));
+    });
     box.append(
       el(
         'div.acts',

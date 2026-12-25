@@ -1,19 +1,22 @@
-"""What one finds down there: models of all 38 things and of the medicine, and a picture of each.
+"""What one finds down there: models of all things and of the medicine, and pictures of each.
 
     python -I finds.py <fonts> <out folder> [thing …]          pictures: <thing>.png for every thing (all: 20 minutes)
+    LARGE=1 python -I finds.py <fonts> <out folder> [thing …]  larger ones for the scrapbook (all: 45 minutes)
     DRAFT=1 python -I finds.py <fonts> <out folder> [thing …]  small and grainy, all on one sheet: sheet.jpg
-    python -I finds.py atlas <out folder>                      the pictures into public/assets/finds/finds.webp, and where
-                                                               each lies in it into src/ui/finds.json
+    python -I finds.py atlas <out folder>                      the pictures into public/assets/finds/finds.webp
+    python -I finds.py scrapbook <out folder>                  the larger ones into public/assets/finds/<page>.webp
+                                                               Both write into src/ui/finds.json where each thing lies.
 
 fonts: a folder with cinzel800.ttf, limelight.ttf, caveat700.ttf and barlow700.ttf (all SIL OFL; npm: @fontsource/…).
-Other settings: CELL (pixels for one cell of the bag, 256), N (how often each pixel is looked at, 128), SHEET (a sheet
-of what was taken, so many cells wide).
+Other settings: CELL (pixels for one cell of the bag, 256), N (how often each pixel is looked at, 128; for the larger
+pictures 64), SHEET (a sheet of what was taken, so many cells wide).
 
 Blender axes: up is +Z, the front looks along -Y, the origin lies on the floor under the middle. They are modelled
 as large as they lie in a case, about 0.2 to 0.3 m, whatever they are: a phone is small.
 
-A new thing needs a line in LOOT_TEMPLATES (src/types/game.ts), a function here, and a line in THINGS; then only it has
-to be photographed, and `atlas` packs all of them again.
+A new thing needs a line in LOOT_TEMPLATES (src/types/game.ts), a place in the scrapbook (src/config/scrapbook.ts), a
+function here, and its name in THINGS and PAGES; then only it has to be photographed, and `atlas` and `scrapbook` pack
+all of them again.
 """
 import json
 import math
@@ -1649,16 +1652,28 @@ def develop(a, shade, exposure=.86):
     return (np.dstack([col, al2]).clip(0, 1) * 255 + .5).astype(np.uint8)
 
 
+# Pixels for one cell in the pictures of the scrapbook: about as many for a small thing as for a large one.
+LARGE = {1: 800, 2: 560, 4: 400}
+# What stands together on a page of it, as in src/config/scrapbook.ts.
+PAGES = {
+    'hotel': ['room_key', 'guest_soap', 'hotel_bell', 'champagne', 'bathrobe', 'guest_book', 'silver_set', 'ledger'],
+    'dam': ['lunch_box', 'safety_memo', 'foreman_whistle', 'crew_photo', 'copper_bar', 'gate_plans', 'gold_bar', 'last_bulb'],
+    'machines': ['arc_alloy_cell', 'servo_pair', 'ion_battery', 'warden_eye', 'firefly_fuel_cell', 'orbital_blackbox', 'leaper_gyro_core', 'bastion_reactor'],
+    'valley': ['seed_tin', 'lamp_oil', 'copper_coil', 'radio_valve', 'cable_clamp', 'survey_map', 'gold_chronograph', 'line_drawings'],
+    'list': ['field_dressing', 'antibiotics', 'isotope_vial', 'polymer_plates', 'suppressor_baffle', 'optic_prism', 'microwave']
+}
+
+
 def main():
     from PIL import Image
     fonts, out = sys.argv[1:3]
-    if fonts == 'atlas':
+    if fonts in ('atlas', 'scrapbook'):
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
         os.makedirs(f'{root}/public/assets/finds', exist_ok=True)
-        return atlas(out, f'{root}/public/assets/finds/finds.webp', f'{root}/src/ui/finds.json')
+        return (atlas if fonts == 'atlas' else scrapbook)(out, f'{root}/public/assets/finds', f'{root}/src/ui/finds.json')
     names = sys.argv[3:] or list(THINGS)
-    draft = bool(os.environ.get('DRAFT'))
-    cell, samples = (150, 24) if draft else (int(os.environ.get('CELL', 256)), int(os.environ.get('N', 128)))
+    draft, large = bool(os.environ.get('DRAFT')), bool(os.environ.get('LARGE'))
+    cell, samples = (150, 24) if draft else (int(os.environ.get('CELL', 256)), int(os.environ.get('N', 64 if large else 128)))
     os.makedirs(f'{out}/paper', exist_ok=True)
     sc = bl.reset()
     sc.view_settings.view_transform = 'Standard'
@@ -1715,6 +1730,8 @@ def main():
     done = {}
     for name in names:
         f, w, h, turn, above = THINGS[name]
+        if large:
+            cell = LARGE[w * h]
         k = Kit()
         k.node = name
         f(k, s)
@@ -1728,7 +1745,9 @@ def main():
             floor.hide_render = False
             for ob in k.parts:
                 ob.visible_camera = False
-            shade = shoot(sc, f'{out}/t.exr', w * cell, h * cell, samples // 3)[..., 3]
+            # Shadows are soft: half the size will do.
+            soft = shoot(sc, f'{out}/t.exr', w * cell // 2, h * cell // 2, samples // 3)[..., 3]
+            shade = np.asarray(Image.fromarray(soft).resize((w * cell, h * cell), Image.BICUBIC))
         im = Image.fromarray(develop(a, shade))
         im.save(f'{out}/{name}.png')
         done[name] = im
@@ -1741,27 +1760,55 @@ def main():
         sheet(done, f'{out}/sheet.jpg', cell, int(os.environ.get('SHEET') or 8))
 
 
-def atlas(out, picture, places, cell=256, cols=8):
-    """Everything in one picture, and where each thing lies in it: column, row, cells wide, cells high."""
-    from PIL import Image
-    use, spots = set(), {}
-    # The large ones first, each in the highest place where it fits.
-    for n in sorted(THINGS, key=lambda n: (-THINGS[n][1] * THINGS[n][2], -THINGS[n][2], list(THINGS).index(n))):
-        w, h = THINGS[n][1:3]
-        x, y = next((x, y) for y in range(99) for x in range(cols - w + 1)
+def lay(sizes, cols):
+    """Boxes side by side, the large ones first, each in the highest place where it fits. Gives back where, and how high it all is."""
+    use, spots, names = set(), {}, list(sizes)
+    for n in sorted(names, key=lambda n: (-sizes[n][0] * sizes[n][1], -sizes[n][1], names.index(n))):
+        w, h = sizes[n]
+        x, y = next((x, y) for y in range(999) for x in range(cols - w + 1)
                     if not any((x + i, y + j) in use for i in range(w) for j in range(h)))
         use |= {(x + i, y + j) for i in range(w) for j in range(h)}
         spots[n] = [x, y, w, h]
-    rows = 1 + max(y for _, y in use)
+    return spots, 1 + max(y for _, y in use)
+
+
+def paste(out, spots, cols, rows, cell, picture):
+    from PIL import Image
     im = Image.new('RGBA', (cols * cell, rows * cell))
     for n, (x, y, w, h) in spots.items():
         t = Image.open(f'{out}/{n}.png')
         im.paste(t if t.size == (w * cell, h * cell) else t.resize((w * cell, h * cell), Image.LANCZOS), (x * cell, y * cell))
     im.save(picture, quality=82, alpha_quality=88, method=6)
-    lines = ',\n'.join(f'    "{n}": {json.dumps(spots[n])}' for n in THINGS)
+    print(picture, im.size, os.path.getsize(picture) // 1024, 'KB')
+
+
+def note(places, **parts):
+    """Puts into the list of places what has changed, one thing on each line."""
+    with open(places) as f:
+        old = json.load(f)
+    old.update(parts)
+    row = lambda d: ',\n'.join(f'    "{n}": {json.dumps(v)}' for n, v in d.items())
+    text = ',\n'.join(f'  "{k}": ' + (f'{{\n{row(v)}\n  }}' if isinstance(v, dict) else json.dumps(v)) for k, v in old.items())
     with open(places, 'w') as f:
-        f.write(f'{{\n  "cols": {cols},\n  "rows": {rows},\n  "at": {{\n{lines}\n  }}\n}}\n')
-    print(picture, os.path.getsize(picture) // 1024, 'KB')
+        f.write(f'{{\n{text}\n}}\n')
+
+
+def atlas(out, folder, places, cell=256, cols=8):
+    """Everything in one picture, and where each thing lies in it: column, row, cells wide, cells high."""
+    spots, rows = lay({n: v[1:3] for n, v in THINGS.items()}, cols)
+    paste(out, spots, cols, rows, cell, f'{folder}/finds.webp')
+    note(places, cols=cols, rows=rows, at={n: spots[n] for n in THINGS})
+
+
+def scrapbook(out, folder, places, cell=80, cols=40):
+    """The larger pictures of each page of the scrapbook in one file, because one looks at them one after the other."""
+    large, sheets = {}, {}
+    for page, names in PAGES.items():
+        spots, rows = lay({n: (THINGS[n][1] * LARGE[THINGS[n][1] * THINGS[n][2]] // cell, THINGS[n][2] * LARGE[THINGS[n][1] * THINGS[n][2]] // cell) for n in names}, cols)
+        paste(out, spots, cols, rows, cell, f'{folder}/{page}.webp')
+        sheets[page] = [cols, rows]
+        large.update({n: [page, *spots[n]] for n in names})
+    note(places, sheets=sheets, large=large)
 
 
 def sheet(done, path, cell, cols=8):
