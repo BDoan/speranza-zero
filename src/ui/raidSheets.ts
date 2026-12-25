@@ -1,25 +1,45 @@
-import { Raid } from '../engine/raid';
-import { LootItem } from '../types/game';
+import { options } from '../config/tuning';
+import { Raid, VALLEY } from '../engine/raid';
+import { MED_INFO, MedId } from '../engine/player';
 import { cells } from '../systems/stashGrid';
+import { LootItem } from '../types/game';
 import { LootBox } from '../world/loot';
-import { el, esc, money } from './dom';
-import { icon, lootIcon } from './icons';
+import { clock, el, esc, money } from './dom';
+import { icon } from './icons';
 import { button, fades, grid, row } from './parts';
 import { controlRows, SettingsActions, tunePanel } from './settings';
 
 type Open = { kind: 'loot'; box: LootBox } | { kind: 'bag' } | { kind: 'pause' } | { kind: 'tune' } | null;
 
-/** The sheets over the raid: what is in a case, what is in the bag, the pause menu. */
+const MEDS: Record<MedId, string> = { bandage: 'bandage', tourniquet: 'strap', splint: 'bone', medkit: 'heal', shieldCell: 'cell' };
+
+export interface SheetActions extends SettingsActions {
+  pause(on: boolean): void;
+  giveUp(): void;
+  /** The picture of the gun that is carried. */
+  gun(): string;
+}
+
+/**
+ * The sheets over the raid. The bag lies on the side of the walking thumb; beside it, under the other thumb, what there
+ * is to take or to use. They hang from the top, so that one can still walk. Only the pause menu stops the valley.
+ */
 export class RaidSheets {
   private open: Open = null;
   private chosen: string | null = null;
   private seen = '';
+  /** Cases whose things have come to light one after the other. */
+  private known = new WeakSet<LootBox>();
+  /** Something did not fit just now. */
+  private refused = false;
 
   constructor(
     private host: HTMLElement,
     private raid: () => Raid | null,
-    private act: SettingsActions & { pause(on: boolean): void; giveUp(): void }
-  ) {}
+    private act: SheetActions
+  ) {
+    this.beside(host.parentElement!);
+  }
 
   public get isOpen(): boolean {
     return this.open !== null;
@@ -34,21 +54,25 @@ export class RaidSheets {
     const paused = this.isPaused;
     this.open = null;
     this.chosen = null;
+    this.refused = false;
     this.host.replaceChildren();
     if (paused) this.act.pause(false);
   }
 
   public loot(box: LootBox): void {
+    this.chosen = null;
+    this.refused = false;
     this.open = { kind: 'loot', box };
-    this.draw();
+    this.draw(true);
   }
 
   public bag(): void {
     if (this.open?.kind === 'bag') return this.close();
     this.chosen = null;
+    this.refused = false;
     this.open = { kind: 'bag' };
     this.act.click();
-    this.draw();
+    this.draw(true);
   }
 
   public pause(): void {
@@ -56,7 +80,7 @@ export class RaidSheets {
     this.open = { kind: 'pause' };
     this.act.pause(true);
     this.act.click();
-    this.draw();
+    this.draw(true);
   }
 
   /** Shuts the sheet of a case that is no longer within reach. */
@@ -72,89 +96,184 @@ export class RaidSheets {
     }
   }
 
-  private draw(): void {
+  /** A short tap beside the bag shuts it. Walking and looking about go on. */
+  private beside(frame: HTMLElement): void {
+    let tap: { id: number; x: number; y: number; t: number } | null = null;
+    // A finger that came down outside. When the sheet opens under it, lifting it must not press what has appeared there.
+    const stray = new Set<number>();
+    frame.addEventListener('pointerdown', (e) => {
+      const on = e.target as HTMLElement;
+      if (this.host.contains(on)) {
+        stray.delete(e.pointerId);
+        return;
+      }
+      if (stray.size > 8) stray.clear();
+      stray.add(e.pointerId);
+      const free = this.open && !this.isPaused && !on.closest('[data-b]');
+      tap = free ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+    });
+    this.host.addEventListener('click', (e) => stray.delete((e as PointerEvent).pointerId) && e.stopPropagation(), true);
+    frame.addEventListener('pointerup', (e) => {
+      if (tap?.id !== e.pointerId) return;
+      if (e.timeStamp - tap.t < 240 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10) this.close();
+      tap = null;
+    });
+  }
+
+  /** `fresh`: the sheet has just been opened and slides in. */
+  private draw(fresh = false): void {
     const r = this.raid();
     const o = this.open;
     if (!r || !o) return;
-    if (o.kind === 'loot') this.host.replaceChildren(this.lootSheet(r, o.box));
-    else if (o.kind === 'bag') this.host.replaceChildren(this.bagSheet(r));
-    else if (o.kind === 'pause') this.host.replaceChildren(this.pauseSheet(r));
-    else
-      this.host.replaceChildren(
-        tunePanel(this.act, () => {
-          this.open = { kind: 'pause' };
-          this.act.click('back');
-          this.draw();
-        })
-      );
-    fades(this.host.querySelector<HTMLElement>('.rows'));
+    const at = this.host.querySelector('.rows')?.scrollTop ?? 0;
+    const sheet = o.kind === 'loot' ? this.lootSheet(r, o.box) : o.kind === 'bag' ? this.bagSheet(r) : o.kind === 'pause' ? this.pauseSheet(r) : this.tuneSheet();
+    sheet.classList.toggle('fresh', fresh);
+    this.host.replaceChildren(sheet);
+    const list = this.host.querySelector<HTMLElement>('.rows');
+    if (list && !fresh) list.scrollTop = at;
+    fades(list);
   }
+
+  private haul(r: Raid, cls: string, other: HTMLElement): HTMLElement {
+    return el(`section.panel.haul${cls}${options.leftHanded ? '.lefty' : ''}`, {}, this.bagHalf(r), other, button('', () => this.close(), '.x', 'x'));
+  }
+
+  // ------------------------------------------------------------------ the bag
 
   private room(r: Raid): HTMLElement {
     const n = cells(r.bag);
     const cap = r.bagSize[0] * r.bagSize[1];
-    const s = el(`span.room${n >= cap ? '.full' : ''}`);
-    s.innerHTML = `${icon('pack')}${n}/${cap}`;
+    const s = el(`span.room${n >= cap || this.refused ? '.full' : ''}`);
+    s.innerHTML = `${n}<i>/${cap}</i>`;
     return s;
   }
 
-  private lootSheet(r: Raid, b: LootBox): HTMLElement {
-    this.seen = b.items.map((i) => i.id).join();
-    const take = (i: LootItem): void => {
-      r.take(b.id, i.id);
-      if (!b.items.length) this.close();
-      else this.draw();
-    };
-    const all = (): void => {
-      // The most worth for the room first, in case the bag gets full.
-      for (const i of [...b.items].sort((x, y) => y.value / (y.w * y.h) - x.value / (x.w * x.h))) r.take(b.id, i.id);
-      if (!b.items.length) this.close();
-      else this.draw();
-    };
-    return el(
-      'section.panel.loot',
-      {},
-      el('header', {}, el('h2', {}, b.label), this.room(r), button('', () => this.close(), '.x', 'x')),
-      el('div.rows', {}, ...(b.items.length ? b.items.map((i) => row(i, take)) : [el('p.note', {}, 'Empty.')])),
-      button('TAKE ALL', all, '.go.big', 'hand')
-    );
-  }
-
-  private bagSheet(r: Raid): HTMLElement {
-    const all = [...r.bag, ...r.pouch];
-    const item = all.find((i) => i.id === this.chosen) ?? null;
+  /** What is in the bag and in the inner pocket, and what the chosen thing is. */
+  private bagHalf(r: Raid): HTMLElement {
+    const item = [...r.bag, ...r.pouch].find((i) => i.id === this.chosen) ?? null;
     const tap = (i: LootItem): void => {
       this.chosen = this.chosen === i.id ? null : i.id;
+      this.refused = false;
       this.act.click();
       this.draw();
     };
-    const inPouch = !!item && r.pouch.some((i) => i.id === item.id);
-    const info = el('div.about');
-    if (item) {
-      info.innerHTML = `<b class="${item.rarity}">${icon(lootIcon(item.templateId))}${esc(item.name)}</b><p>${esc(item.description)}</p>`;
-      info.append(
-        el(
-          'div.acts',
-          {},
-          button(inPouch ? 'TO THE BAG' : 'TO THE POCKET', () => {
-            r.shift(item.id);
-            this.draw();
-          }),
-          button('DROP', () => {
-            r.drop(item.id);
-            this.chosen = null;
-            this.draw();
-          })
-        )
-      );
-    } else info.innerHTML = '<p>Tap something to move or drop it. What is in the inner pocket comes home even if you do not.</p>';
+    const opts = { chosen: this.chosen, onTap: tap };
     return el(
-      'section.panel.bagsheet',
+      'div.half.mine',
       {},
-      el('header', {}, el('h2', {}, 'BAG'), this.room(r), el('span.worth', {}, `${money(r.worth())} tokens`), button('', () => this.close(), '.x', 'x')),
-      el('div.cols', {}, grid(r.bag, ...r.bagSize, { chosen: this.chosen, onTap: tap }), el('div.side', {}, el('h3', {}, 'INNER POCKET'), grid(r.pouch, ...r.pocketSize, { chosen: this.chosen, onTap: tap }), info))
+      el('header', {}, el('i.mk'), el('h2', {}, 'BAG'), this.room(r), el('span.worth', {}, money(r.worth()))),
+      el(
+        // A strongbox of a pocket has no room beside the bag.
+        `div.pack${r.pocketSize[0] > 2 ? '.broad' : ''}`,
+        { style: `--n:${r.bagSize[0]}` },
+        grid(r.bag, ...r.bagSize, { ...opts, cls: this.refused ? '.full' : '' }),
+        el('div.pocket', {}, el('h3', {}, 'INNER POCKET'), grid(r.pouch, ...r.pocketSize, { ...opts, cls: '.safe' })),
+        item ? this.about(r, item) : el(`p.tip${this.refused ? '.warn' : ''}`, {}, this.refused ? 'No room for that. Drop something, or put it in your pocket.' : 'What is in the pocket comes home even if you do not. Tap a thing to move or drop it.')
+      )
     );
   }
+
+  private about(r: Raid, item: LootItem): HTMLElement {
+    const inPouch = r.pouch.some((i) => i.id === item.id);
+    const info = el(`div.thing.${item.rarity}`);
+    info.innerHTML = `<b>${esc(item.name)}</b><p>${esc(item.description)}</p>`;
+    info.append(
+      el(
+        'div.acts',
+        {},
+        button(inPouch ? 'TO THE BAG' : 'TO THE POCKET', () => {
+          if (r.shift(item.id)) this.chosen = null;
+          this.draw();
+        }),
+        button('DROP', () => {
+          r.drop(item.id);
+          this.chosen = null;
+          this.draw();
+        })
+      )
+    );
+    return info;
+  }
+
+  // ------------------------------------------------------------------ a case
+
+  private lootSheet(r: Raid, b: LootBox): HTMLElement {
+    this.seen = b.items.map((i) => i.id).join();
+    const first = !this.known.has(b);
+    this.known.add(b);
+    const after = (): void => {
+      if (!b.items.length) this.close();
+      else this.draw();
+    };
+    const take = (i: LootItem): void => {
+      this.refused = !r.take(b.id, i.id);
+      after();
+    };
+    const all = (): void => {
+      // The most worth for the room first, in case the bag gets full.
+      this.refused = false;
+      for (const i of [...b.items].sort((x, y) => y.value / (y.w * y.h) - x.value / (x.w * x.h))) if (!r.take(b.id, i.id)) this.refused = true;
+      after();
+    };
+    const rows = b.items.map((i, n) => {
+      const e = row(i, take);
+      e.style.setProperty('--i', String(n));
+      // How much room it takes, as a small drawing.
+      e.lastElementChild!.before(el('u', { style: `--w:${i.w};--h:${i.h}`, 'aria-label': `${i.w} by ${i.h}` }));
+      return e;
+    });
+    return this.haul(
+      r,
+      '',
+      el(
+        'div.half.theirs',
+        {},
+        el('header', {}, el('h2', {}, b.label)),
+        el(`div.rows${first ? '.found' : ''}`, {}, ...(rows.length ? rows : [el('p.tip', {}, 'Empty.')])),
+        rows.length ? button('TAKE ALL', all, '.go.big', 'pack') : null
+      )
+    );
+  }
+
+  // ------------------------------------------------------------------ what the player carries
+
+  private bagSheet(r: Raid): HTMLElement {
+    const p = r.player;
+    const src = this.act.gun();
+    const line = (ico: string, label: string, now: number, most: number, cls: string): HTMLElement => {
+      const e = el(`div.stat.${cls}`);
+      e.innerHTML = `${icon(ico)}<span>${label}</span><b>${Math.ceil(now)}</b><div class="bar"><i style="transform:scaleX(${(now / most).toFixed(3)})"></i></div>`;
+      return e;
+    };
+    const meds = (Object.keys(MEDS) as MedId[]).map((id) => {
+      const n = p.meds[id];
+      const m = el(`button.dose${n && p.helps(id) ? '.now' : ''}`, { 'data-med': id, 'aria-label': `${MED_INFO[id].label}, ${n}` });
+      m.innerHTML = `${icon(MEDS[id])}<b>${n}</b><small>${MED_INFO[id].label}</small>`;
+      if (!n) m.setAttribute('disabled', '');
+      m.addEventListener('click', () => {
+        if (!p.helps(id)) return this.act.click('deny');
+        this.close();
+        p.use(id);
+      });
+      return m;
+    });
+    return this.haul(
+      r,
+      '.bagsheet',
+      el(
+        'div.half.worn',
+        {},
+        el('header', {}, el('h2', {}, 'ON YOU')),
+        el('div.arm', {}, src ? el('img', { src, alt: '' }) : null, el('b', {}, p.stats.name), el('span', {}, String(p.mag), el('i', {}, `/${p.reserve}`))),
+        line('heal', 'Health', p.hp, p.maxHp, 'hp'),
+        line('shield', 'Shield', p.shield, p.maxShield, 'sh'),
+        el('h3', {}, 'MEDICINE'),
+        el('div.doses', {}, ...meds)
+      )
+    );
+  }
+
+  // ------------------------------------------------------------------ the pause menu
 
   private pauseSheet(r: Raid): HTMLElement {
     let sure = false;
@@ -162,19 +281,22 @@ export class RaidSheets {
       if (!sure) {
         sure = true;
         give.querySelector('span')!.textContent = 'SURE? YOU LOSE YOUR BAG';
+        give.classList.add('sure');
         return;
       }
       this.close();
       this.act.giveUp();
-    }, '.bad');
+    }, '.bad', 'flag');
+    const fact = (label: string, value: string): HTMLElement => el('div', {}, el('small', {}, label), el('b', {}, value));
     return el(
       'section.panel.pause',
       {},
-      el('header', {}, el('h2', {}, 'PAUSED'), button('', () => this.close(), '.x', 'x')),
-      el('div.rows', {}, ...controlRows(this.act)),
       el(
-        'footer',
+        'div.menu',
         {},
+        el('header', {}, el('i.mk'), el('h2', {}, 'PAUSED')),
+        el('div.told', {}, fact('LAST LIFT', clock(r.left)), fact('IN THE BAG', money(r.worth())), fact('HEIGHT', `${money(VALLEY + Math.max(0, r.player.pos.y))} m`)),
+        button('GO ON', () => this.close(), '.go.big', 'play'),
         button('MOVE BUTTONS', () => {
           this.host.replaceChildren();
           this.act.movePads();
@@ -182,16 +304,24 @@ export class RaidSheets {
         button('TUNE', () => {
           this.open = { kind: 'tune' };
           this.act.click();
-          this.draw();
+          this.draw(true);
         }, '', 'sliders'),
-        give,
-        button('GO ON', () => this.close(), '.go')
-      )
+        give
+      ),
+      el('div.rows', {}, ...controlRows(this.act))
     );
+  }
+
+  private tuneSheet(): HTMLElement {
+    return tunePanel(this.act, () => {
+      this.open = { kind: 'pause' };
+      this.act.click('back');
+      this.draw(true);
+    });
   }
 
   /** Back from moving the buttons. */
   public again(): void {
-    if (this.open) this.draw();
+    if (this.open) this.draw(true);
   }
 }

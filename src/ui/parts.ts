@@ -41,6 +41,7 @@ export function row(i: LootItem, onTap: (i: LootItem) => void): HTMLElement {
 export function button(label: string, onTap: () => void, cls = '', ico?: string): HTMLElement {
   const b = el(`button.btn${cls}`, { click: onTap });
   b.innerHTML = `${ico ? icon(ico) : ''}<span>${esc(label)}</span>`;
+  if (ico === 'x' && !label) b.setAttribute('aria-label', 'Close');
   return b;
 }
 
@@ -105,7 +106,8 @@ export function fades(list: HTMLElement | null): void {
     // Measured by hand: while the parts of a page still slide in, the browser counts them where they are now.
     const kids = [...list.children] as HTMLElement[];
     const long = kids.length ? Math.max(...kids.map((k) => k.offsetTop + k.offsetHeight)) - kids[0].offsetTop : 0;
-    list.classList.toggle('cut', long - list.scrollTop - list.clientHeight > 8);
+    const edge = parseFloat(getComputedStyle(list).paddingTop);
+    list.classList.toggle('cut', edge + long - list.scrollTop - list.clientHeight > 4);
   };
   list.dispatchEvent(new Event('scroll'));
 }

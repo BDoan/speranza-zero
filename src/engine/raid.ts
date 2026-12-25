@@ -31,6 +31,8 @@ import { Stage } from './stage';
 export const RAID_SECONDS = 720;
 /** Seconds of the ride down at the start. */
 const RIDE_IN = 8.2;
+/** Metres above the sea: the floor of the valley. */
+export const VALLEY = 1480;
 
 export interface RaidSetup {
   loadout: LifterLoadout;
@@ -183,6 +185,11 @@ export class Raid implements Arena {
   }
 
   // ------------------------------------------------------------------ start and end
+
+  /** Metres above the sea while the cabin hangs on the rope, or nothing. */
+  public get height(): number | null {
+    return this.ride ? VALLEY + this.ride.lift.car.position.y - this.ride.lift.dock.y : null;
+  }
 
   private startRide(): void {
     const l = this.entry;
@@ -346,11 +353,10 @@ export class Raid implements Arena {
       if (mine) {
         this.kills.arc++;
         this.metrics.arcKills++;
-        this.xp += XP[who.kind];
+        this.earn(XP[who.kind], `${WARDEN[who.kind]} destroyed`);
         if (who.kind === 'mauler') this.metrics.leaperKilled = true;
         if (who.kind === 'bulwark') this.metrics.bastionKilled = true;
         if (this.player.stats.suppressed) this.metrics.suppressedKills++;
-        this.events.onFeed(`${WARDEN[who.kind].toUpperCase()} DESTROYED`, 'good');
         const h = heartOf(who.kind);
         if (h) this.giveItem(h, who.pos);
       }
@@ -358,9 +364,8 @@ export class Raid implements Arena {
       if (mine) {
         this.kills.rival++;
         this.metrics.rivalKills++;
-        this.xp += 180;
+        this.earn(180, `${who.name} is down`);
         if (this.player.stats.suppressed) this.metrics.suppressedKills++;
-        this.events.onFeed(`${who.name.toUpperCase()} IS DOWN`, 'good');
       }
     }
     if (mine) {
@@ -368,6 +373,11 @@ export class Raid implements Arena {
       this.sound.play('kill', null, 0.7);
       this.events.onHit('kill');
     }
+  }
+
+  private earn(n: number, text: string): void {
+    this.xp += n;
+    this.hud.tell({ kind: 'xp', n, text });
   }
 
   private giveItem(item: LootItem, p: THREE.Vector3): void {
@@ -535,7 +545,7 @@ export class Raid implements Arena {
     const pl = this.player;
     pl.reserve = Math.min(pl.stats.spare, pl.reserve + Math.ceil(pl.stats.spare * 0.068));
     this.sound.play('scrap', null, 0.5, rnd(0.9, 1.15));
-    this.hud.gain(worth);
+    this.hud.tell({ kind: 'scrap', worth });
     void p;
   }
 
@@ -547,7 +557,7 @@ export class Raid implements Arena {
     const [item] = b.items.splice(i, 1);
     this.sound.play(item.rarity === 'epic' || item.rarity === 'mythic' ? 'rare' : 'take', null, 0.6);
     this.xp += 6;
-    this.hud.gain(item.value);
+    this.hud.tell({ kind: 'item', item });
     return true;
   }
 
@@ -620,14 +630,14 @@ export class Raid implements Arena {
       if (q.team === 'neutral') {
         q.truce = true;
         this.metrics.trucesFormed++;
-        this.xp += 90;
+        this.earn(90, 'Truce');
         this.say(b, 'All right. We watch your back.');
         this.events.onFeed('TRUCE: they fight beside you', 'good');
       } else if (!q.betrayed && Math.random() < (b.hp < b.maxHp * 0.6 ? 0.6 : 0.34)) {
         q.turn('neutral');
         q.truce = true;
         this.metrics.trucesFormed++;
-        this.xp += 90;
+        this.earn(90, 'Truce');
         this.say(b, 'Fine. Not worth dying for.');
         this.events.onFeed('TRUCE: they let you go', 'good');
       } else this.say(b, ['Not today!', 'Nice try.', 'Drop your pack, then we talk.'][Math.floor(Math.random() * 3)]);
@@ -796,7 +806,7 @@ export class Raid implements Arena {
     }
 
     // Things within reach: the closest one in front.
-    let best: { label: string; kind: string; act: () => void } | null = null;
+    let best: { label: string; kind: string; at: THREE.Vector3; act: () => void } | null = null;
     let top = Infinity;
     const fx = -Math.sin(p.yaw);
     const fz = -Math.cos(p.yaw);
@@ -808,7 +818,7 @@ export class Raid implements Arena {
       const s = d - (dx * fx + dz * fz) / (d + 0.3);
       if (s < top) {
         top = s;
-        best = { label, kind, act };
+        best = { label, kind, at, act };
       }
     };
     for (const b of this.boxes) {
@@ -816,9 +826,9 @@ export class Raid implements Arena {
       offer(b.pos, 2.1, b.kind === 'bag' ? 'bag' : 'case', b.opened ? 'LOOK INSIDE' : 'OPEN', () => this.open(b));
     }
     for (const l of this.lifts) if (l.canCall()) offer(l.lever, 2.2, 'lift', 'CALL THE LIFT', () => this.callLift(l));
-    const pick = best as { label: string; kind: string; act: () => void } | null;
+    const pick = best as { label: string; kind: string; at: THREE.Vector3; act: () => void } | null;
     if (pick && !p.task) {
-      this.hud.prompt = { label: pick.label, kind: pick.kind };
+      this.hud.prompt = { label: pick.label, kind: pick.kind, at: v2.copy(pick.at).setY(pick.at.y + (pick.kind === 'lift' ? 0 : pick.kind === 'bag' ? 0.3 : 0.55)).clone() };
       if (c.use) pick.act();
     }
   }
@@ -833,7 +843,7 @@ export class Raid implements Arena {
     p.start('OPENING', b.kind === 'bag' ? 0.7 : 1.1, () => {
       b.opened = true;
       this.metrics.cratesSearched++;
-      this.xp += 20;
+      this.earn(20, 'Searched');
       if (b.kind !== 'bag') this.sound.play('lid', b.pos, 0.9);
       this.events.onOpen(b);
       this.noise(b.pos, 9, p, 'thing');
@@ -846,7 +856,6 @@ export class Raid implements Arena {
     p.start('CALLING THE LIFT', 1.3, () => {
       l.call(p.perks.lift);
       this.kit.called();
-      this.events.onFeed(`LIFT ${l.name} is on its way. Hold out!`, 'info');
       this.noise(l.beacon, 78, p, 'lift');
       this.director.onLift(l);
     }, 1.3);
@@ -954,8 +963,10 @@ export class Raid implements Arena {
       if (this.lastHit.age > 2.6) this.lastHit = null;
     }
     h.phase = !p.alive ? 'dead' : this.ride ? (this.ride.up ? 'up' : 'down') : 'raid';
+    h.height = this.height;
     h.hp = p.hp / p.maxHp;
     h.shield = p.shield / p.maxShield;
+    h.cells = Math.max(3, Math.min(6, Math.round(p.maxShield / 24)));
     h.bleed = p.bleed;
     h.leg = p.leg;
     h.stamina = p.stamina / 100;
@@ -1006,20 +1017,42 @@ export class Raid implements Arena {
     h.markers.length = 0;
     for (const l of this.lifts) {
       const d = l.center.distanceTo(p.pos);
-      const text = l.state === 'coming' ? `${Math.ceil(l.eta())} s` : l.state === 'open' || l.state === 'closing' ? 'HERE' : l.state === 'away' && l.rest <= 0 ? '' : 'GONE';
-      h.markers.push({ kind: l.state === 'open' || l.state === 'closing' ? 'liftopen' : l.state === 'coming' ? 'liftcoming' : 'lift', name: l.name, text, dist: d, angle: this.toward(l.center), at: v2.copy(l.center).setY(l.center.y + 3.4).clone() });
+      const here = l.state === 'open' || l.state === 'closing';
+      const gone = l.state === 'leaving' || l.state === 'gone' || (l.state === 'away' && l.rest > 0);
+      const text = l.state === 'coming' ? `${Math.ceil(l.eta())} s` : here ? 'HERE' : gone ? 'GONE' : '';
+      h.markers.push({ kind: here ? 'liftopen' : l.state === 'coming' ? 'liftcoming' : gone ? 'liftgone' : 'lift', name: l.name, text, dist: d, angle: this.toward(l.center), up: l.center.y - p.pos.y, at: v2.copy(l.center).setY(l.center.y + 3.4).clone() });
     }
     const pod = this.boxes.find((b) => b.kind === 'pod' && !b.empty);
-    if (pod && pod.pos.distanceTo(p.pos) < 60) h.markers.push({ kind: 'pod', name: 'POD', text: '', dist: pod.pos.distanceTo(p.pos), angle: this.toward(pod.pos), at: v2.copy(pod.pos).setY(pod.pos.y + 1.3).clone() });
-    const busy = this.lifts.find((l) => l.state === 'coming' || l.state === 'open' || l.state === 'closing');
-    h.goal = this.ride
-      ? null
-      : busy
-        ? busy.state === 'coming'
-          ? { text: `LIFT ${busy.name} IN ${Math.ceil(busy.eta())} s`, hot: true }
-          : { text: busy.state === 'closing' ? 'STAY INSIDE' : `GET INTO LIFT ${busy.name}`, hot: true }
-        : null;
+    if (pod && pod.pos.distanceTo(p.pos) < 60) h.markers.push({ kind: 'pod', name: 'POD', text: '', dist: pod.pos.distanceTo(p.pos), angle: this.toward(pod.pos), up: pod.pos.y - p.pos.y, at: v2.copy(pod.pos).setY(pod.pos.y + 1.3).clone() });
+    // Cases in the same room or just ahead that are still shut.
+    h.things.length = 0;
+    for (const b of this.boxes) {
+      const d = b.pos.distanceTo(p.pos);
+      if (b.opened || b.empty || d > 9 || d < 0.4) continue;
+      v2.copy(b.pos).setY(b.pos.y + (b.kind === 'bag' ? 0.3 : 0.55));
+      if (this.solids.clear(camera.position.x, camera.position.y, camera.position.z, v2.x, v2.y + 0.25, v2.z)) h.things.push({ at: v2.clone(), dist: d });
+    }
+    // The lift that matters now: first the one that shuts, then one that waits, then one that comes; the closer first.
+    const rank = { closing: 0, open: 100, coming: 200 } as Partial<Record<Lift['state'], number>>;
+    let busy: Lift | null = null;
+    let least = Infinity;
+    for (const l of this.lifts) {
+      const k = this.ride ? Infinity : (rank[l.state] ?? Infinity) + l.center.distanceTo(p.pos) * 0.1;
+      if (k < least) {
+        least = k;
+        busy = l;
+      }
+    }
+    h.goal = busy ? this.due(busy) : null;
     h.project(camera, this.player);
+  }
+
+  /** How long until the lift is there, leaves, or has shut its doors. */
+  private due(l: Lift): HudState['goal'] {
+    if (l.state === 'coming') return { state: 'coming', lift: l.name, left: l.eta(), share: 1 - l.eta() / l.wait };
+    if (l.state === 'closing') return { state: 'closing', lift: l.name, left: this.closing, share: 1 - this.closing / LIFT_SHUT };
+    const left = this.last ? this.left : Math.max(0, LIFT_STAY - l.time);
+    return { state: 'open', lift: l.name, left, share: Math.min(1, left / LIFT_STAY) };
   }
 
   /** Angle on the compass between where the player looks and a place: 0 = ahead, positive = right. */

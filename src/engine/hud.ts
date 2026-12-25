@@ -1,18 +1,26 @@
 import * as THREE from 'three';
 import { Target, Team } from '../combat/targets';
+import { LootItem } from '../types/game';
 import { MedId } from './player';
 
+/** Place on the screen, 0..1; null when it is behind the camera. */
+type OnScreen = { x: number; y: number } | null;
+
 export interface Marker {
-  kind: 'lift' | 'liftcoming' | 'liftopen' | 'pod';
+  kind: 'lift' | 'liftcoming' | 'liftopen' | 'liftgone' | 'pod';
   name: string;
   text: string;
   dist: number;
   /** 0 = ahead, positive = to the right. */
   angle: number;
+  /** Metres above the player's feet; below them is less than nothing. */
+  up: number;
   at: THREE.Vector3;
-  /** Place on the screen, 0..1; null when it is behind the camera. */
-  screen?: { x: number; y: number } | null;
+  screen?: OnScreen;
 }
+
+/** Something that is told once. The screen takes it out of the list. */
+export type News = { kind: 'item'; item: LootItem } | { kind: 'scrap'; worth: number } | { kind: 'xp'; n: number; text: string };
 
 export interface Caption {
   who: Target;
@@ -20,7 +28,7 @@ export interface Caption {
   text: string;
   team: Team;
   left: number;
-  screen: { x: number; y: number } | null;
+  screen: OnScreen;
 }
 
 const v = new THREE.Vector3();
@@ -29,8 +37,12 @@ const v = new THREE.Vector3();
 export class HudState {
   public phase: 'down' | 'raid' | 'up' | 'dead' = 'down';
   public title: { name: string; sub: string; age: number } | null = null;
+  /** Metres above the sea while the cabin rides. */
+  public height: number | null = null;
   public hp = 1;
   public shield = 1;
+  /** Into how many cells the shield is divided. */
+  public cells = 3;
   public bleed = 0;
   public leg = false;
   public stamina = 1;
@@ -52,7 +64,9 @@ export class HudState {
   public hidden = false;
   public med: { id: MedId; label: string; n: number; urgent: boolean } | null = null;
   public task: { label: string; share: number } | null = null;
-  public prompt: { label: string; kind: string } | null = null;
+  public prompt: { label: string; kind: string; at: THREE.Vector3; screen?: OnScreen } | null = null;
+  /** Cases close by that nobody has opened. */
+  public things: { at: THREE.Vector3; dist: number; screen?: OnScreen }[] = [];
   public bag = { n: 0, cap: 0, worth: 0 };
   public talk = false;
   public frost = 0;
@@ -62,11 +76,10 @@ export class HudState {
   public notices: { angle: number; level: number; fight: boolean }[] = [];
   public target: { name: string; hp: number; shield: number; team: Team } | null = null;
   public markers: Marker[] = [];
-  public goal: { text: string; hot: boolean } | null = null;
+  /** The lift that comes, waits or shuts its doors: how long until then, and how far that is, 0..1. */
+  public goal: { state: 'coming' | 'open' | 'closing'; lift: string; left: number; share: number } | null = null;
   public captions: Caption[] = [];
-  /** Money picked up, shown for a moment. */
-  public gained = 0;
-  public gainAge = 9;
+  public news: News[] = [];
   /** Asks the screen to shut open sheets. */
   public closeAll = false;
 
@@ -76,13 +89,12 @@ export class HudState {
     if (this.captions.length > 3) this.captions.shift();
   }
 
-  public gain(n: number): void {
-    this.gained = this.gainAge < 1.6 ? this.gained + n : n;
-    this.gainAge = 0;
+  public tell(n: News): void {
+    this.news.push(n);
+    if (this.news.length > 24) this.news.shift();
   }
 
   public tick(dt: number): void {
-    this.gainAge += dt;
     if (this.title) {
       this.title.age += dt;
       if (this.title.age > 7.5) this.title = null;
@@ -93,12 +105,14 @@ export class HudState {
 
   /** Works out where things are on the screen. */
   public project(camera: THREE.PerspectiveCamera, player: Target): void {
-    const put = (p: THREE.Vector3): { x: number; y: number } | null => {
+    const put = (p: THREE.Vector3): OnScreen => {
       v.copy(p).project(camera);
       if (v.z > 1 || Math.abs(v.x) > 1.3 || Math.abs(v.y) > 1.3) return null;
       return { x: v.x * 0.5 + 0.5, y: 0.5 - v.y * 0.5 };
     };
     for (const m of this.markers) m.screen = put(m.at);
+    for (const t of this.things) t.screen = put(t.at);
+    if (this.prompt) this.prompt.screen = put(this.prompt.at);
     for (const c of this.captions) {
       if (c.who === player) c.screen = null;
       else {
