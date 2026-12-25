@@ -1,3 +1,4 @@
+import { script } from '../../config/lines';
 import { DREAMS, Leaf, SAYS, WHERE } from '../../config/scrapbook';
 import { LobbyView } from '../../engine/lobby';
 import { isGear } from '../../systems/armory';
@@ -11,6 +12,7 @@ import { icon } from '../icons';
 import { onSwipe } from '../motion';
 import { button, NEW } from '../parts';
 import { Desk } from './desk';
+import { neighbors } from './neighbors';
 import './scrapbook.css';
 
 /** One place on a page. */
@@ -36,10 +38,14 @@ export interface Chapter {
   tap(d: Desk, n: number): void;
   /** The one that is looked at. */
   chosen?(): string | null;
+  /** What Grandma says now, instead of what she wrote on the page. */
+  says?(): string | undefined;
   /** Under the places: what there is to say about that one. */
   foot?(p: LifterProfile): HTMLElement | null;
-  /** The page opens. */
-  enter?(): void;
+  /** The same below whoever stands beside the paper. */
+  note?(p: LifterProfile): HTMLElement | null;
+  /** The page opens. What Grandma says to that, if it is not what she wrote on it: one of her lines by its name. */
+  enter?(d: Desk): string | undefined;
   /** Where the camera looks while it is open. Then the paper is narrow, and there is room beside it for what the camera shows. */
   view?(): LobbyView;
 }
@@ -75,13 +81,15 @@ const things = (leaf: Leaf): Chapter => ({
 });
 
 /** Pages that collect something else than things, by their id. */
-const OTHERS: Record<string, (leaf: Leaf) => Chapter> = {};
+const OTHERS: Record<string, (leaf: Leaf) => Chapter> = { neighbors };
 const CHAPTERS: Chapter[] = BOOK.map((leaf) => (OTHERS[leaf.id] ?? things)(leaf));
 
 /** Nobody sticks them in quite straight. */
 const TILT = [-1.4, 0.8, -0.5, 1.6, 0.9, -1.1, 1.3, -0.7];
 /** Seconds until the first new thing is stuck in, and between two of them. */
 const SLAP = { first: 0.45, next: 0.34 };
+/** Seconds until Grandma says something to a page. */
+const SAID = 0.6;
 
 /** Grandma's scrapbook: everything that was ever carried home, page by page. */
 export class Scrapbook {
@@ -91,6 +99,11 @@ export class Scrapbook {
   private turned: 1 | -1 | 0 = 0;
   /** Stuck in since this page was opened. */
   private news = new Set<string>();
+  /** Pages that Grandma has read aloud since the game began. */
+  private read = new Set<string>();
+  /** What was drawn last, and what she had written on it. */
+  private page: HTMLElement | null = null;
+  private wrote = '';
 
   constructor(private d: Desk) {}
 
@@ -101,7 +114,23 @@ export class Scrapbook {
     if (at >= 0) this.at = at;
     this.moving = true;
     this.news.clear();
-    CHAPTERS[this.at].enter?.();
+    this.enter();
+  }
+
+  /** There is something to tell, or else she reads aloud what she wrote on it, once. */
+  private enter(): void {
+    const { leaf, enter } = CHAPTERS[this.at];
+    const news = enter?.(this.d);
+    if (!news && this.read.has(leaf.id)) return;
+    if (!news) this.read.add(leaf.id);
+    this.say(news ?? leaf.id, SAID);
+  }
+
+  /** Grandma says one of her lines after so many seconds, if the page is still open and nobody else has the word. */
+  private say(line: string, after: number): void {
+    const { at } = this;
+    const open = (): boolean => this.at === at && !!this.page?.isConnected && !this.page.classList.contains('out');
+    if (script('Album')[line]) setTimeout(() => open() && void this.d.a.talk('Album', line, true), after * 1000);
   }
 
   public view(): LobbyView {
@@ -117,8 +146,8 @@ export class Scrapbook {
     this.at = to;
     this.turned = dir;
     this.news.clear();
-    CHAPTERS[to].enter?.();
     this.d.a.click('on-paper');
+    this.enter();
     this.d.step(dir);
   }
 
@@ -133,12 +162,14 @@ export class Scrapbook {
     }
     const paper = this.paper(p, chapter, fresh);
     const turns = this.turned && `.turns.${this.turned > 0 ? 'next' : 'prev'}`;
-    const page = el(`section.page.${chapter.view ? 'side.beside' : 'full'}.scrapbook${turns || ''}`, { 'data-chapter': chapter.leaf.id }, head, el('div.book', {}, this.marks(p), paper));
+    const page = el(`section.page.${chapter.view ? 'side.beside' : 'full'}.scrapbook${turns || ''}`, { 'data-chapter': chapter.leaf.id }, head, el('div.book', {}, this.marks(p), paper), chapter.note?.(p) ?? null);
     onSwipe(paper, (dir) => this.turn(dir));
     fresh.forEach((_, n) => setTimeout(() => page.isConnected && !page.classList.contains('out') && a.click('on-paper'), (SLAP.first + n * SLAP.next + 0.12) * 1000));
+    // The last place is filled.
+    if (fresh.length && waits(p, chapter.leaf)) this.say('approves', SLAP.first + fresh.length * SLAP.next + SAID);
     this.moving = false;
     this.turned = 0;
-    return page;
+    return (this.page = page);
   }
 
   /** The tabs at the side of the book. */
@@ -164,7 +195,7 @@ export class Scrapbook {
     return el(
       'div.paper',
       this.moving ? { 'data-in': '' } : {},
-      el('header', {}, el('h2', {}, leaf.name), el('p.hand', {}, leaf.note)),
+      el('header', {}, el('h2', {}, leaf.name), this.hand(chapter)),
       el(
         'div.places.scroll',
         {},
@@ -175,6 +206,16 @@ export class Scrapbook {
       this.prize(p, leaf, late),
       stamp()
     );
+  }
+
+  /** In her own hand. Something new is written down while she says it. */
+  private hand({ leaf, says }: Chapter): HTMLElement {
+    const text = says?.() ?? leaf.note;
+    const fresh = this.wrote !== text && text !== leaf.note;
+    this.wrote = text;
+    const p = el(`p.hand${fresh ? '.writes' : ''}`);
+    p.innerHTML = text.split(' ').map((w, n) => `<span style="--n:${n}">${esc(w)}</span>`).join(' ');
+    return p;
   }
 
   private place(x: Place, n: number, late: number, on: boolean, tap: () => void): HTMLElement {
@@ -199,6 +240,7 @@ export class Scrapbook {
         if (!takePrize(p, leaf)) return;
         a.click('pay');
         a.changed();
+        void a.talk('Album', 'prize');
         this.d.toast(SAYS.prize, 'good');
         this.d.draw();
       }, '.go.big.claim', 'token');

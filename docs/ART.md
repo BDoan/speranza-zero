@@ -22,6 +22,7 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 | Wardens, guns, lift cabins, cases, buildings, terrain, plants, the other icons | made for this game | as this repository |
 | Loading pictures (`public/cover*.webp`), pictures of the dam (`src/ui/pictures`) | taken in the game; snow and rain drawn over it | as this repository |
 | Pictures of the things that lie in cases, small and large, and of the medicine (`public/assets/finds`) | 44 models of our own, photographed by `finds.py` | as this repository |
+| Pictures of the 48 rivals in the album (`public/assets/people/neighbors.webp`) | taken in the game by `neighbors.mjs` | as this repository |
 | Pictures of guns and faces in the menus | taken by the game itself when it runs (`src/engine/pictures.ts`, `lobby.ts`) | as this repository |
 | Fire and smoke (`public/assets/fx/fire.webp`) | simulated by `tools/fx` | as this repository |
 | Music, voice, recorded sounds | see [SOUND.md](SOUND.md) | for this game, some CC0 |
@@ -47,6 +48,7 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `folk.py`, `folk_body.py`, `folk_clothes.py`, `folk_hair.py`, `folk_head.py`, `folk_hotel.py`, `folk_wear.py`, `folk_pack.mjs` | The wardrobe: 28 body shapes, 47 changes of the face, 15 skins, and every piece of clothing, hair, hat and mask, all on one body (about five minutes) |
 | `body.py`, `makehuman.py`, `people.py`, `rig.py` | The figure all clothes and gear are made on, with its 65 bones |
 | `moves.py` | Bones and all movements of people: `public/assets/people/moves.glb` |
+| `neighbors.mjs` | Photographs of the 48 rivals for Grandma's album: the face of each and what they do when nobody is looking, all on one sheet (`public/assets/people/neighbors.webp`), and from which side one sees that best (`src/config/neighbors.json`). The game takes them itself, in a browser |
 | `guns.py` | Four guns with every sight, barrel, muzzle and magazine as separate parts |
 | `arsenal.py`, `household.py`, `gunparts.py` | The ten unusual guns, one file each: six of iron, four out of things from home, and what both are made with. The game loads one only when somebody carries it |
 | `letters.py` | The lettering on guns that belong to somebody: free fonts, cut down to the letters that are painted (52 KB for all 14). A new word there may need a new letter here. The paint itself is made by the game: `src/entities/wraps.ts` |
