@@ -5,6 +5,46 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #046: In somebody else's clothes
+- **Date:** 25 December 2026
+- **What it is:** whoever was caught at their hobby (#035, #043) leaves the player their clothes. CLOTHES, the first slot under ON YOU in MY GEAR, is a closet with all of them:
+  coat, trousers, shoes and hat, and the paint and dirt on the face. Body, face, hair and beard stay the lifter's own, and armor and backpack go over it. In the valley, rivals
+  who mean harm take the player for the owner of those clothes: they let the player come near, wave, say hello, and then look twice. Why like this: ADR-054.
+- **What comes next:** nothing has to. Nice would be: Odile, Bram, Dr. Seva and the circus have a word to say about new clothes, and the lifter's own clothes in other colours.
+
+### Where things are
+- `src/ui/pages/closet.ts`: the closet. `CLOTHES` in `src/config/neighbors.ts`: what each outfit is called, and a line about it. On the page The Neighbors, whoever was caught
+  has a button WEAR IT, or GIVE BACK.
+- `hideout.outfit` in the save is the name of the owner. Without it the lifter wears their own. `repair()` takes away what nobody has earned.
+- `src/entities/look.ts`: `yourLook(armorClass, as)`. `borrow()` puts the owner's clothes on the lifter, `tuck()` leaves out hair and beard where a hood of wool or a cloth
+  before the face has no room for them. `Outfit.as` says whose clothes somebody wears.
+- `src/entities/wardrobe.ts`: what is strapped to the thighs disappears under a coat or a robe (`strapped`, `hemOf`), and trousers stay tight where shin guards are (`guards`).
+- `src/ai/mixup.ts`: `Mixup`, one for every squad, and `wave()`. `Foe.mistakes()` asks it before a fight begins. `Arena.guise` is the owner of the player's clothes,
+  `Arena.mistaken()` tells the raid screen.
+- `src/config/lines.ts`: four new moments for each of the 48. `wear`: the player puts on their clothes at home. `twin`: they meet the player in their own clothes. `fooled`: they take the
+  player for a friend. `wise`: they have looked twice.
+
+### Good to know
+- **Other clothes are another person.** `Lobby.clad()` builds a new `Person` when `outfit.as` changes. `wear()` is only for armor and backpacks.
+- **The mix-up works once with every squad.** Seen from 27 m on, they believe it for as long as nothing happens. Nearer than that they need 12 seconds, and once somebody has said hello (17 m) 1.8
+  seconds after the last word. While nobody sees the player, no time passes. Numbers: top of `mixup.ts`.
+- It never happens when the owner stands among them, when one of them wants their gun back (#039), after a shot, and with the hotel's staff. A wave of the player's own
+  (T, or the button) makes friends in six of ten cases while they believe it.
+- In half of the raids the owner comes down as well, to see who has their clothes.
+- **A new rival** needs a line in `CLOTHES`, the four moments, and a look from all sides at how their clothes sit on the lifter: in `/dev/lab.html`, `new lab.Person(lab.yourLook(2, 'Haru'))`, with a
+  heavy vest and a large backpack.
+- **Sounds that are not words** ("Shhh", "Mm", "Mwah") were spelled out letter by letter by the voices. `NOISES` in `tools/audio/voices.py` says how they are spoken, and
+  `shush()` makes a real "shh" out of each voice's own. Another one without a vowel needs an entry there.
+- The voices grew by a fifth, 23 KB for everybody one meets.
+
+### Checked
+- All 48 outfits from the front and from behind, with and without heavy armor and backpacks. The closet, the slot and the buttons in the album on both screens of the phone and on a
+  computer, by touch.
+- 48 changes of clothes in a row: the graphics memory does not grow. Home alive, home without the gear, the way down and the first steps in borrowed clothes. The lifter costs as much to draw as before.
+- Eleven scenes with squads, near and far: greeting and second look, a shot at somebody who believes it, a truce, friends, the owner among them, the owner of a gun, out of sight for a while.
+- What the raid screen shows of it, in 728 × 656, 360 × 840 and 840 × 360. The 192 new lines and the mended ones with a speech recognizer.
+- **Not checked:** the real phone, how it sounds to a person, and whether the seconds of being believed are too many or too few.
+
 ## Handoff #045: You have got mail
 - **Date:** 25 December 2026
 - **What it is:** whoever had something broken in a raid writes a letter afterwards. The envelopes lie on the page after a raid, with the sum in their window. Inside is a real
