@@ -115,7 +115,8 @@ the first version, "Speranza Zero", oldest first.
 - **Not checked:** speed and feel on the phone. Balance is the bot's opinion only. It holds the trigger of a gun that charges now
   (`dev/bot.ts`), and since then the Breakwater does as well as the carbine; before, it let go too early.
 - **Done since,** together with the hard hat (Thick Skull): the doctor's coat sits 4 mm further out, so that the pads on the chest
-  strap of the Rucksack no longer show through it.
+  strap of the Rucksack no longer show through it. `raid.kit.dress('helmet:hard')` puts something on in the middle of a raid, with
+  what it does. Print on a helmet is `words()` and `sticker()` in `tools/art/gear.py`; the light version leaves the letters out.
 
 ## Handoff #021: A circus lives round the station
 - **Date:** 25 December 2026
