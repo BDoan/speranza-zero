@@ -225,10 +225,12 @@ export class Home {
     lvl.title = 'Your level';
     const purse = el('div.purse');
     purse.innerHTML = coins(p.credits);
-    this.bar.append(mark, lvl, purse, button('', () => {
+    const dials = button('', () => {
       this.a.click();
       this.go(this.tab === 'settings' ? 'raid' : 'settings');
-    }, `.x${this.tab === 'settings' ? '.on' : ''}`, 'sliders'));
+    }, `.x${this.tab === 'settings' ? '.on' : ''}`, 'sliders');
+    dials.setAttribute('aria-label', 'Settings');
+    this.bar.append(mark, lvl, purse, dials);
   }
 
   private drawNav(): void {

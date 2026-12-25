@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants } from 'node:zlib';
@@ -39,6 +39,18 @@ function squeeze(): Plugin {
   };
 }
 
+/** Page hosts may refuse to serve models and raw data, so a copy for one carries them as text (`loader.ts` turns them back). */
+const asText: Plugin = {
+  name: 'as-text',
+  apply: 'build',
+  closeBundle() {
+    for (const f of filesIn('dist-page').filter((n) => ['.glb', '.bin'].includes(extname(n)))) {
+      writeFileSync(`${f}.txt`, readFileSync(f).toString('base64'));
+      rmSync(f);
+    }
+  }
+};
+
 /** What a published copy says about itself, for whoever searches for it. */
 const about: Plugin = {
   name: 'about',
@@ -53,7 +65,7 @@ export default defineConfig(({ mode }) => ({
   // `npm run build:page` makes a build that runs from any folder, without the cloud save.
   base: mode === 'page' ? './' : '/',
   define: { __ASSETS__: JSON.stringify(assetVersion()) },
-  plugins: mode === 'page' ? [about] : [squeeze()],
+  plugins: mode === 'page' ? [about, asText] : [squeeze()],
   server: {
     host: '127.0.0.1',
     port: 5173

@@ -64,7 +64,7 @@ export class Input {
       if (e.button === 0) this.mouse.fire = false;
       if (e.button === 2) this.mouse.aim = false;
     });
-    window.addEventListener('deviceorientation', (e) => this.tilted(e));
+    if (import.meta.env.MODE !== 'page') window.addEventListener('deviceorientation', (e) => this.tilted(e));
   }
 
   public setActive(on: boolean): void {

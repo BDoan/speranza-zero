@@ -7,6 +7,9 @@ const BASE = `${import.meta.env.BASE_URL}assets/`;
 /** Set by `vite.config.ts`: changes with the files. */
 declare const __ASSETS__: string;
 
+/** A copy for somebody else's page carries models and raw data as text, see `vite.config.ts`. */
+const AS_TEXT = import.meta.env.MODE === 'page' ? /\.(glb|bin)$/ : null;
+
 /** Rough sizes in KB, so the loading bar moves evenly. */
 const WEIGHT: Record<string, number> = { glb: 900, webp: 220, png: 40, bin: 60, json: 40 };
 
@@ -49,12 +52,13 @@ class AssetStore {
 
   private async bytes(path: string): Promise<ArrayBuffer> {
     let last: unknown = null;
+    const text = !!AS_TEXT?.test(path);
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const r = await fetch(`${BASE}${path}?v=${__ASSETS__}`);
+        const r = await fetch(`${BASE}${path}${text ? '.txt' : ''}?v=${__ASSETS__}`);
         const type = r.headers.get('content-type') || '';
         if (!r.ok || type.includes('text/html')) throw new Error(`${path}: ${r.status} ${type}`);
-        return await r.arrayBuffer();
+        return text ? fromText(await r.text()) : await r.arrayBuffer();
       } catch (e) {
         last = e;
         await new Promise((ok) => setTimeout(ok, 400 * (attempt + 1)));
@@ -133,6 +137,13 @@ class AssetStore {
       return t;
     });
   }
+}
+
+function fromText(base64: string): ArrayBuffer {
+  const s = atob(base64);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out.buffer;
 }
 
 function mime(path: string): string {

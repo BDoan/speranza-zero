@@ -66,16 +66,39 @@ export function moreRows(a: SettingsActions): HTMLElement[] {
   ];
 }
 
-/** Puts the report on the clipboard, to paste into a chat. */
+/** Puts the report on the clipboard, to paste into a chat. Where that is refused, it shows the text to copy by hand. */
 function copyButton(label: string, a: SettingsActions, cls = ''): HTMLElement {
   const b = button(label, () => {
     a.click();
+    const text = a.report();
     const done = (ok: boolean): void => {
-      b.querySelector('span')!.textContent = ok ? 'COPIED' : 'COULD NOT COPY';
-      setTimeout(() => (b.querySelector('span')!.textContent = label), 1600);
+      b.querySelector('span')!.textContent = ok ? 'COPIED' : 'COPY THE TEXT BELOW';
+      setTimeout(() => (b.querySelector('span')!.textContent = label), ok ? 1600 : 4000);
+      if (ok) return;
+      const home = b.closest('footer') ?? b;
+      home.parentElement?.querySelector('textarea.report')?.remove();
+      const box = el('textarea.report', { readonly: '', rows: '6', 'aria-label': 'The report' }) as HTMLTextAreaElement;
+      box.value = text;
+      home.after(box);
+      box.scrollIntoView({ block: 'nearest' });
+      box.select();
     };
-    if (navigator.clipboard) navigator.clipboard.writeText(a.report()).then(() => done(true), () => done(false));
-    else done(false);
+    const old = (): boolean => {
+      const t = el('textarea', { style: 'position:fixed;opacity:0' }) as HTMLTextAreaElement;
+      t.value = text;
+      document.body.append(t);
+      t.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        // Then the text goes on the screen.
+      }
+      t.remove();
+      return ok;
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => done(true), () => done(old()));
+    else done(old());
   }, cls, 'copy');
   return b;
 }
