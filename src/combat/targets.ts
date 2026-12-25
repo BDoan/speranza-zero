@@ -18,7 +18,7 @@ export interface Damage {
   point: THREE.Vector3;
   zone: string;
   from: Target | null;
-  kind: 'bullet' | 'blast' | 'fire' | 'melee';
+  kind: 'bullet' | 'blast' | 'fire' | 'melee' | 'shock';
   /** Against plates, energy shields and machine armor. */
   pen: number;
   shield: number;

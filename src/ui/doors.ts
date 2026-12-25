@@ -14,6 +14,8 @@ const SHUT = 0.4;
 const OPEN = 0.62;
 /** Seconds the doors stay shut at least, so that the journey can be read. */
 const STAY = 0.75;
+/** Longest wait for something that is still on its way, in milliseconds. */
+const PATIENCE = 7000;
 
 /**
  * The orange doors of the cabin. They slide shut over the whole screen, the next place is built behind them, and
@@ -27,6 +29,10 @@ export class Doors {
   private trip: Trip | null = null;
   private act: (() => void) | null = null;
   private until: (() => boolean) | null = null;
+  /** Something the next place needs is still on its way. */
+  private waits = false;
+  /** Share of the journey that went by while waiting. */
+  private gone = 0;
   private meter = new Live(el('span'));
   private leaves: Live;
 
@@ -50,12 +56,15 @@ export class Doors {
     return this.state !== 'open';
   }
 
-  /** Shuts, does `act` behind the doors, and opens again once `until` agrees. */
-  public shut(trip: Trip, act: () => void, until: () => boolean = () => true): void {
+  /** Shuts, does `act` behind the doors as soon as `need` is there, and opens again once `until` agrees. */
+  public shut(trip: Trip, act: () => void, { until = (): boolean => true, need }: { until?: () => boolean; need?: Promise<unknown> } = {}): void {
     if (this.busy) return;
     this.trip = trip;
     this.act = act;
     this.until = until;
+    this.gone = 0;
+    this.waits = !!need;
+    if (need) void Promise.race([need, new Promise((ok) => setTimeout(ok, PATIENCE))]).then(() => (this.waits = false));
     this.root.querySelector('.way')!.textContent = trip.way;
     this.root.querySelector('.where')!.textContent = trip.place;
     this.root.hidden = false;
@@ -92,13 +101,17 @@ export class Doors {
       }
     } else if (this.state === 'shut') {
       this.k = 1 - 0.011 * Math.abs(Math.sin(this.t * 26)) * Math.exp(-this.t * 14);
-      if (this.act && this.t > 0.12) {
+      if (this.act && this.waits) {
+        // The metres go on slowly: the cabin has not stopped.
+        this.gone += (0.45 - this.gone) * (1 - Math.exp(-0.6 * dt));
+        this.count(this.gone);
+      } else if (this.act && this.t > 0.12) {
         const f = this.act;
         this.act = null;
         f();
         this.t = 0.12;
       } else if (!this.act) {
-        this.count(Math.min(1, (this.t - 0.12) / (STAY - 0.12)));
+        this.count(this.gone + (1 - this.gone) * Math.min(1, (this.t - 0.12) / (STAY - 0.12)));
         if (this.t > STAY && this.until!()) {
           this.go('opening');
           this.play('doors', 0.8);

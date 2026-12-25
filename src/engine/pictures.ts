@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { fitted } from '../combat/ballistics';
 import { GunRack } from '../entities/guns';
-import { WeaponBuild } from '../types/game';
+import { WeaponBuild, WeaponPlatformId } from '../types/game';
 import { newEntityLight } from '../world/materials';
 import { FILM, Stage } from './stage';
 
@@ -26,7 +27,9 @@ export class Pictures {
   constructor(
     private stage: Stage,
     private root: THREE.Scene,
-    private rack: GunRack
+    private rack: GunRack,
+    /** The guns that are seen in the valley; the others leave the graphics card again. */
+    private keep: () => WeaponPlatformId[]
   ) {
     this.light.uAmb.value.setRGB(1.25, 1.25, 1.25);
     this.cam.layers.set(LAYER);
@@ -55,15 +58,18 @@ export class Pictures {
     this.quadScene.add(this.quad);
   }
 
-  /** The gun from its side, muzzle to the right, as an address for an <img>. */
-  public gun(b: WeaponBuild): string {
+  /** The gun from its side, muzzle to the right, as an address for an <img>. A gun that is not loaded comes later. */
+  public gun(build: WeaponBuild): string | Promise<string> {
+    const b = fitted(build);
     const key = `${b.platform}/${b.barrel}/${b.optic}/${b.muzzle}/${b.mag}`;
-    let url = this.seen.get(key);
-    if (!url) {
-      url = this.take(b);
-      this.seen.set(key, url);
-    }
-    return url;
+    const url = this.seen.get(key);
+    if (url) return url;
+    // Without its file it is a plainer gun: shown, but not kept.
+    if (!this.rack.has(b.platform)) return this.rack.need([b.platform]).then(() => (this.rack.has(b.platform) ? this.gun(b) : this.take(b)));
+    const shot = this.take(b);
+    this.seen.set(key, shot);
+    this.rack.show(this.keep(), this.stage.renderer);
+    return shot;
   }
 
   private take(b: WeaponBuild): string {

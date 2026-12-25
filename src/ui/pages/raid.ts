@@ -9,7 +9,7 @@ import { choice, progress, toggle } from '../parts';
 import clear from '../pictures/dam-clear.webp';
 import frost from '../pictures/dam-frost.webp';
 import storm from '../pictures/dam-storm.webp';
-import { buyRow, Desk, head, Page, poor } from './desk';
+import { buyRow, Desk, gunPicture, head, Page, poor } from './desk';
 
 const NOTE: Record<WeatherCondition, string> = {
   clear: 'Clear sight and far shots.',
@@ -126,7 +126,8 @@ export class RaidPage implements Page {
       a.changed();
       this.d.draw();
     } });
-    b.innerHTML = `<b>${id === 'free' ? 'FREE KIT' : 'MY GEAR'}</b><img alt="" src="${a.gun(l.weapon)}"><span>${esc(gear(w.gun)!.name)}<br>${esc(gear(w.armor)!.name)}</span><em class="${worth ? 'warn' : 'good'}">${worth ? `${money(worth)} at stake` : 'Nothing to lose'}</em>`;
+    b.innerHTML = `<b>${id === 'free' ? 'FREE KIT' : 'MY GEAR'}</b><span>${esc(gear(w.gun)!.name)}<br>${esc(gear(w.armor)!.name)}</span><em class="${worth ? 'warn' : 'good'}">${worth ? `${money(worth)} at stake` : 'Nothing to lose'}</em>`;
+    b.querySelector('b')!.after(gunPicture(a, l.weapon, true));
     return b;
   }
 

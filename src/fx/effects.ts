@@ -160,6 +160,8 @@ function atlas(): THREE.CanvasTexture {
     blob(0, 0, 22, 1);
   });
   const t = new THREE.CanvasTexture(c);
+  // The shaders count the tiles from the top, as they were drawn.
+  t.flipY = false;
   t.colorSpace = THREE.NoColorSpace;
   t.anisotropy = 2;
   t.generateMipmaps = true;
@@ -430,8 +432,8 @@ export class Effects {
     b.left -= dt;
     const { p, v, life, max, size, look, move, rot, rgb } = this;
     for (let i = 0; i < this.n; ) {
-      life[i] -= dt;
-      if (life[i] <= 0) {
+      // Life 0: there for one picture, however long that picture takes.
+      if (max[i] > 0 ? (life[i] -= dt) <= 0 : life[i]-- < 0) {
         // The last one takes the empty place.
         const e = --this.n;
         if (e !== i) {
@@ -454,7 +456,7 @@ export class Effects {
     const B = this.aBox.array as Float32Array;
     const C = this.aCol.array as Float32Array;
     for (let i = 0; i < this.n; i++) {
-      const k = life[i] / max[i];
+      const k = max[i] > 0 ? life[i] / max[i] : 1;
       const s = size[i * 2] + size[i * 2 + 1] * (1 - k);
       const st = move[i * 4 + 2];
       P[i * 4] = p[i * 3];
@@ -620,12 +622,12 @@ export class Effects {
     this.add(from.x + t0.x * mid, from.y + t0.y * mid, from.z + t0.z * mid, t0.x * 1e-3, t0.y * 1e-3, t0.z * 1e-3, { life: 0.09, size: 0.007, color, bright: bright * 0.7, light: 1, tile: Tile.Beam, stretch: (d - 0.4) / 0.007, alpha: 0.6 });
   }
 
-  /** A thin beam for one frame: a sight laser, a locked-on eye. */
-  public line(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation, width = 0.02, bright = 2, alpha = 0.6): void {
+  /** A thin beam for one frame: a sight laser, a locked-on eye. `life` 0 = exactly one picture, at full strength. */
+  public line(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation, width = 0.02, bright = 2, alpha = 0.6, life = 0.02): void {
     t0.subVectors(to, from);
     const d = t0.length();
     if (d < 0.1) return;
-    this.add((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2, t0.x * 1e-4, t0.y * 1e-4, t0.z * 1e-4, { life: 0.02, size: width * 0.5, color, bright, light: 1, tile: Tile.Beam, stretch: (d * 1.04) / (width * 0.5), alpha });
+    this.add((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2, t0.x * 1e-4, t0.y * 1e-4, t0.z * 1e-4, { life, size: width * 0.5, color, bright, light: 1, tile: Tile.Beam, stretch: (d * 1.04) / (width * 0.5), alpha });
   }
 
   public shell(at: THREE.Vector3, vel: THREE.Vector3, big: boolean): void {

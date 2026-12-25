@@ -25,8 +25,8 @@ export interface HomeActions extends SettingsActions {
   dress(l: LifterLoadout): void;
   drag(dx: number): void;
   portraits(): Record<TraderId, string>;
-  /** A picture of a gun with its parts. */
-  gun(b: WeaponBuild): string;
+  /** A picture of a gun with its parts; it comes later when that gun is not loaded yet. */
+  gun(b: WeaponBuild): string | Promise<string>;
   /** How long a raid lasts, and how many lifts go home. */
   trip(): { minutes: number; lifts: number };
   cloud(): CloudState;
@@ -68,16 +68,49 @@ export function head(title: string, ...more: (HTMLElement | null)[]): HTMLElemen
   return h;
 }
 
+const wanted = new WeakMap<Element, () => void>();
+/** Pictures of guns that are not loaded wait until they are on the screen, so that nobody downloads what they never see. */
+const eye = new IntersectionObserver((list) => {
+  for (const x of list) {
+    if (!x.isIntersecting) continue;
+    eye.unobserve(x.target);
+    wanted.get(x.target)?.();
+  }
+});
+
+/** The picture of a gun. */
+export function gunPicture(a: HomeActions, b: WeaponBuild, here: boolean): HTMLImageElement {
+  const img = el('img.gun-pic', { alt: '' }) as HTMLImageElement;
+  const load = (): void => {
+    const url = a.gun(b);
+    if (typeof url === 'string') img.src = url;
+    else void url.then((u) => {
+      img.src = u;
+      img.classList.add('late');
+    });
+  };
+  if (here) load();
+  else {
+    wanted.set(img, load);
+    eye.observe(img);
+  }
+  return img;
+}
+
 /** Not enough tokens. */
 export function poor(d: Desk, price: number): void {
   d.a.click('deny');
   d.toast(`You need ${money(price - d.a.profile().credits)} more tokens`, 'bad');
 }
 
-/** A line that costs something. */
-export function buyRow(d: Desk, ico: string, title: string, sub: string, price: number, act: () => boolean): HTMLElement {
+/** A line that costs something. `look` is an icon, or a picture of the thing. */
+export function buyRow(d: Desk, look: string | HTMLElement, title: string, sub: string, price: number, act: () => boolean): HTMLElement {
   const b = el('button.offer');
-  b.innerHTML = `<i>${icon(ico)}</i><span>${esc(title)}<small>${esc(sub)}</small></span>${coins(price)}`;
+  b.innerHTML = `<i>${typeof look === 'string' ? icon(look) : ''}</i><span>${esc(title)}<small>${esc(sub)}</small></span>${coins(price)}`;
+  if (typeof look !== 'string') {
+    b.firstElementChild!.append(look);
+    b.classList.add('pictured');
+  }
   b.classList.toggle('poor', d.a.profile().credits < price);
   b.addEventListener('click', () => {
     if (d.a.profile().credits < price) return poor(d, price);

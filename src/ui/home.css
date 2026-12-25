@@ -661,6 +661,35 @@
   height: 34px;
 }
 
+.home .offer.pictured i {
+  width: 92px;
+  background: none;
+}
+
+.home .offer.pictured img {
+  width: 100%;
+}
+
+/* A picture that came later slides in. */
+.home .gun-pic {
+  aspect-ratio: 512 / 176;
+}
+
+.home .gun-pic:not([src]) {
+  opacity: 0;
+}
+
+.home .gun-pic.late {
+  animation: gun-in 0.35s var(--ease) both;
+}
+
+@keyframes gun-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+
 .home .offer i .ic {
   width: 25px;
   height: 25px;
@@ -687,7 +716,32 @@
 }
 
 .home .offer.locked {
-  opacity: 0.55;
+  background: rgba(9, 13, 15, 0.62);
+}
+
+.home .offer.locked > :not(span:nth-child(2)),
+.home .offer.locked .gun-pic {
+  opacity: 0.6;
+}
+
+.home .offer .need {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  color: var(--green);
+  font: 600 14px/1.15 var(--head);
+  letter-spacing: 0.02em;
+}
+
+.home .offer .need.lacks {
+  color: var(--amber);
+}
+
+.home .offer .need .ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 
 .home .coin {
@@ -1624,6 +1678,16 @@
 /* ---------------------------------------------------------------- the phone held upright and folded: a sheet from below */
 
 @media (max-width: 519px) and (max-aspect-ratio: 1/1) {
+  .home .piece.big {
+    flex-wrap: nowrap;
+    padding: 7px 12px 7px 8px;
+  }
+
+  .home .piece.big img {
+    flex: 0 0 142px;
+    width: 142px;
+  }
+
   .home {
     --side: 14px;
   }
@@ -1797,19 +1861,30 @@
   }
 
   .home .map .name {
+    inset: 0 0 38px;
     display: block;
+    padding: 13px 13px 0;
+    background: linear-gradient(90deg, rgba(8, 13, 16, 0.92), rgba(8, 13, 16, 0.66) 48%, transparent 78%);
   }
 
   .home .map > i {
-    background-position: center 74%;
+    background-position: center 24%;
+  }
+
+  .home .kit {
+    padding: 8px 10px 7px;
+  }
+
+  .home .kit span {
+    font-size: 14px;
   }
 
   .home .kit em {
-    margin-top: 5px;
+    margin-top: 3px;
   }
 
   .home .kit b {
-    margin-bottom: 5px;
+    margin-bottom: 3px;
   }
 
   .home .btn.down {

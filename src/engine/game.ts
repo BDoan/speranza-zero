@@ -4,13 +4,13 @@ import { assets } from '../assets/loader';
 import { Sound } from '../audio/sound';
 import { loadOptions, loadTuning, options, saveOptions, tuningText } from '../config/tuning';
 import { Input } from '../controls/input';
-import { GunRack } from '../entities/guns';
+import { GunRack, UNUSUAL } from '../entities/guns';
 import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
 import { freeKit, insurePrice } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
-import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeatherCondition } from '../types/game';
+import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
 import { GAME } from '../config/names';
 import { el, money } from '../ui/dom';
 import { Doors } from '../ui/doors';
@@ -66,6 +66,8 @@ export class Game {
   private fade = 0;
   private fadeTo = 0;
   private then: (() => void) | null = null;
+  /** False while something for the next scene is still on its way. */
+  private ready = true;
   private saveWait = 0;
   private cloudWait = 0;
   private cloud: Cloud | null = null;
@@ -157,7 +159,11 @@ export class Game {
       files = Math.max(files, p.done / Math.max(p.total, 60_000 / 6));
       show();
     });
-    const parts = Promise.all([Valley.load(this.stage.renderer), GunRack.load(), loadPeople(), loadMachines(), loadProps()]);
+    const guns = GunRack.load().then(async (r) => {
+      await r.need([this.profile.loadout.weapon.platform]);
+      return r;
+    });
+    const parts = Promise.all([Valley.load(this.stage.renderer), guns, loadPeople(), loadMachines(), loadProps()]);
     const noises = this.sound.prepare(breathe, (k) => {
       sounds = k;
       show();
@@ -182,7 +188,7 @@ export class Game {
     await this.rehearse(() => show(0.07));
     this.lobby.prepare();
     this.faces = this.lobby.portraits();
-    this.pictures = new Pictures(this.stage, this.scene, rack);
+    this.pictures = new Pictures(this.stage, this.scene, rack, () => [this.profile.loadout.weapon.platform]);
     tell(1);
   }
 
@@ -250,6 +256,7 @@ export class Game {
   public open(quick = false): void {
     if (this.opened) return;
     this.opened = true;
+    this.rumors();
     if (quick) {
       this.lobby.settle();
       this.home.show('raid');
@@ -271,7 +278,7 @@ export class Game {
 
   public step(dt: number, draw: boolean): void {
     this.fade += Math.sign(this.fadeTo - this.fade) * Math.min(Math.abs(this.fadeTo - this.fade), dt * 3.2);
-    if (this.then && this.fade === this.fadeTo) {
+    if (this.then && this.ready && this.fade === this.fadeTo) {
       const f = this.then;
       this.then = null;
       f();
@@ -311,7 +318,7 @@ export class Game {
     }
     if (r.player.alive && r.fade > 0) {
       // Safe in the cabin: its doors shut on the valley and open at home.
-      this.doors.shut({ way: 'GOING UP', place: GAME.town.toUpperCase(), from: HEIGHT.map, to: HEIGHT.town }, () => undefined, () => this.mode === 'home');
+      this.doors.shut({ way: 'GOING UP', place: GAME.town.toUpperCase(), from: HEIGHT.map, to: HEIGHT.town }, () => undefined, { until: () => this.mode === 'home' });
       this.stage.fade = this.fade;
     } else this.stage.fade = Math.max(r.over ? 1 : r.fade, this.fade);
     if (this.finished) {
@@ -322,12 +329,23 @@ export class Game {
 
   // ------------------------------------------------------------------ home and raid
 
-  private through(act: () => void): void {
+  /** Goes dark, waits for what is still needed, but not forever, and lights up again after `act`. */
+  private through(act: () => void, need: Promise<unknown> = Promise.resolve()): void {
     this.fadeTo = 1;
+    this.ready = false;
+    void Promise.race([need, new Promise((ok) => setTimeout(ok, 7000))]).then(() => (this.ready = true));
     this.then = () => {
       act();
       this.fadeTo = 0;
     };
+  }
+
+  /** Chooses the unusual guns that rivals bring next time, and fetches them while there is time. */
+  private rumors(): void {
+    const pool: WeaponPlatformId[] = this.profile.level < 3 ? ['twiceshy', 'bellringer', 'sawtooth'] : [...UNUSUAL];
+    while (pool.length > 2) pool.splice(Math.floor(Math.random() * pool.length), 1);
+    this.rack.around = pool;
+    void this.rack.need(pool);
   }
 
   private makeRaid(weather: WeatherCondition, mode: RaidMode, rehearsal = false): Raid {
@@ -366,6 +384,8 @@ export class Game {
     this.fullscreen(false);
     void this.stayAwake();
     this.changed();
+    const guns = [...this.rack.around, p.loadout.weapon.platform];
+    const need = this.rack.need(guns).then(() => this.rack.show(guns, this.stage.renderer));
     this.doors.shut({ way: 'GOING DOWN', place: GAME.map.toUpperCase(), from: HEIGHT.town, to: HEIGHT.map }, () => {
       this.home.hide();
       this.lobby.leave(this.camera);
@@ -376,7 +396,7 @@ export class Game {
       this.hud.show(true);
       this.hud.tips(this.profile);
       this.input.setActive(true);
-    });
+    }, { need });
   }
 
   private endRaid(): void {
@@ -393,6 +413,7 @@ export class Game {
     const h = comeHome(this.profile, s);
     this.changed();
     void this.logRaid(s);
+    this.rumors();
     this.lobby.enter('clear');
     this.home.after(h);
     if (this.arrived) {
@@ -426,6 +447,9 @@ export class Game {
 
   private resize(): void {
     this.stage.resize();
+    // The town sets this every frame; in a raid nothing else does when the phone is folded or turned.
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
     this.hud.fit();
     this.lobby?.settle();
     if (this.mode === 'home') this.home.refresh();

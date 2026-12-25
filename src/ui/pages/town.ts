@@ -1,12 +1,13 @@
 import { GAME } from '../../config/names';
 import { LobbyView } from '../../engine/lobby';
+import { gearOf } from '../../systems/armory';
 import { CATEGORY_NAME, claim, CONTRACTS, CRAFT_RECIPES, getContractState, giveLinePart, incrementContractMetric, LINE, stationPrice, STATION_TOP, takeFor, TRADERS } from '../../systems/hideoutData';
 import { normalizeGridItems, STASH_COLS, STASH_ROWS } from '../../systems/stashGrid';
-import { LifterProfile, TraderId } from '../../types/game';
+import { createDefaultProfile, LifterProfile, TraderId, WeaponPlatformId } from '../../types/game';
 import { el, esc, money } from '../dom';
 import { icon } from '../icons';
 import { progress } from '../parts';
-import { buyRow, coins, Desk, head, Page } from './desk';
+import { buyRow, coins, Desk, gunPicture, head, Page } from './desk';
 
 type Place = TraderId | 'bench' | 'line';
 
@@ -113,8 +114,9 @@ export class TownPage implements Page {
       for (const r of CRAFT_RECIPES.filter((x) => x.station === st)) {
         const items = r.needs ? takeFor(p, r.needs.category, r.needs.n) : [];
         const locked = lvl < r.minLevel;
-        const need = r.needs ? `${r.needs.n} × ${CATEGORY_NAME[r.needs.category]}` : '';
-        const b = buyRow(this.d, r.icon, r.title, locked ? `Needs level ${r.minLevel}` : `${r.subtitle}. Uses ${need}${items ? '' : ' (not in your stash)'}`, r.costCredits, () => {
+        const gun = gearOf('gun').find((g) => r.id === `craft_${g.id}`);
+        const look = gun ? gunPicture(this.d.a, { ...createDefaultProfile().loadout.weapon, platform: gun.id as WeaponPlatformId }, false) : r.icon;
+        const b = buyRow(this.d, look, r.title, r.subtitle, r.costCredits, () => {
           if (locked || !items) return false;
           p.credits -= r.costCredits;
           p.stash = p.stash.filter((i) => !items.includes(i));
@@ -126,6 +128,12 @@ export class TownPage implements Page {
           return true;
         });
         if (locked || !items) b.classList.add('locked');
+        // What goes into it: how many are in the stash, of how many.
+        const need = r.needs;
+        const have = need ? p.stash.filter((i) => i.category === need.category || i.templateId === need.category).length : 0;
+        const line = el(`em.need${locked || !items ? '.lacks' : ''}`);
+        line.innerHTML = locked ? `${icon('lock')}Level ${r.minLevel}` : need ? `${icon(items ? 'check' : 'stash')}${Math.min(have, need.n)} / ${need.n} ${esc(CATEGORY_NAME[need.category])}` : '';
+        if (line.innerHTML) b.children[1].append(line);
         list.push(b);
       }
       if (lvl < STATION_TOP) {

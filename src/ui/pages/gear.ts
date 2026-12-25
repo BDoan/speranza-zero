@@ -1,11 +1,11 @@
-import { computeWeaponStats } from '../../combat/ballistics';
+import { computeWeaponStats, fits, PartKind } from '../../combat/ballistics';
 import { LobbyView } from '../../engine/lobby';
 import { buy, equip, fillMeds, fillPrice, Gear, GEAR, gear, GearKind, gearOf, kitWorth, MED_FULL, MED_NAME, MED_PRICE, medsWorth, owned, put, worn } from '../../systems/armory';
-import { LifterLoadout, MedPouch } from '../../types/game';
+import { LifterLoadout, MedPouch, WeaponPlatformId } from '../../types/game';
 import { el, esc, money } from '../dom';
 import { icon } from '../icons';
 import { button } from '../parts';
-import { coins, Desk, head, Page, poor } from './desk';
+import { coins, Desk, gunPicture, head, Page, poor } from './desk';
 
 /** What the places of a kit are called. A new kind of gear shows up by itself; it only wants a name here. */
 const PLACES: Record<string, [string, string]> = {
@@ -21,8 +21,8 @@ const PLACES: Record<string, [string, string]> = {
   back: ['BACKPACK', 'pack'],
   gadget: ['GADGET', 'bomb']
 };
-const PARTS = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'];
-const place = (kind: string): [string, string] => PLACES[kind] ?? [kind.toUpperCase(), 'part'];
+const PARTS: string[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'] satisfies PartKind[];
+const label = (kind: string): [string, string] => PLACES[kind] ?? [kind.toUpperCase(), 'part'];
 
 const MEDS: Record<keyof MedPouch, [string, string]> = {
   shieldCell: ['cell', 'Charges your shield'],
@@ -77,14 +77,15 @@ export class GearPage implements Page {
     const gun = gear(w.gun)!;
     const kinds = [...new Set(GEAR.map((g) => g.kind as string))].filter((k) => k !== 'gun' && w[k]);
     const cell = (kind: string): HTMLElement => {
-      const [label, ico] = place(kind);
+      const [name, ico] = label(kind);
       const g = gear(w[kind])!;
       const b = el(`button.slot${g.price ? '.fine' : ''}`, { 'data-slot': kind, click: () => this.open(kind as GearKind) });
-      b.innerHTML = `<small>${label}</small>${icon(ico)}<span>${esc(g.name)}</span>`;
+      b.innerHTML = `<small>${name}</small>${icon(ico)}<span>${esc(g.name)}</span>`;
       return b;
     };
     const card = el('button.gun-card', { 'data-slot': 'gun', click: () => this.open('gun') });
-    card.innerHTML = `<img alt="" src="${a.gun(l.weapon)}"><b>${esc(gun.name)}</b><span>${esc(gun.line)}</span>${icon('right', 'go-on')}`;
+    card.innerHTML = `<b>${esc(gun.name)}</b><span>${esc(gun.line)}</span>${icon('right', 'go-on')}`;
+    card.prepend(gunPicture(a, l.weapon, true));
     const meds = el('button.meds', { 'data-slot': 'meds', click: () => this.open('meds') });
     meds.innerHTML = MED_KEYS.map((k) => `<span class="${l.meds[k] ? '' : 'none'}">${icon(MEDS[k][0])}<b>${l.meds[k]}</b></span>`).join('');
     return el(
@@ -95,7 +96,7 @@ export class GearPage implements Page {
         'div.scroll.stack',
         {},
         card,
-        el('div.slots.parts', {}, ...kinds.filter((k) => PARTS.includes(k)).map(cell)),
+        el('div.slots.parts', {}, ...kinds.filter((k) => PARTS.includes(k) && fits(l.weapon.platform, k as PartKind)).map(cell)),
         this.stats(l, null),
         el('h3', {}, 'ON YOU'),
         el('div.slots', {}, ...kinds.filter((k) => !PARTS.includes(k)).map(cell)),
@@ -110,8 +111,9 @@ export class GearPage implements Page {
     const now = computeWeaponStats(l.weapon);
     const then = next ? computeWeaponStats(next.weapon) : now;
     const rows: [string, (s: typeof now) => number][] = [
-      ['Damage', (s) => Math.min(1, (s.fleshDamage * s.pellets) / 175)],
-      ['Fire rate', (s) => s.rpm / 900],
+      // Roots, so that the guns between the weakest and the wildest still differ.
+      ['Damage', (s) => Math.sqrt((s.fleshDamage * s.pellets) / 480)],
+      ['Fire rate', (s) => Math.sqrt(s.rpm / 1300)],
       ['Accuracy', (s) => 1 - Math.min(0.95, s.spreadAds / 0.052)],
       ['Steadiness', (s) => 1 - Math.min(0.95, s.recoilKick / 2.1)],
       ['Handling', (s) => s.ergonomics / 100],
@@ -142,7 +144,7 @@ export class GearPage implements Page {
     const now = worn(p.loadout)[kind];
     const shown = this.trial ?? now;
     const g = gear(shown)!;
-    const [label, ico] = place(kind);
+    const [name, ico] = label(kind);
     const part = kind === 'gun' || PARTS.includes(kind);
     const rows = gearOf(kind).map((x: Gear) => {
       const n = owned(p, x.key);
@@ -159,8 +161,8 @@ export class GearPage implements Page {
         }
         this.d.draw();
       } });
-      const look = kind === 'gun' ? `<img alt="" src="${a.gun({ ...p.loadout.weapon, platform: x.id as typeof p.loadout.weapon.platform })}">` : `<i>${icon(ico)}</i>`;
-      b.innerHTML = `${look}<span>${esc(x.name)}<small>${esc(x.line)}</small></span>${x.key === now ? `<em class="is">${icon('check')}ON</em>` : n === Infinity ? '<em>FREE</em>' : n ? `<em>${n} AT HOME</em>` : coins(x.price)}`;
+      b.innerHTML = `${kind === 'gun' ? '' : `<i>${icon(ico)}</i>`}<span>${esc(x.name)}<small>${esc(x.line)}</small></span>${x.key === now ? `<em class="is">${icon('check')}ON</em>` : n === Infinity ? '<em>FREE</em>' : n ? `<em>${n} AT HOME</em>` : coins(x.price)}`;
+      if (kind === 'gun') b.prepend(gunPicture(a, { ...p.loadout.weapon, platform: x.id as WeaponPlatformId }, x.key === shown));
       return b;
     });
     const trial = { ...p.loadout, weapon: { ...p.loadout.weapon } };
@@ -168,7 +170,7 @@ export class GearPage implements Page {
     return el(
       'section.page.side.gear',
       {},
-      el('header.head', {}, this.back(), el('h2', {}, el('span', {}, label))),
+      el('header.head', {}, this.back(), el('h2', {}, el('span', {}, name))),
       el('div.scroll.stack', {}, ...rows),
       el(
         'footer',
