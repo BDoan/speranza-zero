@@ -87,6 +87,8 @@ the first version, "Speranza Zero", oldest first.
 - While it is held a new press of AIM or FIRE, a roll, reloading, medicine or USE puts it away. A press during something else is
   remembered for 0.45 seconds.
 - Thrown at somebody it goes to where they will be, for a peel one step further (`lead()`). In 32 throws at running rivals 26 slipped.
+- A quarter of a second after its first bounce the duck turns the right way up and looks at whoever it is about (`Duck.fly`). Things fly as
+  something thin and are drawn no lower than on the floor (`Gadgets.update`).
 - Whoever lies on the floor, stands in the snow or dances is `stunned` anew in every step. Nobody freezes twice in the same winter,
   or two globes would beat any giant.
 - `raid.blast(…, bare)` hurts and pushes without a fireball, for things that bring a picture of their own.

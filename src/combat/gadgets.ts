@@ -72,6 +72,7 @@ const goal = new THREE.Vector3();
 const way = new THREE.Vector3();
 const c = new THREE.Vector3();
 const at = new THREE.Vector3();
+const lies = new THREE.Vector3();
 const turn = new THREE.Quaternion();
 const q = new THREE.Quaternion();
 const touched: Touch = { n: new THREE.Vector3(), on: null, floor: false };
@@ -328,11 +329,17 @@ export class Gadgets {
 
   public update(dt: number): void {
     const { cast } = this;
+    const { solids } = this.arena;
     cast.begin();
     for (let i = this.flying.length - 1; i >= 0; i--) {
       const x = this.flying[i];
       if (this.fly(x, dt)) this.flying.splice(i, 1);
-      else this.show(x.kind, x.p, x.turn, Math.min(1, GADGETS[x.kind].hand + x.t * 3));
+      else {
+        // It flies as something thin, but what one sees lies on the floor and not in it.
+        const { half, hand } = GADGETS[x.kind];
+        lies.copy(x.p).setY(Math.max(x.p.y, solids.height(x.p.x, x.p.z, x.p.y) + half));
+        this.show(x.kind, lies, x.turn, Math.min(1, hand + x.t * 3));
+      }
     }
     for (const k of Object.values(this.kinds)) k.update(dt);
     this.carried();
