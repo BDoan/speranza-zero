@@ -19,6 +19,8 @@
   translate: -50% 0;
   display: grid;
   grid-template-columns: calc(var(--pack) + 28px) minmax(0, 1fr);
+  /* A long list scrolls instead of pushing TAKE ALL off the screen. */
+  grid-template-rows: minmax(0, 1fr);
   width: min(770px, calc(100% - 16px));
   /* TAKE ALL lies where the button was that opened the case. */
   min-height: 378px;
@@ -104,6 +106,15 @@
   --cell: calc((var(--pack) - 14px - 3px * var(--n)) / (var(--n) + 2));
 }
 
+/* A pocket with more than two columns lies below the bag. */
+.pack.broad .grid {
+  --cell: min(48px, calc((var(--pack) - 3px * var(--n)) / var(--n)));
+}
+
+.pack.broad > .grid {
+  grid-column: 1 / 3;
+}
+
 .pack .grid.full {
   animation: refuse 0.3s;
   box-shadow: 0 0 0 1.5px var(--amber);
@@ -145,6 +156,12 @@
 .pack > .tip,
 .pack > .thing {
   grid-column: 1 / 3;
+}
+
+.pack.broad > .tip,
+.pack.broad > .thing {
+  grid-column: 2;
+  align-self: stretch;
 }
 
 .thing {
@@ -249,7 +266,8 @@
 
 .arm {
   position: relative;
-  height: 112px;
+  flex: 0 1 112px;
+  min-height: 74px;
   margin-bottom: 8px;
   border-radius: 5px;
   background: radial-gradient(80% 90% at 50% 40%, #30414a, #151e22);
@@ -260,7 +278,7 @@
   left: 8px;
   top: 7px;
   width: calc(100% - 16px);
-  height: 74px;
+  height: calc(100% - 38px);
   object-fit: contain;
   filter: brightness(1.18);
 }
@@ -587,6 +605,14 @@
   order: 2;
 }
 
+.raid[data-shape='wide'] .broad > .grid {
+  grid-column: 1;
+}
+
+.raid[data-shape='wide'] .broad .pocket {
+  display: block;
+}
+
 .raid[data-shape='wide'] .thing p {
   display: none;
 }
@@ -600,13 +626,7 @@
 }
 
 .raid[data-shape='wide'] .arm {
-  height: 84px;
   margin-bottom: 6px;
-}
-
-.raid[data-shape='wide'] .arm img {
-  top: 4px;
-  height: 56px;
 }
 
 .raid[data-shape='wide'] .arm b,
@@ -713,6 +733,7 @@
 .raid[data-shape='tall'] .haul {
   --pack: calc(100vw - 44px);
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -740,6 +761,14 @@
 .raid[data-shape='tall'] .pack > .thing {
   grid-column: 2;
   align-self: stretch;
+}
+
+.raid[data-shape='tall'] .broad .thing p {
+  display: none;
+}
+
+.raid[data-shape='tall'] .broad .acts {
+  flex-direction: column;
 }
 
 .raid[data-shape='tall'] .pause {

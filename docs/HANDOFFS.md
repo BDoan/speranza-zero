@@ -25,7 +25,8 @@ the first version, "Speranza Zero", oldest first.
   `top`, `card`, `lift`, `life` or `time`.
 - `Live` (`src/ui/dom.ts`) writes to the page only when something has changed. Use it for whatever is renewed every frame.
 - A sign that belongs to a place gets its height with `up`; from about two metres on it shows an arrow.
-- The size of the bag is read from `BAG_COLS` and `BAG_ROWS`; the sheet makes its squares smaller when there are more.
+- `BAG` and `POCKET` in `raidSheets.ts` say how many squares there are. The sheet was tried with bags from 5 × 3 to 7 × 5, a
+  pocket of 4 × 2 and nine things in a case, on all three shapes.
 - A finger that opens a sheet may lie where a button appears. `RaidSheets.beside()` keeps it from pressing that when it lifts.
 
 ### Checked
