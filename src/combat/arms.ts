@@ -16,6 +16,8 @@ interface Arm {
 
 /** Seconds until a gun is on the back and the other one leaves it, and until that one is ready. */
 const CHANGE = { over: 0.22, long: 0.5 };
+/** Seconds for which a wish to change guns waits until the hands are free. */
+const PATIENCE = 0.8;
 /** The spare rounds that come with a gun somebody else has been shooting with. */
 const SPARE = 0.5;
 
@@ -32,6 +34,7 @@ export class Arms {
   /** Seconds since the hands began to change guns, and the one they want. */
   private clock = 0;
   private wanted: Arm | null = null;
+  private wish = 0;
   /** What was left in those that had to go again, should they come back. */
   private left = new Map<string, { mag: number; reserve: number }>();
 
@@ -73,9 +76,13 @@ export class Arms {
     return p.alive && !p.car && !p.frozen && !p.rolling && !p.armful && !this.wanted;
   }
 
-  /** Takes the other gun into the hands. */
+  /** Takes the other gun into the hands, or does so as soon as they are free. */
   public swap(): boolean {
-    if (!this.other || !this.free) return false;
+    if (!this.other) return false;
+    if (!this.free) {
+      this.wish = PATIENCE;
+      return false;
+    }
     this.begin(this.other);
     return true;
   }
@@ -97,7 +104,7 @@ export class Arms {
   private begin(next: Arm): void {
     const { p } = this;
     this.wanted = next;
-    this.clock = 0;
+    this.clock = this.wish = 0;
     p.stopTask();
     p.cancelReload();
     p.changing = true;
@@ -107,6 +114,7 @@ export class Arms {
 
   public update(dt: number): void {
     const { p } = this;
+    if (this.wish > 0 && (this.wish -= dt) > 0 && this.free) this.swap();
     if (!p.changing) return;
     this.clock += dt;
     if (this.wanted && (this.clock >= CHANGE.over || !p.alive)) this.exchange(this.wanted);
