@@ -28,7 +28,10 @@ the first version, "Speranza Zero", oldest first.
 - Gear is modelled once. `fitGear()` bends vests to the body and the clothes under them, and moves helmets and backpacks as a
   whole. What a helmet hides of hat, hair or mask is told by `covers` in `src/entities/worn.ts`.
 - Rivals wear a band on the left arm in the colour of their squad: red shoots, green is friendly. `Squad.turn()` changes it.
-- `lifter.glb` has no clothes any more, only gear, bones and movements.
+- `moves.glb` has the bones and all movements, nothing to look at. Gear is in `public/assets/gear`, clothes and bodies in `folk.bin`.
+- A vest is made of many things in layers. `Ground.lay()` moves everything at one place by the same amount, so that a badge stays
+  in front of its plate; what `islands()` finds (tiles, pouches, pads on one bone) keeps its form. `bends()` in `worn.ts` says
+  which pieces follow the body at all.
 - `/dev/lab.html`: `lab.lookOf('Mara')`, `lab.read('<line>', 'any name')`, `new lab.Person(look, true)`.
 - No hoods round a face: they did not look good on anybody (word of the owner).
 

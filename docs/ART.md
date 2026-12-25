@@ -38,8 +38,8 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | Script | Makes |
 | :--- | :--- |
 | `folk.py`, `folk_body.py`, `folk_clothes.py`, `folk_hair.py`, `folk_head.py`, `folk_wear.py`, `folk_pack.mjs` | The wardrobe: 28 body shapes, 47 changes of the face, 15 skins, and every piece of clothing, hair, hat and mask, all on one body (about five minutes) |
-| `body.py`, `makehuman.py`, `people.py`, `rig.py` | Helmet, harness, pads and pack, 65 bones, movements moved onto them |
-| `moves.py` | Movements for people who are not in a fight |
+| `body.py`, `makehuman.py`, `people.py`, `rig.py` | The figure all clothes and gear are made on, with its 65 bones |
+| `moves.py` | Bones and all movements of people: `public/assets/people/moves.glb` |
 | `guns.py` | Four guns with every sight, barrel, muzzle and magazine as separate parts |
 | `arsenal.py` | The unusual guns, one file each. The game loads one only when somebody carries it |
 | `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
