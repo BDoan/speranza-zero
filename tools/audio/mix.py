@@ -4,8 +4,9 @@ Reads tools/audio/takes (made with AI, the prompts are in docs/SOUND.md) and too
 tones and ringing metal, and brings each to the loudness it should have on a phone. Writes to public/assets/audio:
 
   sounds.ogg   every sound, one after another
-  voice.ogg    what the player's lifter says
-  sounds.json  where each one begins and how long it is, in seconds; several places = several takes of the same thing
+  voice.ogg    what the player's lifter says, every line packed on its own
+  sounds.json  where each one begins and how long it is, in seconds; several places = several takes of the same thing.
+               For what is said: the byte it begins with, how many bytes, how many seconds
 
 A phone's speaker gives back next to nothing below 180 Hz. So the bass of every bang also gets overtones that it can play, and
 loudness is measured without what it cannot.
@@ -13,6 +14,7 @@ loudness is measured without what it cannot.
 import json
 import pathlib
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
@@ -140,7 +142,7 @@ def echo(x, *taps, dark=1400):
 
 def dense(x, ratio=0.5, slow=0.05):
     """Brings up what is quiet: the tail of a bang, the body of a roar."""
-    e = np.sqrt(uniform_filter1d(x * x, int(slow * SR))) + 1e-4
+    e = np.sqrt(np.maximum(0, uniform_filter1d(x * x, int(slow * SR)))) + 1e-4
     top = e.max()
     return x * (e / top) ** (ratio - 1) * (e > 2e-3 * top)
 
@@ -307,28 +309,88 @@ def defeat():
     sound('lose', -11.0, echo(sad, (0.11, 0.2), (0.23, 0.13), dark=2200), out=0.3)
 
 
-# What is said, and where it is in the recording.
+# What is said, and where it is in the recordings, in seconds.
 LINES = {
-    'shopping': (0.44, 1.70), 'double': (2.45, 3.48), 'triple': (3.98, 5.44), 'party': (5.93, 7.05), 'mechanic': (7.57, 9.17), 'warranty': (9.61, 11.03),
-    'timber': (11.39, 12.68), 'bigone': (12.74, 14.66), 'shiny': (15.37, 17.42), 'keepers': (17.93, 19.28), 'jackpot': (19.65, 20.59), 'leaking': (21.20, 22.65),
-    'weather': (23.43, 24.91), 'lastlift': (25.47, 28.76), 'goingup': (29.47, 30.57), 'dam': (30.95, 32.81), 'happened': (33.91, 35.60)
+    'voice': {
+        'shopping': (0.44, 1.70), 'double': (2.45, 3.48), 'triple': (3.98, 5.44), 'party': (5.93, 7.05), 'mechanic': (7.57, 9.17), 'warranty': (9.61, 11.03),
+        'timber': (11.39, 12.68), 'bigone': (12.74, 14.66), 'shiny': (15.37, 17.42), 'keepers': (17.93, 19.28), 'jackpot': (19.65, 20.59), 'leaking': (21.20, 22.65),
+        'weather': (23.43, 24.91), 'lastlift': (25.47, 28.76), 'goingup': (29.47, 30.57), 'dam': (30.95, 32.81), 'happened': (33.91, 35.60)
+    },
+    'jokes-a': {
+        'browsing': (0.22, 1.46), 'awake': (1.95, 3.43), 'insides': (4.10, 6.85), 'spider': (7.40, 9.39), 'grounded': (9.90, 10.78), 'strike': (11.34, 12.19),
+        'kitty': (12.77, 13.89), 'trips': (14.24, 15.81), 'inwarranty': (16.28, 17.59), 'assembly': (17.81, 19.36), 'dropped': (19.58, 21.49),
+        'stayscrap': (21.77, 22.98), 'recycled': (23.33, 24.28), 'catch': (24.81, 25.28), 'delivery': (25.84, 27.42)
+    },
+    'jokes-b': {
+        'dinner': (0.47, 2.04), 'slices': (3.68, 5.48), 'bill': (7.12, 9.42), 'subtle': (10.75, 11.34), 'backpack': (12.92, 14.50), 'hat': (16.18, 19.57),
+        'hobby': (21.37, 23.31), 'gunongun': (24.72, 26.86), 'lotofrobot': (28.63, 30.51), 'sky': (32.03, 33.75), 'wait': (34.83, 36.13), 'ride': (37.68, 38.98),
+        'stars': (40.52, 43.80), 'toasters': (44.32, 46.57)
+    },
+    'jokes-c': {
+        'thought': (0.47, 1.17), 'commercial': (2.64, 5.00), 'refill': (7.41, 8.64), 'designed': (9.93, 11.88), 'throwit': (12.12, 14.25), 'click': (14.76, 16.38),
+        'kidney': (17.37, 21.92), 'blood': (22.52, 25.40), 'medic': (25.94, 28.81), 'red': (29.25, 32.42), 'paidoff': (32.83, 35.12), 'floor': (35.85, 36.70),
+        'stairs': (37.07, 39.49)
+    },
+    'jokes-d': {
+        'used': (0.46, 1.84), 'expired': (3.07, 5.82), 'junk': (7.02, 9.43), 'outfit': (10.68, 13.35), 'notsandwich': (14.59, 18.40), 'grandma': (18.98, 20.41),
+        'bagno': (21.01, 25.04), 'lostsandwich': (25.88, 27.98), 'lost': (28.44, 31.83), 'curtains': (32.63, 37.42), 'hide': (38.72, 41.25), 'snacks': (42.17, 44.94),
+        'stove': (46.19, 49.88), 'soap': (50.42, 51.88)
+    },
+    'jokes-e': {
+        'morning': (0.48, 3.06), 'nobody': (4.41, 7.33), 'dreams': (8.87, 11.15), 'inout': (12.53, 16.64), 'eyebrows': (17.97, 21.60), 'thanks': (23.43, 25.21),
+        'tomorrow': (27.70, 28.89), 'loved': (30.60, 32.65), 'regret': (34.28, 38.10), 'manager': (39.73, 41.88)
+    },
+    'jokes-f': {
+        'easy': (0.49, 3.00), 'close': (4.20, 6.49), 'allergic': (7.15, 9.40), 'friends': (9.98, 13.17), 'taxi': (13.80, 14.91), 'knock': (15.78, 16.72),
+        'coming': (17.38, 19.16), 'rent': (19.78, 23.22), 'breakfast': (23.99, 25.20), 'service': (25.86, 27.22)
+    },
+    'jokes-g': {
+        'toes': (0.42, 2.82), 'charge': (3.40, 4.97), 'wearit': (5.63, 7.43), 'tea': (8.04, 8.81), 'birdie': (9.38, 10.09), 'beep': (10.65, 13.13),
+        'hair': (13.88, 16.77), 'back': (17.26, 19.70), 'nothing': (20.25, 22.66)
+    },
+    'jokes-h': {
+        'smell': (0.49, 2.05), 'table': (2.77, 4.30), 'dance': (6.15, 7.76), 'having': (9.70, 11.50), 'library': (13.09, 15.62), 'view': (17.33, 20.31),
+        'fancy': (22.34, 25.89), 'lefton': (27.82, 29.22), 'pets': (31.18, 33.09), 'myroom': (35.22, 37.95)
+    },
+    'jokes-i': {
+        'allin': (0.47, 2.42), 'ding': (2.93, 4.62), 'safe': (5.09, 7.78), 'heavy': (8.26, 11.52), 'bubbles': (12.08, 14.06), 'robe': (14.54, 17.61),
+        'guestbook': (18.11, 22.32), 'smoking': (22.81, 24.62), 'job': (25.11, 27.95), 'camping': (28.46, 31.18)
+    },
+    'jokes-j': {
+        'next': (0.37, 0.79), 'boop': (2.95, 3.29), 'nap': (5.40, 6.31), 'reset': (8.27, 9.48), 'off': (11.72, 13.99), 'unplugged': (15.83, 16.66),
+        'slow': (18.76, 19.82), 'sneaking': (21.42, 23.16), 'robbing': (25.01, 27.62), 'except': (29.40, 32.22), 'deposit': (35.51, 37.21), 'missed': (39.31, 40.68),
+        'toasternow': (42.59, 44.06), 'pop': (45.81, 47.43), 'tada': (48.27, 50.92), 'honk': (51.57, 53.92), 'future': (55.64, 57.59), 'cheers': (58.13, 58.85)
+    },
+    'jokes-k': {
+        'treat': (0.37, 2.11), 'newtoy': (3.24, 5.53), 'look': (6.10, 8.31), 'fashion': (8.71, 11.69), 'tape': (12.10, 14.31), 'junkout': (14.81, 17.03),
+        'onemore': (17.47, 20.65), 'taller': (21.05, 23.48), 'imhome': (23.94, 26.24), 'discount': (26.63, 28.57), 'bomb': (29.18, 32.24), 'echo': (32.67, 36.36),
+        'horoscope': (36.77, 39.07), 'twosandwiches': (39.50, 40.85)
+    }
 }
+# He is talking to himself here.
+LOW = {'happened', 'subtle', *LINES['jokes-d'], *LINES['jokes-k']}
 
 
 def voice():
-    x = load(HERE / 'takes/voice.ogg')
     out = {}
-    for name, (a, b) in LINES.items():
-        y = x[int((a - 0.025) * SR):int((b + 0.09) * SR)]
-        y = band(y, 110, None)
-        # Dry and right at your ear. No echo here: with one, nobody could tell who is talking.
-        y = y + 0.35 * band(y, 1800, 6500)
-        y = dense(y / np.abs(y).max(), 0.7, 0.03)
-        out[name] = finish(fade(y, 0.06, 0.004), -7.5 if name != 'happened' else -9.0)
+    for name, lines in LINES.items():
+        x = load(HERE / f'takes/{name}.ogg')
+        for id, (a, b) in lines.items():
+            y = x[max(0, int((a - 0.025) * SR)):int((b + 0.09) * SR)]
+            y = band(y, 110, None)
+            # Dry and right at your ear. No echo here: with one, nobody could tell who is talking.
+            y = y + 0.35 * band(y, 1800, 6500)
+            y = dense(y / np.abs(y).max(), 0.7, 0.03)
+            out[id] = finish(fade(y, 0.06, 0.004), -9.0 if id in LOW else -7.5)
     return out
 
 
 # ---------------------------------------------------------------- one file
+
+def opus(x, rate):
+    """Packs a sound. Gives back the bytes of the file."""
+    return subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libopus', '-b:a', rate, '-map_metadata', '-1', '-fflags', '+bitexact', '-f', 'ogg', '-'], input=x.astype(np.float32).tobytes(), capture_output=True, check=True).stdout
+
 
 def write(path, parts, rate):
     """One sound after another with a little silence between, and where each one is."""
@@ -340,9 +402,22 @@ def write(path, parts, rate):
         gap = np.zeros(int(0.06 * SR) + (-(at + len(x)) % 48))
         all_ += [x, gap]
         at += len(x) + len(gap)
-    y = np.concatenate(all_).astype(np.float32)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libopus', '-b:a', rate, '-map_metadata', '-1', '-fflags', '+bitexact', str(path)], input=y.tobytes(), check=True)
+    path.write_bytes(opus(np.concatenate(all_), rate))
     print(f'{path.name}: {len(parts)} sounds, {at / SR:.1f} s, {path.stat().st_size / 1024:.0f} KB')
+    return where
+
+
+def chain(path, parts, rate):
+    """Every sound packed on its own and put one behind the other, so that the game unpacks only the one it needs. Where the bytes of each begin, and how long it is."""
+    with ThreadPoolExecutor() as pool:
+        packed = list(pool.map(lambda x: opus(x, rate), parts))
+    where = []
+    at = 0
+    for x, p in zip(parts, packed):
+        where.append([at, len(p), round(len(x) / SR, 3)])
+        at += len(p)
+    path.write_bytes(b''.join(packed))
+    print(f'{path.name}: {len(parts)} lines, {sum(map(len, parts)) / SR:.1f} s, {at / 1024:.0f} KB')
     return where
 
 
@@ -354,7 +429,7 @@ def main():
     it = iter(places)
     clips = {k: [next(it) for _ in vs] for k, vs in S.items()}
     lines = voice()
-    said = dict(zip(lines, write(OUT / 'voice.ogg', list(lines.values()), '32k')))
+    said = dict(zip(lines, chain(OUT / 'voice.ogg', list(lines.values()), '24k')))
     (OUT / 'sounds.json').write_text(json.dumps({'clips': clips, 'lines': said}, separators=(',', ':')) + '\n')
 
 

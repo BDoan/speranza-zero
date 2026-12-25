@@ -63,7 +63,7 @@ export interface Arena {
   blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push?: number, hop?: boolean): void;
   /** Tells friends nearby where the enemy is. */
   alarm(from: Target, about: Target, at: THREE.Vector3, radius: number): void;
-  /** Somebody has something to say. Whether they get a word in, `Banter` decides. */
+  /** Somebody has something to say. Whether they get a word in, `Chatter` decides. */
   say(who: Rival, line: Line): void;
   /** Rations the search for ways, which is the most work an enemy makes. */
   mayPath(): boolean;

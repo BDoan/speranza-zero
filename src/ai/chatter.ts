@@ -58,7 +58,7 @@ const between = (a: number, b: number): number => a + Math.random() * (b - a);
  * What the rivals say, to you and to each other. Everybody has lines and a voice of their own; here it is decided who
  * gets a word in: never two at once unless it cannot wait, and nobody tells the same joke twice.
  */
-export class Banter {
+export class Chatter {
   private time = 0;
   private talking: { who: Rival; line: Line; end: number; speech: Speech | null }[] = [];
   private waiting: { who: Rival; line: Line; until: number }[] = [];
@@ -140,6 +140,7 @@ export class Banter {
     const long = secs || 1.2 + text.length * 0.045;
     this.talking.push({ who, line, end: this.time + long, speech: secs ? cast.say(who.call, line, who.pos, LOUD) : null });
     this.quiet = Math.max(this.quiet, this.time + long + BREATH);
+    if (who.pos.distanceTo(this.ear) < EAVESDROP) this.sound.quips.hush(long);
     who.person.talk(long);
     this.hud.caption(who, text, long);
     if (line === 'meet' && this.watched(who)) this.card(who);

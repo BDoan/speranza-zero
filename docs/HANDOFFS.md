@@ -5,7 +5,7 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
-## Handoff #013: Rivals with personalities, voices and a card
+## Handoff #014: Rivals with personalities, voices and a card
 - **Date:** 25 December 2026
 - **What it is:** 48 rivals who each have a character, 19 lines and a voice of their own, talk to each other, and are introduced by a
   card with their living face. What one hears and sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), sections 4, 6 and 7. Why like this:
@@ -14,7 +14,7 @@ the first version, "Speranza Zero", oldest first.
 ### Where things are
 - `src/config/lines.ts`: every word. `VOICES` for rivals, `TOWN_VOICES` for Odile, Bram and Dr. Seva (recorded, not in the game yet),
   `script(name)` for all lines of a person by moment.
-- `src/ai/banter.ts` (`Banter`, one for each raid): who gets a word in. `RULES` has the weight of every moment, how long it still makes
+- `src/ai/chatter.ts` (`Chatter`, one for each raid): who gets a word in. `RULES` has the weight of every moment, how long it still makes
   sense, and when the same person may say it again. The rest of the game only calls `raid.say(rival, moment)`.
 - `src/audio/voices.ts` (`sound.cast`): fetches, unpacks and speaks. `tools/audio/voices.py` records.
 - `src/ui/raid/meet.ts`: the card. It leaves a hole for the face; `src/engine/portrait.ts` takes the picture and lays it into the hole
@@ -29,10 +29,35 @@ the first version, "Speranza Zero", oldest first.
 - `calm()` in `voices.py` cuts a hiss that the model adds after the last word, unless the word ends in one.
 
 ### Checked
-- A listener (Whisper) understood all 951 lines, save for a few single words. It also understood them in the middle of raids, between music and
-  gunfire.
+- A listener (Whisper) understood all 951 lines, save for a few single words. In the middle of raids, between music and gunfire, it
+  still got about nine words in ten up to 20 metres away, and eight in ten in a storm.
+- Rivals and the player's lifter let each other finish (`quips.talking`, `quips.hush()`), except when it cannot wait.
+- The card costs three draw calls.
 - Raids of the bot in clear weather, cold and storm; the card on the inner screen, the cover screen upright and sideways, and wide.
 - **Not checked:** how it sounds to a person. Speed on the phone while a card is up.
+
+## Handoff #013: 137 more jokes, each with its moment
+- **Date:** 25 December 2026
+- **What it is:** the player's lifter has 154 lines instead of 17, in the same voice, and about 80 moments for them. What he is
+  like: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 7. Rules that keep him funny, and all prompts: [SOUND.md](SOUND.md).
+
+### Where things are
+- `src/audio/quips.ts`: `LINES` (words), `MOMENTS` (what fits when, weight, rest, odds), `Quips.say(moment, delay, lines?)`. It gives
+  back how many seconds it takes until he has said it, or 0 when he keeps quiet.
+- `src/audio/banter.ts`: `Banter.update()` compares what the screen knows with a moment ago and finds most of the moments. For a new
+  place add its name to `ROOMS`, for a new find add it to `FINDS`. Both have entries for the hotel, which is not in the valley yet.
+- Ready, but not asked for by anything yet: `pop`, `tada`, `honk`, `crystal`, `cork`, for odd things on guns.
+- `quips.talking` and `quips.hush(seconds)`: for other people who speak. He lets them finish.
+- `Game.click()`: remarks on what is bought, put on, sold, or too dear.
+- `voice.ogg` is 154 small files one behind the other. `sounds.json` has the first byte, the number of bytes and the seconds of each.
+- `src/fx/marks.ts`: big marks lie over the bumps of the ground like a cloth (`drape()`). A sprite with a `floor` fades into it.
+
+### Checked
+- Every line that comes out of the packed file against its recording. All words by a speech recognizer. The voice against the
+  first recording: as alike as that recording is to itself, or nearly.
+- 25 raids of the bot with sound, twelve of them as three evenings of four raids: 5 to 8 lines a minute, he talks for a fifth of the
+  time, only short ones such as "Taxi!" come more than once in an evening. The bot meets somebody all the time; people will hear less.
+- **Not checked:** whether it is funny.
 
 ## Handoff #012: A band, wisecracks and outrageous effects
 - **Date:** 25 December 2026

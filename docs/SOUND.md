@@ -13,8 +13,7 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `brass-hunted`, `circus-hunted`, `brass-fight`, `circus-fight` | Somebody looks for you; somebody has found you | 583 KB |
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
 | `sounds.ogg`, `sounds.json` | 44 recorded sounds in 79 takes, one after another, and where each begins | 588 KB |
-| `voice.ogg` | 17 wisecracks of the player's lifter | 134 KB |
-
+| `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own | 1115 KB |
 | `public/assets/voices`: one file per person, `voices.json` | What 48 rivals and three townspeople say: 951 lines, 29 minutes | 3.7 MB, 55 to 98 KB each |
 
 The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, wind), are still computed when the game starts
@@ -23,15 +22,19 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
 - **`src/audio/score.ts`** plays the music. Every piece is cut on its bar lines, so any piece can follow any other: a change
   waits for the next bar (after at most 2.4 seconds), loops go round without a gap, and the drums before a lift start so that
   they end when its doors open. The raid only says how heated it is (`Raid.music()`): `tension`, `wild`, `doors`, `faint`.
-- **`src/audio/quips.ts`** is the player's lifter, who has something to say about everything: his words, the moments he
-  opens his mouth, which of them matters more, and how long he keeps quiet about the same thing. His voice is dry and close.
-  Never put an echo on it: with one, nobody can tell who is talking.
+- **`src/audio/quips.ts`** is the player's lifter, who has something to say about everything: his words (`LINES`), and for each
+  of about 80 moments (`MOMENTS`) what fits, how much it matters, and how long and how often he keeps quiet about it. His voice
+  is dry and close. Never put an echo on it: with one, nobody can tell who is talking.
+- **`src/audio/banter.ts`** watches the raid and tells him when such a moment is there: somebody has seen him, the shield is
+  gone, the third one down in a row, a room he has never been in. A few others are told where they happen (`quips.say('fell')`).
 - **`src/audio/voices.ts`** (`sound.cast`) speaks the lines of everybody else. Somebody's file is fetched when they are about to
   turn up, stays packed, and gives out one line at a time. Voices have a curve of their own over distance, because words have to be
-  understood: half as loud after 28 metres.
+  understood: half as loud after 28 metres. Who gets a word in: `src/ai/chatter.ts`.
 - **`src/audio/sound.ts`** plays everything else, with direction, distance and echo. Walls make it duller, a blast close by
   makes the ears ring, and the music steps back for the loudest things (`DUCK`).
 - Music and voice are fetched after the game has started. Without them it plays on in silence.
+- Of the voice only the bytes are kept. A line is unpacked in the quarter of a second before it is said: all 334 seconds
+  unpacked would take 64 MB.
 - Unpacked music takes 23 MB for each minute, so only what the moment needs is kept unpacked (`Score.need()`), about 65 MB at
   most.
 
@@ -42,15 +45,27 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
   overtones and loudness is measured above that line. Several places for one name in `sounds.json` are takes of the same
   sound; the game never plays the same one twice in a row.
 - **A new sound:** one entry in `mix.py`, then `sound.play('name', place)`. How far it carries: `REACH` in `sound.ts`.
-- **A new wisecrack:** a take in `tools/audio/takes`, where it begins and ends in `LINES` of `mix.py`, its words in `LINES` and its
-  moment in `MOMENTS` of `quips.ts`. Our own jokes only, none from other games.
 - **What a rival says:** the words are in `src/config/lines.ts`, how somebody sounds in `WHO` of `tools/audio/voices.py`, how a
   moment is said in `HOW`. After a change `python tools/audio/voices.py <work> public/assets/voices [names]` records what is
   new and packs those people again. It needs no graphics card and about two seconds for each line.
+- **A new wisecrack:** a take in `tools/audio/takes`, where it begins and ends in `LINES` of `mix.py`, its words in `LINES` and its
+  moment in `MOMENTS` of `quips.ts`. Our own jokes only, none from other games. For the same man again: give the model a dozen
+  seconds of `takes/voice.ogg` to listen to, and compare the voices afterwards.
 - **New music:** 100 beats a minute in E minor (the circus: 140, D minor), cut on bar lines with 0.25 seconds before the first
   one, an entry in `PIECES`.
 - **Listening without a phone:** `await test.listen(60)` in `/dev/raid.html` plays a raid with the bot and gives back a WAV
   file, faster than real time.
+
+### So that he stays funny
+
+He talks for about a fifth of a raid, six lines a minute in the middle of it all and fewer when it is calm. These rules keep
+him from getting on one's nerves (`Quips.say()`):
+
+- What weighs more goes first. After each line he keeps quiet for a while (`BREATH`), except when something heavier happens.
+- First come the lines he has never told, then those he told longest ago. The list goes on from one visit to the next (`sz_told_v1`).
+- A joke of more than 1.8 seconds comes again only after 40 other lines, which is about one raid. Rather he says nothing.
+- He finishes his sentence, unless it is urgent. When he only talks to himself, enemies may interrupt him, loot may not.
+- Whoever has heard enough: SETTINGS, "Wisecracks".
 
 ## Whose it is
 
@@ -102,9 +117,55 @@ Model `elevenlabs_music_v2_5`. Pieces were cut from C, D, E and F; A and B were 
 
 ### The lifter's voice
 
-Model `seed_audio`:
+Model `seed_audio`. The first recording, `takes/voice`:
 
 > One man, a loud, gravelly, charismatic party rapper and hype man with a huge grin in his voice, shouts short lines for a comedy video game like an over-excited wrestling announcer. Every line is shouted with maximum energy, swagger and humour. After each line there is one full second of silence. Dry studio recording, no music, no background noise, no audience. The lines, in this order: "Let's go shopping!" ... "Double scrap!" ... "Triple toaster!" ... "Scrap party!" ... "Somebody call a mechanic!" ... "Warranty void!" ... "Timberrr!" ... "Uh oh. Big one!" ... "Ooh, shiny!" ... "Finders keepers!" ... "Jackpot!" ... "You're leaking, buddy!" ... "Here comes the weather!" ... "Last lift out! Move it, move it!" ... "Going up!" ... "And that's how you rob a dam!" ... "Well. That happened."
+
+More of the same man. `@Audio 1` is a cut of 12.5 seconds from the recording above; the files are `takes/jokes-a` to `jokes-k`.
+
+**a**
+
+> The man in @Audio 1, with exactly the same loud, gravelly, charismatic voice, is the wisecracking hero of a comedy video game. In the middle of a wild fight against clumsy robots he shouts short jokes, gleeful and cocky, with a huge grin in his voice. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "I'm just browsing!" ... "Oh, now you're awake!" ... "Relax! I only want your insides!" ... "Bad spider! Bad!" ... "You're grounded!" ... "Strike!" ... "Bad kitty!" ... "That's gonna take two trips!" ... "Right in the warranty!" ... "Some assembly required!" ... "Oops! You dropped your everything!" ... "And stay scrap!" ... "Recycled!" ... "Catch!" ... "Special delivery!"
+
+**b**
+
+> The man in @Audio 1, with exactly the same loud, gravelly, charismatic voice, is the wisecracking hero of a comedy video game. He shows off after knocking down giant robots, full of swagger, like a showman who loves his own jokes. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "Dinner is served!" ... "Who ordered slices?" ... "Here comes the electric bill!" ... "Subtle." ... "Dibs on the backpack!" ... "Nothing personal! I just like your hat!" ... "Should've picked a different hobby!" ... "Oh, good. It has a gun on its gun." ... "That's a lot of robot!" ... "Missed me, sky!" ... "Wait, wait, wait, wait, wait!" ... "My ride's here!" ... "Two stars! Too many robots!" ... "Bye, toasters! Thanks for everything!"
+
+**c**
+
+> The man in @Audio 1, with exactly the same gravelly, charismatic voice, is the wisecracking hero of a comedy video game. Everything is going wrong for him: he is out of breath, getting hurt, reloading in a hurry, in comic panic, and he still cracks jokes about it. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "Hold that thought!" ... "Commercial break!" ... "Refill, please!" ... "Who designed this thing?" ... "Empty! Can I throw it?" ... "Click? Click is bad!" ... "Ow! My favorite kidney!" ... "It's fine! I've got more blood at home!" ... "Medic! Oh, right. That's me." ... "I'm leaking! Is red bad?" ... "Hey! I just paid that off!" ... "Found the floor!" ... "Stairs are for cowards! Ow."
+
+**d**
+
+> The man in @Audio 1, with exactly the same gravelly, charismatic voice, is the wisecracking hero of a comedy video game. Nobody is around, so he talks to himself while he rummages through old junk: relaxed, dry, deadpan, amused, clear and close to the microphone, not shouting. After each line there is one full second of silence. Completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "Good as used." ... "Mmm. Expired." ... "Junk. Beautiful junk." ... "This goes with nothing I own. Perfect." ... "Is it a sandwich? It's not a sandwich." ... "Grandma's gonna love this." ... "My bag says no. My heart says more." ... "Has anybody seen my sandwich?" ... "I'm not lost. I'm exploring. Loudly." ... "Nice place. Needs curtains. And fewer murder robots." ... "If I were a toaster, where would I hide?" ... "Note to self: bring snacks." ... "Did I leave the stove on? Do I have a stove?" ... "Ooh. Free soap."
+
+**e**
+
+> The man in @Audio 1, with exactly the same loud, gravelly, charismatic voice, is the wisecracking hero of a comedy video game about scavengers and clumsy robots. He walks in like he owns the place, and he takes his bow on the way out: warm, funny, very sure of himself. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "Morning, robots! Did you miss me?" ... "Nobody touch anything! That's my job!" ... "Empty bag, big dreams!" ... "In, grab everything, out. What could go wrong?" ... "Cold! Cold! My eyebrows are crunchy!" ... "I'd like to thank my backpack." ... "Same time tomorrow?" ... "Tell my sandwich I loved it." ... "I regret nothing! Okay, one thing." ... "I'd like to speak to the manager!"
+
+**f**
+
+> The man in @Audio 1, with exactly the same gravelly, charismatic voice, is the wisecracking hero of a comedy video game about scavengers and clumsy robots. He is cheeky, warm and quick, a likeable rascal who calls out to people. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "Easy! I'm not here to fight!" ... "Stay close. We go together." ... "Don't shoot! I'm allergic!" ... "Let's be friends. You carry the heavy stuff." ... "Taxi!" ... "Knock knock!" ... "You're coming home with me!" ... "That's rent! No. That's half of rent." ... "Is breakfast included?" ... "Room service!"
+
+**g**
+
+> The man in @Audio 1, with exactly the same loud, gravelly, charismatic voice, is the wisecracking hero of a comedy video game about scavengers and clumsy robots. Silly things keep happening to him and he loves every one of them. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "I can't feel my toes. Are they still here?" ... "I should charge admission!" ... "You break it, you wear it!" ... "Tea's ready!" ... "Thanks, birdie!" ... "Beep. Boop. Fellow robot." ... "My hair! My beautiful hair!" ... "My back hurts. Worth it." ... "I brought nothing! But I brought it home!"
+
+**h**
+
+> The man in @Audio 1, with exactly the same gravelly, charismatic voice, is the wisecracking hero of a comedy video game about scavengers and clumsy robots. He strolls through an abandoned grand hotel as if he had booked the best room: cheeky, amused, enjoying himself. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "Do I smell a sandwich?" ... "Table for one!" ... "May I have this dance?" ... "I'll have what the robot's having." ... "Shh! It's a library!" ... "Great view. Terrible neighbors." ... "Fancy! Should I wipe my boots? Nah." ... "Who left the toaster on?" ... "Nobody told me they allow pets." ... "Finally! A room my size!"
+
+**i**
+
+> The man in @Audio 1, with exactly the same gravelly, charismatic voice, is the wisecracking hero of a comedy video game about scavengers and clumsy robots. He finds treasures in an abandoned grand hotel and is delighted with every one of them: greedy, playful, very pleased with himself. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "I'm all in! Wait. What are the rules?" ... "Ding ding! Anybody home?" ... "Shh. The safe is telling me its secrets." ... "Heavy. Shiny. Mine." ... "Bubbles! For my wounds." ... "Ooh, a bathrobe! Now it's a party." ... "Dear guest book: loved it. Shot everything." ... "Smoking is bad for robots." ... "Hello! I'm here about the job. I quit." ... "Somebody's been camping in here. Amateurs."
+
+**j**
+
+> The man in @Audio 1, with exactly the same loud, gravelly, charismatic voice, is the wisecracking hero of a comedy video game. In the middle of a wild fight against clumsy robots he throws out very short jokes, quick, gleeful and cocky, with a huge grin in his voice. After each line there is one full second of silence. Very close microphone, completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "Next!" ... "Boop!" ... "Nap time!" ... "Factory reset!" ... "I turned it off. You're welcome!" ... "Unplugged!" ... "Too slow!" ... "Hey! I was sneaking!" ... "Don't mind me! Just robbing you!" ... "Nothing to see here! Except me!" ... "That's coming out of your deposit!" ... "Ha! Missed!" ... "Who's the toaster now?" ... "Pop goes the robot!" ... "Ta-daaa! Thank you, thank you!" ... "Honk, honk! Coming through!" ... "I see scrap in your future!" ... "Cheers!"
+
+**k**
+
+> The man in @Audio 1, with exactly the same gravelly, charismatic voice, is the wisecracking hero of a comedy video game about scavengers and clumsy robots. He is in a good mood between two trips, tinkers with his gear and talks to himself: dry, warm, amused, clear and close to the microphone, not shouting. After each line there is one full second of silence. Completely dry studio recording: no echo, no reverb, no music, no background noise. The lines, in this order: "Treat yourself." ... "Ooh! New toy!" ... "How do I look? Don't answer." ... "Fashion is pain. Mostly theirs." ... "Duct tape. It fixes everything." ... "Junk out. Money in." ... "One more trip. What's the worst that could happen?" ... "Level up! I feel taller." ... "Grandma! I'm home!" ... "Is there a discount for heroes?" ... "Careful with that. It's mostly a bomb." ... "Echo! Hm. Nothing. Rude." ... "My horoscope said no robots today." ... "I should have packed two sandwiches."
 
 ### Sounds
 

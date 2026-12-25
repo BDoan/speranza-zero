@@ -101,10 +101,10 @@ export class HudState {
   /** Asks the screen to shut open sheets. */
   public closeAll = false;
 
-  /** `long`: how many seconds somebody takes to say it. */
-  public caption(who: Target, text: string, long = 1.9 + text.length * 0.03): void {
+  /** `long`: how many seconds it takes to say it, when it can be heard. */
+  public caption(who: Target, text: string, long = 0): void {
     this.captions = this.captions.filter((c) => c.who !== who);
-    this.captions.push({ who, name: who.name, text, team: who.team, left: long + 0.5, screen: null });
+    this.captions.push({ who, name: who.name, text, team: who.team, left: Math.max(2.4 + text.length * 0.03, long + 0.6), screen: null });
     if (this.captions.length > 3) this.captions.shift();
   }
 
