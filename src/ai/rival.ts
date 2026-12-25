@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { computeWeaponStats } from '../combat/ballistics';
+import { computeWeaponStats, GUNS } from '../combat/ballistics';
 import { T } from '../config/tuning';
 import { callName } from '../config/names';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { GunRack } from '../entities/guns';
 import { outfitFor, Person } from '../entities/people';
 import { Shape } from '../entities/robots';
-import { ComputedWeaponStats, WeaponBuild } from '../types/game';
+import { ComputedWeaponStats, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight } from '../world/materials';
 import { Arena } from './arena';
 import { angleBetween, Foe, Mode, rnd, turnTo } from './foe';
@@ -19,8 +19,6 @@ const v3 = new THREE.Vector3();
 const dir = new THREE.Vector3();
 
 const pick = <X>(a: readonly X[]): X => a[Math.floor(Math.random() * a.length)];
-
-const HIT: Record<WeaponBuild['platform'], number> = { carbine74: 14, vesper9: 10, ferro308: 34, kestrel12: 8 };
 
 const LOOKS: Record<'hostile' | 'neutral', { jacket: string; pack: string; head: string }[]> = {
   hostile: [
@@ -54,8 +52,9 @@ export class Squad {
   }
 }
 
-function randomGun(): WeaponBuild {
-  const platform = pick(['carbine74', 'carbine74', 'vesper9', 'vesper9', 'ferro308', 'kestrel12'] as const);
+/** `unusual`: the special guns that are around in this raid. */
+function randomGun(unusual: WeaponPlatformId[]): WeaponBuild {
+  const platform = unusual.length && Math.random() < 0.28 ? pick(unusual) : pick(['carbine74', 'carbine74', 'vesper9', 'vesper9', 'ferro308', 'kestrel12'] as const);
   return {
     platform,
     optic: platform === 'ferro308' ? 'scope4x' : pick(['iron', 'holo', 'holo'] as const),
@@ -108,7 +107,7 @@ export class Rival extends Foe {
     squad.members.push(this);
     const armor = 2 + Math.floor(Math.random() * 4);
     this.person = new Person(outfitFor(armor, pick(LOOKS[squad.team === 'neutral' ? 'neutral' : 'hostile'])), false);
-    const build = randomGun();
+    const build = randomGun(rack.ready());
     this.stats = computeWeaponStats(build);
     this.mag = this.stats.magCapacity;
     this.person.hold(rack.assemble(build, this.person.light));
@@ -245,7 +244,7 @@ export class Rival extends Foe {
       this.setAct('flank');
       return;
     }
-    const like = this.stats.pellets > 1 ? 7 : this.stats.fleshDamage > 60 ? 26 : 16;
+    const like = GUNS[this.gunId()].foe.like;
     const c = nav.findCover(this.pos, t.last, 13, 5, taken, (p) => Math.abs(Math.hypot(p.x - t.last.x, p.z - t.last.z) - like) * 0.45);
     if (c) {
       this.spot.copy(c);
@@ -406,37 +405,50 @@ export class Rival extends Foe {
   /** Short bursts. The first shots miss; staying in the open makes them better. */
   private shoot(dt: number, t: Track, loose: number): void {
     this.shotWait -= dt;
+    const id = this.gunId();
+    const g = GUNS[id];
+    if (this.burst > 0) this.person.gun!.spin = 1;
     if (!t.visible || this.reloading > 0 || this.mag <= 0 || this.shotWait > 0) return;
     const A = this.arena;
     if (Math.abs(angleBetween(this.yaw, Math.atan2(t.last.x - this.pos.x, t.last.z - this.pos.z))) > 0.3) return;
     if (this.burst <= 0) {
+      if (g.fires === 'arc' && this.pos.distanceTo(t.last) > g.reach) return;
       if (t.target === A.player && !A.tokens.take('ranged', this.id, 1.3, A.time)) {
         this.shotWait = 0.35;
         return;
       }
-      this.burst = this.stats.pellets > 1 || this.stats.fleshDamage > 60 ? 1 : 3 + Math.floor(Math.random() * 4);
+      this.burst = g.foe.burst[0] + Math.floor(Math.random() * (g.foe.burst[1] - g.foe.burst[0] + 1));
+      if (g.spinUp || g.fires === 'arc') {
+        // One hears it coming.
+        this.shotWait = g.spinUp ?? 0.4;
+        A.sound.play(g.spinUp ? 'millrace-up' : 'zap-jump', this.pos, 1, g.spinUp ? 1 : 0.6);
+        return;
+      }
     }
     this.burst--;
-    this.mag--;
-    this.shotWait = this.burst > 0 ? Math.max(0.085, this.stats.fireInterval) : rnd(0.45, 1.1) * (this.stats.fleshDamage > 60 ? 1.5 : 1);
+    this.mag -= g.volley ?? 1;
+    this.shotWait = this.burst > 0 ? Math.max(g.spinUp ? 0.06 : 0.085, this.stats.fireInterval) : rnd(0.45, 1.1) * g.foe.rest;
     this.person.muzzle(v1);
-    const speed = 125;
+    const speed = g.fires === 'blade' ? 25 : 125;
     this.lead(t, speed, v1, v2, 0.85);
     const v = Math.hypot(t.target.vel.x, t.target.vel.z);
     const miss = ((0.022 + 0.085 * Math.exp(-t.watched / 0.8) + v * 0.0034 + this.scared * 0.03) * loose) / (T.foeAim.v * this.skill * A.skill);
+    const k = miss + (this.stats.pellets > 1 ? 0.045 : 0);
     for (let i = 0; i < this.stats.pellets; i++) {
       dir.subVectors(v2, v1).normalize();
-      const k = miss + (this.stats.pellets > 1 ? 0.045 : 0);
       dir.x += rnd(-k, k);
       dir.y += rnd(-k, k) * 0.7;
       dir.z += rnd(-k, k);
-      A.shoot({ from: this, at: v1, dir: dir.normalize(), speed, damage: HIT[this.gunId()] * T.foeDamage.v, pen: this.stats.penPower, shield: 1, armor: 1, color: '#ffd27a', size: 0.05 });
+      dir.normalize();
+      if (g.fires === 'bullet') A.shoot({ from: this, at: v1, dir, speed, damage: g.foe.hit * T.foeDamage.v, pen: this.stats.penPower, shield: 1, armor: 1, color: '#ffd27a', size: 0.05 });
     }
     this.person.recoil(0.8);
-    A.fx.muzzle(v1, dir, 0.9, this.stats.suppressed);
-    A.sound.shot(this.gunId(), this.stats.suppressed, v1);
+    A.sound.shot(id, this.stats.suppressed, v1);
     A.noise(this.pos, this.stats.noiseRadius * 0.75, this, this.stats.suppressed ? 'quiet' : 'shot');
-    A.fx.shell(this.person.ejector(v3), v0.set(Math.cos(this.yaw) * -2, 1.6, Math.sin(this.yaw) * 2), this.stats.pellets > 1);
+    if (g.fires !== 'bullet' || g.volley) A.arsenal.rival(this, id, v1, v2, dir, t.target);
+    if (g.fires !== 'bullet') return;
+    A.fx.muzzle(v1, dir, g.volley ? 1.8 : 0.9, this.stats.suppressed);
+    if (!g.volley) A.fx.shell(this.person.ejector(v3), v0.set(Math.cos(this.yaw) * -2, 1.6, Math.sin(this.yaw) * 2), this.stats.pellets > 1);
   }
 
   private gunId(): WeaponBuild['platform'] {

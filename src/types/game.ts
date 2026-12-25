@@ -3,7 +3,17 @@
  * version of the game and stay as they are, so that old saves still load; the player never sees them. The names
  * on the screen are in `config/names.ts`, `systems/armory.ts` and in the item list below.
  */
-export type WeaponPlatformId = 'carbine74' | 'vesper9' | 'ferro308' | 'kestrel12';
+export type WeaponPlatformId =
+  | 'carbine74'
+  | 'vesper9'
+  | 'ferro308'
+  | 'kestrel12'
+  | 'twiceshy'
+  | 'bellringer'
+  | 'sawtooth'
+  | 'cloudburst'
+  | 'livewire'
+  | 'millrace';
 export type OpticId = 'iron' | 'holo' | 'scope4x';
 export type MuzzleId = 'flash' | 'comp' | 'suppressor';
 export type BarrelId = 'compact' | 'standard' | 'precision';
@@ -39,6 +49,8 @@ export interface ComputedWeaponStats {
   recoilKick: number;
   ergonomics: number;
   magCapacity: number;
+  /** Shots carried besides the ones in the gun. */
+  spare: number;
   reloadSec: number;
   noiseRadius: number;
   suppressed: boolean;

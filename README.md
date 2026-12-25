@@ -28,7 +28,9 @@ gone, but a free kit always waits at the station.
   and Bulwark. Rotors, legs, pods and tanks can be shot off.
 - **Rival lifters**, run by the computer: they search, take cover, flank, throw grenades, patch themselves up and fight
   the Wardens too. Some can be talked into a truce.
-- **Four guns** with sights, barrels, muzzles, magazines and rounds. What you pick is what you see in your hands.
+- **Ten guns.** Four plain ones to build from sights, barrels, muzzles, magazines and rounds, and six with rules of their
+  own: a double barrel that throws people, a rifle that rings, bouncing saw blades, canisters, lightning, turning barrels.
+  What you pick is what you see in your hands.
 - **Strong aim help** and an optional auto-fire, both adjustable.
 - **Three kinds of weather**: clear, frost and storm. The worse it is, the more there is to find.
 - A stash, three traders with jobs, a workbench, a doctor and a second cable line the whole town is saving for.

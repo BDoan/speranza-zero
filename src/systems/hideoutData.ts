@@ -1,5 +1,5 @@
-import { LootCategory, LootItem, LifterProfile, RaidResultSummary, template, TraderId } from '../types/game';
-import { add, MED_FULL } from './armory';
+import { LootCategory, LootItem, LifterProfile, RaidResultSummary, template, TraderId, WeaponPlatformId } from '../types/game';
+import { add, gear, MED_FULL } from './armory';
 import { cells } from './stashGrid';
 
 /** People in Cresta who buy things and hand out jobs. Ids are from the first version and stay for old saves. */
@@ -36,7 +36,20 @@ export interface ContractDef {
     | 'crafts';
 }
 
-export const CATEGORY_NAME: Record<LootCategory, string> = { arc_core: 'machine parts', weapon_part: 'gun and vest parts', medical: 'medicine', intel: 'papers and radios', valuable: 'valuables' };
+/** What goes into something made at home: any thing of a category, or one certain thing. */
+export type Need = LootCategory | 'servo_pair' | 'ion_battery' | 'firefly_fuel_cell' | 'leaper_gyro_core';
+
+export const CATEGORY_NAME: Record<Need, string> = {
+  arc_core: 'machine parts',
+  weapon_part: 'gun and vest parts',
+  medical: 'medicine',
+  intel: 'papers and radios',
+  valuable: 'valuables',
+  servo_pair: template('servo_pair').name,
+  ion_battery: template('ion_battery').name,
+  firefly_fuel_cell: template('firefly_fuel_cell').name,
+  leaper_gyro_core: template('leaper_gyro_core').name
+};
 
 export const TRADERS: Record<TraderId, TraderSpec> = {
   shani: {
@@ -91,9 +104,25 @@ export interface CraftRecipe {
   icon: string;
   costCredits: number;
   /** Things from the stash that go into it. */
-  needs: { category: LootCategory; n: number } | null;
+  needs: { category: Need; n: number } | null;
   make: (p: LifterProfile) => string;
 }
+
+/** An unusual gun out of what the valley leaves lying around: cheaper than at Bram's. */
+const build = (id: WeaponPlatformId, minLevel: number, costCredits: number, category: Need, n: number, subtitle: string): CraftRecipe => ({
+  id: `craft_${id}`,
+  station: 'workbench',
+  minLevel,
+  title: gear(`gun:${id}`)!.name,
+  subtitle,
+  icon: 'gun',
+  costCredits,
+  needs: { category, n },
+  make: (p) => {
+    add(p, `gun:${id}`);
+    return `The ${gear(`gun:${id}`)!.name} is in your armory`;
+  }
+});
 
 export const CRAFT_RECIPES: CraftRecipe[] = [
   {
@@ -139,6 +168,12 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
       return 'A shield pack III is in your armory';
     }
   },
+  build('twiceshy', 1, 500, 'weapon_part', 2, 'Two barrels, one kick'),
+  build('bellringer', 1, 2600, 'weapon_part', 3, 'A lever rifle that rings on weak spots'),
+  build('sawtooth', 2, 3900, 'servo_pair', 1, 'Throws saw blades'),
+  build('cloudburst', 2, 3600, 'firefly_fuel_cell', 1, 'Lobs canisters over walls'),
+  build('livewire', 2, 4600, 'ion_battery', 2, 'Lightning that jumps'),
+  build('millrace', 3, 3400, 'leaper_gyro_core', 1, 'Six barrels round a machine heart'),
   {
     id: 'craft_trauma_bundle',
     station: 'medstation',
@@ -213,8 +248,8 @@ export function sell(p: LifterProfile, ids: string[]): number {
 }
 
 /** The cheapest things in the stash that a recipe would take, or null. */
-export function takeFor(p: LifterProfile, category: LootCategory, n: number): LootItem[] | null {
-  const fit = p.stash.filter((i) => i.category === category).sort((a, b) => a.value - b.value || cells([b]) - cells([a]));
+export function takeFor(p: LifterProfile, category: Need, n: number): LootItem[] | null {
+  const fit = p.stash.filter((i) => i.category === category || i.templateId === category).sort((a, b) => a.value - b.value || cells([b]) - cells([a]));
   return fit.length >= n ? fit.slice(0, n) : null;
 }
 

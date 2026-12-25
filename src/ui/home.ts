@@ -1,4 +1,4 @@
-import { computeWeaponStats } from '../combat/ballistics';
+import { computeWeaponStats, fits } from '../combat/ballistics';
 import { GAME } from '../config/names';
 import { FreeArea, LobbyView } from '../engine/lobby';
 import { buy, equip, fillMeds, fillPrice, freeKit, Gear, gear, GearKind, gearOf, insurePrice, kitWorth, MED_FULL, MED_NAME, MED_PRICE, medsWorth, owned, put, rebuy, rebuyPrice, worn } from '../systems/armory';
@@ -366,7 +366,8 @@ export class Home {
     const w = worn(p.loadout);
     if (this.slot === 'meds') return this.medsPage();
     if (this.slot) return this.slotPage(this.slot);
-    const cards = SLOTS.map(([kind, label, ico]) => {
+    const taken = SLOTS.filter(([k]) => k === 'gun' || k === 'armor' || k === 'shield' || fits(p.loadout.weapon.platform, k));
+    const cards = taken.map(([kind, label, ico]) => {
       const g = gear(w[kind])!;
       const b = el('button.slot', { 'data-slot': kind, click: () => {
         this.a.click();

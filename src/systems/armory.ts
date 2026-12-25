@@ -1,3 +1,4 @@
+import { fits, PartKind } from '../combat/ballistics';
 import { GUN_NAMES } from '../config/names';
 import { LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, WeaponBuild } from '../types/game';
 
@@ -21,6 +22,12 @@ export const GEAR: Gear[] = [
   g('gun', 'vesper9', GUN_NAMES.vesper9, 3200, 'Fast fire and quick hands, best up close.'),
   g('gun', 'kestrel12', GUN_NAMES.kestrel12, 4200, 'One shell ends most talks across a room.'),
   g('gun', 'ferro308', GUN_NAMES.ferro308, 7500, 'Slow, loud and deadly far away.'),
+  g('gun', 'twiceshy', GUN_NAMES.twiceshy, 1900, 'Both barrels at once, and they fly. A roll or a kill loads it.'),
+  g('gun', 'bellringer', GUN_NAMES.bellringer, 4800, 'Weak spots ring. The third ring in a row floors them.'),
+  g('gun', 'sawtooth', GUN_NAMES.sawtooth, 6200, 'Blades go through everybody and bounce off walls.'),
+  g('gun', 'cloudburst', GUN_NAMES.cloudburst, 6900, 'Lobs canisters over walls. Aim to see where they land.'),
+  g('gun', 'livewire', GUN_NAMES.livewire, 8200, 'Lightning that jumps from one enemy to the next.'),
+  g('gun', 'millrace', GUN_NAMES.millrace, 8900, 'A hundred and twenty rounds, once the barrels turn.'),
   g('optic', 'iron', 'Iron sights', 0, 'Light, nothing in the way.'),
   g('optic', 'holo', 'Red dot', 1200, 'Clear aim, a little closer.'),
   g('optic', 'scope4x', 'Long scope', 3600, 'Sees across the valley. Slow to raise.'),
@@ -121,8 +128,15 @@ export function equip(p: LifterProfile, key: string): boolean {
   return true;
 }
 
+/** True for a part that is chosen but does not fit the gun in hand. It stays at home. */
+const idle = (l: LifterLoadout, kind: GearKind): boolean => kind !== 'gun' && kind !== 'armor' && kind !== 'shield' && !fits(l.weapon.platform, kind satisfies PartKind);
+
 /** Pieces of a kit that cost something. */
-export const pieces = (l: LifterLoadout): Gear[] => Object.values(worn(l)).map((k) => gear(k)!).filter((x) => x && x.price > 0);
+export const pieces = (l: LifterLoadout): Gear[] =>
+  (Object.entries(worn(l)) as [GearKind, string][])
+    .filter(([kind]) => !idle(l, kind))
+    .map(([, key]) => gear(key)!)
+    .filter((x) => x && x.price > 0);
 
 export const medsWorth = (m: MedPouch): number => (Object.keys(MED_PRICE) as (keyof MedPouch)[]).reduce((a, k) => a + m[k] * MED_PRICE[k], 0);
 export const kitWorth = (l: LifterLoadout): number => pieces(l).reduce((a, x) => a + x.price, 0) + medsWorth(l.meds);
@@ -231,7 +245,13 @@ const FINDS: [string, number][] = [
   ['armor:4', 1],
   ['shield:2', 2],
   ['gun:vesper9', 2],
-  ['gun:kestrel12', 1]
+  ['gun:kestrel12', 1],
+  ['gun:twiceshy', 2],
+  ['gun:bellringer', 1],
+  ['gun:sawtooth', 0.6],
+  ['gun:cloudburst', 0.6],
+  ['gun:livewire', 0.4],
+  ['gun:millrace', 0.4]
 ];
 
 export function findGear(): LootItem {
