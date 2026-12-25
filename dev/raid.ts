@@ -127,6 +127,13 @@ const test = {
     scene.add(p.root);
     return p;
   },
+  /** Finds the ways again after solid things were added to `valley().solids`. */
+  survey() {
+    const t0 = performance.now();
+    nav = new Nav(valley.solids);
+    return Math.round(performance.now() - t0);
+  },
+  nav: () => nav,
   /** Sends a body along random ways and tells where it gets caught. */
   walk(n: number, wide = 0.6, body = 0.36) {
     const spots: Record<string, number> = {};
@@ -146,7 +153,7 @@ const test = {
         continue;
       }
       const p = a.clone();
-      p.y = s.height(p.x, p.z);
+      p.y = s.height(p.x, p.z, p.y);
       let still = 0;
       const last = p.clone();
       for (let step = 0; way.length && step < 6000; step++) {
@@ -159,7 +166,7 @@ const test = {
         p.x += ((q.x - p.x) / d) * Math.min(d, 0.12);
         p.z += ((q.z - p.z) / d) * Math.min(d, 0.12);
         s.push(p, body, 1.75);
-        const h = s.height(p.x, p.z);
+        const h = s.height(p.x, p.z, p.y);
         p.y += (h - p.y) * 0.4;
         if (step % 20 === 19) {
           if (p.distanceTo(last) < 0.3) still++;

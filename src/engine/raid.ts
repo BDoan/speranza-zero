@@ -131,7 +131,7 @@ export class Raid implements Arena {
   ) {
     this.solids = valley.solids;
     this.solidMark = this.solids.mark();
-    this.fx = new Effects((x, z) => this.solids.height(x, z));
+    this.fx = new Effects((x, z, y) => this.solids.height(x, z, y));
     this.scene.add(this.fx.group);
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
@@ -199,7 +199,7 @@ export class Raid implements Arena {
     const l = this.entry;
     l.car.updateMatrixWorld(true);
     v0.copy(p.carAt).applyMatrix4(l.car.matrixWorld);
-    v0.y = this.solids.height(v0.x, v0.z);
+    v0.y = this.solids.height(v0.x, v0.z, v0.y);
     p.car = null;
     const yaw = p.yaw;
     const pitch = p.pitch;
@@ -253,8 +253,8 @@ export class Raid implements Arena {
 
   // ------------------------------------------------------------------ what enemies need (Arena)
 
-  public light(x: number, z: number, out: THREE.Color): void {
-    this.valley.lightAt(x, z, out);
+  public light(p: THREE.Vector3, out: THREE.Color): void {
+    this.valley.lightAt(p, out);
   }
 
   public mayPath(): boolean {
@@ -396,7 +396,7 @@ export class Raid implements Arena {
     this.squads.push(sq);
     for (let i = 0; i < n; i++) {
       const r = new Rival(this, this.rack, sq);
-      r.place(this.nav.snap(v0.set(at.x + rnd(-1.6, 1.6), 0, at.z + rnd(-1.6, 1.6)).clone(), 0.7));
+      r.place(this.nav.snap(v0.set(at.x + rnd(-1.6, 1.6), at.y, at.z + rnd(-1.6, 1.6)).clone(), 0.7));
       this.foes.push(r);
     }
     return sq.members;

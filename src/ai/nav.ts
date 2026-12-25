@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCKS_FEET, BLOCKS_SHOTS, Solids } from '../world/solids';
+import { BLOCKS_SHOTS, Solids } from '../world/solids';
 
 const X0 = -72;
 const Z0 = -60;
@@ -9,8 +9,21 @@ const DIRS = 16;
 /** The eight neighbours of a square: four beside it, then four across the corners. */
 const DX = [1, -1, 0, 0, 1, 1, -1, -1];
 const DZ = [0, 0, 1, -1, 1, -1, 1, -1];
-/** Bit of the neighbour at (dx, dz), looked up by (dz + 1) * 3 + dx + 1. */
-const LINK = [7, 3, 5, 1, 8, 0, 6, 2, 4].map((d) => (d < 8 ? 1 << d : 255));
+/** For the way across a corner: the two squares beside it that must be free as well. */
+const BESIDE = [[0, 2], [0, 3], [1, 2], [1, 3]];
+/** Which way the neighbour at (dx, dz) lies, looked up by (dz + 1) * 3 + dx + 1; 8 = the square itself. */
+const WAY = [7, 3, 5, 1, 8, 0, 6, 2, 4];
+/** Heights this far apart are different storeys. */
+const STOREY = 1.3;
+const FAR = 6;
+/** The slimmest walkers need this much room. */
+const SLIM = 0.6;
+/** Ways close to walls count this much longer. */
+const NARROW = 1.35;
+/** From how many far corners the ways are measured. */
+const CORNERS = 5;
+/** Someone standing needs this much room above the floor. */
+const TALL = 1.8;
 
 interface Cover {
   /** One bit per direction: something chest-high, or taller than a person, stands there. */
@@ -18,157 +31,325 @@ interface Cover {
   high: number;
 }
 
+/** What the search needs to know about a place: any vector will do. */
+type Spot = { x: number; y: number; z: number };
+
 /**
- * Where feet can go: one square per metre, with the distance to the nearest wall. Finds ways round
- * things, and places to hide behind.
+ * Where feet can go: one place per square metre, and in buildings one more for every storey, with
+ * the distance to the nearest wall. Finds ways round things, up and down stairs, and places to hide
+ * behind.
  */
 export class Nav {
-  private room = new Float32Array(W * H);
-  private high = new Float32Array(W * H);
+  /** Places in the order of their squares; those of upper storeys follow after them. */
+  private readonly count: number;
+  private readonly square: Int32Array;
+  private readonly high: Float32Array;
+  private readonly room: Float32Array;
+  /** Eight per place: the places in the next squares that are nearest in height, or -1 where there is only a drop. */
+  private readonly side: Int32Array;
+  /** The same, but only where a body can really walk there: thin walls fall between squares. */
+  private readonly next: Int32Array;
+  /** Squares with several storeys: their places from the ground up. */
+  private readonly stacks = new Map<number, number[]>();
   private covers = new Map<number, Cover>();
-  private g = new Float32Array(W * H);
-  private from = new Int32Array(W * H);
-  private stamp = new Uint32Array(W * H);
-  private done = new Uint32Array(W * H);
+  /** For every width of walker: the places that hang together with the open valley. */
+  private readonly lands = new Map<number, Uint8Array>();
+  /** Walking distances from a few far corners to every place. They tell the search how long a way really is, stairs included. */
+  private readonly far: Float32Array[] = [];
+  private readonly g: Float32Array;
+  private readonly from: Int32Array;
+  private readonly stamp: Uint32Array;
+  private readonly done: Uint32Array;
   private run = 0;
   private heap: number[] = [];
-  private key = new Float32Array(W * H);
-  /** One bit for each of the eight neighbours that can really be walked to: thin walls fall between squares. */
-  private links = new Uint8Array(W * H);
+  private readonly key: Float32Array;
 
   constructor(private solids: Solids) {
+    const square: number[] = [];
+    const high: number[] = [];
+    const room: number[] = [];
+    const upper: number[][] = [];
+    for (let k = 0; k < W * H; k++) {
+      const x = X0 + (k % W) + 0.5;
+      const z = Z0 + Math.floor(k / W) + 0.5;
+      const levels = solids.levels(x, z);
+      levels.forEach((l, i) => {
+        const above = levels[i + 1];
+        const ok = !(above && above.under - l.y < TALL) && solids.free(x, z, 0.38, l.y);
+        if (i > 0) return void upper.push([k, l.y, ok ? FAR : 0]);
+        square.push(k);
+        high.push(l.y);
+        room.push(ok ? FAR : 0);
+      });
+    }
+    for (const [k, y, r] of upper) {
+      this.stacks.set(k, [...(this.stacks.get(k) ?? [k]), square.length]);
+      square.push(k);
+      high.push(y);
+      room.push(r);
+    }
+    const n = (this.count = square.length);
+    this.square = Int32Array.from(square);
+    this.high = Float32Array.from(high);
+    this.room = Float32Array.from(room);
+    this.side = new Int32Array(n * 8).fill(-1);
+    this.next = new Int32Array(n * 8).fill(-1);
+    this.g = new Float32Array(n);
+    this.from = new Int32Array(n);
+    this.stamp = new Uint32Array(n);
+    this.done = new Uint32Array(n);
+    this.key = new Float32Array(n);
     this.build();
+  }
+
+  private inner(k: number): boolean {
+    const i = this.square[k] % W;
+    const j = Math.floor(this.square[k] / W);
+    return i > 0 && j > 0 && i < W - 1 && j < H - 1;
+  }
+
+  private beside(k: number, d: number): number {
+    const o = this.square[k] + DX[d] + DZ[d] * W;
+    const stack = this.stacks.get(o);
+    if (!stack) return k < W * H || Math.abs(this.high[o] - this.high[k]) < STOREY ? o : -1;
+    const best = this.level(stack, this.high[k]);
+    return Math.abs(this.high[best] - this.high[k]) < STOREY ? best : -1;
+  }
+
+  /** The place in a stack that is nearest in height. Free ones come first: the foot of the stairs, not the floor under them. */
+  private level(stack: number[], y: number): number {
+    let best = stack[0];
+    let near = Infinity;
+    for (const o of stack) {
+      const d = Math.abs(this.high[o] - y) + (this.room[o] ? 0 : STOREY);
+      if (d < near) [near, best] = [d, o];
+    }
+    return best;
   }
 
   private build(): void {
     const s = this.solids;
-    const far = 6;
-    for (let j = 0; j < H; j++) {
-      for (let i = 0; i < W; i++) {
-        const k = j * W + i;
-        const x = X0 + i + 0.5;
-        const z = Z0 + j + 0.5;
-        this.high[k] = s.height(x, z);
-        this.room[k] = s.free(x, z, 0.38) ? far : 0;
-      }
+    const r = this.room;
+    const side = this.side;
+    for (let k = 0; k < this.count; k++) {
+      if (this.inner(k)) for (let d = 0; d < 8; d++) side[k * 8 + d] = this.beside(k, d);
+      else r[k] = 0;
     }
     // Steep steps count as walls.
-    for (let j = 1; j < H - 1; j++) {
-      for (let i = 1; i < W - 1; i++) {
-        const k = j * W + i;
-        if (!this.room[k]) continue;
-        const h = this.high[k];
-        let lone = true;
-        for (const d of [1, -1, W, -W]) if (Math.abs(this.high[k + d] - h) < 0.6 && this.room[k + d]) lone = false;
-        if (lone) this.room[k] = 0;
+    for (let k = 0; k < this.count; k++) {
+      if (!r[k]) continue;
+      let lone = true;
+      for (let d = 0; d < 4; d++) {
+        const o = side[k * 8 + d];
+        if (o >= 0 && Math.abs(this.high[o] - this.high[k]) < 0.7 && r[o]) lone = false;
       }
+      if (lone) r[k] = 0;
     }
     // Can a body walk from square to square?
     const body = 0.36;
-    for (let j = 1; j < H - 1; j++) {
-      for (let i = 1; i < W - 1; i++) {
-        const k = j * W + i;
-        if (!this.room[k]) continue;
-        const x = X0 + i + 0.5;
-        const z = Z0 + j + 0.5;
-        const wideOpen = s.free(x, z, 1.75);
-        for (let d = 0; d < 8; d++) {
-          const o = k + DX[d] + DZ[d] * W;
-          if (!this.room[o]) continue;
-          let ok = Math.abs(this.high[o] - this.high[k]) < (d > 3 ? 0.95 : 0.7);
-          if (ok && !wideOpen) {
-            let y = this.high[k];
-            for (let n = 1; ok && n <= 4; n++) {
-              const px = x + (DX[d] * n) / 4;
-              const pz = z + (DZ[d] * n) / 4;
-              ok = s.free(px, pz, body, y);
-              const h = s.height(px, pz);
-              if (h > y + 0.42) ok = false;
-              y = h;
-            }
+    for (let k = 0; k < this.count; k++) {
+      if (!r[k]) continue;
+      const c = this.square[k];
+      const x = X0 + (c % W) + 0.5;
+      const z = Z0 + Math.floor(c / W) + 0.5;
+      const wideOpen = k < W * H && !this.stacks.has(c) && s.free(x, z, 1.75, this.high[k]);
+      for (let d = 0; d < 8; d++) {
+        const o = side[k * 8 + d];
+        if (o < 0 || !r[o]) continue;
+        let ok = Math.abs(this.high[o] - this.high[k]) < (d > 3 ? 0.95 : 0.7);
+        if (ok && !(wideOpen && !this.stacks.has(this.square[o]))) {
+          let y = this.high[k];
+          for (let n = 1; ok && n <= 4; n++) {
+            const px = x + (DX[d] * n) / 4;
+            const pz = z + (DZ[d] * n) / 4;
+            ok = s.free(px, pz, body, y);
+            const h = s.height(px, pz, y);
+            if (h > y + 0.42 || h < y - 0.75) ok = false;
+            y = h;
           }
-          if (ok) this.links[k] |= 1 << d;
+          if (Math.abs(y - this.high[o]) > 0.3) ok = false;
         }
+        if (ok) this.next[k * 8 + d] = o;
       }
     }
-    for (let j = 1; j < H - 1; j++) {
-      for (let i = 1; i < W - 1; i++) {
-        const k = j * W + i;
-        // Beside a thin wall there is room for a person, not for a big machine.
-        if (this.room[k]) for (let d = 0; d < 4; d++) if (!(this.links[k] & (1 << d)) && this.room[k + DX[d] + DZ[d] * W]) this.room[k] = Math.min(this.room[k], 0.75);
+    // Beside a thin wall there is room for a person, not for a big machine.
+    for (let k = 0; k < this.count; k++) {
+      if (!r[k]) continue;
+      for (let d = 0; d < 4; d++) {
+        const o = side[k * 8 + d];
+        if (this.next[k * 8 + d] < 0 && (o < 0 || r[o])) r[k] = Math.min(r[k], 0.75);
       }
     }
     // Places nobody can walk to are no places at all.
-    const seen = new Uint8Array(W * H);
-    const todo = [this.index(0, 50)];
-    seen[todo[0]] = 1;
+    const seen = new Uint8Array(this.count);
+    const start = this.at({ x: 0, y: 0, z: 50 });
+    const todo = [start];
+    seen[start] = 1;
     while (todo.length) {
       const k = todo.pop()!;
       for (let d = 0; d < 8; d++) {
-        const o = k + DX[d] + DZ[d] * W;
-        if (!(this.links[k] & (1 << d)) || seen[o]) continue;
+        const o = this.next[k * 8 + d];
+        if (o < 0 || seen[o]) continue;
         seen[o] = 1;
         todo.push(o);
       }
     }
-    for (let k = 0; k < W * H; k++) if (!seen[k]) this.room[k] = 0;
-    // Distance to the nearest wall, in two sweeps.
-    const r = this.room;
-    const q = Math.SQRT2;
-    for (let j = 0; j < H; j++) {
-      for (let i = 0; i < W; i++) {
-        const k = j * W + i;
-        if (i === 0 || j === 0 || i === W - 1 || j === H - 1) {
-          r[k] = 0;
-          continue;
-        }
-        r[k] = Math.min(r[k], r[k - 1] + 1, r[k - W] + 1, r[k - W - 1] + q, r[k - W + 1] + q);
-      }
-    }
-    for (let j = H - 2; j > 0; j--) {
-      for (let i = W - 2; i > 0; i--) {
-        const k = j * W + i;
-        r[k] = Math.min(r[k], r[k + 1] + 1, r[k + W] + 1, r[k + W + 1] + q, r[k + W - 1] + q);
-      }
+    for (let k = 0; k < this.count; k++) if (!seen[k]) r[k] = 0;
+    this.measure();
+    this.survey(start);
+  }
+
+  /** Picks far corners, each as far as possible from those before it, and measures the ways from there. */
+  private survey(start: number): void {
+    let near = this.distances(start);
+    for (let n = 0; n < CORNERS; n++) {
+      let corner = start;
+      for (let k = 0; k < this.count; k++) if (this.room[k] && near[k] < Infinity && near[k] > near[corner]) corner = k;
+      const far = this.distances(corner);
+      this.far.push(far);
+      near = n ? near.map((d, k) => Math.min(d, far[k])) : far.slice();
     }
   }
 
-  private index(x: number, z: number): number {
-    const i = Math.max(0, Math.min(W - 1, Math.floor(x - X0)));
-    const j = Math.max(0, Math.min(H - 1, Math.floor(z - Z0)));
-    return j * W + i;
+  /** How far it is to walk from one place to all others. */
+  private distances(from: number): Float32Array {
+    const out = new Float32Array(this.count).fill(Infinity);
+    const run = ++this.run;
+    this.heap.length = 0;
+    out[from] = 0;
+    this.pushHeap(from, 0);
+    while (this.heap.length) {
+      const k = this.popHeap();
+      if (this.done[k] === run) continue;
+      this.done[k] = run;
+      for (let d = 0; d < 8; d++) {
+        const o = this.next[k * 8 + d];
+        if (o < 0 || this.done[o] === run) continue;
+        const g = out[k] + (d > 3 ? 1.414 : 1) * (this.room[o] < SLIM + 0.8 ? NARROW : 1);
+        if (g >= out[o]) continue;
+        out[o] = g;
+        this.pushHeap(o, g);
+      }
+    }
+    return out;
+  }
+
+  /** The places a walker of this width can get to: 1 on the largest piece of land, 0 elsewhere. */
+  private land(wide: number): Uint8Array {
+    let land = this.lands.get(wide);
+    if (land) return land;
+    land = new Uint8Array(this.count);
+    const piece = new Int32Array(this.count);
+    let most = 0;
+    let largest = 0;
+    let id = 0;
+    for (let k = 0; k < this.count; k++) {
+      if (piece[k] || this.room[k] < wide) continue;
+      piece[k] = ++id;
+      const todo = [k];
+      let size = 0;
+      while (todo.length) {
+        const a = todo.pop()!;
+        size++;
+        for (let d = 0; d < 4; d++) {
+          const o = this.next[a * 8 + d];
+          if (o < 0 || piece[o] || this.room[o] < wide) continue;
+          piece[o] = id;
+          todo.push(o);
+        }
+      }
+      if (size > most) [most, largest] = [size, id];
+    }
+    for (let k = 0; k < this.count; k++) land[k] = most && piece[k] === largest ? 1 : 0;
+    this.lands.set(wide, land);
+    return land;
+  }
+
+  /** Distance to the nearest wall or edge, in sweeps to and fro until nothing changes. */
+  private measure(): void {
+    const r = this.room;
+    const pull = (k: number): boolean => {
+      if (!r[k]) return false;
+      let low = r[k];
+      for (let d = 0; d < 8; d++) {
+        const o = this.side[k * 8 + d];
+        low = Math.min(low, (o < 0 ? 0 : r[o]) + (d > 3 ? Math.SQRT2 : 1));
+      }
+      if (low >= r[k]) return false;
+      r[k] = low;
+      return true;
+    };
+    for (let pass = 0, more = true; more && pass < 8; pass++) {
+      more = false;
+      for (let k = 0; k < this.count; k++) more = pull(k) || more;
+      for (let k = this.count - 1; k >= 0; k--) more = pull(k) || more;
+    }
+  }
+
+  /** The place someone at p stands on. */
+  private at(p: Spot): number {
+    const i = Math.max(0, Math.min(W - 1, Math.floor(p.x - X0)));
+    const j = Math.max(0, Math.min(H - 1, Math.floor(p.z - Z0)));
+    const c = j * W + i;
+    const stack = this.stacks.get(c);
+    if (!stack) return c;
+    // The floor below, not the nearer ceiling.
+    let best = stack[0];
+    for (const o of stack) if (this.high[o] < p.y + 0.7) best = o;
+    return best;
   }
 
   private place(k: number, out: THREE.Vector3): THREE.Vector3 {
-    return out.set(X0 + (k % W) + 0.5, this.high[k], Z0 + Math.floor(k / W) + 0.5);
+    const c = this.square[k];
+    return out.set(X0 + (c % W) + 0.5, this.high[k], Z0 + Math.floor(c / W) + 0.5);
   }
 
   /** Room around a place, in metres; 0 inside walls. */
-  public space(x: number, z: number): number {
-    return this.room[this.index(x, z)];
+  public space(p: Spot): number {
+    return this.room[this.at(p)];
   }
 
-  /** The nearest square with enough room. */
-  public nearest(x: number, z: number, wide = 0.7): number {
-    const k = this.index(x, z);
-    if (this.room[k] >= wide) return k;
-    const ci = k % W;
-    const cj = Math.floor(k / W);
-    for (let r = 1; r < 14; r++) {
+  /** Looks at every square round p, ring by ring; `use` gets the place that is on p's storey. */
+  private around(p: Spot, rings: number, use: (k: number, dx: number, dz: number) => void, enough?: () => boolean): void {
+    const ci = Math.floor(p.x - X0);
+    const cj = Math.floor(p.z - Z0);
+    for (let r = 0; r <= rings; r++) {
+      for (let j = cj - r; j <= cj + r; j++) {
+        if (j < 0 || j >= H) continue;
+        const edge = j === cj - r || j === cj + r;
+        for (let i = ci - r; i <= ci + r; i += edge || !r ? 1 : 2 * r) {
+          if (i < 0 || i >= W) continue;
+          const c = j * W + i;
+          const stack = this.stacks.get(c);
+          const k = stack ? this.level(stack, p.y) : c;
+          use(k, i - ci, j - cj);
+        }
+      }
+      if (enough?.()) return;
+    }
+  }
+
+  /** The nearest square with enough room, on the same storey if there is one. */
+  private nearest(p: Spot, wide: number): number {
+    const k = this.at(p);
+    const land = this.land(wide);
+    if (land[k]) return k;
+    for (const tall of [STOREY * 1.6, Infinity]) {
       let best = -1;
       let near = Infinity;
-      for (let j = Math.max(0, cj - r); j <= Math.min(H - 1, cj + r); j++) {
-        for (let i = Math.max(0, ci - r); i <= Math.min(W - 1, ci + r); i++) {
-          if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
-          const o = j * W + i;
-          if (this.room[o] < wide) continue;
-          const d = (i - ci) ** 2 + (j - cj) ** 2;
+      this.around(
+        p,
+        13,
+        (o, dx, dz) => {
+          if (!land[o] || Math.abs(this.high[o] - p.y) > tall) return;
+          const d = dx * dx + dz * dz;
           if (d < near) {
             near = d;
             best = o;
           }
-        }
-      }
+        },
+        () => best >= 0
+      );
       if (best >= 0) return best;
     }
     return k;
@@ -176,27 +357,23 @@ export class Nav {
 
   /** The square to set out from: the nearest one that is not behind a wall. */
   private stand(p: THREE.Vector3, wide: number): number {
-    const k = this.index(p.x, p.z);
+    const k = this.at(p);
     if (this.room[k] >= wide) return k;
-    const ci = k % W;
-    const cj = Math.floor(k / W);
     let best = -1;
     let near = Infinity;
-    for (let j = Math.max(0, cj - 4); j <= Math.min(H - 1, cj + 4); j++) {
-      for (let i = Math.max(0, ci - 4); i <= Math.min(W - 1, ci + 4); i++) {
-        const o = j * W + i;
-        if (this.room[o] < wide) continue;
-        const d = (X0 + i + 0.5 - p.x) ** 2 + (Z0 + j + 0.5 - p.z) ** 2;
-        if (d >= near || !this.reach(p, this.place(o, Nav.q), 0.15)) continue;
-        near = d;
-        best = o;
-      }
-    }
-    return best >= 0 ? best : this.nearest(p.x, p.z, wide);
+    this.around(p, 4, (o) => {
+      if (this.room[o] < wide) return;
+      const q = this.place(o, Nav.q);
+      const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 + (q.y - p.y) ** 2;
+      if (d >= near || !this.reach(p, q, 0.15)) return;
+      near = d;
+      best = o;
+    });
+    return best >= 0 ? best : this.nearest(p, wide);
   }
 
   public snap(p: THREE.Vector3, wide = 0.7): THREE.Vector3 {
-    return this.place(this.nearest(p.x, p.z, wide), p);
+    return this.place(this.nearest(p, wide), p);
   }
 
   private pushHeap(k: number, f: number): void {
@@ -241,14 +418,22 @@ export class Nav {
   public path(a: THREE.Vector3, b: THREE.Vector3, wide: number, out: THREE.Vector3[], avoid?: { p: THREE.Vector3; r: number; cost: number }): boolean {
     out.length = 0;
     const start = this.stand(a, wide);
-    const goal = this.nearest(b.x, b.z, wide);
+    const goal = this.nearest(b, wide);
     const run = ++this.run;
-    const gi = goal % W;
-    const gj = Math.floor(goal / W);
+    const gi = this.square[goal] % W;
+    const gj = Math.floor(this.square[goal] / W);
+    const gy = this.high[goal];
     const guess = (k: number) => {
-      const dx = Math.abs((k % W) - gi);
-      const dz = Math.abs(Math.floor(k / W) - gj);
-      return Math.max(dx, dz) + 0.414 * Math.min(dx, dz);
+      const c = this.square[k];
+      const dx = Math.abs((c % W) - gi);
+      const dz = Math.abs(Math.floor(c / W) - gj);
+      let left = Math.max(dx, dz) + 0.414 * Math.min(dx, dz);
+      // Seen from a far corner, the way between two places is at least as long as they lie apart.
+      for (const far of this.far) {
+        const apart = Math.abs(far[goal] - far[k]);
+        if (apart > left && apart < Infinity) left = apart;
+      }
+      return left;
     };
     this.heap.length = 0;
     this.g[start] = 0;
@@ -258,7 +443,7 @@ export class Nav {
     let best = start;
     let bestLeft = guess(start);
     let steps = 0;
-    while (this.heap.length && steps++ < 7000) {
+    while (this.heap.length && steps++ < 8000) {
       const k = this.popHeap();
       if (this.done[k] === run) continue;
       this.done[k] = run;
@@ -271,23 +456,18 @@ export class Nav {
         bestLeft = left;
         best = k;
       }
-      const links = this.links[k];
       for (let d = 0; d < 8; d++) {
-        if (!(links & (1 << d))) continue;
-        const di = DX[d];
-        const dj = DZ[d];
-        const o = k + di + dj * W;
-        if (this.done[o] === run) continue;
+        const o = this.next[k * 8 + d];
+        if (o < 0 || this.done[o] === run) continue;
         const room = this.room[o];
         if (room < wide) continue;
         // No cutting across corners.
-        if (di && dj && (this.room[k + di] < wide * 0.7 || this.room[k + dj * W] < wide * 0.7)) continue;
-        let cost = di && dj ? 1.414 : 1;
-        if (room < wide + 0.8) cost *= 1.35;
+        if (d > 3 && (this.roomBeside(k, BESIDE[d - 4][0]) < wide * 0.7 || this.roomBeside(k, BESIDE[d - 4][1]) < wide * 0.7)) continue;
+        let cost = d > 3 ? 1.414 : 1;
+        if (room < wide + 0.8) cost *= NARROW;
         if (avoid) {
-          const dx = X0 + (o % W) + 0.5 - avoid.p.x;
-          const dz = Z0 + Math.floor(o / W) + 0.5 - avoid.p.z;
-          const r = Math.hypot(dx, dz);
+          const p = this.place(o, Nav.p);
+          const r = Math.hypot(p.x - avoid.p.x, p.z - avoid.p.z);
           if (r < avoid.r) cost *= 1 + avoid.cost * (1 - r / avoid.r);
         }
         const g = this.g[k] + cost;
@@ -295,7 +475,8 @@ export class Nav {
         this.stamp[o] = run;
         this.g[o] = g;
         this.from[o] = k;
-        this.pushHeap(o, g + guess(o));
+        // A little haste: of many equal ways across open ground it follows one, not all.
+        this.pushHeap(o, g + guess(o) * 1.08);
       }
     }
     const cells: number[] = [];
@@ -309,30 +490,38 @@ export class Nav {
       out.push(this.place(cells[j], new THREE.Vector3()));
       i = j;
     }
-    if (best === goal && out.length && this.space(b.x, b.z) >= wide * 0.8) out[out.length - 1].set(b.x, this.solids.height(b.x, b.z), b.z);
+    if (best === goal && out.length && this.at(b) === goal) out[out.length - 1].set(b.x, this.solids.height(b.x, b.z, gy), b.z);
     if (!out.length) out.push(this.place(best, new THREE.Vector3()));
     // Whoever stands beside the first square steps into it before turning a corner.
     if (cells.length > 1 && !this.reach(a, out[0])) out.unshift(this.place(cells[0], new THREE.Vector3()));
     return best === goal;
   }
 
+  private roomBeside(k: number, d: number): number {
+    const o = this.side[k * 8 + d];
+    return o < 0 ? 0 : this.room[o];
+  }
+
   private straight(a: number, b: number, wide: number): boolean {
-    const ax = a % W;
-    const az = Math.floor(a / W);
-    const bx = b % W;
-    const bz = Math.floor(b / W);
+    const ax = this.square[a] % W;
+    const az = Math.floor(this.square[a] / W);
+    const bx = this.square[b] % W;
+    const bz = Math.floor(this.square[b] / W);
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) * 1.6);
     let x = ax;
     let z = az;
+    let k = a;
     for (let i = 1; i <= n; i++) {
       const nx = Math.round(ax + ((bx - ax) * i) / n);
       const nz = Math.round(az + ((bz - az) * i) / n);
-      if (nx === x && nz === z) continue;
-      if (this.room[nz * W + nx] < wide || !(this.links[z * W + x] & LINK[(nz - z + 1) * 3 + nx - x + 1])) return false;
+      const d = WAY[(nz - z + 1) * 3 + nx - x + 1];
+      if (d === 8) continue;
+      k = this.next[k * 8 + d];
+      if (k < 0 || this.room[k] < wide) return false;
       x = nx;
       z = nz;
     }
-    return true;
+    return k === b;
   }
 
   /** The same, measured exactly with a body. */
@@ -340,24 +529,32 @@ export class Nav {
     return this.reach(this.place(a, Nav.p), this.place(b, Nav.q));
   }
 
-  /** Does a body get from p to q without touching anything? */
+  /** Does a body get from p to q without touching anything or falling? */
   public reach(p: THREE.Vector3, q: THREE.Vector3, body = 0.36): boolean {
-    const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) * 2.5);
+    const s = this.solids;
+    const far = Math.hypot(q.x - p.x, q.z - p.z);
+    const n = Math.ceil(far * 2.5);
+    const dx = (q.x - p.x) / n;
+    const dz = (q.z - p.z) / n;
+    // A little to the left and right, to stay clear of edges.
+    const ex = (-dz * n * 0.3) / far;
+    const ez = (dx * n * 0.3) / far;
     let y = p.y;
     for (let i = 1; i < n; i++) {
-      const x = p.x + ((q.x - p.x) * i) / n;
-      const z = p.z + ((q.z - p.z) * i) / n;
-      if (!this.solids.free(x, z, body, y)) return false;
-      const h = this.solids.height(x, z);
-      if (h > y + 0.45) return false;
+      const x = p.x + dx * i;
+      const z = p.z + dz * i;
+      if (!s.free(x, z, body, y)) return false;
+      const h = s.height(x, z, y);
+      if (h > y + 0.45 || h < y - 1) return false;
       y = h;
+      if (s.height(x + ex, z + ez, y) < y - 1 || s.height(x - ex, z - ez, y) < y - 1) return false;
     }
-    return true;
+    return Math.abs(q.y - y) < 1;
   }
 
   /** Can someone walk from a to b in a straight line? */
-  public open(a: THREE.Vector3, b: THREE.Vector3, wide: number): boolean {
-    return this.straight(this.index(a.x, a.z), this.index(b.x, b.z), wide);
+  public open(a: Spot, b: Spot, wide: number): boolean {
+    return this.straight(this.at(a), this.at(b), wide);
   }
 
   private cover(k: number): Cover {
@@ -380,8 +577,11 @@ export class Nav {
   private static q = new THREE.Vector3();
 
   /** Is this place covered from the threat? 0 = open, 1 = chest-high, 2 = taller than a person. */
-  public covered(x: number, z: number, threat: THREE.Vector3): 0 | 1 | 2 {
-    const k = this.index(x, z);
+  public covered(p: Spot, threat: THREE.Vector3): 0 | 1 | 2 {
+    return this.shield(this.at(p), p.x, p.z, threat);
+  }
+
+  private shield(k: number, x: number, z: number, threat: THREE.Vector3): 0 | 1 | 2 {
     const c = this.cover(k);
     const d = Math.round((Math.atan2(threat.x - x, threat.z - z) / (Math.PI * 2)) * DIRS + DIRS) % DIRS;
     const bit = 1 << d;
@@ -393,51 +593,47 @@ export class Nav {
    * lower is better. Skips places in `taken`.
    */
   public findCover(near: THREE.Vector3, threat: THREE.Vector3, reach: number, keep: number, taken: THREE.Vector3[], score?: (p: THREE.Vector3) => number): THREE.Vector3 | null {
-    const c = this.index(near.x, near.z);
-    const ci = c % W;
-    const cj = Math.floor(c / W);
-    const R = Math.ceil(reach);
     let best: THREE.Vector3 | null = null;
     let low = Infinity;
-    for (let j = Math.max(1, cj - R); j <= Math.min(H - 2, cj + R); j++) {
-      for (let i = Math.max(1, ci - R); i <= Math.min(W - 2, ci + R); i++) {
-        const k = j * W + i;
-        // Only squares right beside something.
-        const r = this.room[k];
-        if (r < 0.7 || r > 1.5) continue;
-        const p = this.place(k, Nav.q);
-        const d = Math.hypot(p.x - near.x, p.z - near.z);
-        if (d > reach) continue;
-        const t = Math.hypot(p.x - threat.x, p.z - threat.z);
-        if (t < keep) continue;
-        let s = d + (score ? score(p) : 0);
-        if (s >= low) continue;
-        if (taken.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.8)) continue;
-        const cv = this.covered(p.x, p.z, threat);
-        if (!cv) continue;
-        s += cv === 2 ? 1.5 : 0;
-        if (s < low) {
-          low = s;
-          best = (best ?? new THREE.Vector3()).copy(p);
-        }
+    const p = new THREE.Vector3();
+    this.around(near, Math.ceil(reach), (k) => {
+      // Only squares right beside something, on this storey.
+      const r = this.room[k];
+      if (r < 0.7 || r > 1.5) return;
+      this.place(k, p);
+      if (Math.abs(p.y - near.y) > STOREY * 1.6) return;
+      const d = Math.hypot(p.x - near.x, p.z - near.z);
+      if (d > reach) return;
+      const t = Math.hypot(p.x - threat.x, p.z - threat.z);
+      if (t < keep) return;
+      let s = d + (score ? score(p) : 0);
+      if (s >= low) return;
+      if (taken.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.8 && Math.abs(q.y - p.y) < STOREY)) return;
+      const cv = this.shield(k, p.x, p.z, threat);
+      if (!cv) return;
+      s += cv === 2 ? 1.5 : 0;
+      if (s < low) {
+        low = s;
+        best = (best ?? new THREE.Vector3()).copy(p);
       }
-    }
+    });
     return best;
   }
 
-  /** A random place to walk to. */
+  /** A random place to walk to: in buildings now and then on another storey. */
   public somewhere(near: THREE.Vector3, min: number, max: number, wide: number): THREE.Vector3 {
     const p = new THREE.Vector3();
+    const L = this.solids.limit;
     for (let i = 0; i < 24; i++) {
       const a = Math.random() * Math.PI * 2;
       const d = min + Math.random() * (max - min);
-      p.set(near.x + Math.sin(a) * d, 0, near.z + Math.cos(a) * d);
-      const L = this.solids.limit;
-      if (p.x < L.minX + 3 || p.x > L.maxX - 3 || p.z < L.minZ + 3 || p.z > L.maxZ - 3) continue;
-      if (this.space(p.x, p.z) >= wide) return this.place(this.index(p.x, p.z), p);
+      p.set(near.x + Math.sin(a) * d, near.y, near.z + Math.cos(a) * d);
+      if (p.x < L.minX + 2 || p.x > L.maxX - 2 || p.z < L.minZ + 2 || p.z > L.maxZ - 2) continue;
+      let k = this.at(p);
+      const stack = this.stacks.get(this.square[k]);
+      if (stack && Math.random() < 0.2) k = stack[Math.floor(Math.random() * stack.length)];
+      if (this.land(wide)[k]) return this.place(k, p);
     }
     return this.snap(p.copy(near), wide);
   }
 }
-
-void BLOCKS_FEET;

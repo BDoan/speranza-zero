@@ -17,6 +17,7 @@ export const BLOCKS_EYES = 4;
 export interface SolidData {
   boxes: number[][];
   cyls: number[][];
+  /** x, z, half length, half width, yaw, height at the start and at the end; a storey also has its thickness and surface. */
   floors: number[][];
 }
 
@@ -57,6 +58,19 @@ interface Floor {
   y1: number;
 }
 
+/** A floor or a flight of stairs inside a building: people walk on it and under it. */
+interface Storey extends Floor {
+  thick: number;
+  kind: Surface;
+  mark: number;
+}
+
+/** One place to stand at some spot: the top of a floor, and the underside of what is under the feet. */
+export interface Level {
+  y: number;
+  under: number;
+}
+
 export interface RayHit {
   dist: number;
   kind: Surface;
@@ -66,20 +80,28 @@ export interface RayHit {
 }
 
 const CELL = 4;
+/** The ground is known this far from the middle. */
 const HALF = 80;
-const CELLS = (HALF * 2) / CELL;
+/** Buildings may reach a little further, into the rock. */
+const EDGE = 100;
+const CELLS = (EDGE * 2) / CELL;
+/** Feet find a floor that is at most this much higher than they are. */
+const CLIMB = 0.6;
 
 /**
  * Everything in the valley that is solid. Walls are turned boxes and upright cylinders in a grid of
  * 4 m cells; the ground is a square of heights, one per metre, plus a few raised floors and ramps.
+ * Buildings add storeys, one above the other: ask for a height there with the height you are at.
  */
 export class Solids {
   private boxes: Box[] = [];
   private cyls: Cyl[] = [];
   private floors: Floor[] = [];
+  private storeys: Storey[] = [];
   private boxCells: number[][] = [];
   private cylCells: number[][] = [];
   private floorCells: number[][] = [];
+  private storeyCells: number[][] = [];
   private stamp = 1;
   public readonly heights: Float32Array;
   /** How far from the middle anyone can walk. */
@@ -91,26 +113,38 @@ export class Solids {
       this.boxCells.push([]);
       this.cylCells.push([]);
       this.floorCells.push([]);
+      this.storeyCells.push([]);
     }
     data.boxes.forEach((b) => this.addBox(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8]));
     data.cyls.forEach((c) => this.addCylinder(c[0], c[1], c[2], c[3], c[4], c[5], c[6]));
-    data.floors.forEach((f) => {
-      const i = this.floors.length;
-      const cos = Math.cos(f[4]);
-      const sin = Math.sin(f[4]);
-      this.floors.push({ x: f[0], z: f[1], hx: f[2], hz: f[3], cos, sin, y0: f[5], y1: f[6] });
-      const ex = Math.abs(cos) * f[2] + Math.abs(sin) * f[3];
-      const ez = Math.abs(sin) * f[2] + Math.abs(cos) * f[3];
-      this.cover(f[0] - ex, f[0] + ex, f[1] - ez, f[1] + ez, (c) => this.floorCells[c].push(i));
-    });
+    data.floors.forEach((f) => this.addFloor(f));
+  }
+
+  /** Adds a raised floor or ramp or, when the row also tells how thick it is, a storey. */
+  public addFloor([x, z, hx, hz, yaw, y0, y1, thick, kind]: number[]): void {
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const floor: Floor = { x, z, hx, hz, cos, sin, y0, y1 };
+    const storey = thick !== undefined;
+    const i = storey ? this.storeys.push({ ...floor, thick, kind: kind ?? Surface.Concrete, mark: 0 }) - 1 : this.floors.push(floor) - 1;
+    const cells = storey ? this.storeyCells : this.floorCells;
+    const ex = Math.abs(cos) * hx + Math.abs(sin) * hz;
+    const ez = Math.abs(sin) * hx + Math.abs(cos) * hz;
+    this.cover(x - ex, x + ex, z - ez, z + ez, (c) => cells[c].push(i));
   }
 
   private cover(x0: number, x1: number, z0: number, z1: number, put: (cell: number) => void): void {
-    const a = Math.max(0, Math.floor((x0 + HALF) / CELL));
-    const b = Math.min(CELLS - 1, Math.floor((x1 + HALF) / CELL));
-    const c = Math.max(0, Math.floor((z0 + HALF) / CELL));
-    const d = Math.min(CELLS - 1, Math.floor((z1 + HALF) / CELL));
+    const a = Math.max(0, Math.floor((x0 + EDGE) / CELL));
+    const b = Math.min(CELLS - 1, Math.floor((x1 + EDGE) / CELL));
+    const c = Math.max(0, Math.floor((z0 + EDGE) / CELL));
+    const d = Math.min(CELLS - 1, Math.floor((z1 + EDGE) / CELL));
     for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) put(j * CELLS + i);
+  }
+
+  private cellAt(x: number, z: number): number {
+    const i = Math.floor((x + EDGE) / CELL);
+    const j = Math.floor((z + EDGE) / CELL);
+    return i < 0 || j < 0 || i >= CELLS || j >= CELLS ? -1 : j * CELLS + i;
   }
 
   public addBox(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw: number, kind: Surface, block = 3): number {
@@ -167,31 +201,71 @@ export class Solids {
       : h[o + n + 1] + (h[o + n] - h[o + n + 1]) * (1 - a) + (h[o + 1] - h[o + n + 1]) * (1 - b);
   }
 
-  /** Height people and machines stand on: ground, floors and ramps. */
-  public height(x: number, z: number): number {
+  /** Height of a floor at a spot, or minus infinity beside it. */
+  private static over(f: Floor, x: number, z: number): number {
+    const dx = x - f.x;
+    const dz = z - f.z;
+    const u = dx * f.cos - dz * f.sin;
+    if (Math.abs(u) > f.hx || Math.abs(dx * f.sin + dz * f.cos) > f.hz) return -Infinity;
+    return f.y0 + (f.y1 - f.y0) * ((u + f.hx) / (2 * f.hx));
+  }
+
+  /** Height under the open sky: ground, raised floors and ramps, but not the storeys of buildings. */
+  private open(x: number, z: number, cell = this.cellAt(x, z)): number {
     let y = this.ground(x, z);
-    const ci = Math.floor((x + HALF) / CELL);
-    const cj = Math.floor((z + HALF) / CELL);
-    if (ci < 0 || cj < 0 || ci >= CELLS || cj >= CELLS) return y;
-    for (const i of this.floorCells[cj * CELLS + ci]) {
-      const f = this.floors[i];
-      const dx = x - f.x;
-      const dz = z - f.z;
-      const u = dx * f.cos - dz * f.sin;
-      const w = dx * f.sin + dz * f.cos;
-      if (Math.abs(u) <= f.hx && Math.abs(w) <= f.hz) {
-        const top = f.y0 + (f.y1 - f.y0) * ((u + f.hx) / (2 * f.hx));
-        if (top > y) y = top;
-      }
-    }
+    if (cell >= 0) for (const i of this.floorCells[cell]) y = Math.max(y, Solids.over(this.floors[i], x, z));
     return y;
   }
 
-  public normal(x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
+  /**
+   * Height that people and machines stand on. In buildings that is the floor below someone who is
+   * at `y`; without it, the topmost floor.
+   */
+  public height(x: number, z: number, y = Infinity, climb = CLIMB): number {
+    const c = this.cellAt(x, z);
+    let top = this.open(x, z, c);
+    if (c < 0) return top;
+    for (const i of this.storeyCells[c]) {
+      const h = Solids.over(this.storeys[i], x, z);
+      if (h > top && h <= y + climb) top = h;
+    }
+    return top;
+  }
+
+  /** What someone who stands at `y` has under the feet. */
+  public underfoot(x: number, z: number, y: number): Surface {
+    const c = this.cellAt(x, z);
+    let kind = Surface.Ground;
+    let top = this.ground(x, z) + 0.06;
+    if (c < 0) return kind;
+    for (const i of this.floorCells[c]) {
+      const h = Solids.over(this.floors[i], x, z);
+      if (h > top) [top, kind] = [h, Surface.Concrete];
+    }
+    for (const i of this.storeyCells[c]) {
+      const h = Solids.over(this.storeys[i], x, z);
+      if (h > top && h <= y + CLIMB) [top, kind] = [h, this.storeys[i].kind];
+    }
+    return kind;
+  }
+
+  /** Every place to stand at a spot, from the ground up. */
+  public levels(x: number, z: number): Level[] {
+    const c = this.cellAt(x, z);
+    const all: Level[] = [{ y: this.open(x, z, c), under: -Infinity }];
+    if (c < 0) return all;
+    for (const i of this.storeyCells[c]) {
+      const y = Solids.over(this.storeys[i], x, z);
+      if (y > -Infinity) all.push({ y, under: y - this.storeys[i].thick });
+    }
+    all.sort((a, b) => a.y - b.y);
+    // Pieces of one floor that overlap count once; a floor right on the ground hides the ground.
+    return all.filter((l, i) => i === all.length - 1 || all[i + 1].y - l.y > 0.3);
+  }
+
+  private normal(x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
     const e = 0.4;
-    return out
-      .set(this.height(x - e, z) - this.height(x + e, z), 2 * e, this.height(x, z - e) - this.height(x, z + e))
-      .normalize();
+    return out.set(this.open(x - e, z) - this.open(x + e, z), 2 * e, this.open(x, z - e) - this.open(x, z + e)).normalize();
   }
 
   /**
@@ -308,14 +382,14 @@ export class Solids {
     let found = false;
     const stamp = ++this.stamp;
     // Walk the grid cells under the line.
-    let x = Math.floor((ox + HALF) / CELL);
-    let z = Math.floor((oz + HALF) / CELL);
+    let x = Math.floor((ox + EDGE) / CELL);
+    let z = Math.floor((oz + EDGE) / CELL);
     const sx = dx > 0 ? 1 : -1;
     const sz = dz > 0 ? 1 : -1;
     const tdx = Math.abs(dx) > 1e-9 ? CELL / Math.abs(dx) : Infinity;
     const tdz = Math.abs(dz) > 1e-9 ? CELL / Math.abs(dz) : Infinity;
-    let tx = Math.abs(dx) > 1e-9 ? ((x + (dx > 0 ? 1 : 0)) * CELL - HALF - ox) / dx : Infinity;
-    let tz = Math.abs(dz) > 1e-9 ? ((z + (dz > 0 ? 1 : 0)) * CELL - HALF - oz) / dz : Infinity;
+    let tx = Math.abs(dx) > 1e-9 ? ((x + (dx > 0 ? 1 : 0)) * CELL - EDGE - ox) / dx : Infinity;
+    let tz = Math.abs(dz) > 1e-9 ? ((z + (dz > 0 ? 1 : 0)) * CELL - EDGE - oz) / dz : Infinity;
     let from = 0;
     for (let guard = 0; guard < 120; guard++) {
       if (x >= 0 && z >= 0 && x < CELLS && z < CELLS) {
@@ -379,6 +453,29 @@ export class Solids {
             hit.ny = 0;
             hit.nz = -nu * b.sin + nw * b.cos;
           }
+        }
+        for (const i of this.storeyCells[c]) {
+          const f = this.storeys[i];
+          if (f.mark === stamp) continue;
+          f.mark = stamp;
+          const px = ox - f.x;
+          const pz = oz - f.z;
+          const u = px * f.cos - pz * f.sin;
+          const du = dx * f.cos - dz * f.sin;
+          const slope = (f.y1 - f.y0) / (2 * f.hx);
+          // How high the line is above the floor, and how fast that changes. From below it meets the underside.
+          const rate = dy - slope * du;
+          const above = oy - (f.y0 + f.y1) / 2 - slope * u + (rate > 0 ? f.thick : 0);
+          if (Math.abs(rate) < 1e-9 || above * rate > 0) continue;
+          const t = -above / rate;
+          if (t >= best || Math.abs(u + du * t) > f.hx || Math.abs(px * f.sin + pz * f.cos + (dx * f.sin + dz * f.cos) * t) > f.hz) continue;
+          best = t;
+          found = true;
+          const n = (rate > 0 ? -1 : 1) / Math.hypot(1, slope);
+          hit.kind = f.kind;
+          hit.nx = -slope * f.cos * n;
+          hit.ny = n;
+          hit.nz = slope * f.sin * n;
         }
         for (const i of this.cylCells[c]) {
           const q = this.cyls[i];
@@ -446,17 +543,17 @@ export class Solids {
   private groundRay(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
     if (dy >= 0 && oy > 16) return -1;
     let t = 0;
-    let prev = oy - this.height(ox, oz);
+    let prev = oy - this.open(ox, oz);
     if (prev < 0) return -1;
     while (t < max) {
       const n = Math.min(max, t + Math.max(0.5, Math.min(4, prev * 0.7)));
-      const h = oy + dy * n - this.height(ox + dx * n, oz + dz * n);
+      const h = oy + dy * n - this.open(ox + dx * n, oz + dz * n);
       if (h < 0) {
         let a = t;
         let b = n;
         for (let i = 0; i < 7; i++) {
           const m = (a + b) / 2;
-          if (oy + dy * m - this.height(ox + dx * m, oz + dz * m) < 0) b = m;
+          if (oy + dy * m - this.open(ox + dx * m, oz + dz * m) < 0) b = m;
           else a = m;
         }
         return b;

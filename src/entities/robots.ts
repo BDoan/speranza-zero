@@ -212,7 +212,7 @@ export class Machine {
 
   constructor(
     public readonly kind: MachineKind,
-    private ground: (x: number, z: number) => number,
+    private ground: (x: number, z: number, y: number) => number,
     tint = '#ffffff'
   ) {
     const r = ready.get(kind)!;
@@ -384,7 +384,9 @@ export class Machine {
       const lead = speed > 0.05 ? swing * 0.9 : 0;
       want.x += this.velocity.x * lead;
       want.z += this.velocity.z * lead;
-      want.y = this.ground(want.x, want.z) + foot;
+      want.y = this.ground(want.x, want.z, root.y) + foot;
+      // Legs do not reach down over an edge.
+      if (want.y < root.y - B.height * k) want.y = root.y + foot;
       if (Number.isNaN(l.foot.x)) l.foot.copy(want);
       if (flying) {
         l.foot.lerp(want.setY(root.y + (B.height * 0.32 + foot) * (0.4 + this.lifted * 0.6)), 1 - Math.exp(-16 * dt));
@@ -412,7 +414,7 @@ export class Machine {
           this.onStep?.(l.foot);
         }
       }
-      const y = (l.t >= 0 ? this.ground(l.foot.x, l.foot.z) + foot : l.foot.y) - root.y;
+      const y = (l.t >= 0 ? Math.max(root.y - B.height * k, this.ground(l.foot.x, l.foot.z, root.y)) + foot : l.foot.y) - root.y;
       sum += y;
       front += l.out.z > 0 ? y : -y;
       left += l.out.x > 0 ? y : -y;

@@ -48,12 +48,17 @@ export class Director {
   ) {}
 
   public warden(kind: MachineKind, at: THREE.Vector3): Foe | null {
-    v0.set(at.x + rnd(-2.6, 2.6), 0, at.z + rnd(-2.6, 2.6));
+    v0.set(at.x + rnd(-2.6, 2.6), at.y, at.z + rnd(-2.6, 2.6));
     return this.stage.addWarden(kind, v0);
   }
 
   private near(x: number, z: number, off = 5): THREE.Vector3 {
-    return this.stage.nav.snap(new THREE.Vector3(x + rnd(-off, off), 0, z + rnd(-off, off)), 1.2);
+    return this.floor(x + rnd(-off, off), z + rnd(-off, off));
+  }
+
+  /** The nearest place with some room, at the foot of buildings. */
+  private floor(x: number, z: number): THREE.Vector3 {
+    return this.stage.nav.snap(new THREE.Vector3(x, this.stage.solids.height(x, z, 0), z), 1.2);
   }
 
   /** Who is in the valley when the lift comes down. */
@@ -93,7 +98,7 @@ export class Director {
       const z = near.z + Math.cos(a) * d;
       const L = S.solids.limit;
       if (x < L.minX + 3 || x > L.maxX - 3 || z < L.minZ + 3 || z > L.maxZ - 8) continue;
-      const q = S.nav.snap(new THREE.Vector3(x, 0, z), 1.2);
+      const q = this.floor(x, z);
       if (q.distanceTo(p) < 27) continue;
       if (S.solids.clear(p.x, p.y + 1.6, p.z, q.x, q.y + 1.5, q.z)) {
         spare = q;
