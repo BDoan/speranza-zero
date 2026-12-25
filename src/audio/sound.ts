@@ -378,11 +378,12 @@ export class Sound {
   }
 
   /** Somebody says something. The voice goes along with `p`, which may move; without a place they are right beside you. */
-  public speak(b: AudioBuffer, p: THREE.Vector3 | null, volume: number): Speech | null {
+  public speak(b: AudioBuffer, p: THREE.Vector3 | null, volume: number, pitch = 1): Speech | null {
     const c = this.ctx;
     if (!c || c.state !== 'running') return null;
     const src = c.createBufferSource();
     src.buffer = b;
+    src.playbackRate.value = pitch;
     const tone = c.createBiquadFilter();
     tone.type = 'lowpass';
     tone.Q.value = 0.4;

@@ -70,6 +70,10 @@ interface Party {
   beat: number;
   look: number;
   fall: number;
+  /** Seconds of music. */
+  long: number;
+  /** There is no ball, and only those dance who were there when it began. */
+  bare: boolean;
   music: Loop;
 }
 
@@ -105,8 +109,18 @@ export class Dance implements Antic {
     const top = Math.max(x.p.y, Math.min(floor + BALL.high, roof ? x.p.y + roof.dist - 0.3 : Infinity));
     sound.play('scratch', x.p, 1);
     arena.noise(x.p, 30, x.who, 'thing');
-    this.parties.push({ who: x.who, p: x.p.clone(), start: x.p.y, top, floor, t: 0, beat: -1, look: 0, fall: 0, music: sound.loop('disco', 0) });
+    this.parties.push({ who: x.who, p: x.p.clone(), start: x.p.y, top, floor, t: 0, beat: -1, look: 0, fall: 0, long: BALL.long, bare: false, music: sound.loop('disco', 0) });
     return true;
+  }
+
+  /** A party without a ball: these here have to dance for so many seconds, and nobody else. */
+  public throw(at: THREE.Vector3, guests: Foe[], seconds: number): void {
+    const { solids, sound } = this.g.arena;
+    const floor = solids.height(at.x, at.z, at.y);
+    const p = at.clone().setY(floor + 1.6);
+    const x: Party = { who: this.g.me, p, start: p.y, top: p.y, floor, t: 0, beat: -1, look: 0, fall: 0, long: seconds, bare: true, music: sound.loop('disco', 0) };
+    this.parties.push(x);
+    for (const t of guests) if (t.alive && !this.dancers.has(t)) this.start(t, x);
   }
 
   public update(dt: number): void {
@@ -121,7 +135,14 @@ export class Dance implements Antic {
     const { fx, sound } = arena;
     x.t += dt;
     const beats = x.t * TEMPO;
-    const over = x.t > BALL.long;
+    const over = x.t > x.long;
+    if (x.bare) {
+      // Whatever has set them off is still to be heard. Then the band takes over.
+      x.music.set(x.p, over ? 0 : THREE.MathUtils.smoothstep(x.t, 0.9, 1.5));
+      if (over) x.music.stop();
+      else if (Math.floor(beats) > x.beat) this.beat(x, Math.floor(beats));
+      return over;
+    }
     if (!over) {
       const k = Math.min(1, x.t / BALL.rises);
       x.p.y = x.start + (x.top - x.start) * k * (2 - k);
@@ -204,7 +225,7 @@ export class Dance implements Antic {
   private move(foe: Foe, d: Dancer, dt: number): void {
     d.age += dt;
     d.left -= dt;
-    if (!foe.alive || d.left <= 0 || d.party.t > BALL.long) {
+    if (!foe.alive || d.left <= 0 || d.party.t > d.party.long) {
       this.leave(foe);
       this.dancers.delete(foe);
       return;
@@ -235,7 +256,7 @@ export class Dance implements Antic {
   /** Nobody can just stand there. */
   private join(dt: number): void {
     const p = this.g.me;
-    const near = this.parties.some((x) => x.t < BALL.long && Math.hypot(p.pos.x - x.p.x, p.pos.z - x.p.z) < BALL.r && Math.abs(p.pos.y - x.floor) < 3);
+    const near = this.parties.some((x) => x.t < x.long && Math.hypot(p.pos.x - x.p.x, p.pos.z - x.p.z) < BALL.r && Math.abs(p.pos.y - x.floor) < 3);
     const free = near && p.alive && !p.changing && !this.g.throwing && !p.busy && !p.rolling && !p.crouched && p.quiet > 1.2 && p.aimK < 0.05 && Math.hypot(p.vel.x, p.vel.z) < 0.1;
     this.since += dt;
     if (free) groove(p.person, this.parties[0].t * TEMPO, this.joins ? Math.min(1, this.since * 4) : 0);

@@ -527,7 +527,7 @@ export class Machine {
       const o = this.shapes[i];
       o.a.set(a[0], a[1], a[2]).applyMatrix4(m);
       o.b.set(b[0], b[1], b[2]).applyMatrix4(m);
-      o.r = this.broken.has(part) ? 0 : S[i][3] * this.build.scale;
+      o.r = this.broken.has(part) ? 0 : S[i][3] * this.build.scale * this.root.scale.x;
     }
     return this.shapes;
   }

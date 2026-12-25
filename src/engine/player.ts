@@ -3,7 +3,7 @@ import { Arena } from '../ai/arena';
 import { Feet, PULL } from '../world/fall';
 import { findVault, onVault, Vault } from './vault';
 import { weatherUniforms } from '../world/materials';
-import { angleBetween, rnd, turnTo } from '../ai/foe';
+import { angleBetween, Foe, rnd, turnTo } from '../ai/foe';
 import { AMMO_SPECS, computeWeaponStats, fits, GUNS, GunSpec } from '../combat/ballistics';
 import { AimAssist } from '../combat/aimAssist';
 import { Arms } from '../combat/arms';
@@ -295,10 +295,12 @@ export class Player implements Target {
 
   /** The valley hits harder the better known you are. */
   public threat = 1;
+  /** How well one is seen behind whatever one is hiding in: 1 = there is nothing. */
+  public screen = 1;
 
   public hurt(d: Damage): HitResult {
     const P = this.perks;
-    let a = d.amount * this.threat * P.hit * (d.kind === 'blast' ? P.blast : d.kind === 'fire' ? P.fire : 1);
+    let a = d.amount * this.threat * ((d.from as Partial<Foe> | null)?.might ?? 1) * P.hit * (d.kind === 'blast' ? P.blast : d.kind === 'fire' ? P.fire : 1);
     if (!this.alive || this.car || this.frozen || this.safe > 0 || a <= 0) return { dealt: 0, feel: 'none', killed: false };
     if (this.roll > 0) {
       const t = 1 - this.roll / ROLL;
@@ -891,7 +893,7 @@ export class Player implements Target {
         if (sprint) A.fx.dust(this.pos, 0.35, 1);
       }
     }
-    this.cover = (this.crouched ? 0.58 : sprint ? 1.2 : 1) * (this.hidden ? 0.42 : 1) * (this.quiet < 1.5 && !st.suppressed ? 1.5 : 1);
+    this.cover = this.screen * (this.crouched ? 0.58 : sprint ? 1.2 : 1) * (this.hidden ? 0.42 : 1) * (this.quiet < 1.5 && !st.suppressed ? 1.5 : 1);
 
     // ---- wounds
     if (this.bleed) {

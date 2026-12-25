@@ -15,6 +15,8 @@ export interface Talker extends Target {
   eye(out: THREE.Vector3): THREE.Vector3;
   /** The mouth, or whatever they have got instead, moves for so many seconds. 0: they break off. */
   talk?(seconds: number): void;
+  /** How high their voice is just now: 1 as it was recorded. */
+  readonly pitch?: number;
 }
 
 export const talks = (t: Target | null): t is Talker => !!t && 'call' in t;
@@ -182,13 +184,14 @@ export class Chatter {
     this.said.set(`${who.call}/${line}`, this.time);
     const text = script(who.call)[line];
     const { cast } = this.sound;
-    const secs = cast.long(who.call, line);
+    const pitch = who.pitch ?? 1;
+    const secs = cast.long(who.call, line) / pitch;
     // Without their voice one hears that somebody speaks into a radio, and reads what.
     if (!secs) this.sound.play('radio', who.pos, 0.6, between(0.85, 1.15));
     const long = secs || 1.2 + text.length * 0.045;
     const near = who.pos.distanceTo(this.ear) < EAVESDROP;
     const above = !near && !!RULES[line].everywhere;
-    this.talking.push({ who, line, end: this.time + long, speech: secs ? cast.say(who.call, line, above ? null : who.pos, above ? 0.8 : LOUD) : null });
+    this.talking.push({ who, line, end: this.time + long, speech: secs ? cast.say(who.call, line, above ? null : who.pos, above ? 0.8 : LOUD, pitch) : null });
     this.quiet = Math.max(this.quiet, this.time + long + BREATH);
     if (near || above) this.sound.quips.hush(long);
     who.talk?.(long);

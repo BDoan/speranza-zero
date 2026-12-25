@@ -197,6 +197,11 @@ export class Comic {
 
   // ------------------------------------------------------------------ in the world
 
+  /** Off while somebody takes a picture. */
+  public set shown(on: boolean) {
+    this.mesh.visible = on && this.mesh.count > 0;
+  }
+
   /** How high it is in the picture, and how wide: 1 is the height of the picture. */
   public tall(name: string, size: number): number {
     return this.fit(size) * (this.cells.get(name)?.h ?? 1);
