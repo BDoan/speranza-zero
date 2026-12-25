@@ -15,10 +15,13 @@ import json
 import pathlib
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 
 import numpy as np
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
 from scipy.signal import butter, lfilter, resample_poly, sosfilt
+
+from bank import BAND, GAP
 
 HERE = pathlib.Path(__file__).parent
 OUT = HERE.parent.parent / 'public/assets/audio'
@@ -53,6 +56,18 @@ def take(name, long=9.0, start=None, rate=1.0, out=0.08):
 
 def free(name, long=9.0, start=None, rate=1.0, out=0.08):
     return cut(load(next((HERE / 'free').glob(f'{name}.*'))), long, start, rate, out)
+
+
+@cache
+def band_of(instrument):
+    return load(HERE / 'free' / f'band-{instrument}.ogg')
+
+
+def played(instrument, key, long=9.0, out=0.03):
+    """A note of the band that `bank.py` has brought: 60 is the middle C. For drums, which drum it is."""
+    _, held, ring_, keys = BAND[instrument]
+    at = keys.index(key) * (held + ring_ + GAP)
+    return cut(band_of(instrument)[int(at * SR):int((at + held + ring_) * SR)], long, 0, 1, out)
 
 
 def cut(x, long, start, rate, out):
@@ -221,12 +236,13 @@ def sound(name, want, *versions, out=0.06):
 
 
 def endless(name, want, x, fold):
-    """Its last `fold` seconds are laid over its beginning, so that one round leads into the next. `want`: how loud it is on a phone all in all, in dB."""
+    """Its last `fold` seconds are laid over its beginning, so that one round leads into the next. Music that fits already has 0.
+    `want`: how loud it is on a phone all in all, in dB."""
     n = int(fold * SR)
     u = np.linspace(0, 1, n)
     x = x / np.abs(x).max()
-    y = x[:-n].copy()
-    y[:n] = y[:n] * np.sqrt(u) + x[-n:] * np.sqrt(1 - u)
+    y = x[:len(x) - n].copy()
+    y[:n] = y[:n] * np.sqrt(u) + x[len(x) - n:] * np.sqrt(1 - u)
     gain = 1.0
     for _ in range(12):
         z = limit(np.tanh(y * gain * 0.8) / 0.8)
@@ -630,7 +646,145 @@ def lounge():
     x = band(np.tile(y, 2), 330, 3600, 3)
     x /= np.abs(x).max()
     x = band(np.tanh(2.6 * x) + 0.25 * np.tanh(6 * x) ** 2, 330, 4200)[whole:]
-    endless('muzak', -25.0, np.r_[x, x[:beat]], 0.25)
+    endless('muzak', -25.0, x, 0)
+
+
+def gadgets():
+    """What is thrown: a banana peel, a rubber duck, a winter under glass, a mirror ball. And what it does to people."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    of = lambda name, long=0.8, rate=1.0, start=None, out=0.08: even(free(name, long, start, rate, out))
+    turn = lambda f: np.cumsum(f) / SR
+
+    # A head is hollow, and it sinks a little when it is hit.
+    sound('bonk', -14.0, *[stack((of('knock-hollow', 0.25, k), 1, 0), (of('wood-block', 0.2, 0.6 * k), 0.8, 0), (even(tone(0.34, 1000 * k, 330 * k, 0.05, 0.06) + 0.4 * tone(0.34, 2760 * k, 910 * k, 0.05, 0.03)), 0.7, 0.002), (of('soft-heavy-1', 0.15, 1.2), 0.5, 0)) for k in (1, 1.12, 0.9)])
+
+    # Top Banana. A real slide whistle would do the same: up, all the way down, and a little breath with it.
+    sound('splat', -16.5, stack((of('squish-2', 0.4), 0.7, 0), (of('squish-3', 0.4, 0.6), 0.9, 0.024), (of('squish-5', 0.4, 0.8), 0.6, 0.072)), stack((of('soft-heavy-2', 0.4, 0.5), 0.7, 0), (of('squish-5', 0.4, 0.77), 0.9, 0.12)), stack((of('splash', 0.4, 0.92), 0.6, 0), (of('squish-4', 0.4, 0.65), 0.8, 0.11)))
+    def slide(top, low):
+        t = t_(0.86)
+        f = np.exp(uniform_filter1d(np.interp(t, (0, 0.15, 0.19, 0.8, 0.86), np.log([640, top, top, low, 0.9 * low])), int(0.02 * SR), mode='nearest'))
+        p = 2 * np.pi * turn(f)
+        shake = 1 - 0.3 * (0.5 - 0.5 * np.cos(2 * np.pi * 8.5 * np.maximum(0, t - 0.2)))
+        breath = np.interp(turn(f) * SR / 1000, np.arange(2 * SR), band(rng.standard_normal(2 * SR), 850, 1200))
+        return stack((even((np.sin(p) + 0.13 * np.sin(2 * p) + 0.05 * np.sin(3 * p)) * shake), 1, 0), (even(breath * shake), 0.3, 0)) * np.interp(t, (0, 0.02, 0.15, 0.6, 0.8, 0.86), (0, 1, 1, 0.9, 0.75, 0))
+    sound('slip', -11.0, *[stack((slide(top, low), 1, 0.03), (of('swipe-cloth', 0.35, 1.2), 0.5, 0), (of('squeak', 0.12, 0.8), 0.25, 0)) for top, low in ((2100, 380), (1900, 330))])
+
+    # Duck and Cover.
+    sound('squeak', -12.0, of('squeak', 0.6), of('squeak', 0.25), of('squeak', 0.3, 1.0, 0.225))
+    def duck(size, long, seed):
+        """A reed that buzzes in a short throat. Every second beat of it is a little weaker."""
+        r = np.random.default_rng(seed)
+        t = t_(long)
+        f = 300 * size * np.interp(t / long, (0, 0.12, 0.45, 1), (0.95, 1.1, 1.0, 0.69)) * (1 + 0.02 * uniform_filter1d(r.standard_normal(len(t)), 300) * 17)
+        beat, at = np.divmod(turn(f), 1)
+        beat = beat.astype(int)
+        x = np.exp(-at / 0.08) * np.where(beat % 2, 0.92, 1) * (1 + 0.15 * r.standard_normal(beat[-1] + 1)[beat]) + 0.12 * r.standard_normal(len(t)) * np.exp(-at / 0.4)
+        x -= uniform_filter1d(x, int(SR / 300 / size))
+        rings = lambda hz, wide: sosfilt(butter(1, [(0.5 + 0.5 * size) * hz - wide / 2, (0.5 + 0.5 * size) * hz + wide / 2], 'bp', fs=SR, output='sos'), x)
+        y = 1.1 * rings(1830, 180) + 0.75 * rings(2020, 200) + 0.2 * rings(3700, 500)
+        return even(fade(y * np.interp(t / long, (0, 0.05, 0.2, 0.75, 1), (0, 1, 0.95, 0.8, 0)), 0.015))
+    def quack(*ducks):
+        at = 0
+        layers = []
+        for i, size in enumerate(ducks):
+            long = 0.27 if i == 0 else 0.21
+            layers += [(duck(size, long, 11 + i), 0.82 ** i, at), (of('duck-quack', 0.3, 0.8 * size), 0.45 * 0.82 ** i, at)]
+            at += long + 0.08
+        y = stack(*layers)
+        return drive(y / np.abs(y).max(), 1.6)
+    sound('quack', -8.5, quack(0.6, 0.95, 0.9, 0.86), quack(0.66, 1.05, 0.98, 0.93, 0.88))
+    chirp = lambda *parts: stack(*[(even(cut(load(HERE / 'free/chirp-robin.mp3')[int(a * SR):int(b * SR)], 0.2, 0, rate, 0.03)), gain, at) for a, b, rate, gain, at in parts])
+    sound('peep', -14.0, chirp((0.02, 0.2, 1, 1, 0)), chirp((1.18, 1.31, 0.9, 1, 0), (1.33, 1.44, 0.9, 0.8, 0.13)), chirp((0.4, 0.5, 0.85, 1, 0), (0.4, 0.5, 0.94, 0.8, 0.12)))
+
+    # Snow Day. The frost climbs up, a snowman stands there with bells on, and at last it all falls off him.
+    glint = lambda f: even(tone(0.5, f, tau=0.12, attack=0.002) + 0.3 * tone(0.5, 2.76 * f, tau=0.05))
+    sound('freeze', -13.0, *[stack((of(f'ice-{i}', 1.1), 0.9, 0.04), (of('ice-crack', 0.8, 0.9), 0.7, 0), (of('tinkle', 0.6, 1.5), 0.35, 0.18), *[(glint(f), 0.3 * 0.93 ** k, 0.03 + 0.045 * k) for k, f in enumerate((1568, 1865, 2093, 2489, 2794, 3136, 3729, 4186, 4978))]) for i in (1, 2)])
+    bells = even(played('drums', 83))
+    sound('snowman', -10.5, *[stack((of(f'step-snow-{i}', 0.4, 0.62 * k), 1, 0), (of('step-powder', 0.6, 0.8 * k), 0.7, 0), (of('soft-heavy-3', 0.25, 0.75), 0.8, 0.01), (of('cork-pop', 0.25, 1.15 * k), 0.75, 0.31), (of('pop-mouth', 0.14, 1.3 * k), 0.5, 0.31), (bells, 0.75, 0.3), (bells, 0.55, 0.43)) for i, k in ((0, 1), (2, 1.06), (3, 0.95))], out=0.12)
+    sound('thaw', -13.0, *[stack((of('bottle-3', 0.7, 1.25 * k), 0.6, 0), (of(f'ice-{i}', 0.8, 1.2 * k), 0.9, 0), (of('ice-cubes', 0.44, k), 0.5, 0.12), (of('ice-cubes', 0.44, 1.2 * k), 0.35, 0.3), (of('step-snow-1', 0.4, 0.8), 0.7, 0.02), (of('tinkle', 0.5, 1.6), 0.25, 0.2)) for i, k in ((4, 1), (3, 1.08))])
+
+    # Under the glass a music box plays a waltz: (eighth, note). The left hand goes once and twice softly.
+    r = np.random.default_rng(2)
+    y = np.zeros(6 * SR)
+    def put(x, gain, at):
+        np.add.at(y, (int(round(at * SR)) + np.arange(len(x))) % len(y), gain * x)
+    def comb(key, gain, at):
+        near = min(BAND['music-box'][3], key=lambda k: abs(k - key))
+        put(cut(played('music-box', near), 9, 0, 2 ** ((key - near) / 12), 0.4), gain, at + r.uniform(-0.004, 0.008))
+    for at, key in ((0, 88), (2, 91), (3, 93), (5, 88), (6, 89), (7, 88), (8, 86), (9, 86), (11, 83), (12, 84), (13, 88), (14, 91), (15, 93), (17, 96), (18, 95), (19, 93), (20, 91), (21, 96)):
+        comb(key, 0.7 if at % 3 == 0 else 0.62, at * 0.25)
+    for bar, key in enumerate((60, 57, 53, 55, 60, 57, 55, 60)):
+        for at, up, gain in ((0, 12, 0.46), (0.25, 19, 0.24), (0.5, 19, 0.24)):
+            comb(key + up, gain, bar * 0.75 + at)
+    # One hears the teeth of the little cylinder.
+    for i in range(48):
+        put(free('wood-block', 0.03, None, 2.6, 0.02), 0.012 if i % 4 else 0.018, i * 0.125)
+    endless('musicbox', -19.0, y, 0)
+
+
+def disco():
+    """Last Dance: the needle goes from our record to another one, and on that one plays a band. Two bars, 120 beats a minute."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+
+    # A hand pushes the record back and forth: (second, speed). The game's own music is on it.
+    def scratch(record, at, path, *hands):
+        x = load(OUT / f'{record}.ogg')[int(at * SR):int((at + 4) * SR)]
+        t = t_(0.52)
+        speed = uniform_filter1d(np.interp(t, *zip(*path)), int(0.012 * SR), mode='nearest')
+        y = np.interp(1.5 * SR + np.cumsum(speed), np.arange(len(x)), x / np.abs(x).max()) * np.sqrt(np.minimum(1, np.abs(speed) / 0.4))
+        dust = band(rng.standard_normal(len(t)), 700, 7000) * np.minimum(1, np.abs(speed) / 3) ** 1.5
+        return stack((even(drive(band(y + 0.1 * dust, 260, 7500), 1.6)), 1, 0), *[(even(cut(played('drums', key), 0.16, 0, rate, 0.03)), 0.8, when) for key, rate, when in hands])
+    push, pull = 29, 30
+    sound('scratch', -9.5, scratch('brass-fight', 2.65, ((0, 1), (0.03, 0), (0.1, -5), (0.17, 0), (0.23, 6), (0.3, 0), (0.36, -7), (0.45, -1), (0.5, 0)), (pull, 1, 0.03), (push, 1, 0.17), (pull, 1.15, 0.3)), scratch('brass-drop', 0.25, ((0, 0), (0.05, 4), (0.11, 0), (0.17, -5), (0.23, 0), (0.29, 6), (0.35, 0), (0.42, -9), (0.5, 0)), (push, 1, 0), (pull, 1, 0.11), (push, 1.2, 0.23), (pull, 0.9, 0.35)))
+
+    whole = 4 * SR
+    tracks = {}
+    def put(track, x, gain, beat):
+        y = tracks.setdefault(track, np.zeros(whole))
+        np.add.at(y, (int(round(beat * 0.5 * SR)) + np.arange(len(x))) % whole, gain * x)
+    drum = lambda key, long, rate=1.0: cut(played('drums', key), long, 0, rate, 0.03)
+    kick = stack((drum(36, 0.24), 0.8, 0), (played('big-kick', 36), 0.45, 0), (tone(0.2, 140, 50, 0.028, 0.075), 0.7, 0))
+    kick = warm(kick, 0.9) + 0.5 * band(kick, 1800, 6000)
+    snare = stack((drum(38, 0.24), 0.8, 0), (drum(39, 0.3), 1, 0.003), (free('clap-group', 0.3), 0.6, 0.006))
+    for b in range(8):
+        put('kick', kick, 1, b)
+        for at, x, gain in ((0, drum(42, 0.07), 0.7), (0.25, drum(42, 0.07), 0.4), (0.5, drum(46, 0.21), 1), (0.75, drum(42, 0.07), 0.45)):
+            put('hats', x, gain, b + at)
+            put('tambourine', drum(54, 0.07), 0.3, b + at)
+        if b % 2:
+            put('snare', snare, 1, b)
+            put('tambourine', drum(54, 0.16), 1, b)
+    for b, key, gain in ((0.75, 62, 0.6), (1.5, 63, 0.9), (1.75, 63, 0.7), (2.75, 62, 0.6), (3.5, 64, 1), (3.75, 64, 0.8), (4.75, 62, 0.6), (5.5, 63, 0.9), (5.75, 63, 0.7), (6.25, 62, 0.5), (6.75, 63, 0.7), (7.25, 63, 0.7), (7.5, 64, 1), (7.75, 64, 0.8)):
+        put('congas', drum(key, 0.3), gain, b)
+    # The bass jumps up and down an octave, that is what makes them move. The guitar only scratches at its chords.
+    for i, (low, chord) in enumerate(((33, (72, 76, 81)), (33, (72, 76, 79)), (29, (72, 77, 81)), (31, (71, 74, 79)))):
+        for b in (2 * i, 2 * i + 1):
+            put('bass', played('bass', low, 0.25), 1, b)
+            put('bass', played('bass', low + 12, 0.2), 0.85, b + 0.5)
+            if b in (1, 3, 5):
+                put('bass', played('bass', low + (10 if b == 3 else 12), 0.12), 0.6, b + 0.75)
+            for at, gain in ((0.25, 0.8), (0.5, 0.5), (0.75, 1)) if b % 2 else ((0, 0.5), (0.25, 1), (0.75, 0.9)):
+                for j, key in enumerate(chord if at != 0.5 else chord[::-1]):
+                    put('guitar', played('guitar', key, 0.12 if at == 0.75 else 0.085), gain, b + at + 0.01 * j)
+    # The strings begin a little early, as they need a moment. The brass answers.
+    for b, key, long in ((0, 76, 0.7), (0.75, 79, 0.2), (1, 81, 0.9), (2, 84, 0.45), (2.5, 81, 0.45), (3, 79, 0.8), (4, 81, 0.7), (4.75, 84, 0.2), (5, 89, 0.9), (6, 86, 0.45), (6.5, 83, 0.45), (7, 74, 0.2), (7.25, 76, 0.2), (7.5, 78, 0.2), (7.75, 80, 0.2)):
+        for down, gain in ((0, 1), (12, 0.8)):
+            put('strings', played('strings', key - down, long * 0.5 + 0.12, 0.09), gain, b - 0.06)
+    for b, keys, long in ((3, (69, 72, 76), 0.18), (3.5, (69, 72, 76, 81), 0.26), (5.5, (69, 72, 77), 0.26), (6.75, (71, 74, 79), 0.16)):
+        for key in keys:
+            put('brass', played('brass', key, long, 0.06), 1, b - 0.02)
+    # Somebody treads the guitar's pedal up and down.
+    t = t_(4)
+    tread = 0.5 + 0.5 * np.sin(2 * np.pi * 2 * t - 1.2)
+    x = tracks['guitar']
+    tracks['guitar'] = 0.35 * band(x, 350, None) + 1.3 * (1 - tread) * band(x, 600, 1500) + 1.3 * tread * band(x, 1500, 4000)
+    # How loud each is, in dB. Bass, guitar and strings make room for every kick.
+    room = 1 - 0.3 * np.exp(-(t % 0.5) / 0.08)
+    y = np.zeros(whole)
+    for track, db in (('kick', -4.5), ('snare', -8.5), ('hats', -12.5), ('tambourine', -20), ('congas', -17), ('bass', -6), ('guitar', -13.5), ('strings', -8), ('brass', -10)):
+        x = tracks[track]
+        y += x / np.sqrt((band(x, 60, None) ** 2).mean()) * 10 ** (db / 20) * (room if track in ('bass', 'guitar', 'strings') else 1)
+    endless('disco', -13.5, drive(1.4 * y / np.abs(y).max(), 1.5), 0)
 
 
 # What is said, and where it is in the recordings, in seconds.
@@ -813,7 +967,7 @@ def chain(path, parts, rate):
 
 
 def main():
-    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge):
+    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco):
         f()
     OUT.mkdir(parents=True, exist_ok=True)
     places = write(OUT / 'sounds.ogg', [(v, k in ENDLESS) for k, vs in S.items() for v in vs], '40k')

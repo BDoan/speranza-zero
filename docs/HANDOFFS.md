@@ -5,6 +5,32 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #031: Things to throw sound real, and a band for the disco
+- **Date:** 25 December 2026
+- **What it is:** recordings in place of the twelve computed sounds of #029: a slide whistle under the peel, a duck that quacks, ducklings,
+  frost, a snowman with bells on, a music box, a scratch between two records, and a disco with strings, brass, bass, guitar and congas.
+  `src/audio/gadgetClips.ts` is gone. 185 KB more in `sounds.ogg`. The names, and what the game does with them, are the same as before.
+
+### Where things are
+- `tools/audio/mix.py`: `gadgets()` and `disco()`, one entry for each sound. How far each carries: `REACH` in `src/audio/sound.ts`.
+- `tools/audio/bank.py`: takes single notes of an orchestra out of Fluid R3 GM (MIT licence) for music that we write ourselves. The bank has
+  148 MB and is not in here, only the 59 notes and drums that are needed (`tools/audio/free/band-*.ogg`, 356 KB, not shipped to players).
+- Where every recording comes from: [SOUND.md](SOUND.md), "Whose it is".
+
+### Good to know
+- The disco has to last exactly 4 seconds and start on its first beat (`sound.loop('disco', 0)`): the ball flashes and everybody dances with
+  `TEMPO` in `src/combat/dance.ts`. The music box lasts 6 seconds, eight bars.
+- `endless(…, 0)` is for music that already goes round by itself. With a cross-fade its beginning would be louder.
+- The scratch is made of `brass-fight` and `brass-drop`, so new music means mixing again.
+- Among the recordings we wait for is a real slide whistle. It may take the place of the one in `slip`.
+
+### Checked
+- The bot threw all four kinds for six raids: each of the twelve is heard, none is missing, no errors. Mixing again gives the same files, and the
+  other 137 sounds kept their takes and lengths.
+- A sound recogniser takes the duck for a duck, the peeps for a bird, the ice for breaking glass, the scratch for scratching, the
+  music box for a glockenspiel and the disco for music. It has no opinion on the snowman.
+- **Not checked:** how all this sounds to a person.
+
 ## Handoff #030: A map of the valley
 - **Date:** 25 December 2026
 - **What it is:** MAP beside the bag, M on the keyboard, right on a gamepad's cross. The whole valley and all seven floors of the hotel, with the
@@ -47,7 +73,7 @@ the first version, "Speranza Zero", oldest first.
   share (`GADGETS`). `antic.ts` is what one of them has to be able to do once it has left the hand (`Antic`). `banana.ts`, `duck.ts`,
   `snowday.ts` and `dance.ts` are one each, with their numbers at the top. `throws.ts` holds the maths, also for the Cloudburst.
 - `src/fx/gadgets.ts`: what one sees. `Cast` draws every kind in one go, no matter how many there are.
-- `src/audio/gadgetClips.ts`: ten computed sounds and two loops, a music box and a disco. A recording of the same name takes the place of each.
+- Ten sounds and two loops, a music box and a disco: recorded since #031, `gadgets()` and `disco()` in `tools/audio/mix.py`.
 - `src/entities/people.ts`: `gesture(name, seconds, till)` stops a movement half way until `carryOn()`, `palm()` is the place in the right
   hand, `hip` the one at the belt, and there is a clip for getting up from the floor.
 - `Player.slip()`: the feet go, and he is up again after 0.95 seconds.
