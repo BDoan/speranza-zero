@@ -475,19 +475,3 @@ class Building:
                 size = (u1 - u0, d1 - d0, v1 - v0) if axis == 'x' else (d1 - d0, u1 - u0, v1 - v0)
                 w.solid(size, loc, 0, kind)
 
-
-class Dressing:
-    """Furniture: every piece is kept once, and a building only lists where copies of it stand."""
-
-    def __init__(self, w):
-        self.w, self.rows, self.parts = w, [], []
-
-    def put(self, name, build, x, y, z=0.0, yaw=0.0, tint=None):
-        w = self.w
-        n = len(w.parts)
-        with w.at(x, y, z, yaw):
-            p, a = w.space.translation.copy(), w.space.to_euler('XYZ').z
-            build(w)
-        self.parts += w.parts[n:]
-        del w.parts[n:]
-        self.rows.append([name, round(p.x, 3), round(p.z, 3), round(-p.y, 3), round(a, 4), w.zone, tint])
