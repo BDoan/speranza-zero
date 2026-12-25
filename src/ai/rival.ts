@@ -574,6 +574,8 @@ export class Rival extends Foe {
     const A = this.arena;
     this.scared = Math.min(2.5, this.scared + 0.5 + dealt * 0.012);
     this.person.hit(d.dir, Math.min(1.2, 0.3 + dealt * 0.012));
+    // Whoever wears the reception's bell gets rung.
+    if (d.zone === 'head' && this.person.outfit.dress.pieces.includes('bell')) A.sound.play('bell', this.pos, 0.9, 2.2);
     if (d.from === A.player && this.team === 'neutral') {
       this.squad.betrayed = this.squad.truce;
       this.squad.turn('hostile');

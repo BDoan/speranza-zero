@@ -323,7 +323,7 @@ export function entityShading(shader: Shader, light: EntityLight): void {
     )
     .replace(
       '#include <opaque_fragment>',
-      `float rimF = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 );
+      `float rimF = pow( 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ), 4.0 );
        outgoingLight += rimF * uAmb * uBaked * vec3( .10, .13, .17 ) + uFlash * ( .35 + rimF );
        #include <opaque_fragment>`
     );

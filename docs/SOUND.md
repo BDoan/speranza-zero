@@ -14,7 +14,7 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
 | `sounds.ogg`, `sounds.json` | 44 recorded sounds in 79 takes, one after another, and where each begins | 588 KB |
 | `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own | 1115 KB |
-| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals and three townspeople say: 951 lines, 29 minutes | 3.7 MB, 55 to 98 KB each |
+| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople and two people from the hotel say: 989 lines, 30 minutes | 3.9 MB, 55 to 98 KB each |
 
 The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, wind), are still computed when the game starts
 (`src/audio/clips.ts`, `arsenalClips.ts`).
