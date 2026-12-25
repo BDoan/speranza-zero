@@ -100,7 +100,7 @@ export class Input {
 
   /** The raid needs the mouse: from now on it turns the view. */
   public grab(): void {
-    if (this.device === 'mouse') void this.mouse.grab();
+    if (this.device === 'mouse') this.mouse.grab();
   }
 
   /** True while the raid cannot go on because the browser still has the mouse. */

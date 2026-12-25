@@ -2,6 +2,7 @@ import { TOWN_VOICES, TownLine, TownVoice, TOWNSFOLK, WELCOMES } from '../../con
 import type { Homecoming } from '../../systems/saveGame';
 import type { TraderId } from '../../types/game';
 import { el, esc } from '../dom';
+import { ui } from '../scale';
 import type { Desk } from './desk';
 import './talk.css';
 
@@ -141,7 +142,7 @@ export class Talk {
     p.style.width = '';
     const words = [...p.children] as HTMLElement[];
     p.style.width = `${Math.max(...words.map((w) => w.offsetLeft + w.offsetWidth)) - Math.min(...words.map((w) => w.offsetLeft)) + 1}px`;
-    const end = note && sheet.offsetWidth > window.innerWidth * 0.8 ? sheet.offsetTop + (sheet.firstElementChild as HTMLElement).offsetTop : f.y + f.h;
+    const end = note && sheet.offsetWidth > ui.w * 0.8 ? sheet.offsetTop + (sheet.firstElementChild as HTMLElement).offsetTop : f.y + f.h;
     const low = end - said.offsetHeight - 12;
     const scale = Math.min(f.h / SHOWN.tall, f.w / SHOWN.wide);
     put(said, f.x + (f.w - said.offsetWidth) / 2, note ? low : Math.min(low, f.y + f.h / 2 + SHOWN.belt * scale));

@@ -22,6 +22,7 @@ export class PadLayer {
   private heal = { icon: new Live(el('em')), n: new Live(el('small')) };
   private worth = new Live(el('small'));
   private crouch = new Live(el('em'));
+  private roll = new Live(el('em'));
   private editing: { chosen: PadId; bar: HTMLElement } | null = null;
 
   /** `frame` is the raid screen; the editor's bar goes on it. */
@@ -43,7 +44,7 @@ export class PadLayer {
     this.ammo.ring = new Live(ring.querySelector('.v') as unknown as HTMLElement);
     pad('reload', this.gun, ring, this.ammo.n.e, this.ammo.r.e);
     pad('crouch', this.crouch.e);
-    pad('roll', ico('roll'));
+    pad('roll', this.roll.e);
     pad('heal', this.heal.icon.e, this.heal.n.e);
     pad('use', this.use.icon.e, this.use.text.e);
     pad('talk', ico('talk'));
@@ -209,6 +210,8 @@ export class PadLayer {
     P.aim.cls('on', aiming);
     P.crouch.cls('on', h.crouched);
     this.crouch.html(icon(h.crouched ? 'stand' : 'crouch'));
+    this.roll.html(icon(h.climb ? 'climb' : 'roll'));
+    P.roll.cls('climb', h.climb);
     P.heal.cls('off', !h.med || !on);
     P.heal.cls('urgent', !!h.med?.urgent);
     if (h.med) {
