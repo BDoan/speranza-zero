@@ -3,6 +3,7 @@ import { weatherUniforms } from '../world/materials';
 import { Surface } from '../world/solids';
 import { Debris, Junk } from './debris';
 import type { Furniture } from './furniture';
+import type { Gale } from './gale';
 import { Marks } from './marks';
 import { Rain } from './rain';
 import { Film } from './sheet';
@@ -61,10 +62,14 @@ export class Effects {
   public much = 1;
   /** Where the camera is. What is far away gets by with less. */
   public readonly eye = new THREE.Vector3();
+  /** And where it looks. */
+  public readonly front = new THREE.Vector3(0, 0, -1);
   /** How far one can see from a place in a direction, up to so many metres. */
   public sight: (from: THREE.Vector3, dir: THREE.Vector3, max: number) => number = (_from, _dir, max) => max;
   /** What stands about and answers when it is hit. */
   public furniture: Furniture | null = null;
+  /** What a storm carries by. */
+  public gale: Gale | null = null;
   private sprites = new Sprites();
   private marks = new Marks();
   private debris: Debris;
@@ -169,6 +174,12 @@ export class Effects {
     this.furniture?.update(dt);
   }
 
+  /** A shot on its way from one place to another: up to so many pieces that it goes through answer. */
+  public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2): void {
+    this.furniture?.shot(from, to, most);
+    this.gale?.shot(from, to);
+  }
+
   public chip(at: THREE.Vector3, vel: THREE.Vector3, sx: number, sy: number, sz: number, color: THREE.ColorRepresentation, life = 2.4, hot = 0): void {
     this.debris.chip(at, vel, sx, sy, sz, color, life, hot);
   }
@@ -191,6 +202,7 @@ export class Effects {
     this.marks.clear();
     this.debris.clear();
     this.furniture?.clear();
+    this.gale?.clear();
   }
 
   // ---------------------------------------------------------------- building blocks
@@ -270,7 +282,7 @@ export class Effects {
   /** Where a bullet meets a wall or the ground. */
   public impact(at: THREE.Vector3, n: THREE.Vector3, kind: Surface, strong = 1): void {
     // What stands before the wall has been hit as well.
-    this.furniture?.shot(t4.copy(at).addScaledVector(n, 1.1), at);
+    this.shot(t4.copy(at).addScaledVector(n, 1.1), at);
     const metal = kind === Surface.Metal;
     const share = this.share(at) * strong;
     this.sparks(at, n, Math.ceil((metal ? 13 : 5) * share), 3, metal ? 13 : 7, 0.8, '#ffb45a', metal ? 9 : 5, 0.018, metal ? 0.6 : 0.35);
@@ -380,7 +392,7 @@ export class Effects {
 
   /** A shot that can be seen coming: drawn anew every frame while it flies. */
   public bolt(at: THREE.Vector3, vel: THREE.Vector3, color: THREE.ColorRepresentation, size: number): void {
-    this.furniture?.shot(t4.copy(at).addScaledVector(vel, -this.step), at);
+    this.shot(t4.copy(at).addScaledVector(vel, -this.step), at);
     this.sprites.show(at.x, at.y, at.z, vel.x, vel.y, vel.z, { life: 1, size: size * 0.6, color, bright: 7, light: 1, tile: Tile.Beam, stretch: 26 });
     this.sprites.show(at.x, at.y, at.z, 0, 0, 0, { life: 1, size: size * 5, color, bright: 1.1, light: 1, tile: Tile.Dot });
   }
@@ -483,6 +495,7 @@ export class Effects {
     L.time = this.now;
     L.size = size;
     this.furniture?.blast(at, size);
+    this.gale?.blast(at, size);
     const S = Math.sqrt(size);
     const share = this.share(at);
     const floor = this.ground(at.x, at.z, at.y);
@@ -756,6 +769,7 @@ export class Effects {
     this.marks.dispose();
     this.debris.dispose();
     this.furniture?.dispose();
+    this.gale?.dispose();
     this.later.length = this.waves.length = 0;
   }
 }

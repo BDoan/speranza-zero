@@ -4,7 +4,8 @@ import { Junk } from './debris';
 import { Effects } from './effects';
 import { Film } from './sheet';
 import { Tile } from './sprites';
-import { Stuff, Thing } from './stuff';
+import { Thing } from './shapes';
+import { HOUSEHOLD, Stuff } from './stuff';
 
 /** What a part of a piece of furniture does when it is shot or blown up. */
 type Answer =
@@ -155,7 +156,7 @@ export class Furniture {
       this.box.expandByPoint(mid);
     }
     this.box.expandByScalar(3);
-    this.stuff = new Stuff({ ...room, sight: (p, d, max) => fx.sight(p, d, max) });
+    this.stuff = new Stuff({ ...room, sight: (p, d, max) => fx.sight(p, d, max) }, HOUSEHOLD);
     this.stuff.onHop = (kind, at, speed, times) => this.hop(kind, at, speed, times);
     fx.group.add(this.stuff.group);
   }
