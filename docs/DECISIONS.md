@@ -502,3 +502,14 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Which gun one takes from whom is a real question. Words in the world have to share the place over a head with what people say, with
   the compass and with the buttons, which costs more care than the tricks themselves. Fights can become louder and fuller than before, so a trick may say something
   only now and then (`may`). Balance is the test bot's opinion until people have played it.
+
+## ADR-051: The people of the album come to the door
+- **Status:** Accepted (25 December 2026; the owner wants people who each look unique, loves the wild ones, and loves jokes).
+- **Context:** There are 48 rivals with their own look, voice and hobby, and in a raid one sees four or five of them, often from far away and for seconds. Who one
+  has met was forgotten with the raid. A list with small portraits would have shown that there are many, not who they are.
+- **Decision:** They get a page in Grandma's album, and the page shows them alive: whoever is tapped comes and stands in front of the station, does what
+  they do, and can be startled again and again. How much one sees depends on how well one knows them. The hobby is only shown to those who sneaked up
+  on them in the valley, and only that fills the place. Meeting them shows the face, with a question mark. Grandma comments on it, because she knows
+  everybody's secrets. The small pictures are photographs, taken by a tool from the game itself: 48 living people would be too much for a phone.
+- **Consequences:** There is a reason to creep up on somebody instead of shooting, and it takes many raids to fill the page. New clothes need new
+  photographs, or the page and the person beside it do not match. Whoever is new in the game needs a hint, a hobby, a line for being caught and a remark by Grandma.

@@ -1,3 +1,4 @@
+import { NEIGHBORS } from '../config/neighbors';
 import { BEST_TITLE, DREAMS, Leaf, LOOSE, PAGES } from '../config/scrapbook';
 import { LifterProfile, LOOT_TEMPLATES, LootItem, LootRarity, Scrapbook } from '../types/game';
 
@@ -8,11 +9,11 @@ const real = (id: string): boolean => LOOT_TEMPLATES.some((t) => t.templateId ==
 const placed = PAGES.flatMap((p) => p.things);
 const loose = LOOT_TEMPLATES.map((t) => t.templateId).filter((id) => !placed.includes(id));
 
-/** The pages as the game stands today: only things that exist, and none left out. */
-export const BOOK: Leaf[] = [...PAGES.map((p) => ({ ...p, things: p.things.filter(real) })), ...(loose.length ? [{ ...LOOSE, things: loose }] : [])];
+/** The pages as the game stands today: only things that exist, and none left out. The people come last. */
+export const BOOK: Leaf[] = [...PAGES.map((p) => ({ ...p, things: p.things.filter(real) })), ...(loose.length ? [{ ...LOOSE, things: loose }] : []), NEIGHBORS];
 /** Places on a page for things that nobody can find yet. */
 export const dreams = (page: Leaf): string[] => PAGES.find((x) => x.id === page.id)?.things.filter((id) => !real(id) && id in DREAMS) ?? [];
-/** How many things there are to find. */
+/** How many things there are to find, and people to catch. */
 export const ALL = BOOK.reduce((n, x) => n + x.things.length, 0);
 
 /** The scrapbook of a save. In an older one it begins with what lies on the shelves. */
@@ -43,8 +44,14 @@ export function stick(p: LifterProfile, things: LootItem[]): { fresh: string[]; 
   return { fresh: first, xp };
 }
 
-/** Whether the place of something is filled. */
-export const has = (p: LifterProfile, id: string): boolean => !!scrapbookOf(p).had[id];
+/** Somebody was met or caught for the first time: there is a new picture of them. */
+export function pinUp(p: LifterProfile, name: string): void {
+  const { fresh } = scrapbookOf(p);
+  if (NEIGHBORS.things.includes(name) && !fresh.includes(name)) fresh.push(name);
+}
+
+/** Whether the place of something, or of somebody, is filled. */
+export const has = (p: LifterProfile, id: string): boolean => !!scrapbookOf(p).had[id] || !!p.hideout.caught?.includes(id);
 /** How many places of a page are. */
 export const found = (p: LifterProfile, page: Leaf): number => page.things.filter((id) => has(p, id)).length;
 export const pageOf = (id: string): Leaf | undefined => BOOK.find((x) => x.things.includes(id));
@@ -75,5 +82,5 @@ export function takePrize(p: LifterProfile, page: Leaf): boolean {
 export function titleOf(p: LifterProfile): string | null {
   const { paid } = scrapbookOf(p);
   if (BOOK.every((x) => paid.includes(x.id))) return BEST_TITLE;
-  return [...PAGES, LOOSE].find((x) => x.id === paid[paid.length - 1])?.title ?? null;
+  return [...PAGES, LOOSE, NEIGHBORS].find((x) => x.id === paid[paid.length - 1])?.title ?? null;
 }

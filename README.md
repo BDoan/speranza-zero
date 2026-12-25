@@ -31,6 +31,8 @@ plays on a computer, with keyboard and mouse or with a gamepad.
 | On a computer: before the first raid | Down in the valley | The stash |
 | ![A page of an old album: stickers of finds, and two dark shapes with hints](docs/pictures/album.jpg) | ![A lunch box from close up, with NOT YOURS on it and two sandwiches in front](docs/pictures/closeup.jpg) | ![The page after a raid: the best find, and four new things for the album](docs/pictures/after.jpg) |
 | Grandma's album | Everything can be seen from close up | Home alive |
+| ![A page of the album with small pictures of people, and one of them rides a stick horse beside it](docs/pictures/neighbors.jpg) | ![Somebody with an eye patch sits in a red armchair, laughs, and strokes a white cat](docs/pictures/hobby.jpg) | ![In front of the station: Grandma juggles bombs, a lifter eats a very long sandwich](docs/pictures/circus.jpg) |
+| The Neighbors | When nobody is looking | The circus at your station |
 
 All pictures are taken in the game.
 
@@ -64,8 +66,8 @@ gone, but a free kit always waits at the station.
 - **Strong aim help** and an optional auto-fire, both adjustable.
 - **Three kinds of weather**: clear, frost and storm. The worse it is, the more there is to find.
 - A stash, three traders with jobs, a workbench, a doctor and a second cable line the whole town is saving for.
-- **Grandma's album**: a sticker for everything you have ever carried home, a dark shape with a hint for the rest, and a prize for every
-  full page.
+- **Grandma's album**: a sticker for everything you have ever carried home and for everybody you have caught, a dark shape with a hint for the
+  rest, and a prize for every full page.
 
 ## Controls on the phone
 

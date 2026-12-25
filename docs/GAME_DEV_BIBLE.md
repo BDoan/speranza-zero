@@ -111,11 +111,16 @@ with the best thing you brought, large, with turning rays behind it if it is rar
 tells you about itself. What was sold on the way in carries a stamp. Whoever stayed below sees what is still safe in the pocket.
 
 **Grandma's album** remembers everything you have ever carried home, whether you sold it or not. Each thing is a sticker, on the colour of how
-rare it is; what you never had is a dark shape with a few words in Grandma's handwriting about where to look. There are five pages: the hotel, the
+rare it is; what you never had is a dark shape with a few words in Grandma's handwriting about where to look. There are five pages of things: the hotel, the
 dam, the machines, the old valley, and her shopping list. A new thing is slapped onto its place while you watch, and teaches
 you something (40 to 320 experience). A full page pays tokens once and gives you a name that stands beside your level: TOWEL THIEF, DAM GOOD LIFTER,
 HEARTBREAKER, TRASH ROYALTY, ERRAND HERO. A microwave stands on the list as well, and nobody has ever seen one. In the valley, whatever
 is not in the album yet carries a small NEW, so that a tin of seeds can be worth more to you than a gold bar.
+
+**The Neighbors** is its last page, and it is about people. Everybody you have met shows their face there, and everybody you have caught at what they do when
+nobody is looking shows that, too. Tap one of them, and they stand in front of the station and do it. Tap them there, and they get the same fright as
+in the valley. Whoever you never met is a shadow with its arms crossed. Grandma has something to say about all of them, and a prize for whoever
+has caught all 48: 20,000 tokens and the name NOSY NEIGHBOR.
 
 **From close up**: tap the picture of a thing, in the album, in the stash or after a raid, and it fills the screen under a lamp. It leans the way your
 finger or the mouse pushes it, and one can read what is written on it. A swipe to the side goes on to the next one, a swipe down puts it away.

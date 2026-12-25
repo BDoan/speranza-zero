@@ -11,14 +11,15 @@ import { newEntityLight } from '../world/materials';
 import { ROPE, SILL } from '../world/lift';
 import { Prop, PropKind } from '../world/props';
 import { Valley } from '../world/valley';
+import { Guest } from './guest';
 import { Stage } from './stage';
 import { GUILTY, Troupe, Where } from './troupe';
 
 /**
  * Places the camera can be at between raids: the ride on the rope behind the title, the lifter with the valley
- * behind, the gun on its case, the people under the station roof, and coming home.
+ * behind, the gun on its case, the people under the station roof, coming home, and whoever the album shows.
  */
-export type LobbyView = 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'belt' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'alive' | 'lost';
+export type LobbyView = 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'belt' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'alive' | 'lost' | 'guest';
 
 /** The part of the screen that no plate covers, in CSS pixels. */
 export interface FreeArea {
@@ -41,6 +42,10 @@ const closeUp = (v: LobbyView): (typeof CLOSE)[keyof typeof CLOSE] | undefined =
 
 const STAND = new THREE.Vector3(-0.6, 0, 56.5);
 const CASE = new THREE.Vector3(0.82, 0, 56.0);
+/** Whoever comes out of the album has room for everything here. The camera is so many metres away, and never looks at much more than this where it is narrow. */
+const GUEST = { at: new THREE.Vector3(1.6, 0, 54.6), far: 5.4, wide: 2.2 };
+/** Which way the camera looks from in front of the lifter: 0 = straight down into the valley. */
+const FRONT = 0.283;
 /** How far a gun with nothing odd on it reaches down as it lies on the case. */
 const FLAT = 0.045;
 
@@ -143,6 +148,8 @@ export class Lobby {
   /** The circus people round the station, and where the camera sees them. */
   private troupe: Troupe;
   public where: Where = null;
+  /** Whoever the album shows. */
+  public readonly guest: Guest;
   private worn = '';
   private riderWorn = '';
   private ground: number;
@@ -170,6 +177,7 @@ export class Lobby {
     this.group.add(this.person.root, this.rider.root, this.box.root, this.cabin.root);
     root.add(this.group);
     this.troupe = new Troupe(valley, this.group, this.floor, STAND);
+    this.guest = new Guest(valley, this.group, rack, GUEST.at.clone().setY(valley.solids.height(GUEST.at.x, GUEST.at.z)));
     this.hang(0);
   }
 
@@ -296,6 +304,10 @@ export class Lobby {
     if (view === this.view) return false;
     // The lifter turns to where the thing in question is.
     if (closeUp(view) || closeUp(this.view)) this.spin = closeUp(view)?.[3] ?? 0;
+    if (view === 'guest' || this.view === 'guest') this.spin = this.turn = 0;
+    // The lifter makes room.
+    if (view === 'guest' && this.person.root.visible) this.guest.puff(0.8, this.person.root.position);
+    this.guest.show(view === 'guest');
     this.view = view;
     this.since = 0;
     if (TOWN.has(view))
@@ -314,6 +326,7 @@ export class Lobby {
   /** Somebody says something for so many seconds. */
   public talk(who: string, seconds: number): void {
     for (const [id, p] of this.folk) if (TOWNSFOLK[id] === who) return p.talk(seconds);
+    this.guest.talk(who, seconds);
     this.troupe.talk(who, seconds);
   }
 
@@ -335,8 +348,9 @@ export class Lobby {
   /** The troupe as the camera sees it, in pictures where there is room to talk to them. */
   public figures(): Map<string, Figure> {
     const out = new Map<string, Figure>();
-    if (this.flight || !this.camera || !TALKS.has(this.view)) return out;
-    for (const [name, p] of this.troupe.people) {
+    if (this.flight || !this.camera) return out;
+    const { person } = this.guest;
+    for (const [name, p] of this.view === 'guest' ? (person ? [person] : []) : TALKS.has(this.view) ? this.troupe.people : []) {
       const f = this.figure(p);
       if (f) out.set(name, f);
     }
@@ -480,6 +494,22 @@ export class Lobby {
       s.at.set(1.6 + sway, g + 2.1, 57.5);
       look.set(-6, g + 4.5, 0);
       fov = 52;
+    } else if (view === 'guest') {
+      const [left, right, up] = this.guest.room;
+      const { at, far } = GUEST;
+      const [sin, cos] = [Math.sin(FRONT), Math.cos(FRONT)];
+      wide = right - left + 0.3;
+      // Over their heads is room for their words, unless there is little of it.
+      tall = Math.max(1.86, up) + (free.h > H * 0.55 ? 0.55 : 0.24);
+      // Where there is little room it is better to see them large than to see everything.
+      let mid = (left + right) / 2;
+      const most = Math.max(GUEST.wide, (tall * free.w) / free.h);
+      if (wide > most) {
+        mid *= most / wide;
+        wide = most;
+      }
+      look.set(at.x + mid * cos, g + tall / 2 - 0.1, at.z - mid * sin);
+      s.at.set(look.x + sin * far + sway, g + 1.42, look.z + cos * far);
     } else {
       const far = view === 'lost' ? 1.4 : 1;
       this.spot(s.at, far).x += sway * far;
@@ -516,7 +546,7 @@ export class Lobby {
     // Whoever was just looked at stays until the camera has turned away.
     const near = this.since > 1.6;
     const p = this.person;
-    p.root.visible = v !== 'lost' && v !== 'title' && !(town && near);
+    p.root.visible = v !== 'lost' && v !== 'title' && v !== 'guest' && !(town && near);
     if (p.root.visible) {
       p.root.rotation.y = 0.28 + this.turn;
       p.update(dt);
@@ -553,7 +583,8 @@ export class Lobby {
       this.troupe.look(f);
       f.update(dt);
     }
-    this.box.root.visible = !(town && near);
+    this.guest.update(dt, camera, FRONT + this.turn);
+    this.box.root.visible = !(town && near) && v !== 'guest';
     this.bench.visible = town;
     if (this.gun) {
       this.gun.group.visible = this.box.root.visible && v !== 'title';
@@ -648,7 +679,7 @@ export class Lobby {
     camera.updateMatrixWorld();
     this.folks(dt, camera, beat);
     const v = this.view;
-    const focus = v === 'title' || f ? camera.position : v === 'shani' || v === 'vittore' || v === 'dottore' ? this.who(v).root.position : TOWN.has(v) ? this.cabin.root.position : this.person.root.position;
+    const focus = v === 'title' || f ? camera.position : v === 'shani' || v === 'vittore' || v === 'dottore' ? this.who(v).root.position : TOWN.has(v) ? this.cabin.root.position : v === 'guest' ? GUEST.at : this.person.root.position;
     this.valley.update(dt, focus, camera, 0.12);
   }
 
