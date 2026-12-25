@@ -356,3 +356,14 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** It costs next to nothing, because every kind of thing is one draw call and lives on the same small engine as the
   furniture's feathers. The other two kinds of weather have nothing like it yet: birds and snowballs would fit into the same place.
 
+## ADR-039: What one throws makes enemies silly, not dead
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons and gear, loves the wild ones and games with humour).
+- **Context:** Similar games have grenades: one more blast, bought by the piece, counted in the bag. Ours has blasts enough, from the
+  Cloudburst, the Riveter and most machines. What was missing is something to do when there are too many of them.
+- **Decision:** There is one place on the belt, as there is one for a helmet: one kind, a fixed number for each raid, filled up again at home
+  for nothing, and lost with the kit. Each kind takes enemies out of the fight for some seconds and hurts them little by itself. It is a thing
+  from every home, so that everybody knows what will happen before it does. Giants shiver, stumble and dance too, but not for long, or they would
+  not be giants. The peel does not care whose side somebody is on, the lifter's own included, but it takes him for less than a second.
+- **Consequences:** Nothing to buy again, nothing to sort, and one button. Rivals only have the duck and the peel: to stand in the snow for
+  five seconds, or to dance while somebody shoots, is funny only when it happens to others. The bot kills most of what it throws at before the
+  thing lands, so it cannot say how strong they are.

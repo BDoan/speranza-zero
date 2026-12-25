@@ -5,6 +5,45 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #029: Things to throw
+- **Date:** 25 December 2026
+- **What it is:** Top Banana (a peel), Duck and Cover (a rubber duck with five children), Snow Day (a snow globe) and Last Dance (a disco
+  ball) for the THROW button of #025. One kind hangs on the lifter's belt, two or three of it for each raid; the peel is free. Rivals throw
+  ducks and drop peels. What they do: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), section 5. Why like this: ADR-039. 540 KB more, fetched
+  while the game loads, because the lifter wears one at home.
+
+### Where things are
+- `src/combat/gadgets.ts` (`Gadgets`, `raid.gadgets`): the button, the arm, the way through the air, the belt, and the numbers that all
+  share (`GADGETS`). `antic.ts` is what one of them has to be able to do once it has left the hand (`Antic`). `banana.ts`, `duck.ts`,
+  `snowday.ts` and `dance.ts` are one each, with their numbers at the top. `throws.ts` holds the maths, also for the Cloudburst.
+- `src/fx/gadgets.ts`: what one sees. `Cast` draws every kind in one go, no matter how many there are.
+- `src/audio/gadgetClips.ts`: ten computed sounds and two loops, a music box and a disco. A recording of the same name takes the place of each.
+- `src/entities/people.ts`: `gesture(name, seconds, till)` stops a movement half way until `carryOn()`, `palm()` is the place in the right
+  hand, `hip` the one at the belt, and there is a clip for getting up from the floor.
+- `Player.slip()`: the feet go, and he is up again after 0.95 seconds.
+- `weatherUniforms.uWinter` in `src/world/materials.ts`: two places, middle and radius, inside which snow lies on everything.
+- `tools/art/gadgets.py` builds the models: `public/assets/guns/gadgets.glb`.
+
+### Good to know
+- Adding one: its name in `GadgetId`, a row in `armory.ts`, a line in `GADGETS`, a class that is an `Antic`, and its model, also in `sample()`,
+  so that the graphics card has seen it before the raid.
+- `LifterLoadout.gadget` is missing in old saves and in the free kit. That means the peel (`gadgetOf`).
+- While it is held a new press of AIM or FIRE, a roll, reloading, medicine or USE puts it away. A press during something else is
+  remembered for 0.45 seconds.
+- Thrown at somebody it goes to where they will be, for a peel one step further (`lead()`). In 32 throws at running rivals 26 slipped.
+- Whoever lies on the floor, stands in the snow or dances is `stunned` anew in every step. Nobody freezes twice in the same winter,
+  or two globes would beat any giant.
+- `raid.blast(…, bare)` hurts and pushes without a fireball, for things that bring a picture of their own.
+- To try one: `/dev/raid.html`, `test.start({ loadout: { …, gadget: 'disco' } })`. The bot throws too (`bored` in `dev/bot.ts`).
+
+### Checked
+- 38 raids by the bot, no errors. All four in pictures: at people, small machines, flying ones and giants, two domes at once, in frost and
+  storm, a snowman who dies (his pack lies beside the heap), the player on a peel and under the ball.
+- One to four draw calls more, and less than a millisecond of a step with everything going on.
+- Buying, making, wearing, losing, saves without one and with one that does not exist. The belt, the armory and the button.
+- Both builds, the finished one played by touch.
+- **Not checked:** how holding and letting go feels under a thumb, how it sounds, whether it is funny, and speed on the phone.
+
 ## Handoff #028: The Foreman gets a voice
 - **Date:** 25 December 2026
 - **What it is:** 13 recorded lines, a deep voice out of a small loudspeaker, and a card for the machine that runs the hall in the dam. His

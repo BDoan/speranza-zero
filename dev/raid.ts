@@ -159,8 +159,8 @@ const test = {
   },
   valley: () => valley,
   rack: () => rack,
-  /** Loads the unusual guns and the odd parts, and lets rivals carry those in `around`. */
-  async guns(load: GunFile[] = [...UNUSUAL, 'oddities'], around: GunFile[] = load) {
+  /** Loads the unusual guns, the odd parts and what is thrown, and lets rivals carry those in `around`. */
+  async guns(load: GunFile[] = [...UNUSUAL, 'oddities', 'gadgets'], around: GunFile[] = load) {
     await rack.need([...load, ...around]);
     rack.around = around;
     rack.show([...load, ...around], stage.renderer);

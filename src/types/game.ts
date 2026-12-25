@@ -33,6 +33,8 @@ export type HelmetId = 'none' | 'hard' | 'crag' | 'slag' | 'ears' | 'deep' | 'bo
 /** Vests with a trick of their own. The plain ones go by their armor class. */
 export type VestId = 'doctor' | 'band' | 'coils' | 'blast';
 export type PackId = 'ruck' | 'trip' | 'party' | 'sink' | 'rainy' | 'kettle';
+/** Silly things to throw. */
+export type GadgetId = 'banana' | 'duck' | 'globe' | 'disco';
 
 export type RaidMode = 'pvpve' | 'ceasefire';
 export type WeatherCondition = 'clear' | 'cold_snap' | 'hurricane';
@@ -103,10 +105,11 @@ export interface LifterLoadout {
   shieldTier: 1 | 2 | 3;
   meds: MedPouch;
   insured?: boolean;
-  /** Left out: a bare head, the vest of the armor class, the rucksack. */
+  /** Left out: a bare head, the vest of the armor class, the rucksack, bananas. */
   helmet?: HelmetId;
   vest?: VestId;
   pack?: PackId;
+  gadget?: GadgetId;
 }
 
 export interface ContractProgress {

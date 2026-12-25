@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { assets } from '../assets/loader';
 import { fits, fitted, isOdd, oddOn, PartKind, plainly } from '../combat/ballistics';
 import { refine, rough, shade } from '../engine/detail';
-import { OddId, WeaponBuild, WeaponPlatformId } from '../types/game';
+import { GadgetId, OddId, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight, entityShading } from '../world/materials';
 import { OddMoves } from './oddParts';
 import { Quirk } from './quirks';
@@ -53,8 +53,11 @@ export interface GunSockets {
 export const UNUSUAL: readonly WeaponPlatformId[] = ['twiceshy', 'bellringer', 'sawtooth', 'cloudburst', 'livewire', 'millrace', 'hush', 'riveter', 'stoker', 'breakwater'];
 /** What is shown when that file could not be loaded. */
 const STAND_IN: Partial<Record<WeaponPlatformId, WeaponPlatformId>> = { twiceshy: 'kestrel12', bellringer: 'ferro308' };
-/** A file that is not always there: an unusual gun, or all the odd parts together. */
-export type GunFile = WeaponPlatformId | 'oddities';
+/** A file that is not always there: an unusual gun, all the odd parts together, or everything that is thrown. */
+export type GunFile = WeaponPlatformId | 'oddities' | 'gadgets';
+const SHARED: readonly GunFile[] = ['oddities', 'gadgets'];
+/** The unusual guns among these files. */
+export const gunsAmong = (files: readonly GunFile[]): WeaponPlatformId[] => files.filter((f): f is WeaponPlatformId => !SHARED.includes(f));
 
 /** The files a gun needs besides the common one. */
 export function filesOf(b: WeaponBuild): GunFile[] {
@@ -240,6 +243,12 @@ export function plainGeometry(m: THREE.Mesh, offset?: THREE.Vector3): THREE.Buff
   return g;
 }
 
+/** A shape and its paint, to be drawn many times over. */
+export interface Loose {
+  shape: THREE.BufferGeometry;
+  paint: THREE.MeshStandardMaterial;
+}
+
 /** The parts of one file and the material they share. */
 interface Shelf {
   parts: Map<string, THREE.Mesh>;
@@ -273,14 +282,14 @@ const NONE = new THREE.BufferGeometry();
 const NOWHERE = new THREE.Vector3();
 const vec = (a: V3): THREE.Vector3 => new THREE.Vector3(...a);
 
-/** The bowl round the fish, with water in it: clear in the middle, bright round the edge. */
+/** The bowl round the fish, a globe full of snow: clear in the middle, bright round the edge. */
 function glass(paint: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   const m = paint.clone();
   m.onBeforeCompile = (s, r) => {
     paint.onBeforeCompile(s, r);
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = .1 + .75 * pow( 1. - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.2 );');
   };
-  m.customProgramCacheKey = () => 'entity-glass';
+  m.customProgramCacheKey = () => `${paint.customProgramCacheKey()}-glass`;
   m.map = m.normalMap = m.roughnessMap = m.metalnessMap = m.aoMap = m.emissiveMap = null;
   m.emissive.set(0);
   m.color.set('#8fd0ee');
@@ -345,7 +354,7 @@ export class GunRack {
 
   /** True when this file is here. The common guns need none. */
   public has(f: GunFile): boolean {
-    return (f !== 'oddities' && !UNUSUAL.includes(f)) || this.shelves.has(f);
+    return this.shelves.has(f) || (!SHARED.includes(f) && !UNUSUAL.includes(f as WeaponPlatformId));
   }
 
   /** True when this gun can be shown as it is. */
@@ -387,9 +396,17 @@ export class GunRack {
   }
 
   /** The shape and the paint of a loose part, for things that lie about in numbers: bolts, rivets. They fly along -Z. */
-  public loose(g: WeaponPlatformId, part: string, light: EntityLight): { shape: THREE.BufferGeometry; paint: THREE.MeshStandardMaterial } | null {
-    const from = this.shelves.get(g);
-    if (!from?.parts.has(`${g}_${part}`)) return null;
+  public loose(g: WeaponPlatformId, part: string, light: EntityLight): Loose | null {
+    return this.many(this.shelves.get(g), `${g}_${part}`, light);
+  }
+
+  /** The same of something to throw, or of what becomes of it: 'duck', 'snowman'. It stands on the floor and faces +Z. */
+  public gadgets(name: string, light: EntityLight): Loose | null {
+    return this.many(this.shelves.get('gadgets'), name, light);
+  }
+
+  private many(from: Shelf | undefined, name: string, light: EntityLight): Loose | null {
+    if (!from?.parts.has(name)) return null;
     const paint = this.material(light, from.base);
     const lit = paint.onBeforeCompile;
     // Each of them stands somewhere else, and is lit there.
@@ -398,7 +415,18 @@ export class GunRack {
       s.vertexShader = s.vertexShader.replace('vWPos = ( modelMatrix * vec4', 'vWPos = ( modelMatrix * instanceMatrix * vec4');
     };
     paint.customProgramCacheKey = () => 'entity-gun-many';
-    return { shape: this.single(from, `${g}_${part}`), paint };
+    return { shape: this.single(from, name), paint: name.endsWith('_glass') ? glass(paint) : paint };
+  }
+
+  /** Something to throw as a thing of its own, with everything that belongs to it: for a hand, a belt, a picture. */
+  public gadget(id: GadgetId, light: EntityLight): THREE.Mesh | null {
+    const from = this.shelves.get('gadgets');
+    if (!from?.parts.has(id)) return null;
+    const paint = this.material(light, from.base);
+    const one = (name: string): THREE.Mesh => new THREE.Mesh(this.single(from, name), name.endsWith('_glass') ? glass(paint) : paint);
+    const m = one(id);
+    for (const n of [`${id}_move`, `${id}_glass`]) if (from.parts.has(n)) m.add(one(n));
+    return m;
   }
 
   /** What this gun throws, as a thing of its own: a saw blade, a canister. Its flight is along -Z. */

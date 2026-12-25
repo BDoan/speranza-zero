@@ -238,7 +238,7 @@ export class Game {
       show();
     });
     const guns = GunRack.load().then(async (r) => {
-      await r.need(filesOf(this.profile.loadout.weapon));
+      await r.need([...filesOf(this.profile.loadout.weapon), 'gadgets']);
       return r;
     });
     const parts = Promise.all([Valley.load(this.stage.renderer), guns, loadPeople(), loadMachines(), loadProps(), loadFire()]);
@@ -267,7 +267,8 @@ export class Game {
     await this.rehearse(() => show(0.07));
     this.lobby.prepare();
     this.faces = this.lobby.portraits();
-    this.pictures = new Pictures(this.stage, this.scene, rack, () => filesOf(this.profile.loadout.weapon));
+    // Down there the guns of the others are seen as well.
+    this.pictures = new Pictures(this.stage, this.scene, rack, () => ['gadgets', ...filesOf(this.profile.loadout.weapon), ...(this.mode === 'raid' ? rack.around : [])]);
     this.hud.pictureOf = (key) => this.pictures.gear(key, this.profile.loadout.weapon.platform);
     // The band and the wisecracks may come later.
     void this.sound.fetch();
@@ -293,6 +294,7 @@ export class Game {
     this.stage.resize();
     raid.fx.explosion(at.set(p.x, p.y, p.z - 7), 1);
     raid.fx.wreck(at, 1);
+    raid.gadgets.sample(at.clone());
     for (let i = 0; i < 2; i++) {
       raid.update(1 / 30, none, this.camera);
       this.stage.render(this.scene, this.camera, 0);
@@ -438,11 +440,11 @@ export class Game {
     };
   }
 
-  /** Chooses the unusual guns that rivals bring next time, and fetches them and the odd parts while there is time. */
+  /** Chooses the unusual guns that rivals bring next time, and fetches them, the odd parts and what is thrown while there is time. */
   private rumors(): void {
     const pool: WeaponPlatformId[] = this.profile.level < 3 ? ['twiceshy', 'bellringer', 'sawtooth', 'riveter'] : [...UNUSUAL];
     while (pool.length > 2) pool.splice(Math.floor(Math.random() * pool.length), 1);
-    this.rack.around = [...pool, 'oddities'];
+    this.rack.around = [...pool, 'oddities', 'gadgets'];
     void this.rack.need(this.rack.around);
   }
 

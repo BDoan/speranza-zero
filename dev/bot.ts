@@ -56,6 +56,9 @@ export class Bot {
   /** Seconds it has stood before a wall wishing it could get at somebody, and whom it leaves alone until when. */
   private vain = 0;
   private later = new Map<number, number>();
+  /** Seconds it still holds what it is about to throw, and until it thinks of it again. */
+  private holds = 0;
+  private bored = 5;
 
   constructor(
     private skill: BotSkill = AVERAGE,
@@ -66,7 +69,7 @@ export class Bot {
   public think(r: Raid, c: Controls, dt: number): void {
     const p = r.player;
     c.moveX = c.moveY = 0;
-    c.fire = c.aim = c.sprint = false;
+    c.fire = c.aim = c.sprint = c.toss = false;
     if (!p.alive || r.hud.phase !== 'raid') return;
     const hp = p.hp + p.shield;
     if (hp < this.lastHp - 0.5) this.stats.taken += this.lastHp - hp;
@@ -147,6 +150,16 @@ export class Bot {
       const near = g.fires === 'beam' && p.spun < 0.9 ? 0.4 : 0.05;
       c.fire = (p.assist.on || (Math.abs(dy) < near && Math.abs(dp) < near)) && d < g.auto * 1.15;
       if (c.fire) this.stats.shots += dt;
+      this.bored -= dt;
+      if (this.bored < 0 && r.gadgets.left && !p.busy && !p.isReloading && d > 5 && d < 17 && Math.abs(dy) < 0.15) {
+        this.holds = 0.5;
+        this.bored = 7 + Math.random() * 8;
+      }
+      if (this.holds > 0 || r.gadgets.throwing) {
+        c.fire = c.aim = false;
+        c.toss = (this.holds -= dt) > 0;
+        return;
+      }
       if (p.mag === 0 && g.rolls && p.reserve > 0) c.roll = true;
       else if (p.mag === 0 && !p.isReloading) c.reload = true;
       this.sideFor -= dt;
