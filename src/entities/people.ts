@@ -26,7 +26,15 @@ export const under = (o: Outfit): Dress => beneath(o.dress, covered(o.worn), !!o
 export type FullBody = 'roll' | 'death' | 'knockback' | 'kneel';
 export type UpperBody = 'heal' | 'use' | 'throw';
 /** What people do who are not in a fight, over and over. */
-export type Habit = 'arms' | 'talk' | 'no' | 'rail' | 'call' | 'sit' | 'sit_talk' | 'dance' | 'lantern' | 'water' | 'phone';
+export type Habit = 'idle' | 'arms' | 'talk' | 'no' | 'rail' | 'call' | 'sit' | 'sit_talk' | 'dance' | 'lantern' | 'water' | 'phone' | 'carry' | 'kneel' | 'fall';
+
+/** Where a hand is taken to: the middle of its grip, which way the fingers point and the palm looks (all seen from the feet), and how much of that. */
+export interface Reach {
+  at: THREE.Vector3;
+  fingers: THREE.Vector3;
+  palm: THREE.Vector3;
+  w: number;
+}
 
 /** Metres covered by one turn of each walking clip. */
 const STRIDE = { walk: 1.37, jog: 5.7, sprint: 6.15, crouch_walk: 1.46 };
@@ -155,6 +163,10 @@ export class Person {
   public pitch = 0;
   public reload = -1;
   public stowed = false;
+  /** Hands that hold no gun can be taken somewhere. */
+  public readonly reach: { l: Reach; r: Reach } = { l: { at: V(), fingers: V().set(0, 0, 1), palm: V().set(0, 1, 0), w: 0 }, r: { at: V(), fingers: V().set(0, 0, 1), palm: V().set(0, 1, 0), w: 0 } };
+  /** How far the head turns to the left and up, on top of everything else. */
+  public readonly gaze = { left: 0, up: 0 };
 
   private mixer: THREE.AnimationMixer;
   private act = new Map<string, THREE.AnimationAction>();
@@ -166,6 +178,8 @@ export class Person {
   private rest: THREE.Quaternion[] = [];
   private phase = Math.random();
   private pastime: Habit | null = null;
+  /** The pastime and those before it that still fade away. */
+  private pastimes = new Map<Habit, number>();
   /** 1 = nothing but the pastime moves the body. */
   private ease = 0;
   private idleTime = Math.random() * 2;
@@ -396,10 +410,17 @@ export class Person {
     for (const n of ['roll', 'death', 'knockback', 'kneel']) this.act.get(n)!.setEffectiveWeight(0);
   }
 
-  /** What somebody does while they stand or sit around; null = on their guard, with both hands on the gun. */
-  public habit(name: Habit | null): void {
+  /** What somebody does while they stand or sit around; null = on their guard, with both hands on the gun. `now`: nobody saw how it began. */
+  public habit(name: Habit | null, now = false): void {
     this.pastime = name;
+    if (now) {
+      for (const n of this.pastimes.keys()) this.act.get(n)!.setEffectiveWeight(0);
+      this.pastimes.clear();
+      this.ease = name ? 1 : 0;
+      this.idleTime = 0;
+    }
     if (!name) return;
+    if (!this.pastimes.has(name)) this.pastimes.set(name, this.pastimes.size ? 0 : 1);
     if (!this.act.has(name)) {
       const a = this.mixer.clipAction(shared!.clips.get(name)!);
       a.play();
@@ -408,7 +429,12 @@ export class Person {
       this.act.set(name, a);
     }
     // Hands that hold nothing hang half open.
-    for (const [n, q] of shared!.hold) if (FINGERS.some((f) => n.startsWith(f))) this.bones[this.id.get(n)!]?.quaternion.copy(shared!.scene.getObjectByName(n)!.quaternion).slerp(q, 0.3);
+    this.fist(0.3);
+  }
+
+  /** 0 = open hands, 1 = closed round something. */
+  public fist(k: number): void {
+    for (const [n, q] of shared!.hold) if (FINGERS.some((f) => n.startsWith(f))) this.bones[this.id.get(n)!]?.quaternion.copy(shared!.scene.getObjectByName(n)!.quaternion).slerp(q, k);
   }
 
   /** Something the arms do while the legs go on. */
@@ -492,10 +518,21 @@ export class Person {
       crouch_walk: move * c
     };
     this.ease = damp(this.ease, this.pastime && move < 0.1 ? 1 : 0, 5, dt);
-    if (this.pastime) {
-      w[this.pastime] = w.idle * this.ease;
-      w.idle *= 1 - this.ease;
+    // From one pastime to the next they go over softly.
+    let all = 0;
+    for (const [n, k] of this.pastimes) {
+      const v = damp(k, n === this.pastime ? 1 : 0, 6, dt);
+      if (v < 0.01 && n !== this.pastime && (this.pastime || this.ease < 0.01)) {
+        this.pastimes.delete(n);
+        this.act.get(n)!.setEffectiveWeight(0);
+      } else {
+        this.pastimes.set(n, v);
+        all += v;
+      }
     }
+    const still = w.idle;
+    if (all > 0) w.idle *= 1 - this.ease;
+    for (const [n, v] of this.pastimes) w[n] = (w[n] ?? 0) + (still * this.ease * v) / all;
     const strideUp = STRIDE.walk + (STRIDE.jog - STRIDE.walk) * wJog + (STRIDE.sprint - STRIDE.jog) * wSprint;
     this.stride = (strideUp * (1 - c) + STRIDE.crouch_walk * 1.35 * c) * this.legs;
     const back = Math.abs(this.moveAngle) > 1.75 ? 1 : 0;
@@ -532,7 +569,7 @@ export class Person {
       if (!(n in w)) continue;
       a.setEffectiveWeight(w[n] * rest);
       const d = a.getClip().duration;
-      if (n === 'idle' || n === 'crouch_idle' || n === this.pastime) a.time = this.idleTime % d;
+      if (n === 'idle' || n === 'crouch_idle' || this.pastimes.has(n as Habit)) a.time = this.idleTime % d;
       else a.time = ((this.phase + LAND[n as keyof typeof LAND]) % 1) * d;
     }
   }
@@ -633,6 +670,14 @@ export class Person {
       this.set(nk, neck.slerp(neckGoal, 0.8 * body * (1 - this.ease)));
       this.place(hd);
       this.set(hd, head.slerp(headGoal, 0.85 * body * (1 - 0.6 * this.ease)));
+      const { left, up } = this.gaze;
+      if (left || up) {
+        // The neck does a part of it.
+        const half = Q().setFromEuler(new THREE.Euler(-up * 0.5, left * 0.5, 0, 'YXZ'));
+        this.set(nk, half.clone().multiply(this.wq[nk]));
+        this.place(hd);
+        this.set(hd, half.multiply(half).multiply(this.wq[hd]));
+      }
       for (const n of ['clavicle_l', 'clavicle_r']) {
         const i = I(n);
         const h = shared!.hold.get(n)!;
@@ -648,6 +693,8 @@ export class Person {
         this.bones[i].quaternion.slerp(q, u.w * body);
       }
     }
+    this.take(false, this.reach.l);
+    this.take(true, this.reach.r);
     this.blow(dt);
     this.root.updateMatrix();
     this.root.matrixWorld.copy(this.root.matrix);
@@ -775,6 +822,25 @@ export class Person {
     return Q()
       .setFromRotationMatrix(b.multiply(h.inverse))
       .premultiply(gun);
+  }
+
+  /** Takes a hand to where it should be. */
+  private take(right: boolean, to: Reach): void {
+    if (to.w < 0.01) return;
+    const s = right ? 'r' : 'l';
+    const out = right ? -1 : 1;
+    const h = right ? this.hands.r : this.hands.l;
+    const across = right ? V().crossVectors(to.fingers, to.palm) : V().crossVectors(to.palm, to.fingers);
+    const hand = Q().setFromRotationMatrix(basis(to.fingers, across, right, new THREE.Matrix4()).multiply(h.inverse));
+    // The shoulder goes along when the arm is raised.
+    const c = this.i(`clavicle_${s}`);
+    const u = this.i(`upperarm_${s}`);
+    this.wq[c].multiplyQuaternions(this.wq[this.parent[c]], this.bones[c].quaternion);
+    this.place(c);
+    this.place(u);
+    const high = clamp((to.at.y - this.wp[u].y) / 0.5, 0, 1);
+    if (high) this.set(c, Q().setFromAxisAngle(tv.set(0, 0, 1), out * 0.4 * high * to.w).multiply(this.wq[c]));
+    this.arm(u, this.i(`lowerarm_${s}`), this.i(`hand_${s}`), to.at, hand, h.palm, V().set(out * 0.8, -0.6, -0.15), to.w);
   }
 
   /** Bends shoulder and elbow so that the palm lands on `grip`. */
