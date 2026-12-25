@@ -1,6 +1,6 @@
-import { Raid, BAG_COLS, BAG_ROWS } from '../engine/raid';
+import { Raid } from '../engine/raid';
 import { LootItem } from '../types/game';
-import { cells, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
+import { cells } from '../systems/stashGrid';
 import { LootBox } from '../world/loot';
 import { el, esc, money } from './dom';
 import { icon, lootIcon } from './icons';
@@ -92,7 +92,7 @@ export class RaidSheets {
 
   private room(r: Raid): HTMLElement {
     const n = cells(r.bag);
-    const cap = BAG_COLS * BAG_ROWS;
+    const cap = r.bagSize[0] * r.bagSize[1];
     const s = el(`span.room${n >= cap ? '.full' : ''}`);
     s.innerHTML = `${icon('pack')}${n}/${cap}`;
     return s;
@@ -152,7 +152,7 @@ export class RaidSheets {
       'section.panel.bagsheet',
       {},
       el('header', {}, el('h2', {}, 'BAG'), this.room(r), el('span.worth', {}, `${money(r.worth())} tokens`), button('', () => this.close(), '.x', 'x')),
-      el('div.cols', {}, grid(r.bag, BAG_COLS, BAG_ROWS, { chosen: this.chosen, onTap: tap }), el('div.side', {}, el('h3', {}, 'INNER POCKET'), grid(r.pouch, POUCH_COLS, POUCH_ROWS, { chosen: this.chosen, onTap: tap }), info))
+      el('div.cols', {}, grid(r.bag, ...r.bagSize, { chosen: this.chosen, onTap: tap }), el('div.side', {}, el('h3', {}, 'INNER POCKET'), grid(r.pouch, ...r.pocketSize, { chosen: this.chosen, onTap: tap }), info))
     );
   }
 

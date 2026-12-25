@@ -5,11 +5,14 @@ import { weatherUniforms } from '../world/materials';
 import { angleBetween, rnd, turnTo } from '../ai/foe';
 import { AMMO_SPECS, computeWeaponStats, fits, GUNS, GunSpec } from '../combat/ballistics';
 import { AimAssist } from '../combat/aimAssist';
+import { Perks, perksOf } from '../combat/perks';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { buzz, options, T } from '../config/tuning';
 import { GunRack } from '../entities/guns';
 import { outfitFor, Person } from '../entities/people';
 import { Shape } from '../entities/robots';
+import { wornOf } from '../entities/worn';
+import { jet, vent } from '../fx/arsenal';
 import { AmmoId, ComputedWeaponStats, MedPouch, LifterLoadout } from '../types/game';
 import { BLOCKS_EYES, BLOCKS_SHOTS } from '../world/solids';
 
@@ -55,8 +58,6 @@ export const MED_INFO: Record<MedId, { label: string; long: number }> = {
 };
 
 const SHIELD = { 1: 60, 2: 90, 3: 125 } as const;
-/** Share of a hit that the vest takes. */
-const PLATE = { 2: 0.1, 3: 0.18, 4: 0.26, 5: 0.34 } as const;
 
 const ROLL = 0.62;
 /** A landing faster than this hurts: about three and a half metres down. */
@@ -72,6 +73,7 @@ const eye = new THREE.Vector3();
 const fwd = new THREE.Vector3();
 const right = new THREE.Vector3();
 const nudge = new THREE.Vector2();
+const nozzle = new THREE.Vector3();
 
 /** The player: moves, looks, shoots, gets hurt. The camera belongs to it too. */
 export class Player implements Target {
@@ -114,6 +116,10 @@ export class Player implements Target {
   /** Seconds since the last hit, the last shot. */
   public calm = 99;
   public quiet = 99;
+  /** Nothing can hurt for this many seconds. */
+  public safe = 0;
+  /** Machines take the player for one of theirs. */
+  public masked = false;
   public deadFor = 0;
   public killer = '';
   public spread = 0;
@@ -132,6 +138,10 @@ export class Player implements Target {
   public onHurt: ((d: Damage, dealt: number, shield: boolean) => void) | null = null;
   public onDeath: ((by: Target | null, how: string) => void) | null = null;
   public onEmpty: (() => void) | null = null;
+  /** The shield has gone out. */
+  public onBroke: (() => void) | null = null;
+  /** This would be the end. True when something has kept it from happening. */
+  public onDoom: (() => boolean) | null = null;
 
   private body = 0;
   private crouch = 0;
@@ -159,8 +169,12 @@ export class Player implements Target {
   private lightWait = 0;
   private triggered = false;
   private emptyFor = 0;
+  /** Seconds that the kettle goes on blowing. */
+  private steam = 0;
   /** What kind of gun it is, before parts. */
   private readonly gun: GunSpec;
+  /** What helmet, vest and backpack do. */
+  public readonly perks: Perks;
 
   constructor(
     private arena: Arena,
@@ -168,8 +182,9 @@ export class Player implements Target {
     public readonly loadout: LifterLoadout,
     dyes: Parameters<typeof outfitFor>[1] = {}
   ) {
-    this.person = new Person(outfitFor(loadout.armorClass, dyes), true);
-    this.stats = computeWeaponStats(loadout.weapon);
+    this.perks = perksOf(loadout);
+    this.person = new Person(outfitFor(loadout.armorClass, { ...dyes, worn: wornOf(loadout) }), true);
+    this.stats = this.weigh();
     this.gun = GUNS[loadout.weapon.platform];
     this.person.hold(rack.assemble(loadout.weapon, this.person.light));
     this.maxShield = this.shield = SHIELD[loadout.shieldTier];
@@ -200,10 +215,6 @@ export class Player implements Target {
     return this.reloading > 0 || this.task !== null;
   }
 
-  public get armor(): number {
-    return PLATE[this.loadout.armorClass];
-  }
-
   public get isReloading(): boolean {
     return this.reloading > 0;
   }
@@ -216,8 +227,9 @@ export class Player implements Target {
   public threat = 1;
 
   public hurt(d: Damage): HitResult {
-    if (!this.alive || this.car || this.frozen) return { dealt: 0, feel: 'none', killed: false };
-    let a = d.amount * this.threat;
+    const P = this.perks;
+    let a = d.amount * this.threat * P.hit * (d.kind === 'blast' ? P.blast : d.kind === 'fire' ? P.fire : 1);
+    if (!this.alive || this.car || this.frozen || this.safe > 0 || a <= 0) return { dealt: 0, feel: 'none', killed: false };
     if (this.roll > 0) {
       const t = 1 - this.roll / ROLL;
       if (t > 0.08 && t < 0.7) a *= 0.2;
@@ -234,12 +246,13 @@ export class Player implements Target {
       if (this.shield <= 0) {
         this.arena.sound.play('shieldbreak', null, 0.9);
         buzz([30, 30, 60]);
+        this.onBroke?.();
         // The shield still softens the hit that breaks it.
         a *= 0.3;
       } else this.arena.sound.play('shieldhurt', null, 0.55);
     }
     if (a > 0.05) {
-      const plate = PLATE[this.loadout.armorClass] * (d.pen >= 45 ? 0.5 : 1);
+      const plate = P.plate * (d.pen >= 45 ? 0.5 : 1);
       a *= 1 - plate;
       const before = this.hp;
       this.hp -= a;
@@ -266,7 +279,7 @@ export class Player implements Target {
     // Pain breaks off what the hands are doing, a scratch does not.
     if (this.task && dealt > 14) this.stopTask();
     this.onHurt?.(d, dealt, feel === 'shield');
-    if (this.hp <= 0) {
+    if (this.hp <= 0 && !this.onDoom?.()) {
       this.die(d.from, d.from?.name ?? 'the valley');
       return { dealt, feel, killed: true };
     }
@@ -312,24 +325,26 @@ export class Player implements Target {
     const id = this.nextMed();
     if (!id) return;
     const info = MED_INFO[id];
+    const long = info.long * this.perks.treat;
+    const good = this.perks.cure;
     this.cancelReload();
     this.arena.sound.play('heal', null, 0.7);
-    this.start(info.label, info.long, () => {
+    this.start(info.label, long, () => {
       this.meds[id]--;
       if (id === 'tourniquet') this.bleed = 0;
       else if (id === 'bandage') {
         this.bleed = this.bleed === 2 ? 1 : 0;
-        this.hp = Math.min(this.maxHp, this.hp + 14);
+        this.hp = Math.min(this.maxHp, this.hp + 14 * good);
       } else if (id === 'splint') this.leg = false;
-      else if (id === 'shieldCell') this.shield = Math.min(this.maxShield, this.shield + 60);
+      else if (id === 'shieldCell') this.shield = Math.min(this.maxShield, this.shield + 60 * good);
       else {
-        this.hp = Math.min(this.maxHp, this.hp + 60);
+        this.hp = Math.min(this.maxHp, this.hp + 60 * good);
         this.bleed = 0;
       }
       this.arena.sound.play(id === 'shieldCell' ? 'shieldup' : 'healed', null, 0.8);
       buzz(20);
     });
-    this.person.gesture('heal', info.long);
+    this.person.gesture('heal', long);
   }
 
   public start(label: string, long: number, done: () => void, leash?: number): void {
@@ -359,7 +374,13 @@ export class Player implements Target {
   public setAmmo(id: AmmoId): void {
     if (!fits(this.loadout.weapon.platform, 'ammo')) return;
     this.loadout.weapon.ammo = id;
-    this.stats = computeWeaponStats(this.loadout.weapon);
+    this.stats = this.weigh();
+  }
+
+  /** The gun's numbers in these hands, with this vest. */
+  private weigh(): ComputedWeaponStats {
+    const st = computeWeaponStats(this.loadout.weapon);
+    return { ...st, spare: Math.round(st.spare * this.perks.spare), reloadSec: st.reloadSec * this.perks.reload };
   }
 
   private tickReload(dt: number): void {
@@ -497,6 +518,7 @@ export class Player implements Target {
     const p = this.person;
     this.calm += dt;
     this.quiet += dt;
+    this.safe = Math.max(0, this.safe - dt);
     this.flash = Math.max(0, this.flash - dt * 18);
     p.light.uFlash.value.setRGB(1, 0.66, 0.34).multiplyScalar(this.flash * (this.stats.suppressed ? 0.1 : 0.42));
     for (const h of this.hits) h.age += dt;
@@ -531,6 +553,7 @@ export class Player implements Target {
     p.pitch = this.pitch + this.kick.y * 0.5;
     if (p.gun) p.gun.spin = this.gun.spinUp ? this.spun : this.gun.fires === 'arc' && this.quiet < 0.25 ? 1 : 0.6 * this.aimK;
     p.update(dt);
+    if ((this.steam -= dt) > 0) this.blow();
     this.lightWait -= dt;
     if (this.lightWait <= 0) {
       this.lightWait = 0.1;
@@ -621,7 +644,7 @@ export class Player implements Target {
     const sprint = this.fast > (c.sprint ? 0 : 0.35);
     if (sprint && this.crouched) this.crouched = false;
     this.crouch += ((this.crouched ? 1 : 0) - this.crouch) * (1 - Math.exp(-11 * dt));
-    let top = this.crouched ? T.crouch.v : wantAim ? T.aimWalk.v : sprint ? T.sprint.v : T.jog.v * (firing ? 0.86 : 1);
+    let top = this.crouched ? T.crouch.v : wantAim ? T.aimWalk.v : sprint ? T.sprint.v * this.perks.sprint : T.jog.v * Math.min(1, this.perks.sprint) * (firing ? 0.86 : 1);
     if (this.gun.walk && (this.spun > 0.15 || firing)) top *= wantAim || this.crouched ? 0.85 : this.gun.walk;
     if (this.leg) top *= 0.66;
     if (this.task) top *= 0.55;
@@ -634,7 +657,7 @@ export class Player implements Target {
       this.roll = ROLL;
       this.rollWait = ROLL + 0.12;
       this.burn = 0;
-      this.stamina -= 24;
+      this.stamina -= 24 * this.perks.effort;
       this.breath = 0.7;
       this.stopTask();
       this.cancelReload();
@@ -645,6 +668,7 @@ export class Player implements Target {
       A.noise(this.pos, 7, this, 'steps');
       A.fx.dust(this.pos, 0.7, 4);
       buzz(14);
+      if (this.perks.leap && !this.feet.falling) this.leap();
     }
     this.rollWait -= dt;
     if (this.roll > 0) {
@@ -681,7 +705,7 @@ export class Player implements Target {
     // ---- breath
     this.breath -= dt;
     if (sprint) {
-      this.stamina = Math.max(0, this.stamina - 9.5 * dt);
+      this.stamina = Math.max(0, this.stamina - 9.5 * this.perks.effort * dt);
       this.breath = 0.6;
     } else if (this.breath <= 0) this.stamina = Math.min(100, this.stamina + 24 * dt);
 
@@ -727,9 +751,9 @@ export class Player implements Target {
     } else this.bleedFor = 0;
     if (this.burn > 0) {
       this.burn -= dt;
-      this.wound(5 * dt, 'the fire');
+      this.wound(5 * this.perks.fire * dt, 'the fire');
     }
-    if (this.calm > 5.5 && this.shield < this.maxShield) this.shield = Math.min(this.maxShield, this.shield + 13 * dt);
+    if (this.calm > this.perks.recharge && this.shield < this.maxShield) this.shield = Math.min(this.maxShield, this.shield + this.perks.charge * dt);
     // The last bit of strength comes back alone, so that one can always limp on.
     if (this.calm > 8 && !this.bleed && this.hp < 30) this.hp = Math.min(30, this.hp + 2 * dt);
     if (this.hp < 32 && this.alive) {
@@ -751,9 +775,9 @@ export class Player implements Target {
     this.kickSpeed.y -= 3.2 * k;
     this.crouch = Math.max(this.crouch, 0.75 * k);
     this.vel.multiplyScalar(1 - 0.45 * k);
-    if (speed < HARD) return;
     // Rolling off takes half of it.
-    const harm = (speed - HARD) * 9.5 * (this.roll > 0 ? 0.5 : 1);
+    const harm = (speed - HARD) * 9.5 * (this.roll > 0 ? 0.5 : 1) * this.perks.fall;
+    if (harm <= 0) return;
     if (harm > 24) this.leg = true;
     A.sound.play('hurt', null, Math.min(1, 0.4 + harm * 0.02));
     A.fx.shake += Math.min(0.7, harm * 0.015);
@@ -771,6 +795,28 @@ export class Player implements Target {
     if (this.alive && up > 1.5) this.feet.toss(Math.min(up, Math.sqrt(2 * PULL * room)));
   }
 
+  /** The kettle on the back lets go. */
+  private leap(): void {
+    const A = this.arena;
+    this.toss(this.perks.leap);
+    this.steam = 0.4;
+    vent(A.fx, this.person.bone('spine_01', nozzle), this.pos);
+    A.sound.play('kettle', null, 0.8, rnd(0.95, 1.08));
+    A.noise(this.pos, 16, this, 'steps');
+    buzz(30);
+  }
+
+  /** Steam from its two nozzles, which turn over with the back that carries them. */
+  private blow(): void {
+    const p = this.person;
+    p.bone('spine_01', v0);
+    const up = p.bone('spine_03', v1).sub(v0).normalize();
+    const left = p.bone('clavicle_l', v2).sub(p.bone('clavicle_r', v3)).normalize();
+    v0.addScaledVector(v3.crossVectors(up, left), 0.3);
+    up.negate();
+    for (const x of [-0.16, 0.16]) jet(this.arena.fx, nozzle.copy(v0).addScaledVector(left, x), up);
+  }
+
   /** The gun is full again at once, without a hand on it. */
   public load(): void {
     const n = Math.min(this.stats.magCapacity - this.mag, this.reserve);
@@ -785,9 +831,9 @@ export class Player implements Target {
 
   /** Damage that comes from inside: blood, fire, cold. */
   public wound(n: number, how: string): void {
-    if (!this.alive) return;
+    if (!this.alive || this.safe > 0) return;
     this.hp -= n;
-    if (this.hp <= 0) this.die(null, how);
+    if (this.hp <= 0 && !this.onDoom?.()) this.die(null, how);
   }
 
   // ------------------------------------------------------------------ camera
