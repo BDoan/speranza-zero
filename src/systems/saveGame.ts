@@ -102,13 +102,15 @@ export interface Homecoming {
   jobs: string[];
   /** Things that were never carried home before, by their id. */
   fresh: string[];
+  /** Who was met or caught for the first time: there is a new picture of them. */
+  people: string[];
   /** What the owners of broken furniture have to say. */
   mail: Mail[];
   xpBefore: number;
   xpAfter: number;
 }
 
-export function comeHome(p: LifterProfile, s: RaidResultSummary): Homecoming {
+export function comeHome(p: LifterProfile, s: RaidResultSummary, people: string[] = []): Homecoming {
   const won = s.outcome === 'EXTRACTED';
   const own = !s.freeKit;
   const insured = own && !!p.loadout.insured;
@@ -161,5 +163,5 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary): Homecoming {
   const jobs = applyRaidSummaryToContracts(p, s);
   checkWorn(p);
   p.updatedAt = new Date().toISOString();
-  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, fresh, mail: post(p, s.bill ?? [], won), xpBefore, xpAfter: p.xp };
+  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, fresh, people, mail: post(p, s.bill ?? [], won), xpBefore, xpAfter: p.xp };
 }

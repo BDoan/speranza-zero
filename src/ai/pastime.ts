@@ -103,7 +103,7 @@ function even({ solids }: Arena, mid: THREE.Vector3, r: number): boolean {
 }
 
 /** A little cloud: things come out of it, or are gone when it is. */
-function poof(fx: Effects, at: THREE.Vector3, size: number): void {
+export function poof(fx: Pick<Effects, 'put' | 'share'>, at: THREE.Vector3, size: number): void {
   const n = 4 + Math.round(8 * fx.share(at) * Math.min(1, size * 1.4));
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.283 + rnd(-0.3, 0.3);

@@ -17,6 +17,7 @@ import { count } from '../motion';
 import { howMany, only } from '../only';
 import { button, grid, picture, progress } from '../parts';
 import { Desk, Page, Tab } from './desk';
+import { newcomers } from './neighbors';
 import { showAll } from './scrapbook';
 import { Talk } from './talk';
 
@@ -88,6 +89,7 @@ export class AfterPage implements Page {
         ...rare.map((g) => this.trophy(g)),
         h.won && h.loot.length ? this.haul(h.loot, worth <= 0) : null,
         h.fresh.length ? this.clipping(h) : null,
+        h.people.length ? newcomers(p, h.people, !this.told, () => this.d.album('neighbors')) : null,
         ...h.mail.map((m, n) => this.post(m, n)),
         this.facts(h),
         this.level(h),

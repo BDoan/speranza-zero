@@ -1,3 +1,4 @@
+import type { Known } from '../../engine/guest';
 import { FreeArea, LobbyView } from '../../engine/lobby';
 import { LifterLoadout, LifterProfile, RaidMode, TraderId, WeaponBuild, WeaponPlatformId, WeatherCondition } from '../../types/game';
 import { el, esc, money } from '../dom';
@@ -30,6 +31,8 @@ export interface HomeActions extends SettingsActions {
   portraits(): Record<TraderId, string>;
   /** Lets somebody at home say this line of theirs. Comes back when they begin, with the seconds it takes them, or with 0 when they were cut short. */
   talk(name: string, line: string, polite?: boolean): Promise<number>;
+  /** Somebody of the valley stands in front of the station and shows what the player knows about them: nothing, the face, or everything. Whoever stands there already is startled. */
+  guest(name: string, known: Known): void;
   /** A picture of a gun with its parts; it comes later when that gun is not loaded yet. */
   gun(b: WeaponBuild): string | Promise<string>;
   /** A picture of an attachment as it looks on this gun, a helmet, a vest or a backpack, by its key in the armory. */
