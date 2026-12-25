@@ -2,12 +2,14 @@ import { GAME } from '../config/names';
 import { FreeArea } from '../engine/lobby';
 import { freeKit } from '../systems/armory';
 import { Homecoming } from '../systems/saveGame';
+import { Mail } from '../systems/mail';
 import { BOOK, calls } from '../systems/scrapbook';
 import { cells, STASH_COLS, STASH_ROWS } from '../systems/stashGrid';
 import { menuKey } from './caps';
 import { CloseUp, CloseUps } from './closeup';
 import { el, esc, money } from './dom';
 import { icon } from './icons';
+import { Letters } from './mail';
 import { count, replay, swap } from './motion';
 import { AfterPage } from './pages/after';
 import { Desk, HomeActions, Page, Tab } from './pages/desk';
@@ -67,6 +69,7 @@ export class Home implements Desk {
   private stash = new StashPage(this);
   private after_: AfterPage;
   private near: CloseUps;
+  private mail = new Letters(this);
   private isAfter = false;
 
   constructor(
@@ -84,7 +87,7 @@ export class Home implements Desk {
     this.pages = { raid: this.raid, gear: new GearPage(this), stash: this.stash, town: new TownPage(this), settings: new OptionsPage(this) };
     this.near = new CloseUps((kind) => a.click(kind));
     this.frame();
-    this.root.append(this.touch, el('div.scrim'), this.main, this.bar, this.nav, this.toastBox, this.near.root);
+    this.root.append(this.touch, el('div.scrim'), this.main, this.bar, this.nav, this.toastBox, this.near.root, this.mail.root);
     parent.append(this.root);
     let last: number | null = null;
     this.touch.addEventListener('pointerdown', (e) => {
@@ -108,7 +111,7 @@ export class Home implements Desk {
 
   /** The menus with a keyboard: Q and E go from tab to tab, the arrows from leaf to leaf, Esc goes back, and Enter presses the big button. */
   private key(e: KeyboardEvent): void {
-    if (!this.visible || this.root.matches('.waiting') || e.repeat || e.ctrlKey || e.altKey || e.metaKey || this.root.querySelector('.asking') || this.near.key(e)) return;
+    if (!this.visible || this.root.matches('.waiting') || e.repeat || e.ctrlKey || e.altKey || e.metaKey || this.root.querySelector('.asking') || this.near.key(e) || this.mail.key(e)) return;
     const press = (what: string): boolean => {
       const b = this.main.querySelector<HTMLElement>(`.page:not(.out) ${what}`);
       b?.click();
@@ -165,6 +168,10 @@ export class Home implements Desk {
 
   public look(list: CloseUp[], at: number): void {
     this.near.open(list, at);
+  }
+
+  public letter(m: Mail, done: () => void): void {
+    this.mail.open(m, done);
   }
 
   public album(page: string): void {

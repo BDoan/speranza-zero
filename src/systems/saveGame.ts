@@ -3,6 +3,7 @@ import { createDefaultProfile, DEFAULT_HIDEOUT, LootItem, LOOT_TEMPLATES, Lifter
 import { scrapbookOf, stick } from './scrapbook';
 import { add, checkWorn, Gear, gear, gearKey, giveWorn, isGear, loseKit } from './armory';
 import { applyRaidSummaryToContracts } from './hideoutData';
+import { Mail, owedOf, post } from './mail';
 import { findFreePlacement, normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from './stashGrid';
 
 const KEY = 'llo_save_v1';
@@ -41,6 +42,7 @@ export function repair(p: LifterProfile): LifterProfile {
   out.hideout.kit ??= 'free';
   for (const list of ['met', 'caught'] as const) out.hideout[list] = [...new Set(p.hideout?.[list] ?? [])].filter((n) => LIFTERS.includes(n));
   scrapbookOf(out);
+  owedOf(out);
   return out;
 }
 
@@ -100,6 +102,8 @@ export interface Homecoming {
   jobs: string[];
   /** Things that were never carried home before, by their id. */
   fresh: string[];
+  /** What the owners of broken furniture have to say. */
+  mail: Mail[];
   xpBefore: number;
   xpAfter: number;
 }
@@ -157,5 +161,5 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary): Homecoming {
   const jobs = applyRaidSummaryToContracts(p, s);
   checkWorn(p);
   p.updatedAt = new Date().toISOString();
-  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, fresh, xpBefore, xpAfter: p.xp };
+  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, fresh, mail: post(p, s.bill ?? [], won), xpBefore, xpAfter: p.xp };
 }

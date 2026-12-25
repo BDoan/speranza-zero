@@ -5,6 +5,7 @@ import { find, showGear } from '../finds';
 import { icon } from '../icons';
 import { SettingsActions } from '../settings';
 import type { CloseUp } from '../closeup';
+import type { Mail } from '../../systems/mail';
 
 export type Tab = 'raid' | 'gear' | 'stash' | 'town' | 'settings';
 
@@ -53,6 +54,8 @@ export interface Desk {
   toast(text: string, kind?: 'info' | 'good' | 'bad'): void;
   /** Shows something from close up, and the others of the list after it. */
   look(list: CloseUp[], at: number): void;
+  /** Unfolds a letter. `done`: it was torn up. */
+  letter(m: Mail, done: () => void): void;
   /** Opens the album at this page. */
   album(page: string): void;
   /** The part of the screen that no plate covers: there the figure stands. */
