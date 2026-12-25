@@ -13,12 +13,12 @@ import random
 import sys
 
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
-import bmesh
 import bpy
+import bmesh
 import numpy as np
 import shapely
-from mathutils import Matrix, Vector
-from shapely.geometry import LineString, Point, Polygon, box
+from mathutils import Vector
+from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 import bl
@@ -44,8 +44,8 @@ FACES = {'N': ((1, 0, 0), (0, 1, 0)), 'S': ((1, 0, 0), (0, -1, 0)), 'E': ((0, 1,
 
 SEA, BLOOD, IVORY, STEP = map(rgb, ('#86b8a8', '#8a3a30', '#efe6d0', '#cfc8b8'))
 PALE, SHADE, MOSS = map(rgb, ('#e6e0d2', '#a9a69a', '#5d8076'))
-IRON, SUN, MACHINE = map(rgb, ('#3c4442', '#d9a53a', '#6d978c'))
-HOT, MILK = rgb('#ff5a3c'), rgb('#ffe6bd')
+IRON, SUN, MACHINE, BELLY = map(rgb, ('#3c4442', '#d9a53a', '#6d978c', '#86988f'))
+MILK, AMBER, HONEY, SKY = map(rgb, ('#ffe9c8', '#ffb455', '#ffd48c', '#cfe6d2'))
 
 
 def openings():
@@ -54,7 +54,7 @@ def openings():
     d = b.door
     # The nave: south, west, east.
     b.tunnel = d('x', Y0, EAST, 0, GATE, GATE, d0=-.6, d1=0, jamb=('concrete', PALE))
-    b.panes = [d('x', Y0, x, UP + .9, wide, 2.1, d0=-.3, d1=0, jamb=('panel', None), walk=99) for x, wide in ((-32.28, 2.85), (-29.12, 2.85), (-24.95, 2.7), (-21.95, 2.7))]
+    b.panes = [d('x', Y0, x, UP + .9, wide, 1.75, d0=-.3, d1=0, jamb=('panel', None), walk=99) for x, wide in ((-32.28, 2.85), (-29.12, 2.85), (-24.95, 2.7), (-21.95, 2.7))]
     b.office = d('x', Y0, -19.5, UP, 1.3, 2.3, d0=-.3, d1=0, jamb=('panel', None))
     west = dict(d0=-1.0, d1=0, jamb=('plaster', IVORY))
     b.corridor = d('y', X0, 85.5, 0, 3.0, 3.2, **west)
@@ -111,10 +111,22 @@ def hull(w, x0, y0, x1, y1, z0, z1, t=.6, sides='NSEW', kind=CONCRETE):
         w.solid((*size, z1 - z0), (*at, (z0 + z1) / 2), 0, kind)
 
 
-def rail(w, a, b, h=1.05, gap=1.5, tint=SUN, solid=True):
-    """Two pipes on posts; people climb over it, shots go through."""
-    w.rail([a, b], h, gap, tint, 'plate', solid=False)
-    if solid:
+def hoop(w, prof, seg, m, mat='plate', tint=None):
+    """A ring: a closed outline of (radius, height) points turned round the axis."""
+    bm = bmesh.new()
+    rows = [[bm.verts.new((r * math.cos(math.tau * i / seg), r * math.sin(math.tau * i / seg), z)) for i in range(seg)] for r, z in prof]
+    for a, b in zip(rows, rows[1:] + rows[:1]):
+        for i in range(seg):
+            j = (i + 1) % seg
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    w.add(bm, mat, m=m, tint=tint)
+
+
+def rail(w, *pts, h=1.05, gap=1.5, tint=SUN):
+    """Two pipes on posts along a line of points; people climb over it, shots go through."""
+    w.rail(pts, h, gap, tint, 'plain', solid=False)
+    for a, b in zip(pts, pts[1:]):
         a, b = Vector(a), Vector(b)
         d = b - a
         w.solid((d.length, .08, h), (a + b) / 2 + Z * h / 2, math.degrees(math.atan2(d.y, d.x)), METAL, 2)
@@ -187,11 +199,11 @@ def vault(w):
     # Eyes of the lake: a steel ring, thick glass, and light that comes down through the water.
     for x in lakes():
         m = xf((x, MID, SPRING + RISE))
-        w.lathe([(1.62, -.06), (1.62, .95), (1.42, .95), (1.42, -.16), (1.72, -.16), (1.72, .02)], 28, m=m, mat='plate', tint=MOSS)
+        hoop(w, [(1.66, .95), (1.42, .95), (1.42, -.16), (1.74, -.16), (1.74, .10), (1.66, .10)], 28, m, tint=MOSS)
         for i in range(12):
             a = math.tau * i / 12
             w.cyl(.045, .05, seg=6, bevel=0, m=m @ xf((1.57 * math.cos(a), 1.57 * math.sin(a), -.18)), mat='steel', lit=False)
-        w.lathe([(0, .82), (1.44, .82)], 28, m=m, mat='water', tint=(1, 1, 1), lit=False)
+        flat(w, disc(x, MID, 1.44), SPRING + RISE + .82, False, 'water', lit=False)
         for s in (-.5, .5):
             w.beam('steel', tuple(m @ Vector((-1.36, s * .95, .60))), tuple(m @ Vector((1.36, s * .95, .60))), .07, .12)
     # What stops shots and the camera, in steps.
@@ -211,7 +223,7 @@ def lakes():
 
 def fake(k):
     """The false window of a bay in the north wall: middle, half width, sill, height of its straight part, top."""
-    return X0 + BAY * (k + .5), 2.6, 1.15, 5.5, 8.1
+    return X0 + BAY * (k + .5), 2.6, 1.15, 5.05, 7.65
 
 
 def arch(x, r, z0, z1, n=14):
@@ -222,38 +234,31 @@ def nave_walls(w, b):
     w.zone, w.room = NAVE, 1.0
     low = [(.16, 'glaze', MOSS), (2.4, 'glaze', SEA), (2.62, 'glaze', BLOOD), (SPRING, 'plaster', IVORY)]
     windows = unary_union([arch(fake(k)[0], fake(k)[1], fake(k)[2], fake(k)[3]) for k in range(8)])
-    niches = unary_union([box(x - 2.5, UP + 1.05, x + 2.5, UP + 3.0) for x in offices()])
+    niches = unary_union([box(x - 2.5, UP + .9, x + 2.5, UP + 2.5) for x in offices()])
     face(w, 'S', Y1, X0, X1, 0, low, windows)
     face(w, 'N', Y0, X0, X1, 0, low, unary_union([cuts(b, 'x', Y0), niches]))
     face(w, 'E', X0, Y0, Y1, 0, low, cuts(b, 'y', X0))
     face(w, 'W', X1, Y0, Y1, 0, low, cuts(b, 'y', X1))
     for o in [b.tunnel, b.office, *b.panes, b.corridor, b.store, *b.stairs, b.lift, b.strong]:
         o.reveal(w, floor=o.walk if o.sill - o.walk < .05 else None)
-    # Pillars under the ribs.
+    for o, mat, tint in ((b.office, 'parquet', rgb('#c9b39c')), (b.stairs[0], 'concrete', SHADE), (b.stairs[1], 'concrete', SHADE), (b.lift, 'plate', IRON), (b.strong, 'plate', IRON)):
+        threshold(w, o, mat, tint)
+    # Pillars under the ribs. The gallery goes through those of the south wall, and one stands between two windows of the control room.
     w.room = .7
     for k in range(9):
         x = X0 + BAY * k
         a, c = max(X0, x - .45), min(X1, x + .45)
         for y, s in ((Y0, 1), (Y1, -1)):
-            parts = [(0, SPRING)] if s < 0 else [(0, UP - .3), (UP, SPRING)]
+            parts = [(0, SPRING)] if s < 0 else [(0, UP - .3), (UP, UP + .8), (UP + 2.75, SPRING)] if x == -27 else [(0, UP - .3), (UP, SPRING)]
             for z0, z1 in parts:
-                if s > 0 and z0 > 0 and x in (-27.0,):
-                    parts_ = [(UP, UP + .8), (UP + 3.1, SPRING)]
-                else:
-                    parts_ = [(z0, z1)]
-                for q0, q1 in parts_:
-                    # Not where a door is.
-                    if s > 0 and q0 == 0 and abs(x - EAST) < 3:
-                        continue
-                    y1 = y + s * .3
-                    strip(w, [(a, y1, q0), (c, y1, q0)], Z * (q1 - q0), 'plaster', IVORY, inside=(x, MID, q0))
-                    if a > X0:
-                        strip(w, [(a, y, q0), (a, y1, q0)], Z * (q1 - q0), 'plaster', IVORY, inside=(x - 9, y1, q0))
-                    if c < X1:
-                        strip(w, [(c, y, q0), (c, y1, q0)], Z * (q1 - q0), 'plaster', IVORY, inside=(x + 9, y1, q0))
-                    if q0 == 0:
-                        w.b('glaze', (c - a + .08, .38, 1.1), ((a + c) / 2, y + s * .17, .55), tint=MOSS, bevel=.02, solid=False)
-            w.solid((c - a, .32, SPRING), ((a + c) / 2, y + s * .15, SPRING / 2), 0, STONE) if not (s > 0 and abs(x - EAST) < 3 or s > 0 and x == -27.0) else None
+                y1 = y + s * .3
+                strip(w, [(a, y1, z0), (c, y1, z0)], Z * (z1 - z0), 'plaster', IVORY, inside=(x, MID, z0))
+                if a > X0:
+                    strip(w, [(a, y, z0), (a, y1, z0)], Z * (z1 - z0), 'plaster', IVORY, inside=(x - 9, y1, z0))
+                if c < X1:
+                    strip(w, [(c, y, z0), (c, y1, z0)], Z * (z1 - z0), 'plaster', IVORY, inside=(x + 9, y1, z0))
+                w.solid((c - a, .32, z1 - z0), ((a + c) / 2, y + s * .15, (z0 + z1) / 2), 0, STONE)
+            w.b('glaze', (c - a + .08, .38, 1.1), ((a + c) / 2, y + s * .17, .55), tint=MOSS, bevel=.02, solid=False)
     # Where the vault begins: a ledge with a hidden band of light on it.
     for y, s in ((Y0, 1), (Y1, -1)):
         P = [(0, -.55), (.10, -.55), (.14, -.42), (.34, -.30), (.42, -.12), (.42, .10), (.34, .10), (.34, -.02), (0, -.02)]
@@ -274,33 +279,48 @@ def nave_walls(w, b):
         for p, q in zip(c, c[1:]):
             strip(w, [(p[0], Y1, p[1]), (q[0], Y1, q[1])], (0, .42, 0), 'plaster', IVORY, inside=(x, Y1, 4))
         w.b('plaster', (r * 2 + .5, .24, .16), (x, Y1 - .04, sill - .06), tint=IVORY, bevel=.02, solid=False)
-        sheet(w, g, (0, Y1 + .40, 0), (1, 0, 0), Z, (0, -1, 0), 'mains', MILK, lit=False)
+        # Panes, some of them blind, and a small sun in the half round top.
+        gone = random.Random(40 + k)
+
+        def pane(shape, tint):
+            dead = gone.random() < .05
+            sheet(w, shape, (0, Y1 + .40, 0), (1, 0, 0), Z, (0, -1, 0), 'plain' if dead else 'mains', (.12, .16, .15) if dead else tint, lit=False)
+        wide, high = r * 2 / 5, (z1 - sill) / 4
+        for i in range(5):
+            for j in range(4):
+                pane(box(x - r + i * wide, sill + j * high, x - r + (i + 1) * wide, sill + (j + 1) * high), (MILK, SKY)[j == 0 or i in (0, 4)])
+        half, core = box(x - r, z1, x + r, z1 + r).intersection(g), Point(x, z1).buffer(.95, 8)
+        pane(half.intersection(core), AMBER)
+        for i in range(7):
+            a0, a1 = math.pi * i / 7, math.pi * (i + 1) / 7
+            pane(half.intersection(Polygon([(x, z1), (x + 9 * math.cos(a0), z1 + 9 * math.sin(a0)), (x + 9 * math.cos(a1), z1 + 9 * math.sin(a1))])).difference(core), (HONEY, MILK)[i % 2])
         w.room = .3
         bars = dict(tint=MOSS, bevel=0, solid=False)
-        for i in range(-2, 3):
-            h = z1 + math.sqrt(max(0, r * r - (i * r / 2.5) ** 2)) - sill
-            w.b('plate', (.07, .10, h), (x + i * r / 2.5, Y1 + .33, sill + h / 2), **bars)
-        for i in range(1, 5):
-            w.b('plate', (r * 2, .09, .07), (x, Y1 + .33, sill + (z1 - sill) * i / 4), **bars)
-        for q in (.5, .98):
-            pts = [(x + r * q * math.cos(math.pi * i / 12), Y1 + .33, z1 + r * q * math.sin(math.pi * i / 12)) for i in range(13)]
-            w.tube(pts, .05, 4, mat='plate', tint=MOSS, cap=False)
+        for i in range(6):
+            w.b('plate', (.07, .10, z1 - sill), (x - r + i * wide, Y1 + .33, (sill + z1) / 2), **bars)
+        for j in range(5):
+            w.b('plate', (r * 2, .09, .07), (x, Y1 + .33, sill + j * high), **bars)
+        for i in range(1, 7):
+            c, d_ = math.cos(math.pi * i / 7), math.sin(math.pi * i / 7)
+            w.beam('plate', (x + .95 * c, Y1 + .33, z1 + .95 * d_), (x + r * c, Y1 + .33, z1 + r * d_), .07, .09, tint=MOSS)
+        for q in (.95, r - .03):
+            w.tube([(x + q * math.cos(math.pi * i / 12), Y1 + .33, z1 + q * math.sin(math.pi * i / 12)) for i in range(13)], .05, 4, mat='plate', tint=MOSS, cap=False)
     # Long panes of the offices nobody works in any more, over the south gallery.
     for x in offices():
         w.room = .5
-        z0, z1 = UP + 1.05, UP + 3.0
+        z0, z1 = UP + .9, UP + 2.5
         for p, q in (((x - 2.5, z0), (x + 2.5, z0)), ((x + 2.5, z0), (x + 2.5, z1)), ((x + 2.5, z1), (x - 2.5, z1)), ((x - 2.5, z1), (x - 2.5, z0))):
             strip(w, [(p[0], Y0, p[1]), (q[0], Y0, q[1])], (0, -.2, 0), 'plaster', IVORY, inside=(x, Y0, (z0 + z1) / 2))
         sheet(w, box(x - 2.5, z0, x + 2.5, z1), (0, Y0 - .18, 0), (1, 0, 0), Z, (0, 1, 0), 'mains', MILK, lit=False)
         for i in range(6):
             w.b('plate', (.07, .08, z1 - z0), (x - 2.5 + i, Y0 - .12, (z0 + z1) / 2), tint=MOSS, bevel=0, solid=False)
-        for z in (z0 + .03, z0 + 1.2, z1 - .03):
+        for z in (z0 + .03, z0 + .95, z1 - .03):
             w.b('plate', (5, .08, .07), (x, Y0 - .12, z), tint=MOSS, bevel=0, solid=False)
     # Bars in the windows of the control room.
     for o in b.panes:
         for i in range(4):
             w.b('plate', (.06, .08, o.height), (o.at - o.width / 2 + o.width * i / 3, Y0 - .15, o.sill + o.height / 2), tint=MOSS, bevel=0, solid=False)
-        for z in (o.sill + .03, o.sill + 1.45, o.sill + o.height - .03):
+        for z in (o.sill + .03, o.sill + 1.2, o.sill + o.height - .03):
             w.b('plate', (o.width, .08, .06), (o.at, Y0 - .15, z), tint=MOSS, bevel=0, solid=False)
     w.room = 1.0
     ends(w)
@@ -331,8 +351,8 @@ def ends(w):
     hole = Point(MID, 12.6).buffer(2.2, 14)
     sheet(w, half.difference(hole), (X1, 0, 0), (0, 1, 0), Z, (-1, 0, 0), 'plaster', IVORY)
     m = xf((X1, MID, 12.6), (0, -90, 0))
-    w.lathe([(2.2, -.9), (2.2, .10), (2.45, .10), (2.45, 0), (2.2, 0)], 32, m=m, mat='plate', tint=MOSS)
-    w.lathe([(0, -.88), (2.2, -.88)], 28, m=m, mat='plain', tint=(.03, .03, .03), lit=False)
+    hoop(w, [(2.28, -.9), (2.18, -.9), (2.18, .12), (2.5, .12), (2.5, -.05), (2.28, -.05)], 32, m, tint=MOSS)
+    sheet(w, Point(MID, 12.6).buffer(2.2, 7), (X1 + .88, 0, 0), (0, 1, 0), Z, (-1, 0, 0), 'plain', (.03, .03, .03), lit=False)
     for i in range(3):
         a = math.tau * i / 3 + .5
         w.beam('plate', tuple(m @ Vector((0, 0, .02))), tuple(m @ Vector((2.3 * math.cos(a), 2.3 * math.sin(a), .02))), .10, .16, tint=MOSS)
@@ -388,15 +408,32 @@ def nave_floor(w):
     w.b('steel', (1.7, .3, .5), (EAST, 96.2, .25), bevel=.02)
     # Railings round the stairs down and round the open machine.
     for x in WELLS:
-        a, c = (x - 1.58, WELL[0] - .08, 0), (x + 1.58, WELL[0] - .08, 0)
-        rail(w, (a[0], WELL[1], 0), a)
-        rail(w, a, c)
-        rail(w, c, (c[0], WELL[1], 0))
-    n = 20
-    pts = [(OPEN + 3.12 * math.cos(t), AXIS + 3.12 * math.sin(t), 0) for t in (math.tau * i / n + .1 for i in range(n + 1))]
-    for i, (p, q) in enumerate(zip(pts, pts[1:])):
-        if i not in (9, 10):          # torn open on the west side
-            rail(w, p, q, gap=9)
+        a, c, y = x - 1.58, x + 1.58, WELL[0] - .08
+        rail(w, (a, WELL[1], 0), (a, y, 0), (c, y, 0), (c, WELL[1], 0))
+    # Torn open on the west side.
+    rail(w, *[(OPEN + 3.12 * math.cos(t), AXIS + 3.12 * math.sin(t), 0) for t in (math.pi + math.tau * i / 20 for i in range(1, 20))], gap=9)
+
+
+def track(w):
+    """What the crane rolls on, along both walls."""
+    a, b, z = -18.4, X1, 8.45
+    w.room = .4
+    for y, s in ((Y0, 1), (Y1, -1)):
+        yy = y + s * .45
+        w.beam('steel', (a, yy, z - .04), (b, yy, z - .04), .07, .08)
+        for size, at in (((b - a, .34, .04), z - .10), ((b - a, .34, .04), z - .66), ((b - a, .03, .54), z - .38)):
+            w.b('plate', size, ((a + b) / 2, yy, at), tint=SUN, bevel=0, solid=False)
+        for k in range(2, 9):
+            x = min(X0 + BAY * k, X1 - .2)
+            w.prism([(-.17, -.70), (.45, -.70), (.45, -1.30)] if s < 0 else [(.17, -.70), (-.45, -1.30), (-.45, -.70)], .20, 0, m=xf((x, yy, z), (0, 0, 90)), axis='Y', mat='plate', tint=SUN)
+        w.b('plate', (.12, .36, .36), (a + .06, yy, z + .12), tint=BLOOD, bevel=.02, solid=False)
+    w.room = 1.0
+
+
+def threshold(w, o, mat, tint=None):
+    """The floor inside an opening."""
+    a, b, c, e = o.at - o.width / 2, o.at + o.width / 2, o.c + o.d0, o.c + o.d1
+    flat(w, box(a, c, b, e) if o.axis == 'x' else box(c, a, e, b), o.walk, True, mat, tint)
 
 
 # ------------------------------------------------------------------ the gallery
@@ -407,7 +444,7 @@ def gallery(w):
     parts = unary_union([box(X0, Y0, X1, Y0 + WIDE), box(X0, Y0, X0 + WIDE, Y1), box(X1 - WIDE, Y0, X1, Y1),
                          box(-24, Y0 + WIDE, -22, 83.2), box(X0 + WIDE, 100.65, -30, Y1), box(30, 100.65, X1 - WIDE, Y1)])
     flat(w, parts, z, True, 'plate', IRON)
-    flat(w, parts, z - t, False, 'plate', IRON)
+    flat(w, parts, z - t, False, 'plate', BELLY)
     for q in polys(parts):
         c = list(shapely.geometry.polygon.orient(q).exterior.coords)
         for p, e in zip(c, c[1:]):
@@ -417,25 +454,24 @@ def gallery(w):
             out = Vector((e[1] - p[1], p[0] - e[0], 0)).normalized()
             strip(w, [(*p, z - t - .12), (*e, z - t - .12)], Z * (t + .14), 'plate', SUN, inside=Vector((*m, z)) + out)
     for x, y, a, b in ((0, Y0 + WIDE / 2, X1 - X0, WIDE), (X0 + WIDE / 2, (Y0 + WIDE + Y1) / 2, WIDE, Y1 - Y0 - WIDE), (X1 - WIDE / 2, (Y0 + WIDE + Y1) / 2, WIDE, Y1 - Y0 - WIDE),
-                       (-23, (Y0 + WIDE + 83.2) / 2, 2, 83.2 - Y0 - WIDE), ((X0 + WIDE - 30) / 2, (100.65 + Y1) / 2, 30 + X0 + WIDE and -30 - X0 - WIDE, Y1 - 100.65),
+                       (-23, (Y0 + WIDE + 83.2) / 2, 2, 83.2 - Y0 - WIDE), ((X0 + WIDE - 30) / 2, (100.65 + Y1) / 2, -30 - X0 - WIDE, Y1 - 100.65),
                        ((X1 - WIDE + 30) / 2, (100.65 + Y1) / 2, X1 - WIDE - 30, Y1 - 100.65)):
         w.floor((a, b), (x, y), z, thick=t, kind=METAL)
     # Brackets.
     for k in range(25):
         x = X0 + 1.5 + k * 3 - (0 if k else 0)
         if abs(x - EAST) > 2.4 and abs(((x - X0) % BAY) - 0) > .6 and x < X1 - 2:
-            w.prism([(0, z - t), (WIDE - .1, z - t), (WIDE - .1, z - t - .16), (0, z - t - 1.1)], .10, bevel=0, m=xf((x, Y0, 0)), mat='plate', tint=IRON)
+            w.prism([(0, z - t), (WIDE - .1, z - t), (WIDE - .1, z - t - .16), (0, z - t - 1.1)], .10, bevel=0, m=xf((x, Y0, 0)), mat='plate', tint=BELLY)
     for y in (84, 88, 90, 94.2, 97, 100):
         if not 83.5 < y < 87.5:
-            w.prism([(0, z - t), (-WIDE + .1, z - t), (-WIDE + .1, z - t - .16), (0, z - t - 1.1)], .10, bevel=0, m=xf((X0, y, 0), (0, 0, 90)), mat='plate', tint=IRON)
-            w.prism([(0, z - t), (WIDE - .1, z - t), (WIDE - .1, z - t - .16), (0, z - t - 1.1)], .10, bevel=0, m=xf((X1, y, 0), (0, 0, 90)), mat='plate', tint=IRON)
+            w.prism([(0, z - t), (-WIDE + .1, z - t), (-WIDE + .1, z - t - .16), (0, z - t - 1.1)], .10, bevel=0, m=xf((X0, y, 0), (0, 0, 90)), mat='plate', tint=BELLY)
+            w.prism([(0, z - t), (WIDE - .1, z - t), (WIDE - .1, z - t - .16), (0, z - t - 1.1)], .10, bevel=0, m=xf((X1, y, 0), (0, 0, 90)), mat='plate', tint=BELLY)
     # Railings along the free edges.
     e = .05
     y = Y0 + WIDE - e
-    for p, q in (((X0 + WIDE - e, y), (-24, y)), ((-24 + e, y), (-24 + e, 83.2 - e)), ((-24 + e, 83.2 - e), (-22, 83.2 - e)), ((-22, y), (X1 - WIDE + e, y)),
-                 ((X0 + WIDE - e, y), (X0 + WIDE - e, 100.65 + e)), ((X1 - WIDE + e, y), (X1 - WIDE + e, 100.65 + e)),
-                 ((X0 + WIDE - e, 100.65 + e), (-30, 100.65 + e)), ((X1 - WIDE + e, 100.65 + e), (30, 100.65 + e))):
-        rail(w, (*p, z), (*q, z), gap=1.6)
+    for path in (((-30, 100.65 + e), (X0 + WIDE - e, 100.65 + e), (X0 + WIDE - e, y), (-24 + e, y), (-24 + e, 83.2 - e), (-22, 83.2 - e)),
+                 ((-22, y), (X1 - WIDE + e, y), (X1 - WIDE + e, 100.65 + e), (30, 100.65 + e))):
+        rail(w, *[(*p, z) for p in path], gap=1.6)
     # Three flights of steel stairs up to it.
     for x0, x1, yy in ((-14, -22, 82.25), (-22, -30, 101.6), (22, 30, 101.6)):
         steps(w, (x0, yy, 0), (x1, yy, z), 1.86, 28)
@@ -459,7 +495,7 @@ def steps(w, a, b, width, n, tint=SUN, walls=(1, 1)):
         o = left * s * (width / 2 - .03)
         w.beam('plate', a + o + Z * .02, b + o - Z * .14, .06, .30, tint=tint)
         if on:
-            w.rail([a + o + d * .1 + Z * .12, b + o], 1.0, 1.8, tint, 'plate', solid=False)
+            w.rail([a + o + d * .1 + Z * .12, b + o], 1.0, 1.8, tint, 'plain', solid=False)
             k = 6
             for i in range(k):
                 p = a.lerp(b, (i + .5) / k) + o
@@ -482,8 +518,8 @@ def cellar(w):
     w.room = .5
     for k in range(1, 8):
         x = X0 + BAY * k
-        a, c = (Y0, WELL[0]) if x in WELLS else (Y0, Y1)
-        for y0, y1 in ((a, c),) if x not in WELLS else ((Y0, WELL[0] - .06), (WELL[1] + .06, Y1)):
+        gap = (WELL[0] - .06, WELL[1] + .06) if x in WELLS else (AXIS - PIT - .1, AXIS + PIT + .1) if x == OPEN else (AXIS, AXIS)
+        for y0, y1 in ((Y0, gap[0]), (gap[1], Y1)):
             w.b('concrete', (.5, y1 - y0, .5), (x, (y0 + y1) / 2, -SLAB - .25), tint=SHADE, bevel=0, solid=False)
         for y in (87.5, 99.5):
             if y > 90 and x in WELLS:
@@ -496,7 +532,7 @@ def cellar(w):
         flight(w, (x, 92.3, DEEP), (x, WELL[1], 0), 2.9, 32, tint=STEP)
         w.floor((3.0, .3), (x, WELL[1] + .1), 0, thick=.4, kind=CONCRETE)
         for s in (-1, 1):
-            w.rail([(x + s * 1.4, 92.5, DEEP), (x + s * 1.4, 100.9, 0)], .95, 1.6, SUN, 'plate', solid=False)
+            w.rail([(x + s * 1.4, 92.5, DEEP), (x + s * 1.4, 100.9, 0)], .95, 1.6, SUN, 'plain', solid=False)
             for i in range(5):
                 y = 92.3 + (i + .5) * (WELL[1] - 92.3) / 5
                 z = DEEP * (1 - (i + .5) / 5)
@@ -528,7 +564,7 @@ def snail(w, cx, opened):
     top = -2.75 if opened else -SLAB
     w.lathe([(1.7, DEEP), (1.7, -3.2), (1.9, -3.1), (1.9, -2.9), (1.55, -2.85), (1.55, top)] + ([(1.35, top), (1.35, -3.3), (0, -3.3)] if opened else []), 24, m=xf((cx, AXIS, 0)), mat='plate', tint=MACHINE)
     if opened:
-        w.lathe([(0, -2.75), (.34, -2.85), (.42, -3.3)], 14, m=xf((cx, AXIS, 0)), mat='metal' if 'metal' in w.shades else 'plate', tint=SUN)
+        w.lathe([(0, -2.75), (.34, -2.85), (.42, -3.3)], 14, m=xf((cx, AXIS, 0)), mat='plate', tint=SUN)
         for i in range(9):
             a = math.tau * i / 9
             w.beam('plate', (cx + .34 * math.cos(a), AXIS + .34 * math.sin(a), -3.0), (cx + 1.32 * math.cos(a + .5), AXIS + 1.32 * math.sin(a + .5), -3.16), .30, .05, tint=SUN, up=(math.cos(a), math.sin(a), 1.4))
@@ -548,16 +584,15 @@ def tunnels(w):
     X = Vector((1, 0, 0))
     for x, zone in ((EAST, TUNNEL), (WEST, CREW)):
         w.zone = zone
-        a, b, y0 = x - GATE / 2, x + GATE / 2, 71.75
-        r = box(a, y0, b, Y0)
+        a, b, y0, y1 = x - GATE / 2, x + GATE / 2, 71.75, Y0 - .6 if x == EAST else Y0
         flat(w, box(a, 69.2, b, Y0), .012, True, 'concrete', SHADE)
-        flat(w, r, GATE, False, 'concrete', PALE)
+        flat(w, box(a, y0, b, y1), GATE, False, 'concrete', PALE)
         for side, line in (('E', a), ('W', b)):
-            face(w, side, line, y0, Y0, 0, [(1.3, 'glaze', SEA), (1.5, 'glaze', BLOOD), (GATE, 'concrete', PALE)])
+            face(w, side, line, y0, y1, 0, [(1.3, 'glaze', SEA), (1.5, 'glaze', BLOOD), (GATE, 'concrete', PALE)])
         w.floor((GATE, Y0 - 69.4), (x, (Y0 + 69.4) / 2), .01, thick=.4, kind=CONCRETE)
         for y in (72.6, 75.0, 77.4):
             for s in (-1, 1):
-                w.b('concrete', (.16, .4, GATE), (x + s * (GATE / 2 - .08), y, GATE / 2), tint=PALE, bevel=0, solid=False)
+                w.b('concrete', (.16, .4, GATE - .18), (x + s * (GATE / 2 - .08), y, GATE / 2 - .09), tint=PALE, bevel=0, solid=False)
             w.b('concrete', (GATE, .4, .18), (x, y, GATE - .09), tint=PALE, bevel=0, solid=False)
     w.room = 1.0
 
@@ -579,25 +614,25 @@ def tower(w):
         y = sum(lane) / 2
         p, q = ((c, y, z0), (a, y, z1)) if i % 2 == 0 else ((a, y, z0), (c, y, z1))
         n = 14 if i < 2 else 13
-        flight(w, p, q, 1.9, n, tint=STEP, sides=(i % 2 == 1, i % 2 == 0) if False else (1, 1))
+        flight(w, p, q, 1.9, n, tint=STEP, sides=(1, 1))
         if i % 2 == 0:
             slab(w, x0, y0, a, y1, z1, .2, open_='E', **stone)
         elif i < 9:
             slab(w, c, y0, x1, y1, z1, .2, open_='W', **stone)
         mid = (y0 + 1.96) if i % 2 == 0 else (y1 - 1.96)
-        w.rail([(p[0], mid, z0), (q[0], mid, z1)], .95, 1.4, SUN, 'plate', solid=False)
+        w.rail([(p[0], mid, z0), (q[0], mid, z1)], .95, 1.4, SUN, 'plain', solid=False)
     w.floor((x1 - x0, y1 - y0), ((x0 + x1) / 2, (y0 + y1) / 2), 0, thick=.5, kind=CONCRETE)
     w.solid((c - a - .1, .12, CREST + 1), ((a + c) / 2, (y0 + y1) / 2, (CREST + 1) / 2), 0, METAL, 2)
     hull(w, x0, y0, x1, y1, 0, 18, sides='NSW')
     b.block(w, 'y', X0, y0, y1, 0, 18, x1 - X0, x1 - X0 + .3, kind=CONCRETE)
     # How high one is, on the wall one walks towards.
-    for i, z in enumerate((0, *levels[4::2])):
+    for i, z in enumerate((0, *levels[2:-1:2])):
         w.decal(f'm{i}', 1.1, (x1 - .01, y1 - 1.0, z + 1.75), (-1, 0, 0))
     # Two eyes that look into the lake.
     for z in (levels[5] + 1.7, levels[7] + 1.7):
         m = xf((x0 + .65, y1, z), (90, 0, 0))
-        w.lathe([(.52, .06), (.52, -.10), (.36, -.10), (.36, .10), (.52, .10)], 20, m=m, mat='plate', tint=MOSS)
-        w.lathe([(.37, .02), (0, .02)], 20, m=m, mat='water', tint=(1, 1, 1), lit=False)
+        hoop(w, [(.54, .06), (.54, -.10), (.36, -.10), (.36, .06)], 20, m, tint=MOSS)
+        sheet(w, Point(x0 + .65, z).buffer(.37, 5), (0, y1 - .02, 0), (1, 0, 0), Z, (0, -1, 0), 'water', lit=False)
     w.decal('glass', .5, (x0 + 1.35, y1, levels[5] + 1.6), (0, -1, 0))
     w.room = 1.0
 
@@ -650,6 +685,7 @@ def office(w):
     lined(w, x0, y0, x1, y1, UP, z1, walls, ('parquet', rgb('#c9b39c')), ('plaster', IVORY),
           {'N': cuts(b, 'x', Y0), 'S': slits, 'W': cuts(b, 'y', x0)})
     b.vestibule.reveal(w, floor=UP)
+    threshold(w, b.vestibule, 'parquet', rgb('#c9b39c'))
     for x in WINDOWS:
         A = lambda s, z, back: (x + s * .9, y0 if back else front(z) - .01, z)
         P = lambda *q: quad(w, *q, 'concrete', PALE)
@@ -730,6 +766,7 @@ def crew(w):
                 t.build(w)
                 t.solids(w)
     b.guard.reveal(w, floor=0)
+    flat(w, box(WEST - GATE / 2, Y0 - .02, WEST + GATE / 2, Y0 + .02), 0, True, 'concrete', SHADE)
     w.zone = CREW
     for x0, x1, o in ((-57, -56, b.guard), (X0 - 1, X0, b.corridor), (X0 - 1, X0, b.store)):
         flat(w, box(x0, o.at - o.width / 2, x1, o.at + o.width / 2), 0, True, 'concrete', SHADE)
@@ -746,13 +783,17 @@ def crew(w):
 def build(tex, mats, furnished=True):
     atlas = json.load(open(f'{tex}/power.json'))
     w = World(atlas, 31)
-    w.trim, w.shades = None, set(mats)
+    w.trim = None
     w.fonts = os.path.join(os.path.dirname(os.path.abspath(tex)), 'fonts')
     w.doors = openings()
     d = Dressing(w, mats, tex)
+    if furnished:
+        import powerhouse_rooms as rooms
+        rooms.kit(d)          # while the scene is still empty: joining parts is slow in a full one
     vault(w)
     nave_walls(w, w.doors)
     nave_floor(w)
+    track(w)
     gallery(w)
     cellar(w)
     tunnels(w)
@@ -762,8 +803,7 @@ def build(tex, mats, furnished=True):
     office(w)
     crew(w)
     if furnished:
-        import powerhouse_rooms
-        powerhouse_rooms.dress(d)
+        rooms.dress(d)
     w.flush()
     return w, d
 
@@ -781,7 +821,7 @@ def main():
     print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
     print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles; by zone',
           [sum(size[names[r[0]]] for r in rows if r[9] == z) for z in range(9)], flush=True)
-    write_json(f'{out}/power.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'cases': d.cases, 'fires': d.fires})
+    write_json(f'{out}/power.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'mains': d.mains, 'cases': d.cases, 'fires': d.fires})
     d.show()
     bpy.ops.wm.save_as_mainfile(filepath=f'{out}/power.raw.blend', compress=False, relative_remap=False)
 
