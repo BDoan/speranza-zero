@@ -71,6 +71,9 @@ export class Game {
   public manual = false;
   private touched = false;
   private valley!: Valley;
+  /** The rest of the valley, that was not needed for the title: on its way, and whether the graphics chip knows it. */
+  private rest: Promise<unknown> | null = null;
+  private seenAll = false;
   /** What the map of the valley is drawn from. */
   private land: Promise<Land> | null = null;
   private nav!: Nav;
@@ -281,9 +284,18 @@ export class Game {
       const { weapon } = createDefaultProfile().loadout;
       return key.startsWith('gun:') ? this.pictures.gun({ ...weapon, platform: key.slice(4) as WeaponPlatformId }) : this.pictures.gear(key, this.profile.loadout.weapon.platform);
     });
-    // The band and the wisecracks may come later.
+    // The band and the wisecracks may come later, and so may the inside of the dam.
     void this.sound.fetch();
+    void this.fetchRest();
     tell(1);
+  }
+
+  private fetchRest(): Promise<unknown> {
+    return (this.rest ??= this.valley.rest().catch((e: unknown) => {
+      // The next raid tries again.
+      this.rest = null;
+      fault(words(e));
+    }));
   }
 
   /** Draws one of everything behind the loading picture, so that the first fight does not stutter. */
@@ -508,12 +520,13 @@ export class Game {
     const files = [...this.rack.around, ...filesOf(p.loadout.weapon)];
     const guns = this.rack.need(files).then(() => this.rack.show(files, this.stage.renderer));
     // A raid without a map is better than none.
-    const need = Promise.all([guns, this.survey().catch(() => null)]);
+    const need = Promise.all([guns, this.fetchRest(), this.survey().catch(() => null)]);
     const trip = { way: 'GOING DOWN', place: GAME.map.toUpperCase(), from: TOWN, to: VALLEY };
     this.doors.shut(trip, () => {
       this.home.hide();
       this.lobby.leave(this.camera);
       this.raid = this.makeRaid(weather, mode);
+      if (!this.seenAll && this.valley.works.built) this.display();
       // The doors open on a cabin that still hangs above the valley.
       trip.to = this.raid.height ?? VALLEY;
       this.mode = 'raid';
@@ -524,7 +537,19 @@ export class Game {
       void Promise.resolve(this.pictures.gun(this.raid.player.loadout.weapon)).then((url) => this.hud.arm((this.gunPicture = url)));
       this.hud.tips(this.profile);
       this.input.setActive(true);
-    }, { need });
+    }, { need, patience: 20_000 });
+  }
+
+  /** Behind the shut doors the graphics chip gets to know the inside of the dam, or it would stop for that at the first look through a gate. */
+  private display(): void {
+    this.seenAll = true;
+    const { scale } = this.stage;
+    this.stage.scale = 0.25;
+    this.stage.resize();
+    this.valley.works.display(() => this.stage.render(this.scene, this.camera, 0));
+    this.valley.afterRender();
+    this.stage.scale = scale;
+    this.stage.resize();
   }
 
   private survey(): Promise<Land> {

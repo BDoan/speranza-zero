@@ -15,6 +15,7 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 | Letters | Barlow and Barlow Condensed, The Barlow Project Authors, npm `@fontsource` | SIL OFL 1.1 |
 | Wide letters of headings | Archivo at width 125 and weight 800, cut down to 7 KB (`src/ui/fonts`), The Archivo Project Authors | SIL OFL 1.1 |
 | Letters on the hotel's signs, and on the papers and labels of what lies in cases (only inside the pictures `public/assets/hotel/signs.webp` and `public/assets/finds/finds.webp`) | Cinzel, The Cinzel Project Authors; Limelight, Nicole Fally and Sorkin Type; Caveat, The Caveat Project Authors; npm `@fontsource` | SIL OFL 1.1 |
+| Letters on the signs, posters and dials of the machine hall (in the picture `public/assets/power/signs.webp`) | Josefin Sans, The Josefin Sans Project Authors; Limelight as above, npm `@fontsource` | SIL OFL 1.1 |
 | Most icons (`src/ui/icons.ts`) | Phosphor Icons 2.1, npm `@phosphor-icons/core` | MIT |
 | Wardens, guns, lift cabins, cases, buildings, terrain, plants, the other icons | made for this game | as this repository |
 | Loading pictures (`public/cover*.webp`), pictures of the dam (`src/ui/pictures`) | taken in the game; snow and rain drawn over it | as this repository |
@@ -53,11 +54,13 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
 | `terrain.py`, `ground.py`, `level.py`, `kit.py`, `bl.py`, `decals.py`, `plants.py`, `props.py` | The valley, its buildings, plants, cabin and cases, and the simple solids for walking and shooting |
 | `rooms.py` | Any building from floor plans: rooms painted on a grid of metres become walls, floors, doors, windows and the simple solids; a cut tears a corner away |
-| `hotel.py`, `hotel_inside.py`, `hotel_signs.py`, `hotel_out.py` | The Grand Hotel Acquaferma: plans of its seven floors, stairs, columns, railings, the fallen corner, signs, and its files for the game |
+| `hotel.py`, `hotel_inside.py`, `hotel_signs.py`, `house_out.py` | The Grand Hotel Acquaferma: plans of its seven floors, stairs, columns, railings, the fallen corner, signs, and its files for the game |
 | `hotel_rooms.py`, `dressing.py`, `hotel_things.py` | What stands in its rooms, floor by floor. Every piece of furniture is kept once and copied when the game loads |
-| `furniture.py`, `furnish.py`, `fittings.py` | The furniture: thinned out from free models, or made with the shapes of `build.py`, all on two sets of pictures. `furnish.py` also holds the machines for the hall in the dam |
-| `light.py` | Light and shade of the valley and of the hotel with its 87 lamps, computed once with path tracing and cleaned with a denoiser |
-| `world.sh` | All of it in the right order: the valley's buildings and the hotel, their light, packed and put into `public/assets` |
+| `furniture.py`, `furnish.py`, `fittings.py` | The furniture: thinned out from free models, or made with the shapes of `build.py`, all on two sets of pictures. `furnish.py` also holds some of the machines for the hall in the dam |
+| `dam.py` | The dam: its face with gates and stairs, the road on top, the lake behind it, and the solid concrete round the hall |
+| `powerhouse.py`, `powerhouse_plan.py`, `powerhouse_rooms.py`, `powerhouse_things.py`, `power_signs.py` | The machine hall inside it: walls and vault, lists of parts, openings and names, what stands where, generators, crane, turbines and desks, and its signs, posters and dials |
+| `light.py` | Light and shade of the valley, of the hotel with its 87 lamps and of the machine hall, once with its red lamps and once with the mains on, computed with path tracing and cleaned with a denoiser |
+| `world.sh` | All of it in the right order: the valley, the hotel and the machine hall, their light, packed and put into `public/assets` |
 | `textures.py`, `shrink.py`, `sky.py` | Surfaces (packed: colour, bumps, roughness), sky and reflections |
 | `gltf_out.py`, `pack.mjs` | Files for the game: rounded numbers, meshopt compression, a light version for the distance (`--error` = how far a surface may move, as a share of the piece, `--most` = the same in metres, `--least` = loose parts smaller than this are left out) |
 | `../fx/sheets.py`, `../fx/fluid.py` | A fireball, a puff of smoke and a flame, simulated and photographed picture by picture onto one sheet |
@@ -72,6 +75,7 @@ not turned.
 | :--- | ---: | ---: |
 | Draw calls, 41 enemies in the valley | 105 (relay house) to 228 (in front of the hotel) | 200 to 300 |
 | Triangles, 41 enemies in the valley | 430,000 to 770,000, of which 150,000 to 200,000 for the shadows | 1,000,000 |
+| The same in the machine hall, 59 enemies, 32 of them in the hall | up to 160 draw calls and 470,000 triangles | |
 | Download before the title | 23.4 MB | 25 MB |
 | Download after it | 6 MB of music, jokes and guns while one looks around at home. 0.5 MB for each unusual gun and 75 KB for each voice that is met | as little as possible |
 | Biggest picture | 2048² | 2048² |

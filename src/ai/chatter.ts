@@ -52,6 +52,7 @@ const RULES: Record<Line, Rule> = {
   vault: { weight: 6.5, rest: ONCE, late: 3, rude: true, everywhere: true },
   count: { weight: 6, rest: 20, late: 1.5, rude: true },
   bare: { weight: 6, rest: 20, late: 2, rude: true },
+  stray: { weight: 6, rest: 15, late: 0.8, rude: true },
   power: { weight: 5, rest: ONCE, late: 6, everywhere: true },
   hat: { weight: 5, rest: ONCE, late: 5 },
   push: { weight: 2, rest: 40, late: 0.8 },

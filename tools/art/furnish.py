@@ -1178,9 +1178,9 @@ def switch_cabinet(w, tint=IVORY, state='shut'):
 
 
 @piece
-def server_rack(w, tint=SOOT):
+def server_rack(w, tint=GREENISH):
     """Rack full of computers, 0.60 x 0.90 m, 2.0 m high."""
-    bx(w, 'iron', (.60, .90, 1.96), (0, 0, 1.0), tint, .010)
+    bx(w, 'paint', (.60, .90, 1.96), (0, 0, 1.0), tint, .010)
     for k in (0, 1):
         picture(w, 'rack', (.56, .93), T(0, -.4515, .52 + k * .94))
     for s in (-1, 1):

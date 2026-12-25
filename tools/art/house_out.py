@@ -1,6 +1,8 @@
-"""Writes the hotel for the game: the shell in pieces that can be hidden, every kind of furniture once, and the lists.
+"""Writes a big building for the game: the shell in pieces that can be hidden, and every kind of furniture once.
 
-    python -I hotel_out.py <work> <out folder>     -> shell.raw.glb, kit.raw.glb (both for pack.mjs), hotel.json
+    python -I house_out.py <work> <name> <out folder>     -> shell.raw.glb, kit.raw.glb (both for pack.mjs)
+
+Reads <name>.uv.blend and <name>.json from the work folder (`hotel` and `power` so far).
 """
 import json
 import math
@@ -16,6 +18,7 @@ import gltf_out
 from build import KINDS
 
 STICKERS = ('decal', 'iron')        # drawn after the walls, from the sheet of signs
+ALONE = ('water',)                  # surfaces with a look of their own in the game
 
 
 def get(coll, name, n, dtype):
@@ -74,7 +77,7 @@ def numbered(c, name):
     # A tile looks the same any whole number further on. Sixteens, so that slow changes over many tiles fit too.
     mid = np.repeat(uv.reshape(-1, 3, 2).mean(1), 3, 0)
     uv -= np.where(sheet[:, None], 0, np.round(mid / 16) * 16)
-    uv[np.isin(name, ('plain', 'lamp', 'glass'))] = 0
+    uv[np.isin(name, ('plain', 'lamp', 'glass', 'mains'))] = 0
     c['uv'] = np.round(uv * np.where(sheet[:, None], 16384, 512))
     assert np.abs(c['uv']).max() < 32768, np.abs(c['uv']).max()
     k = np.array([KINDS.index(n) if n in KINDS else 0 for n in name])
@@ -94,8 +97,8 @@ def write(c, name, zone, path):
     G = gltf_out.Out()
     mat = G.material('building', rough=1, metal=0)
     n = 0
-    parts = {f'solid_{z}': (zone == z) & ~np.isin(name, STICKERS) for z in np.unique(zone)}
-    parts.update({k: name == k for k in STICKERS})
+    parts = {f'solid_{z}': (zone == z) & ~np.isin(name, STICKERS + ALONE) for z in np.unique(zone)}
+    parts.update({k: name == k for k in STICKERS + ALONE})
     for k, pick in parts.items():
         if pick.any():
             G.node(k, None, mesh=G.mesh(k, [prim(G, welded(c, pick), mat)]))
@@ -104,8 +107,8 @@ def write(c, name, zone, path):
     print(path, n, 'triangles', os.path.getsize(path) // 1024, 'KB', flush=True)
 
 
-def shell(work, out):
-    ob = bpy.data.objects['hotel']
+def shell(house, out):
+    ob = bpy.data.objects[house]
     c, name, poly = corners(ob, 'light')
     write(c, name, get(ob.data.attributes['zone'].data, 'value', len(ob.data.polygons), np.int32)[poly], f'{out}/shell.raw.glb')
 
@@ -164,11 +167,11 @@ def kit(names, out):
 
 
 def main():
-    work, out = (os.path.abspath(p) for p in sys.argv[1:3])
+    work, house, out = os.path.abspath(sys.argv[1]), sys.argv[2], os.path.abspath(sys.argv[3])
     os.makedirs(out, exist_ok=True)
-    bpy.ops.wm.open_mainfile(filepath=f'{work}/hotel.uv.blend')
-    d = json.load(open(f'{work}/hotel.json'))
-    shell(work, out)
+    bpy.ops.wm.open_mainfile(filepath=f'{work}/{house}.uv.blend')
+    d = json.load(open(f'{work}/{house}.json'))
+    shell(house, out)
     kit(d['pieces'], out)
 
 

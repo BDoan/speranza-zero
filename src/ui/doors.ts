@@ -57,14 +57,14 @@ export class Doors {
   }
 
   /** Shuts, does `act` behind the doors as soon as `need` is there, and opens again once `until` agrees. */
-  public shut(trip: Trip, act: () => void, { until = (): boolean => true, need }: { until?: () => boolean; need?: Promise<unknown> } = {}): void {
+  public shut(trip: Trip, act: () => void, { until = (): boolean => true, need, patience = PATIENCE }: { until?: () => boolean; need?: Promise<unknown>; patience?: number } = {}): void {
     if (this.busy) return;
     this.trip = trip;
     this.act = act;
     this.until = until;
     this.gone = 0;
     this.waits = !!need;
-    if (need) void Promise.race([need, new Promise((ok) => setTimeout(ok, PATIENCE))]).then(() => (this.waits = false));
+    if (need) void Promise.race([need, new Promise((ok) => setTimeout(ok, patience))]).then(() => (this.waits = false));
     this.root.querySelector('.way')!.textContent = trip.way;
     this.root.querySelector('.where')!.textContent = trip.place;
     this.root.hidden = false;

@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { BLOCKS_SHOTS, Solids } from '../world/solids';
 
 const X0 = -72;
-const Z0 = -60;
+const Z0 = -104;
 const W = 144;
-const H = 132;
+const H = 176;
 const DIRS = 16;
 /** The eight neighbours of a square: four beside it, then four across the corners. */
 const DX = [1, -1, 0, 0, 1, 1, -1, -1];
@@ -22,10 +22,18 @@ const SLIM = 0.6;
 const NARROW = 1.35;
 /** And through a fire. */
 const HOT = 8;
-/** From how many far corners the ways are measured. */
-const CORNERS = 5;
+/** From how many far corners the ways are measured: enough that every cellar and every top floor has one of its own. */
+const CORNERS = 12;
+/** A little haste: of many equal ways across open ground the search follows one, not all. */
+const HASTE = 1.15;
+/** Places it looks at before it gives up. */
+const MOST = 12000;
 /** Someone standing needs this much room above the floor. */
 const TALL = 1.8;
+/** Is the middle of a square blocked, one stands a little beside it, where there is most room: doors and lanes need not lie on the grid. */
+const ASIDE = [0.2, 0.4].flatMap((r) => DX.map((x, d) => [x * r, DZ[d] * r]));
+/** So much room counts there, whatever it is: enough for a person. */
+const PINCH = 0.75;
 
 interface Cover {
   /** One bit per direction: something chest-high, or taller than a person, stands there. */
@@ -66,6 +74,8 @@ export class Nav {
   private readonly square: Int32Array;
   private readonly high: Float32Array;
   private readonly room: Float32Array;
+  /** Two per place: how far beside the middle of the square one stands. */
+  private readonly aside: Float32Array;
   /** Eight per place: the places in the next squares that are nearest in height, or -1 where there is only a drop. */
   private readonly side: Int32Array;
   /** The same, but only where a body can really walk there: thin walls fall between squares. */
@@ -88,6 +98,8 @@ export class Nav {
   private readonly key: Float32Array;
   /** Places where something burns. */
   private readonly hot: Uint8Array;
+  /** Places behind a door that is shut. */
+  private readonly away: Uint8Array;
 
   constructor(private solids: Solids) {
     const square: number[] = [];
@@ -117,6 +129,7 @@ export class Nav {
     this.square = Int32Array.from(square);
     this.high = Float32Array.from(high);
     this.room = Float32Array.from(room);
+    this.aside = new Float32Array(n * 2);
     this.side = new Int32Array(n * 8).fill(-1);
     this.next = new Int32Array(n * 8).fill(-1);
     this.g = new Float32Array(n);
@@ -125,6 +138,7 @@ export class Nav {
     this.done = new Uint32Array(n);
     this.key = new Float32Array(n);
     this.hot = new Uint8Array(n);
+    this.away = new Uint8Array(n);
     this.build();
   }
 
@@ -135,6 +149,16 @@ export class Nav {
       const x = X0 + (c % W) + 0.5 - p.x;
       const z = Z0 + Math.floor(c / W) + 0.5 - p.z;
       if (x * x + z * z < r * r && Math.abs(this.high[k] - p.y) < 1) this.hot[k] = 1;
+    }
+  }
+
+  /** The door to a room is shut (or open again): until then nobody makes up their mind to go there. */
+  public close(r: Area, shut: boolean): void {
+    const p = Nav.p;
+    for (let k = 0; k < this.count; k++) {
+      if (Math.abs(this.high[k] - r.y) >= STOREY) continue;
+      this.place(k, p);
+      if (p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1) this.away[k] = shut ? 1 : 0;
     }
   }
 
@@ -171,6 +195,7 @@ export class Nav {
       if (this.inner(k)) for (let d = 0; d < 8; d++) side[k * 8 + d] = this.beside(k, d);
       else r[k] = 0;
     }
+    this.squeeze();
     // Steep steps count as walls.
     for (let k = 0; k < this.count; k++) {
       if (!r[k]) continue;
@@ -185,19 +210,19 @@ export class Nav {
     const body = 0.36;
     for (let k = 0; k < this.count; k++) {
       if (!r[k]) continue;
-      const c = this.square[k];
-      const x = X0 + (c % W) + 0.5;
-      const z = Z0 + Math.floor(c / W) + 0.5;
-      const wideOpen = k < W * H && !this.stacks.has(c) && s.free(x, z, 1.75, this.high[k]);
+      const { x, z } = this.place(k, Nav.p);
+      const wideOpen = k < W * H && !this.stacks.has(this.square[k]) && s.free(x, z, 1.75, this.high[k]);
       for (let d = 0; d < 8; d++) {
         const o = side[k * 8 + d];
         if (o < 0 || !r[o]) continue;
         let ok = Math.abs(this.high[o] - this.high[k]) < (d > 3 ? 0.95 : 0.7);
         if (ok && !(wideOpen && !this.stacks.has(this.square[o]))) {
           let y = this.high[k];
-          for (let n = 1; ok && n <= 4; n++) {
-            const px = x + (DX[d] * n) / 4;
-            const pz = z + (DZ[d] * n) / 4;
+          const to = this.place(o, Nav.q);
+          const N = this.off(k) || this.off(o) ? 6 : 4;
+          for (let n = 1; ok && n <= N; n++) {
+            const px = x + ((to.x - x) * n) / N;
+            const pz = z + ((to.z - z) * n) / N;
             ok = s.free(px, pz, body, y);
             const h = s.height(px, pz, y);
             if (h > y + 0.42 || h < y - 0.75) ok = false;
@@ -213,7 +238,7 @@ export class Nav {
       if (!r[k]) continue;
       for (let d = 0; d < 4; d++) {
         const o = side[k * 8 + d];
-        if (this.next[k * 8 + d] < 0 && (o < 0 || r[o])) r[k] = Math.min(r[k], 0.75);
+        if (this.next[k * 8 + d] < 0 && (o < 0 || (r[o] && !this.off(o)))) r[k] = Math.min(r[k], PINCH);
       }
     }
     // Places nobody can walk to are no places at all.
@@ -233,6 +258,48 @@ export class Nav {
     for (let k = 0; k < this.count; k++) if (!seen[k]) r[k] = 0;
     this.measure();
     this.survey(start);
+  }
+
+  /** Finds a place to stand beside the middle of squares where something is in the way, next to free ones. */
+  private squeeze(): void {
+    const s = this.solids;
+    const r = this.room;
+    const found: [number, number, number, number][] = [];
+    for (let k = 0; k < this.count; k++) {
+      if (r[k] || !this.inner(k)) continue;
+      const y = this.high[k];
+      let near = false;
+      for (let d = 0; d < 4 && !near; d++) {
+        const o = this.side[k * 8 + d];
+        near = o >= 0 && r[o] > 0 && Math.abs(this.high[o] - y) < 0.7;
+      }
+      if (!near) continue;
+      const m = this.place(k, Nav.p);
+      let best: [number, number, number, number] | null = null;
+      for (const [dx, dz] of ASIDE) {
+        const x = m.x + dx;
+        const z = m.z + dz;
+        if (!s.free(x, z, 0.38, y)) continue;
+        const levels = s.levels(x, z);
+        const i = levels.findIndex((l) => Math.abs(l.y - y) < 0.3);
+        if (i < 0 || (levels[i + 1] && levels[i + 1].under - levels[i].y < TALL)) continue;
+        const wide = s.free(x, z, SLIM, y);
+        if (!best || wide) best = [k, dx, dz, levels[i].y];
+        if (wide) break;
+      }
+      if (best) found.push(best);
+    }
+    for (const [k, dx, dz, y] of found) {
+      this.aside[k * 2] = dx;
+      this.aside[k * 2 + 1] = dz;
+      this.high[k] = y;
+      r[k] = PINCH;
+    }
+  }
+
+  /** One stands beside its middle. */
+  private off(k: number): boolean {
+    return this.aside[k * 2] !== 0 || this.aside[k * 2 + 1] !== 0;
   }
 
   /** Picks far corners, each as far as possible from those before it, and measures the ways from there. */
@@ -309,7 +376,7 @@ export class Nav {
       let low = r[k];
       for (let d = 0; d < 8; d++) {
         const o = this.side[k * 8 + d];
-        low = Math.min(low, (o < 0 ? 0 : r[o]) + (d > 3 ? Math.SQRT2 : 1));
+        low = Math.min(low, (o < 0 || this.off(o) ? 0 : r[o]) + (d > 3 ? Math.SQRT2 : 1));
       }
       if (low >= r[k]) return false;
       r[k] = low;
@@ -337,7 +404,7 @@ export class Nav {
 
   private place(k: number, out: THREE.Vector3): THREE.Vector3 {
     const c = this.square[k];
-    return out.set(X0 + (c % W) + 0.5, this.high[k], Z0 + Math.floor(c / W) + 0.5);
+    return out.set(X0 + (c % W) + 0.5 + this.aside[k * 2], this.high[k], Z0 + Math.floor(c / W) + 0.5 + this.aside[k * 2 + 1]);
   }
 
   /** Room around a place, in metres; 0 inside walls. */
@@ -546,7 +613,7 @@ export class Nav {
     let best = start;
     let bestLeft = guess(start);
     let steps = 0;
-    while (this.heap.length && steps++ < 8000) {
+    while (this.heap.length && steps++ < MOST) {
       const k = this.popHeap();
       if (this.done[k] === run) continue;
       this.done[k] = run;
@@ -579,8 +646,7 @@ export class Nav {
         this.stamp[o] = run;
         this.g[o] = g;
         this.from[o] = k;
-        // A little haste: of many equal ways across open ground it follows one, not all.
-        this.pushHeap(o, g + guess(o) * 1.08);
+        this.pushHeap(o, g + guess(o) * HASTE);
       }
     }
     const cells: number[] = [];
@@ -708,7 +774,7 @@ export class Nav {
     this.around(near, Math.ceil(reach), (k) => {
       // Only squares right beside something, on this storey.
       const r = this.room[k];
-      if (r < 0.7 || r > 1.5) return;
+      if (r < 0.7 || r > 1.5 || this.away[k]) return;
       this.place(k, p);
       if (Math.abs(p.y - near.y) > STOREY * 1.6) return;
       const d = Math.hypot(p.x - near.x, p.z - near.z);
@@ -736,7 +802,7 @@ export class Nav {
     for (let i = 0; i < 24; i++) {
       p.set(r.x0 + Math.random() * (r.x1 - r.x0), r.y, r.z0 + Math.random() * (r.z1 - r.z0));
       const k = this.at(p);
-      if (land[k] && Math.abs(this.high[k] - r.y) < STOREY) return this.place(k, p);
+      if (land[k] && !this.away[k] && Math.abs(this.high[k] - r.y) < STOREY) return this.place(k, p);
     }
     return this.snap(p.set((r.x0 + r.x1) / 2, r.y, (r.z0 + r.z1) / 2), wide);
   }
@@ -753,7 +819,7 @@ export class Nav {
       let k = this.at(p);
       const stack = this.stacks.get(this.square[k]);
       if (stack && Math.random() < 0.2) k = stack[Math.floor(Math.random() * stack.length)];
-      if (this.land(wide)[k]) return this.place(k, p);
+      if (this.land(wide)[k] && !this.away[k]) return this.place(k, p);
     }
     return this.snap(p.copy(near), wide);
   }

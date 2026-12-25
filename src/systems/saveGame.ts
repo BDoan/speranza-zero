@@ -123,6 +123,12 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary): Homecoming {
     p.raidsCompleted += 1;
     p.credits += s.scrap ?? 0;
     s.extractedLoot.forEach(keep);
+    for (const key of s.found ?? []) {
+      const g = gear(key);
+      if (!g) continue;
+      add(p, key);
+      found.push(g);
+    }
     p.stash = normalizeGridItems([...p.stash, ...loot.map((i) => ({ ...i, gx: undefined, gy: undefined, rotated: false }))], STASH_COLS, STASH_ROWS);
     if (own && s.medsLeft) p.loadout.meds = { ...s.medsLeft };
   } else {

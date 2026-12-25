@@ -50,6 +50,12 @@ export interface Wave {
 }
 
 /** Everything that flashes, burns, smokes, sparks and flies about. */
+/** Something that wants to know where shots pass and where it blows up. */
+export interface Watcher {
+  shot(from: THREE.Vector3, to: THREE.Vector3): void;
+  blast(at: THREE.Vector3, size: number): void;
+}
+
 export class Effects {
   public readonly group = new THREE.Group();
   /** Camera shake asked for this frame; the camera reads and clears it. */
@@ -70,6 +76,8 @@ export class Effects {
   public furniture: Furniture | null = null;
   /** What a storm carries by. */
   public gale: Gale | null = null;
+  /** Other things of this raid that want to know about every shot and every blast. */
+  public readonly watchers: Watcher[] = [];
   private sprites = new Sprites();
   private marks = new Marks();
   private debris: Debris;
@@ -178,6 +186,7 @@ export class Effects {
   public shot(from: THREE.Vector3, to: THREE.Vector3, most = 2): void {
     this.furniture?.shot(from, to, most);
     this.gale?.shot(from, to);
+    for (const w of this.watchers) w.shot(from, to);
   }
 
   public chip(at: THREE.Vector3, vel: THREE.Vector3, sx: number, sy: number, sz: number, color: THREE.ColorRepresentation, life = 2.4, hot = 0): void {
@@ -496,6 +505,7 @@ export class Effects {
     L.size = size;
     this.furniture?.blast(at, size);
     this.gale?.blast(at, size);
+    for (const w of this.watchers) w.blast(at, size);
     const S = Math.sqrt(size);
     const share = this.share(at);
     const floor = this.ground(at.x, at.z, at.y);

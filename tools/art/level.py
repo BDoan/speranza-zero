@@ -15,6 +15,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import bl
+import dam
 import ground
 from build import (BLUE, CREAM, DARK, GREEN, GREY, METAL, OCHRE, ORANGE, RED, ROSE, STONE, TEAL, YELLOW, World, materials, merge, rgb,
                    triangles, write_json)
@@ -34,107 +35,6 @@ def crate(w, x, y, yaw=0, z=0.0, kind='case'):
 def lamp(w, loc, color, power, reach):
     p = w.space @ Vector(loc)
     PLACES['lamps'].append([round(p.x, 2), round(p.z, 2), round(-p.y, 2), color, power, reach])
-
-
-def drop(ob, test):
-    """Removes faces nobody can see."""
-    import bmesh
-    bm = bmesh.new()
-    bm.from_mesh(ob.data)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if test(f.normal, f.calc_center_median())], context='FACES')
-    bm.to_mesh(ob.data)
-    bm.free()
-
-
-# ------------------------------------------------------------------ the dam
-def dam(w):
-    w.room, w.tile = .34, 2.6
-    prof = [(83, 24), (78.6, 24), (78.6, 20.6), (70.8, 0), (70.0, -3.2), (84, -3.2)]
-    n = 15
-    edges = [-86 + 172 * i / n for i in range(n + 1)]
-    for a, b in zip(edges, edges[1:]):
-        c = (a + b) / 2
-        j = w.rng.uniform(-.09, .09)
-        if abs(c) < 17.5:
-            p = [(83, 19.4), (80.6, 20.0), (78.6, 19.0), (76.0, 14.5), (71.2, 2.6), (69.4, .1), (67.6, -.75), (67.4, -3.2), (84, -3.2)]
-        else:
-            p = [(q[0] + j, q[1]) for q in prof]
-        o = w.prism(p, b - a - .05, bevel=.06, m=xf((c, 0, 0)), mat='concrete', tint=rgb('#e9e2d4'))
-        drop(o, lambda n, c: n.y > .8 or n.z < -.8)
-    # Buttresses on the east wing; the name of the place is painted on the west wing.
-    for x in (25.5, 36.5, 47.5, 58.5, 69.5):
-        w.prism([(78.7, 23), (77.4, 23), (76.7, 20.0), (69.2, 0), (69.2, -3), (74, -3)], 1.5, bevel=.05, m=xf((x, 0, 0)), mat='concrete')
-    # Piers and gates of the spillway.
-    for x in (-17.3, -5.8, 5.8, 17.3):
-        w.prism([(84, 27.6), (79.6, 27.6), (77.4, 24), (76.6, 19.5), (73.4, 11.0), (74.8, 10), (79, 10), (84, 10)], 1.5, bevel=.06, m=xf((x, 0, 0)), mat='concrete')
-    for x in (-11.5, 0, 11.5):
-        up = 1.5 if x == 0 else 0
-        w.lathe([(3.9, -4.9), (3.9, 4.9)], 26, m=xf((x, 81.8, 21.0 + up), (0, 0, 0)) @ Matrix.Rotation(math.pi / 2, 4, 'Y') @ xf(rot=(0, 0, 137)), angle=86, mat='plate', tint=TEAL)
-        for s in (-1, 1):
-            for z in (19.2, 22.2):
-                w.beam('steel', (x + s * 4.2, 78.2, z + up), (x + s * 4.7, 82.4, 21.4 + up), .22, .28)
-        for z in (19.0, 20.4, 21.8, 23.2):
-            w.b('plate', (9.7, .16, .18), (x, 81.8 - math.sqrt(max(.1, 3.98 ** 2 - (z - 21.0) ** 2)), z + up), tint=TEAL, bevel=0, solid=False)
-    w.tile = 1.0
-    # Crest: road slab, parapets, gantry, lamp posts, gate houses.
-    w.b('concrete', (172, 5.2, .5), (0, 81.0, 24.1), bevel=.04, solid=False)
-    for y in (78.5, 83.4):
-        for i in range(29):
-            x = -84 + i * 6
-            w.b('concrete', (5.7, .22, 1.05), (x, y, 24.85), bevel=.03, solid=False)
-    for x in (-23.5, 23.5):
-        with w.at(x, 80.6, 24.2):
-            w.b('plaster', (6.4, 4.8, 5.6), (0, 0, 2.8), tint=OCHRE, bevel=.05, solid=False)
-            w.b('concrete', (6.9, 5.3, .32), (0, 0, 5.55), bevel=.04, solid=False)
-            w.lathe([(5.2, 0), (0, 2.5)], 4, m=xf((0, 0, 5.7), (0, 0, 45), (1, .82, 1)), mat='tiles', sharp=20)
-            for u in (-1.9, 0, 1.9):
-                w.b('plain', (1.0, .12, 2.1), (u, -2.38, 3.0), tint=DARK, bevel=0, solid=False)
-                w.frame(u, 1.95, 1.0, 2.1, y=-2.46, nx=2, nz=3, t=.07, miss=0)
-                w.b('concrete', (1.3, .3, .16), (u, -2.45, 1.86), bevel=.02, solid=False)
-    w.b('plate', (36, 1.3, .8), (0, 80.6, 27.9), tint=YELLOW, bevel=.03, solid=False)
-    for x in (-11.5, 0, 11.5):
-        w.b('plate', (2.2, 2.0, 1.4), (x, 80.6, 28.9), tint=CREAM, bevel=.05, solid=False)
-        for s in (-1, 1):
-            w.beam('steel', (x + s * 2.6, 79.6, 27.8), (x + s * 2.6, 78.3, 22.2), .05)
-    for x in (-68, -50, -34, 34, 50, 68):
-        w.tube([(x, 78.7, 24.4), (x, 78.7, 28.6), (x, 77.7, 29.3)], .07, 6, mat='steel')
-        w.b('plate', (.36, .8, .16), (x, 77.4, 29.3), tint=CREAM, bevel=.03, solid=False)
-    # Painted name, height marks and water stains down the face.
-    nrm = Vector((0, -20.6, 7.8)).normalized()
-    up = Vector((0, 7.8, 20.6)).normalized()
-
-    def face(x, z):
-        return (x, 70.8 + 7.8 * z / 20.6, z)
-    w.decal('stillwater', 38, face(-45.5, 13.6), nrm, up, lift=.14)
-    w.decal('four', 5.6, face(-22.6, 13.6), nrm, up, lift=.14)
-    for i in range(34):
-        x = -82 + i * 5 + w.rng.uniform(-1.6, 1.6)
-        if abs(x) < 18.5 or any(abs(x - q) < 1.6 for q in (25.5, 36.5, 47.5, 58.5, 69.5)):
-            continue
-        h = w.rng.uniform(7, 17)
-        w.decal(w.rng.choice(['leak0', 'leak1', 'leak2', 'leak2']), w.rng.uniform(2.6, 5.5), face(x, 20.6 - h / 2 - .1), nrm, up, h=h, lift=.12 + .004 * (i % 4))
-    w.room, w.tile = 1.0, 1.0
-    # Doors into the wall, with lamps.
-    for x in (31, -64):
-        w.b('concrete', (4.6, 2.4, 4.0), (x, 70.6, 2.0), bevel=.08)
-        w.b('plate', (2.6, .14, 2.9), (x, 69.42, 1.45), tint=ORANGE, bevel=.03, solid=False)
-        w.b('plate', (.08, .2, 2.9), (x, 69.40, 1.45), tint=DARK, bevel=0, solid=False)
-        w.b('lamp', (.5, .16, .16), (x, 69.3, 3.4), tint=(1, .78, .45), bevel=.02, solid=False)
-        lamp(w, (x, 68.4, 3.2), '#ffb45e', 7, 9)
-        w.decal('danger', .8, (x + 1.85, 69.4, 1.9), (0, -1, 0))
-    w.solid((172, 16, 40), (0, 77.6, 17), 0, 0)
-    # Basin walls around the pool.
-    for x in (-26.4, 26.4):
-        w.b('concrete', (.8, 14.2, 4.0), (x, 65.6, -1.1), bevel=.05)
-    for a, b in ((-26.8, -9), (-6.4, 6.4), (9, 26.8)):
-        w.b('concrete', (b - a, .7, 4.0), ((a + b) / 2, 58.6, -1.1), bevel=.05)
-    for a in (-7.7, 7.7):
-        w.rail([(a - 1.3, 58.6, .02), (a + 1.3, 58.6, .02)], tint=YELLOW)
-    for x in (-22, -14, 14, 22):
-        w.tube([(x, 59.1, .92), (x, 59.5, .86), (x, 59.5, -2.4)], .03, 5, mat='steel')
-        w.tube([(x + .5, 59.1, .92), (x + .5, 59.5, .86), (x + .5, 59.5, -2.4)], .03, 5, mat='steel')
-        for i in range(8):
-            w.beam('steel', (x, 59.5, .5 - i * .35), (x + .5, 59.5, .5 - i * .35), .03)
 
 
 # ------------------------------------------------------------------ the broken road bridge
@@ -464,23 +364,25 @@ def hamlet(w):
 
 
 # ------------------------------------------------------------------ lift stations
-def station(w, x, y, yaw, sign, exit_=True):
-    """A cableway station. Local +x is where the cable goes."""
+def station(w, x, y, yaw, sign, exit_=True, base=0):
+    """A cableway station. Local +x is where the cable goes. base: height it stands on; up on the dam it has no steps at its sides."""
     F = .80
-    with w.at(x, y, 0, yaw):
+    with w.at(x, y, base, yaw):
         w.b('concrete', (13.0, 9.6, F + .6), (.3, 0, F / 2 - .3), bevel=.05, solid=False)
-        w.floor((13.0, 9.6), (.3, 0), F)
+        w.floor((13.0, 9.6), (.3, 0), F, **(dict(thick=1.4) if base else {}))
         # Ramp towards the road, steps on both sides.
-        w.prism([(-9.6, -.4), (-6.18, -.4), (-6.18, F), (-9.6, .02)], 4.4, bevel=.02, axis='Y', mat='concrete')
-        w.floor((3.5, 4.4), (-7.95, 0), .0, F)
+        if not base:
+            w.prism([(-9.6, -.4), (-6.18, -.4), (-6.18, F), (-9.6, .02)], 4.4, bevel=.02, axis='Y', mat='concrete')
+            w.floor((3.5, 4.4), (-7.95, 0), .0, F)
         for s in (-1, 1):
-            for i in range(4):
-                w.b('concrete', (2.6, .42, .2), (-3.6, s * (4.8 + .21 + .40 * (3 - i)), F - .1 - .2 * (3 - i)), bevel=.012, solid=False)
-            w.floor((1.75, 2.6), (-3.6, s * 5.62), .0, F, yaw=-90 * s)
+            if not base:
+                for i in range(4):
+                    w.b('concrete', (2.6, .42, .2), (-3.6, s * (4.8 + .21 + .40 * (3 - i)), F - .1 - .2 * (3 - i)), bevel=.012, solid=False)
+                w.floor((1.75, 2.6), (-3.6, s * 5.62), .0, F, yaw=-90 * s)
             w.decal('hazard', 12.6, (.3, s * 4.62, F), (0, 0, 1), up=(0, s, 0), h=.26)
         # Parapets.
         for s in (-1, 1):
-            for a, b in ((-6.1, -5.0), (-2.2, 6.8)):
+            for a, b in ((-6.1, -5.0), (-2.2, 6.8)) if not base else ((-6.1, 6.8),):
                 w.b('concrete', (b - a, .28, 1.0), ((a + b) / 2, s * 4.62, F + .5), bevel=.03)
             w.b('concrete', (.28, 2.3, 1.0), (-6.05, s * 3.45, F + .5), bevel=.03)
         # Steel frame and curved roof.
@@ -578,8 +480,8 @@ def pylon(w, x, y, h, yaw):
     return Vector((x, y, z + h + .74))
 
 
-def lift(w, x, y, yaw, sign, line, exit_=True):
-    a, back = station(w, x, y, yaw, sign, exit_)
+def lift(w, x, y, yaw, sign, line, exit_=True, base=0):
+    a, back = station(w, x, y, yaw, sign, exit_, base)
     pts = [back, a]
     for px, py, h in line:
         d = Vector((px, py)) - Vector(pts[-1][:2])
@@ -891,13 +793,16 @@ def extras(w):
 def build(tex):
     atlas = json.load(open(f'{tex}/decals.json'))
     w = World(atlas)
-    for f in (dam, bridge, hall, relay, hamlet, aqueduct, yard, pod, road, cover, extras):
+    for f in (lambda w: dam.dam(w, lamp), bridge, hall, relay, hamlet, aqueduct, yard, pod, road, cover, extras):
         n = len(w.parts)
         f(w)
         print(f'  {f.__name__:10} {len(w.parts) - n:5} parts  {sum(triangles(o) for o in w.parts[n:]):7} triangles', flush=True)
     lift(w, 46, 54, 9, 'l1', [(84, 60, 13), (150, 78, 14), (262, 118, 14)])
     lift(w, -46, 54, 171, 'l2', [(-84, 60, 13), (-150, 78, 14), (-262, 118, 14)])
     lift(w, 0, -66, -90, 'l3', [(3, -104, 13), (22, -176, 14), (60, -300, 14)], exit_=False)
+    dam.piles(w)
+    lift(w, dam.STATION, 89.8, 90, 'l4', [(-4, 158, 24), (-22, 252, 25), (-60, 372, 14)], base=dam.CREST - .8)
+    w.flush()
     green()
     return w
 
@@ -907,6 +812,8 @@ CAMERAS = {
     'inhall': ((-18.2, 5.0, 1.8), (-33, 14, 2.0), 17), 'relay': ((14, 8, 1.8), (29, 21, 3.5), 22), 'station': ((31, 45, 2.4), (47, 54, 3), 22),
     'hamlet': ((-34, -26, 3.0), (-52, -20, 4), 22), 'yard': ((26, -13, 1.9), (42, -26, 1.8), 22), 'dam': ((9, 34, 2.2), (-22, 80, 12), 20),
     'crater': ((2, 22, 2.2), (12, 31, 1), 22), 'aqueduct': ((40, -8, 2), (64, 4, 6), 20), 'air': ((-70, -95, 62), (0, 10, 0), 28),
+    'gate': ((22, 52, 2.0), (34, 72, 5), 22), 'face': ((-26, 44, 2.0), (-46, 72, 7), 20), 'crest': ((-33, 80.4, 26.1), (0, 82, 25.6), 18), 'lake': ((-15, 81.6, 26.3), (6, 130, 24), 18),
+    'over': ((-60, 40, 58), (0, 92, 20), 24),
 }
 
 

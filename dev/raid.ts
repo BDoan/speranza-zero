@@ -17,7 +17,7 @@ import { loadMachines } from '../src/entities/robots';
 import { loadFire } from '../src/fx/sheet';
 import { createDefaultProfile, RaidResultSummary, WeaponPlatformId } from '../src/types/game';
 import { loadProps, Prop, PropKind } from '../src/world/props';
-import { newEntityLight } from '../src/world/materials';
+import { newEntityLight, weatherUniforms } from '../src/world/materials';
 import { Valley } from '../src/world/valley';
 import { Input } from '../src/controls/input';
 import { RaidHud } from '../src/ui/raidHud';
@@ -48,7 +48,7 @@ let nav: Nav;
 let rack: GunRack;
 
 const test = {
-  THREE, scene, camera, stage, errors, T, options, Rival, Bot, AVERAGE, ROOKIE, input, hud, sound,
+  THREE, scene, camera, stage, errors, T, options, weather: weatherUniforms, Rival, Bot, AVERAGE, ROOKIE, input, hud, sound,
   /** The raid screen is drawn and kept up to date. */
   screen: false,
   bot: null as Bot | null,
@@ -61,9 +61,14 @@ const test = {
   opened: null as unknown,
   /** How many new faces there have been. */
   met: 0,
-  async load() {
+  /** `whole`: also what the game fetches after its title. */
+  async load(whole = true) {
     const t0 = performance.now();
-    await Promise.all([Valley.load(stage.renderer).then((v) => (valley = v)), loadPeople(), GunRack.load().then((r) => (rack = r)), loadMachines(), loadProps(), loadFire()]);
+    const all = Valley.load(stage.renderer).then(async (v) => {
+      valley = v;
+      if (whole) await v.rest();
+    });
+    await Promise.all([all, loadPeople(), GunRack.load().then((r) => (rack = r)), loadMachines(), loadProps(), loadFire()]);
     scene.add(valley.group);
     scene.environment = valley.environment;
     const t1 = performance.now();

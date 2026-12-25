@@ -1,7 +1,7 @@
 import { buzz, options } from '../../config/tuning';
 import { HudState } from '../../engine/hud';
 import { el, Live, money } from '../dom';
-import { icon } from '../icons';
+import { icon, reachIcon } from '../icons';
 import { forgetPads, halfOf, loadPads, PADS, PadId, Pads, PAD_NAME, Preset, savePads, Shape, SIZE, standard } from '../layout';
 import { replay } from '../motion';
 import { ui } from '../scale';
@@ -237,7 +237,7 @@ export class PadLayer {
     if (h.gadget) this.toss.n.text(String(h.gadget.n));
     P.use.cls('off', !h.prompt || !on);
     if (h.prompt) {
-      this.use.icon.html(icon(h.prompt.kind === 'lift' ? 'lift' : h.prompt.kind === 'bag' ? 'pack' : 'case'));
+      this.use.icon.html(icon(reachIcon(h.prompt.kind)));
       this.use.text.text(h.prompt.label);
     }
     P.talk.cls('off', !h.talk || !on);

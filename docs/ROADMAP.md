@@ -14,9 +14,11 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 The owner wants a full game: huge buildings, more of everything, and a lot of fun. Maps get packed with big buildings before they
 get wide (ADR-031).
 1. **The Grand Hotel**: done. Seven floors, each with its own company, see the [game bible](GAME_DEV_BIBLE.md).
-2. **The machine hall inside the dam**: a cavern behind the two orange doors, with turbines, a crane and a way up to the crest.
-3. **Goals that change each raid**, so that there is always a reason to go somewhere else.
-4. **A larger valley**, about 300 by 260 m, with streets between the buildings.
+2. **The machine hall inside the dam**: done. A main switch that lights it and wakes it up, The Foreman, a generator that
+   can be shot off its crane, and a fourth lift on the dam. Ideas for it: lamps that swing, a secret drain that leads out.
+3. **A larger valley**, about 300 by 260 m, with streets between the buildings.
+4. **Goals that change each raid**, so that there is always a reason to go somewhere else: bring back the power, rob the strong room, find
+   somebody.
 5. **New maps**, about 400 by 400 m, each packed with big buildings: the town below the dam first, then the pass in the snow.
 
 ## Next to it: everything else a full game needs
@@ -24,8 +26,8 @@ get wide (ADR-031).
 2. Gear: ten unusual guns, helmets, vests and backpacks to pick one by one, 13 attachments with a trick each and four things to throw are
    in the game. Next could come more to throw (a whoopee cushion, a garden gnome whom everybody shoots at, a vacuum cleaner), and odd
    rounds: rubber that bounces, popcorn, honey.
-3. Menus, title and raid screen are new, on the phone and on a computer, and somebody new is led through the first raid. Next come a
-   map to unfold during a raid and a look back at the way one took.
+3. Menus, title and raid screen are new, on the phone and on a computer, somebody new is led through the first raid, and there is a map with
+   every floor. Next comes a look back at the way one took.
 4. Music, voices, sounds and effects are new, rooms sound like rooms, the hotel's furniture answers when it is shot, and a storm carries
    the circus through the valley. Next come 103 more jokes that wait for their recordings, and furniture that is gone afterwards.
 5. Everybody has a look, a personality and a voice, and the town talks back. So do The Concierge and the Bellhop. A stranded

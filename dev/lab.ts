@@ -34,6 +34,7 @@ const lab = {
       scene.add(v.group);
       scene.environment = v.environment;
       v.setWeather('clear', scene);
+      return v.rest();
     }));
     if (what.includes('people')) jobs.push(loadPeople());
     if (what.includes('guns')) jobs.push(GunRack.load().then((r) => (lab.rack = r)));

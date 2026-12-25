@@ -27,9 +27,9 @@ const CLOSE = 5.4;
 
 /**
  * Everything that stands still: the ground, what grows and stands on it, and one floor of every house. Names make room
- * for the `signs`, and stay in the part that is `free` of buttons.
+ * for the `signs`, and stay in the part that is `free` of buttons. `near`: the house that the buttons for the floors belong to.
  */
-export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: number, floorOf: (h: House) => Storey, signs: Sign[], free: Room): void {
+export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: number, floorOf: (h: House) => Storey, signs: Sign[], free: Room, near: House | null): void {
   const { half, reach, open } = land;
   const [here, around] = land.shades;
   const { k } = v;
@@ -57,9 +57,10 @@ export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: numb
   if (k > NEAR) fill(g, land.bushes, 'rgba(92,142,98,.4)');
   solid(g, open, '#2c3a41', k);
   for (const q of land.houses) {
+    const s = floorOf(q);
     // Where a floor has a hole one looks down into the dark.
-    fill(g, q.storeys[0].floor, '#0a1013');
-    solid(g, floorOf(q), '#2c3a41', k);
+    if (!s.open) fill(g, q.storeys[0].floor, '#0a1013');
+    solid(g, s, '#2c3a41', k);
   }
   fill(g, open.roofs, cream(0.15));
   stroke(g, open.roofs, cream(0.2), px * 0.7);
@@ -80,17 +81,17 @@ export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: numb
   const X = (x: number): number => (x - v.x) * k + w / 2;
   const Z = (z: number): number => (z - v.z) * k + h / 2;
   const taken = signs.map(({ at, over, under }): Room => ({ x0: X(at.x) - 24, x1: X(at.x) + 24, y0: Z(at.z) - over, y1: Z(at.z) + under }));
-  const near = k > NEAR;
+  const close = k > NEAR;
   const seen = (b: Room): boolean => b.x1 > 0 && b.x0 < w && b.y1 > 0 && b.y0 < h;
   for (const q of land.houses) {
     const s = floorOf(q);
     const box = { x0: X(q.x0), y0: Z(q.z0), x1: X(q.x1), y1: Z(q.z1) };
     if (!seen(box)) continue;
     if (k > CLOSE) for (const r of s.rooms) room(g, r.text, X(r.x), Z(r.z), r.wide * k - 8);
-    const wide = measure(g, q.name, letters(near ? 12 : 10, true));
-    if (!near) {
+    const wide = measure(g, q.name, letters(close ? 12 : 10, true));
+    if (!close) {
       const at = label(wide, 10, box, free, taken);
-      if (at) write(g, q.name, ...at, 10, CREAM, { wide: true });
+      if (at) write(g, q.name, ...at, 10, q === near ? ORANGE : CREAM, { wide: true });
       continue;
     }
     // Close to it the name stays at the top: one has to know which floor this is.
@@ -173,6 +174,7 @@ function whole(g: G, p: Path2D, color: string): void {
 function solid(g: G, l: Layer, floor: string, k: number): void {
   const px = 1 / k;
   const near = k > NEAR;
+  whole(g, l.below, '#465155');
   whole(g, l.floor, floor);
   whole(g, l.stairs, '#3d4d54');
   if (near) {

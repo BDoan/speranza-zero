@@ -2,7 +2,7 @@ import { Team } from '../../combat/targets';
 import { Input, STICK } from '../../controls/input';
 import { Caption, HudState, Marker } from '../../engine/hud';
 import { el } from '../dom';
-import { stamp } from '../icons';
+import { reachIcon, stamp } from '../icons';
 import { markColor, markIcon } from './compass';
 import { AMBER, CREAM, floorArrow, line, ORANGE, RED, STOREY, write } from './ink';
 
@@ -11,7 +11,7 @@ export type HitKind = 'hit' | 'weak' | 'shield' | 'plate' | 'kill';
 /** Behind words, because white letters are lost on snow. */
 const PLATE = 'rgba(8,14,17,.62)';
 const MARK: Record<HitKind, string> = { hit: '#ffffff', weak: AMBER, shield: '#8fd8ff', plate: '#b9b6ad', kill: RED };
-export const TEAM: Record<Team, string> = { wardens: '#ffb59b', hostile: '#ff9c86', neutral: '#ffe2a0', player: CREAM };
+export const TEAM: Record<Team, string> = { wardens: '#ffb59b', hostile: '#ff9c86', neutral: '#ffe2a0', works: '#ffd24a', player: CREAM };
 
 /** Thin lines on top of the picture: the aim, where danger is, what is where, who says what. */
 export class Overlay {
@@ -335,7 +335,7 @@ export class Overlay {
     g.beginPath();
     g.arc(x, y, 13, 0, 7);
     g.fill();
-    stamp(g, h.prompt!.kind === 'lift' ? 'lift' : h.prompt!.kind === 'bag' ? 'pack' : 'case', x, y, 17, '#0a0f12');
+    stamp(g, reachIcon(h.prompt!.kind), x, y, 17, '#0a0f12');
   }
 
   private markers(h: HudState): void {

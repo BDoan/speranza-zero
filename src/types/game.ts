@@ -202,6 +202,8 @@ export interface RaidResultSummary {
   causeOfDeath?: string;
   /** Credits from scrap that was carried out. */
   scrap?: number;
+  /** Gear that was put on during the raid and came home on somebody's head: its keys in the armory. */
+  found?: string[];
   /** Went down with the free kit, so nothing of value was at stake. */
   freeKit?: boolean;
   /** Medicine that was not used. */
@@ -241,7 +243,14 @@ export const LOOT_TEMPLATES: Omit<LootItem, 'id'>[] = [
   { templateId: 'guest_book', name: 'Guest Book', category: 'intel', rarity: 'rare', w: 2, h: 1, value: 740, description: "Last entry: \"Lovely view! Should the dam be making that noise?\"" },
   { templateId: 'champagne', name: 'Champagne', category: 'valuable', rarity: 'rare', w: 1, h: 2, value: 860, description: "Older than the war, and in a much better mood." },
   { templateId: 'gold_bar', name: 'Gold Bar', category: 'valuable', rarity: 'epic', w: 2, h: 1, value: 2300, description: "You can't eat it, burn it or shoot it. Everybody wants it anyway." },
-  { templateId: 'ledger', name: "Concierge's Ledger", category: 'intel', rarity: 'mythic', w: 1, h: 2, value: 4100, description: "Who stayed, who paid, and who left by the kitchen. Half of Cresta would like it burnt." }
+  { templateId: 'ledger', name: "Concierge's Ledger", category: 'intel', rarity: 'mythic', w: 1, h: 2, value: 4100, description: "Who stayed, who paid, and who left by the kitchen. Half of Cresta would like it burnt." },
+  // These only lie inside the dam.
+  { templateId: 'lunch_box', name: 'Lunch Box', category: 'valuable', rarity: 'common', w: 1, h: 1, value: 160, description: "The sandwich has outlived its owner. It looks better than most of us." },
+  { templateId: 'safety_memo', name: 'Safety Memo', category: 'intel', rarity: 'common', w: 1, h: 1, value: 200, description: "\"Days since the last accident: 0.\" Somebody has added a second zero, to cheer us up." },
+  { templateId: 'foreman_whistle', name: "Foreman's Whistle", category: 'valuable', rarity: 'rare', w: 1, h: 1, value: 700, description: "One blast: back to work. Two blasts: run. Three: too late." },
+  { templateId: 'crew_photo', name: 'Employee of the Month', category: 'intel', rarity: 'rare', w: 1, h: 2, value: 760, description: "Framed. It is the same turbine, eleven years running." },
+  { templateId: 'copper_bar', name: 'Copper Bar', category: 'valuable', rarity: 'rare', w: 2, h: 1, value: 840, description: "Stamped, weighed and signed for by three people who did not trust each other." },
+  { templateId: 'last_bulb', name: 'The Last Bulb', category: 'valuable', rarity: 'mythic', w: 1, h: 1, value: 4400, description: "Has burned since the day the dam was opened. Nobody ever found out what it is plugged into." }
 ];
 
 export const template = (id: string): Omit<LootItem, 'id'> => LOOT_TEMPLATES.find((t) => t.templateId === id) ?? LOOT_TEMPLATES[0];

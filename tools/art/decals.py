@@ -182,6 +182,7 @@ def main():
     A.put('oil', blot(230, 70, (20, 18, 16)), 0)
     A.put('scorch', blot(230, 74, (14, 12, 10), .55), 0)
     A.put('zebra', Image.new('RGBA', (90, 300), (*CREAM, 235)), .46)
+    A.put('l4', text('L4', 128, CREAM, True), .24)
     A.im.save(f'{out}/decals_c.webp', quality=84, method=5)
     json.dump(A.at, open(f'{out}/decals.json', 'w'))
     print(len(A.at), 'decals, used height', A.y + A.row)
