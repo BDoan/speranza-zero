@@ -499,7 +499,8 @@ export class Player implements Target {
     this.calm += dt;
     this.quiet += dt;
     this.flash = Math.max(0, this.flash - dt * 18);
-    p.light.uFlash.value.setRGB(1, 0.66, 0.34).multiplyScalar(this.flash * (this.stats.suppressed ? 0.1 : 0.42));
+    // Only a hint: the light of the shot itself comes from Effects.blink. More of this makes a pale ghost of the player.
+    p.light.uFlash.value.setRGB(1, 0.66, 0.34).multiplyScalar(this.flash * (this.stats.suppressed ? 0.02 : 0.07));
     for (const h of this.hits) h.age += dt;
     this.hits = this.hits.filter((h) => h.age < 1.4);
     if (this.alive && !this.car && !this.frozen) this.live(dt, c);

@@ -279,7 +279,8 @@ export class Stage {
       spot.applyMatrix4(camera.projectionMatrix);
       const k = w.age / w.long;
       const radius = (w.reach * (1 - (1 - k) ** 2) * tall) / far;
-      const push = 0.055 * w.power * (1 - k) ** 1.3 * Math.min(1, w.reach / far) * Math.min(1, k * 8);
+      // Never farther than the wave is thick, or the picture would fold over itself.
+      const push = Math.min(0.055 * w.power * (1 - k) ** 1.3 * Math.min(1, w.reach / far) * Math.min(1, k * 8), 0.02 + radius * 0.16);
       out[n++].set(spot.x * 0.5 + 0.5, spot.y * 0.5 + 0.5, radius, push);
     }
     while (n < 3) out[n++].w = 0;
