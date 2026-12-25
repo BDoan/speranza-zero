@@ -65,6 +65,17 @@ export interface Hands {
   blow(from: THREE.Vector3, dir: THREE.Vector3, far: number, wide: number): void;
 }
 
+/** Somebody who has been seen through the opera glasses. */
+interface Star {
+  t: Target;
+  /** Seconds until the curtain falls, and how far it is open. */
+  left: number;
+  open: number;
+  /** Something stands before them; seconds until the next look. */
+  veiled: boolean;
+  peek: number;
+}
+
 /**
  * What the odd parts of a gun do: the player's, and a little of it for rivals. Everything that only changes a
  * number is in ballistics.ts. One for each raid.
@@ -81,7 +92,7 @@ export class Oddities {
   private row = 0;
   private rowFor = 0;
   /** Everybody who is on the stage, and everybody who burns. */
-  private stage = new Map<number, { t: Target; left: number; open: number }>();
+  private stage = new Map<number, Star>();
   private burning = new Map<number, { t: Target; left: number; wait: number }>();
   private prey = new THREE.Vector3();
   private crow = 4;
@@ -139,7 +150,10 @@ export class Oddities {
     const p = this.me;
     p.aimRay(e, way);
     curve(fx, from, way, to);
-    if (e.subVectors(to, from).angleTo(way) > 2.5 * RAD) this.arena.sound.play('orb', null, 0.42, rnd(0.92, 1.1));
+    if (e.subVectors(to, from).angleTo(way) > 2.5 * RAD) {
+      this.arena.sound.play('orb', null, 0.42, rnd(0.92, 1.1));
+      this.arena.sound.quips.say('crystal', 0.4);
+    }
     return true;
   }
 
@@ -187,6 +201,7 @@ export class Oddities {
       if (hit) {
         been.add(hit.target);
         this.hands.land(out.clone(), dir, hit.target, hit.zone, far, force);
+        sound.quips.say('cork', 0.5);
         wall = false;
       } else {
         if (next) fx.impact(out, c, kind, 0.7);
@@ -248,6 +263,7 @@ export class Oddities {
         continue;
       }
       t.toss(way, k * 1.5, k > 5 ? k * 0.55 : 0);
+      if (who === this.me && k > 2) this.arena.sound.quips.say('honk', 0.5);
       const body = (t as { person?: Person }).person;
       if (body && k > 4.5) body.act_('knockback', 0.6);
     }
@@ -295,7 +311,10 @@ export class Oddities {
       const k = this.row / (TUNE.top - 1);
       sound.play('brass', null, 0.52, pitch(SCALE[Math.min(this.row, TUNE.top - 1)]));
       this.bits.note(muzzle, Math.min(1, k));
-      if (this.row < TUNE.top && ++this.row === TUNE.top) this.once('trombone', 'Top of the scale: every shot hits as hard as it gets');
+      if (this.row < TUNE.top && ++this.row === TUNE.top) {
+        this.once('trombone', 'Top of the scale: every shot hits as hard as it gets');
+        sound.quips.say('tada', 0.35);
+      }
       this.rowFor = TUNE.rest;
     } else {
       if (this.row > 2) sound.play('brass-sad', null, 0.5);
@@ -317,6 +336,7 @@ export class Oddities {
     p.person.gun?.odd?.pop();
     sound.play('jack-note', null, 0.5, pitch(9));
     sound.play('jack-pop', null, 0.75);
+    sound.quips.say('pop', 0.6);
     const where = this.end.clone();
     surprise(fx, where);
     // Whoever fires it at their own feet flies, and lives.
@@ -410,7 +430,7 @@ export class Oddities {
       const s = this.stage.get(f.id);
       if (s) s.left = SEATS.act;
       else {
-        this.stage.set(f.id, { t: f, left: SEATS.act, open: 0 });
+        this.stage.set(f.id, { t: f, left: SEATS.act, open: 0, veiled: false, peek: 0 });
         this.arena.sound.play('curtain', null, 0.4);
         this.once('seats', 'On stage: you see them through walls now, and they take more');
       }
@@ -425,12 +445,24 @@ export class Oddities {
         return;
       }
       const at = s.t.center(new THREE.Vector3());
-      if (s.t.team === 'wardens') {
-        const { reach, machine } = s.t as Target as Warden;
-        all.push({ id, at, w: reach * 0.8, h: reach * 0.75, open: s.open, body: machine.root, deep: Math.max(0.5, reach * 0.7) });
-      } else all.push({ id, at, w: 0.7, h: 1.15, open: s.open, body: (s.t as Target as Rival).person.root, deep: 0.45 });
+      const man = s.t.team !== 'wardens';
+      const { reach } = s.t;
+      if ((s.peek -= dt) <= 0) {
+        s.peek = 0.12;
+        s.veiled = this.veiled(at, man ? 0.75 : reach * 0.45);
+      }
+      const { open, veiled } = s;
+      if (man) all.push({ id, at, w: 0.7, h: 1.15, open, veiled, body: (s.t as Target as Rival).person.root, deep: 0.45 });
+      else all.push({ id, at, w: reach * 0.8, h: reach * 0.75, open, veiled, body: (s.t as Target as Warden).machine.root, deep: Math.max(0.5, reach * 0.7) });
     });
-    this.curtains!.show(all, p.yaw);
+    this.curtains!.show(all, this.arena.fx.eye, p.yaw);
+  }
+
+  /** Is there a wall before the head, the middle or the feet? */
+  private veiled(at: THREE.Vector3, half: number): boolean {
+    const { fx, solids } = this.arena;
+    for (let i = -1; i < 2; i++) if (!solids.clear(fx.eye.x, fx.eye.y, fx.eye.z, at.x, at.y + half * i, at.z)) return true;
+    return false;
   }
 
   // ------------------------------------------------------------------ in the hands of rivals

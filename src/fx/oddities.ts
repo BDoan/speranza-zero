@@ -328,6 +328,25 @@ function stage(): THREE.BufferGeometry {
 
 const HOUSES = 8;
 
+/** Polished gold, as a ball of it looks from any side. */
+function gilt(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const glow = (x: number, y: number, r: number, stops: [number, string][]): void => {
+    const f = g.createRadialGradient(x, y, 0, x, y, r);
+    stops.forEach(([at, tone]) => f.addColorStop(at, tone));
+    g.fillStyle = f;
+    g.fillRect(0, 0, 128, 128);
+  };
+  glow(54, 46, 92, [[0, '#ffd873'], [0.35, '#eaa42c'], [0.7, '#a45f12'], [1, '#4d2506']]);
+  glow(46, 34, 26, [[0, 'rgba(255,250,225,1)'], [0.35, 'rgba(255,240,190,0.75)'], [1, 'rgba(255,230,160,0)']]);
+  glow(98, 96, 34, [[0, 'rgba(255,196,104,0.85)'], [1, 'rgba(255,190,90,0)']]);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 /** Somebody on a stage. */
 export interface Act {
   id: number;
@@ -340,6 +359,8 @@ export interface Act {
   /** What there is to see, and how deep it is: whatever stands farther before it than this hides it. */
   body: THREE.Object3D;
   deep: number;
+  /** Some of it is behind a wall. */
+  veiled: boolean;
 }
 
 /** Whoever was seen through the opera glasses stands on a stage that shows through walls, until the curtain falls. */
@@ -347,9 +368,10 @@ export class Curtains {
   private mesh: THREE.InstancedMesh;
   /** The dark behind the actors. It only covers what hides them. */
   private dark: THREE.InstancedMesh;
-  /** The actors once more, all in gold: also only seen where something hides them. */
+  /** The actors once more, all in gold like the prize they will never win: also only seen where something hides them. */
   private gold = new Map<number, { of: THREE.SkinnedMesh; is: THREE.SkinnedMesh }[]>();
-  private paint = new Map<number, THREE.MeshBasicMaterial>();
+  private paint = new Map<number, THREE.MeshMatcapMaterial>();
+  private leaf = gilt();
 
   constructor(private scene: THREE.Object3D) {
     const set = (g: THREE.BufferGeometry, m: THREE.MeshBasicMaterial, order: number): THREE.InstancedMesh => {
@@ -364,18 +386,23 @@ export class Curtains {
     this.mesh = set(stage(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide }), 41);
   }
 
-  public show(all: Act[], yaw: number): void {
+  /** `eye` is where the camera is, and `yaw` which way it looks. */
+  public show(all: Act[], eye: THREE.Vector3, yaw: number): void {
     q0.setFromEuler(turn.set(0, yaw, 0));
     const n = Math.min(HOUSES, all.length);
+    let dim = 0;
     for (let i = 0; i < n; i++) {
-      const { at, w, h, open, deep } = all[i];
+      const { at, w, h, open, deep, veiled } = all[i];
       s0.set(Math.max(0.01, w * open), h * (0.7 + 0.3 * open), 1);
       this.mesh.setMatrixAt(i, m4.compose(at, q0, s0));
-      this.dark.setMatrixAt(i, m4.setPosition(at.x + Math.sin(yaw) * deep, at.y, at.z + Math.cos(yaw) * deep));
+      if (!veiled) continue;
+      // Nearer than the actor, and smaller by as much: one sees no difference.
+      const near = 1 - Math.min(0.9, deep / Math.max(0.1, eye.distanceTo(at)));
+      this.dark.setMatrixAt(dim++, m4.compose(a0.lerpVectors(eye, at, near), q0, s0.multiplyScalar(near)));
     }
-    for (const m of [this.mesh, this.dark]) {
-      m.count = n;
-      m.visible = n > 0;
+    for (const [m, count] of [[this.mesh, n], [this.dark, dim]] as const) {
+      m.count = count;
+      m.visible = count > 0;
       m.instanceMatrix.needsUpdate = true;
     }
     this.gold.forEach((_, id) => all.some((x) => x.id === id && x.open > 0.3) || this.exit(id));
@@ -398,8 +425,11 @@ export class Curtains {
       });
       this.gold.set(x.id, list);
     }
-    // Gear and clothes may have been changed meanwhile.
-    for (const { of, is } of list) is.geometry = of.geometry;
+    for (const { of, is } of list) {
+      // Gear and clothes may have been changed meanwhile.
+      is.geometry = of.geometry;
+      is.visible = x.veiled;
+    }
   }
 
   private exit(id: number): void {
@@ -408,10 +438,10 @@ export class Curtains {
   }
 
   /** Gold that is only seen behind something. A body is not hidden by its own arms: it counts as a little nearer than it is. */
-  private shine(deep: number): THREE.MeshBasicMaterial {
+  private shine(deep: number): THREE.MeshMatcapMaterial {
     let m = this.paint.get(deep);
     if (!m) {
-      m = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf6e').multiplyScalar(1.5), transparent: true, depthFunc: THREE.GreaterDepth, depthWrite: false });
+      m = new THREE.MeshMatcapMaterial({ matcap: this.leaf, transparent: true, depthFunc: THREE.GreaterDepth, depthWrite: false });
       m.onBeforeCompile = (s) => {
         s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n vec4 nearer = projectionMatrix * ( mvPosition + vec4( 0., 0., ${deep.toFixed(2)}, 0. ) );\n gl_Position.z = nearer.z / nearer.w * gl_Position.w;`);
       };
@@ -424,6 +454,7 @@ export class Curtains {
   public dispose(): void {
     [...this.gold.keys()].forEach((id) => this.exit(id));
     this.paint.forEach((m) => m.dispose());
+    this.leaf.dispose();
     for (const m of [this.mesh, this.dark]) {
       this.scene.remove(m);
       m.geometry.dispose();
