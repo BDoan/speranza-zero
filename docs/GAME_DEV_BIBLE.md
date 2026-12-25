@@ -164,8 +164,8 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 | On the way home | The song from "Last lift out!" on, and it goes on in town |
 | You go down | Somebody stops the record |
 
-- An **announcer** shouts when something big happens: machines beaten one right after the other, rare loot, a giant, the last
-  lift. He can be turned off in the settings.
+- **Your lifter cracks jokes** when something big happens: machines beaten one right after the other, rare loot, a giant, the
+  last lift. The words are on the screen too. "Wisecracks" in the settings turns him off.
 - The guns, blasts and voices of the machines are recordings, made for this game. Everything in the valley has direction,
   distance and echo, and walls make it duller. How it is made: [SOUND.md](SOUND.md).
 

@@ -34,7 +34,7 @@ The machines, guns, buildings, the valley and some of the icons were made for
 this game.
 
 ==============================================================================
-MUSIC, ANNOUNCER AND RECORDED SOUNDS
+MUSIC, VOICE AND RECORDED SOUNDS
 ==============================================================================
 
 Made for this game with AI services (ElevenLabs Music, Seed Audio and Mirelo,

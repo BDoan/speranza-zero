@@ -125,12 +125,11 @@ export class Raid implements Arena {
   private last = false;
   private pending: { at: number; fn: () => void }[] = [];
   private closing = 0;
-  /** Machines beaten one right after the other, when the last one was, and how many of them the announcer has counted. */
+  /** Machines beaten one right after the other, when the last one was, and how many of them have been counted out loud. */
   private streak = { n: 0, at: -99, told: 0 };
   /** The giants who have seen the player, and until when the circus plays for the last one. */
   private met = new Set<Foe>();
   private circus = 0;
-  private bled = 0;
   /** Rockets let off on the way home, and whether the view turns by itself. */
   private cheers = 0;
   private turns = true;
@@ -159,6 +158,7 @@ export class Raid implements Arena {
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
     this.arsenal = new Arsenal(this, (d, t, r) => this.seenHit(d, t, r));
     this.wirePlayer();
+    sound.quips.onSay = (text) => this.hud.caption(this.player, text);
     this.shots.onBurst = (s, at) => this.arsenal.burst(s, at);
     this.shots.onWhizz = (p) => sound.play('whizz', p, 0.8, rnd(0.85, 1.2));
     this.shots.onHit = (d, t, r) => this.seenHit(d, t, r);
@@ -231,7 +231,7 @@ export class Raid implements Arena {
     this.ride = null;
     this.began = true;
     this.events.onFeed('Take what you can. Call a lift to get home.', 'info');
-    this.sound.announcer.say(this.setup.weather === 'hurricane' ? 'weather' : 'shopping', 0.3);
+    this.sound.quips.say(this.setup.weather === 'hurricane' ? 'storm' : 'start', 0.3);
     // The cabin goes back up without you.
     this.later(26, () => l.state === 'open' && !l.inside(p.pos) && l.leave(false));
   }
@@ -387,7 +387,7 @@ export class Raid implements Arena {
       if (this.streak.n === 1) this.streak.told = 1;
       if (giant) {
         this.sound.score.triumph();
-        this.sound.announcer.say(['timber', 'warranty'], 0.9);
+        this.sound.quips.say('felled', 0.9);
       } else this.later(0.3, () => this.cheer());
     }
   }
@@ -397,7 +397,7 @@ export class Raid implements Arena {
     const { n, told } = this.streak;
     if (n === told || !this.player.alive) return;
     this.streak.told = n;
-    this.sound.announcer.say(n === 2 ? 'double' : n === 3 ? 'triple' : n === 4 ? 'party' : 'mechanic');
+    this.sound.quips.say(n === 2 ? 'two' : n === 3 ? 'three' : n === 4 ? 'four' : 'many');
   }
 
   private earn(n: number, text: string): void {
@@ -475,7 +475,7 @@ export class Raid implements Arena {
       this.sound.play('fallen', null, 0.7);
       this.sound.play('backspin', null, 0.7);
       this.later(0.4, () => this.sound.play('lose', null, 0.8));
-      this.sound.announcer.say('happened', 3.6);
+      this.sound.quips.say('dead', 3.6);
       this.events.onFeed(by ? `Taken down by ${by.name}` : `Lost to ${how}`, 'bad');
       this.hud.closeAll = true;
     };
@@ -556,6 +556,7 @@ export class Raid implements Arena {
     if (r.killed) return;
     const kind = r.feel === 'weak' ? 'weak' : r.feel === 'shield' ? 'shield' : r.feel === 'plate' ? 'plate' : 'hit';
     this.sound.play(kind === 'shield' ? 'shieldhit' : kind, null, kind === 'weak' ? 0.6 : 0.42, rnd(0.95, 1.05));
+    if (kind === 'weak' && t instanceof Warden) this.sound.quips.say('weak', 0.15);
     this.events.onHit(kind);
   }
 
@@ -580,7 +581,7 @@ export class Raid implements Arena {
     const [item] = b.items.splice(i, 1);
     const rare = item.rarity === 'epic' || item.rarity === 'mythic';
     this.sound.play('take', null, 0.6);
-    if (rare) this.sound.announcer.say(item.rarity === 'mythic' ? 'jackpot' : ['shiny', 'keepers'], 0.35);
+    if (rare) this.sound.quips.say(item.rarity === 'mythic' ? 'jackpot' : 'rare', 0.35);
     this.xp += 6;
     this.hud.tell({ kind: 'item', item });
     return true;
@@ -723,8 +724,6 @@ export class Raid implements Arena {
     this.stage.faint = p.alive ? Math.max(0, 1 - p.hp / 38) : 1;
     this.stage.frost = Math.min(1, this.frost / 90);
     this.sound.listener(camera.position, camera.getWorldDirection(v0));
-    if (p.bleed > this.bled && p.alive) this.sound.announcer.say('leaking', 0.4);
-    this.bled = p.bleed;
     this.music();
     this.report(real, camera);
   }
@@ -772,7 +771,7 @@ export class Raid implements Arena {
     this.circus = this.time + 8;
     if (this.met.has(f)) return;
     this.met.add(f);
-    this.sound.announcer.say('bigone', 1.6);
+    this.sound.quips.say('giant', 1.6);
   }
 
   private enemies(dt: number): void {
@@ -847,7 +846,7 @@ export class Raid implements Arena {
         inCar.time = 0;
         this.closing = LIFT_SHUT;
         this.sound.play('beep', null, 0.7);
-        this.sound.announcer.say('goingup');
+        this.sound.quips.say('up');
       }
       const before = Math.ceil(this.closing);
       this.closing -= dt;
@@ -863,7 +862,7 @@ export class Raid implements Arena {
         p.car = inCar.car;
         p.stopTask();
         this.sound.play('win', null, 0.8);
-        this.sound.announcer.say('dam', 0.15);
+        this.sound.quips.say('home', 0.15);
         this.shots.clear();
         return;
       }
@@ -1004,7 +1003,7 @@ export class Raid implements Arena {
       if (!this.last && this.left < 75) {
         this.last = true;
         this.events.onFeed('LAST CALL: both lifts come down one more time', 'bad');
-        this.sound.announcer.say('lastlift');
+        this.sound.quips.say('hurry');
         for (const l of this.lifts) {
           if (l.state === 'away' || l.state === 'leaving') {
             l.state = 'away';
@@ -1175,6 +1174,7 @@ export class Raid implements Arena {
     this.stage.hurt = this.stage.faint = this.stage.frost = this.stage.flash = this.stage.punch = 0;
     this.stage.waves = [];
     this.sound.blocked = null;
+    this.sound.quips.onSay = null;
     this.sound.score.enter('home');
     void this.boarded;
   }

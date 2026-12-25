@@ -192,7 +192,7 @@ export class Game {
     this.lobby.prepare();
     this.faces = this.lobby.portraits();
     this.pictures = new Pictures(this.stage, this.scene, rack, () => [this.profile.loadout.weapon.platform]);
-    // The band and the announcer may come later.
+    // The band and the wisecracks may come later.
     void this.sound.fetch();
     tell(1);
   }

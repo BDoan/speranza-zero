@@ -179,14 +179,16 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Whatever is added to the screen has to say where it goes on three shapes. Thin lines and signs are drawn on
   one canvas, words are HTML; nothing is blurred, so the phone keeps its strength for the valley.
 
-## ADR-025: A band, an announcer and recorded sounds
+## ADR-025: A band, a hero who cracks jokes, and recorded sounds
 - **Status:** Accepted (25 December 2026; the owner asked for fun music and outrageous sounds, and picked the music from five
   tests). Replaces parts of ADR-005.
 - **Context:** Music that is computed stays ambient. A gun or an explosion made of noise and sine waves never sounds big, least
   of all from the speaker of a phone.
-- **Decision:** Music, announcer and the 44 loudest sounds (in 79 takes) are recordings, nearly all made for this game, and mixed by
-  a script. The music is cut on its bar lines, so the raid can steer it without anybody hearing a seam. Everything small and
-  everything that runs on stays computed. Music and announcer are fetched after the start. Where it all comes from: [SOUND.md](SOUND.md).
+- **Decision:** Music, voice and the 44 loudest sounds (in 79 takes) are recordings, nearly all made for this game, and mixed by a
+  script. The music is cut on its bar lines, so the raid can steer it without anybody hearing a seam. Everything small and
+  everything that runs on stays computed. Music and voice are fetched after the start. Where it all comes from: [SOUND.md](SOUND.md).
+  The voice began as an announcer like in a sports game, with the echo of a hall. The owner took it for the character, and likes
+  games whose heroes crack jokes. So it is the character's now, dry and close.
 - **Consequences:** 3 MB more to download, 2.5 MB of it in the background. About 65 MB of memory for music at the most. The
   recordings belong to this game: whoever takes the code for something else has to replace them.
 

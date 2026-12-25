@@ -18,7 +18,7 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 | Loading pictures (`public/cover*.webp`), pictures of the dam (`src/ui/pictures`) | taken in the game; snow and rain drawn over it | as this repository |
 | Pictures of guns and faces in the menus | taken by the game itself when it runs (`src/engine/pictures.ts`, `lobby.ts`) | as this repository |
 | Fire and smoke (`public/assets/fx/fire.webp`) | simulated by `tools/fx` | as this repository |
-| Music, announcer, recorded sounds | see [SOUND.md](SOUND.md) | for this game, some CC0 |
+| Music, voice, recorded sounds | see [SOUND.md](SOUND.md) | for this game, some CC0 |
 
 Full texts: [`public/licences.txt`](../public/licences.txt).
 
@@ -28,7 +28,7 @@ Pictures or models made with an AI service: write the prompt down here.
 
 ## Prompts used with AI services
 
-Models and pictures: none so far. Music, the announcer and the recorded sounds: all prompts are in [SOUND.md](SOUND.md).
+Models and pictures: none so far. Music, the voice and the recorded sounds: all prompts are in [SOUND.md](SOUND.md).
 
 ## Building it
 

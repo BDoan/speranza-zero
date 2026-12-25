@@ -4,7 +4,7 @@ Reads tools/audio/takes (made with AI, the prompts are in docs/SOUND.md) and too
 tones and ringing metal, and brings each to the loudness it should have on a phone. Writes to public/assets/audio:
 
   sounds.ogg   every sound, one after another
-  voice.ogg    what the announcer shouts
+  voice.ogg    what the player's lifter says
   sounds.json  where each one begins and how long it is, in seconds; several places = several takes of the same thing
 
 A phone's speaker gives back next to nothing below 180 Hz. So the bass of every bang also gets overtones that it can play, and
@@ -321,11 +321,10 @@ def voice():
     for name, (a, b) in LINES.items():
         y = x[int((a - 0.025) * SR):int((b + 0.09) * SR)]
         y = band(y, 110, None)
-        # Up close and in your face, with the slap of a big hall behind it.
+        # Dry and right at your ear. No echo here: with one, nobody could tell who is talking.
         y = y + 0.35 * band(y, 1800, 6500)
-        y = dense(y / np.abs(y).max(), 0.62, 0.03)
-        y = echo(fade(y, 0.06, 0.004), (0.115, 0.2), (0.21, 0.11), dark=3000)
-        out[name] = finish(y, -7.5 if name != 'happened' else -9.0, 0.1)
+        y = dense(y / np.abs(y).max(), 0.7, 0.03)
+        out[name] = finish(fade(y, 0.06, 0.004), -7.5 if name != 'happened' else -9.0)
     return out
 
 
@@ -342,7 +341,7 @@ def write(path, parts, rate):
         all_ += [x, gap]
         at += len(x) + len(gap)
     y = np.concatenate(all_).astype(np.float32)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libopus', '-b:a', rate, '-map_metadata', '-1', str(path)], input=y.tobytes(), check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libopus', '-b:a', rate, '-map_metadata', '-1', '-fflags', '+bitexact', str(path)], input=y.tobytes(), check=True)
     print(f'{path.name}: {len(parts)} sounds, {at / SR:.1f} s, {path.stat().st_size / 1024:.0f} KB')
     return where
 

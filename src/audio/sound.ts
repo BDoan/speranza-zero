@@ -3,9 +3,9 @@ import { assets } from '../assets/loader';
 import { options } from '../config/tuning';
 import { WeaponBuild } from '../types/game';
 import { Surface } from '../world/solids';
-import { Announcer, Line } from './announcer';
 import { ARSENAL_CLIPS, ARSENAL_REACH } from './arsenalClips';
 import { CLIPS, RATE } from './clips';
+import { Line, Quips } from './quips';
 import { Score } from './score';
 
 /** How far a sound carries, in metres. Everything not listed: 34. */
@@ -65,7 +65,7 @@ export class Sound {
   private muffle = 0;
   private last = new Map<string, number>();
   public readonly score = new Score();
-  public readonly announcer = new Announcer(this.score);
+  public readonly quips = new Quips(this.score);
   /** Tells whether something solid is between the ear and a place. */
   public blocked: ((p: THREE.Vector3) => boolean) | null = null;
   private muted = false;
@@ -93,15 +93,15 @@ export class Sound {
     for (const [id, all] of Object.entries(places.clips)) this.bank.set(id, all.map(([at, long]) => ({ b, at, long })));
   }
 
-  /** What may come later: the music, and the voice of the announcer. */
+  /** What may come later: the music, and what the player's lifter says. */
   public async fetch(): Promise<void> {
-    await Promise.all([this.score.fetch(), this.voice().catch((e: unknown) => console.warn('No announcer', e))]);
+    await Promise.all([this.score.fetch(), this.voice().catch((e: unknown) => console.warn('No voice', e))]);
   }
 
   private async voice(): Promise<void> {
     const [places, file] = await Promise.all([assets.json<Places>('audio/sounds.json'), assets.sound('audio/voice.ogg')]);
     const b = await unpack(file);
-    for (const [id, [at, long]] of Object.entries(places.lines)) this.announcer.learn(id as Line, { b, at, long });
+    for (const [id, [at, long]] of Object.entries(places.lines)) this.quips.learn(id as Line, { b, at, long });
   }
 
   /** Clips named `step-0`, `step-1`... are takes of the same sound. */
@@ -151,7 +151,7 @@ export class Sound {
       room.buffer = this.valley(c);
       this.hall.connect(room).connect(this.dull);
       this.score.start(c, this.master);
-      this.announcer.start(c, this.master);
+      this.quips.start(c, this.master);
       this.apply();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
@@ -217,7 +217,7 @@ export class Sound {
     const f = 20000 * Math.pow(0.028, Math.min(1, this.muffle));
     this.dull.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.05);
     this.loops.forEach((l) => l.update());
-    this.announcer.update();
+    this.quips.update();
     this.score.deaf = Math.min(1, this.muffle) * 0.6;
     this.score.update();
   }

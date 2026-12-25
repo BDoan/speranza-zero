@@ -13,7 +13,7 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `brass-hunted`, `circus-hunted`, `brass-fight`, `circus-fight` | Somebody looks for you; somebody has found you | 583 KB |
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
 | `sounds.ogg`, `sounds.json` | 44 recorded sounds in 79 takes, one after another, and where each begins | 588 KB |
-| `voice.ogg` | 17 lines of the announcer | 145 KB |
+| `voice.ogg` | 17 wisecracks of the player's lifter | 134 KB |
 
 The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, wind), are still computed when the game starts
 (`src/audio/clips.ts`, `arsenalClips.ts`).
@@ -21,10 +21,12 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
 - **`src/audio/score.ts`** plays the music. Every piece is cut on its bar lines, so any piece can follow any other: a change
   waits for the next bar (after at most 2.4 seconds), loops go round without a gap, and the drums before a lift start so that
   they end when its doors open. The raid only says how heated it is (`Raid.music()`): `tension`, `wild`, `doors`, `faint`.
-- **`src/audio/announcer.ts`** knows the lines, which one matters more, and how long he keeps quiet about the same thing.
+- **`src/audio/quips.ts`** is the player's lifter, who has something to say about everything: his words, the moments he
+  opens his mouth, which of them matters more, and how long he keeps quiet about the same thing. His voice is dry and close.
+  Never put an echo on it: with one, nobody can tell who is talking.
 - **`src/audio/sound.ts`** plays everything else, with direction, distance and echo. Walls make it duller, a blast close by
   makes the ears ring, and the music steps back for the loudest things (`DUCK`).
-- Music and announcer are fetched after the game has started. Without them it plays on in silence.
+- Music and voice are fetched after the game has started. Without them it plays on in silence.
 - Unpacked music takes 23 MB for each minute, so only what the moment needs is kept unpacked (`Score.need()`), about 65 MB at
   most.
 
@@ -35,7 +37,8 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
   overtones and loudness is measured above that line. Several places for one name in `sounds.json` are takes of the same
   sound; the game never plays the same one twice in a row.
 - **A new sound:** one entry in `mix.py`, then `sound.play('name', place)`. How far it carries: `REACH` in `sound.ts`.
-- **A new line for the announcer:** a take in `voice.ogg`, a place in `sounds.json`, an entry in `LINES`.
+- **A new wisecrack:** a take in `tools/audio/takes`, where it begins and ends in `LINES` of `mix.py`, its words in `LINES` and its
+  moment in `MOMENTS` of `quips.ts`. Our own jokes only, none from other games.
 - **New music:** 100 beats a minute in E minor (the circus: 140, D minor), cut on bar lines with 0.25 seconds before the first
   one, an entry in `PIECES`.
 - **Listening without a phone:** `await test.listen(60)` in `/dev/raid.html` plays a raid with the bot and gives back a WAV
@@ -46,7 +49,7 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
 | What | From | Licence |
 | :--- | :--- | :--- |
 | Music | made for this game with ElevenLabs Music v2.5 through Higgsfield, cut and levelled by us | for this game; not free to reuse, and not for music libraries |
-| Announcer | made for this game with Seed Audio through Higgsfield | for this game |
+| Voice of the player's lifter | made for this game with Seed Audio through Higgsfield | for this game |
 | Recorded sounds (`tools/audio/takes`) | made for this game with Mirelo Text to SFX 2 through Higgsfield, mixed by `mix.py` | for this game |
 | Cash register, springs (`cash-1`, `spring-1`, `spring-5`) | npm `game-sound-effects` 0.2.5 (Kenney, OpenGameArt, Freesound) | CC0 1.0 |
 | Coins, fireworks | npm `sfx-brain-kit` 1.0.1 | CC0 1.0 |
@@ -88,7 +91,7 @@ Model `elevenlabs_music_v2_5`. Pieces were cut from C, D, E and F; A and B were 
 
 > Instrumental background groove for quietly exploring an abandoned dam full of robots in a funny heist game. Exactly 100 BPM, 4/4, E minor, locked to a click: no tempo changes, no key changes, no fade-in, no fade-out, no big hits, no build-ups. The same live brass band and 808 world as a rowdy party rap beat, but on tiptoe: a sly muted trombone, a tiptoeing tuba line, upright bass, finger snaps, brushes, soft shuffling hi-hats, a lazy wah guitar, a whistled melody now and then, lots of space. Laid-back, cheeky, sneaky and cool, never sleepy and never ambient. Every eight bars one new playful idea comes in and another goes away, so that it does not get boring. Dry, warm, tight modern mix. No vocals, no singing, no rapping.
 
-### Announcer
+### The lifter's voice
 
 Model `seed_audio`:
 

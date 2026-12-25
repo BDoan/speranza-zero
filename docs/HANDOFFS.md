@@ -5,16 +5,17 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
-## Handoff #011: A band, an announcer and outrageous effects
+## Handoff #011: A band, wisecracks and outrageous effects
 - **Date:** 25 December 2026
-- **What it is:** music that follows the raid, an announcer, 44 recorded sounds, and all effects made new. What one hears and
-  sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), sections 7 and 8. Why like this: ADR-025 and ADR-026. Where every sound comes
+- **What it is:** music that follows the raid, a lifter who cracks jokes, 44 recorded sounds, and all effects made new. What
+  one hears and sees: [GAME_DEV_BIBLE.md](GAME_DEV_BIBLE.md), sections 7 and 8. Why like this: ADR-025 and ADR-026. Where every sound comes
   from, licences, prompts, and how to add more: [SOUND.md](SOUND.md).
 
 ### Where things are
 - `src/audio/score.ts`: the band. The raid only says how heated it is (`Raid.music()`); at home it plays by itself.
-- `src/audio/announcer.ts`: his lines. `announcer.say(line)` or several to choose from, and a delay. He finishes what he is
-  saying unless the next line is urgent, drops what is less important meanwhile, and rests each line for its `rest`.
+- `src/audio/quips.ts`: what the player's lifter says. `sound.quips.say(moment, delay)`; `MOMENTS` has the lines, the weight, the
+  rest and the odds of each. He finishes what he is saying unless the next thing is urgent, and drops what matters less
+  meanwhile. `onSay` gives the words to the screen.
 - `src/audio/sound.ts`: everything else. `play(name, place)` takes any sound, recorded or computed.
 - `src/fx/effects.ts`: explosions, wrecks, lightning, fireworks, pillars of light, the end of a giant. `src/fx/arsenal.ts`: what
   the unusual guns do. Both are lists of sprites; `src/fx/sprites.ts` draws them all at once.
