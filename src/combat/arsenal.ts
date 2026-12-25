@@ -225,6 +225,17 @@ export class Arsenal {
     if (t.alive && body && push > 3.6) body.act_('knockback', Math.max(0.7, seconds));
   }
 
+  /** Lightning between two places that may move. Not from a gun: what somebody wears can do it too. */
+  public arc(a: Arc['from'], b: Arc['to'], left: number, power: number, color = '#58a6ff'): void {
+    this.arcs.push({ from: a, to: b, left, power, color });
+  }
+
+  /** The player's gear has struck somebody. */
+  public struckBy(d: Damage, t: Target): void {
+    this.seen(d, t, t.hurt(d));
+    this.shake(t);
+  }
+
   /** What the player means to hit: writes the place into `to`. */
   private meant(dir: THREE.Vector3, eye: THREE.Vector3, speed: number, max: number): Target | null {
     const A = this.arena;

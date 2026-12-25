@@ -19,6 +19,10 @@ export type MuzzleId = 'flash' | 'comp' | 'suppressor';
 export type BarrelId = 'compact' | 'standard' | 'precision';
 export type MagId = 'mag20' | 'mag30' | 'drum45';
 export type AmmoId = 'hp_flesh' | 'fmj' | 'ap_m' | 'emp_ion';
+export type HelmetId = 'none' | 'crag' | 'slag' | 'ears' | 'deep' | 'borrowed' | 'canary';
+/** Vests with a trick of their own. The plain ones go by their armor class. */
+export type VestId = 'doctor' | 'band' | 'coils' | 'blast';
+export type PackId = 'ruck' | 'trip' | 'party' | 'sink' | 'rainy' | 'kettle';
 
 export type RaidMode = 'pvpve' | 'ceasefire';
 export type WeatherCondition = 'clear' | 'cold_snap' | 'hurricane';
@@ -89,6 +93,10 @@ export interface LifterLoadout {
   shieldTier: 1 | 2 | 3;
   meds: MedPouch;
   insured?: boolean;
+  /** Left out: a bare head, the vest of the armor class, the rucksack. */
+  helmet?: HelmetId;
+  vest?: VestId;
+  pack?: PackId;
 }
 
 export interface ContractProgress {

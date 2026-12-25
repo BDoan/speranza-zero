@@ -148,10 +148,12 @@ export class Lift {
     return this.data.exit && this.state === 'away' && this.rest <= 0;
   }
 
-  public call(): void {
+  /** `share`: how much of the usual wait it takes. */
+  public call(share = 1): void {
     if (this.state !== 'away') return;
     this.go('coming');
-    this.sirens = 2;
+    this.time = LIFT_WAIT * (1 - share);
+    this.sirens = share < 0.7 ? 1 : 2;
     this.blink = 0;
     this.arena.sound.play('lever', this.lever, 1);
   }
