@@ -19,10 +19,10 @@ import bpy
 import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
-from mathutils.bvhtree import BVHTree
 from PIL import Image
 
 import bl
+from body import top_weights
 from gltf_out import Out, geometry
 from guns import R, T, wood
 from kit import SURFACES, bake, cloth, glow, join, lens, pack_maps, paint, surface_tree, unwrap
@@ -106,11 +106,17 @@ class Fit:
         eye = fig.metres(np.array([fig.h.bone('eye.L')[0]]))[0]
         self.H = T(0, fig.at('Head').y - .015, float(eye[1]) + .012)
         self.whole = surface_tree(self.body)
-        arms = {i for i, n in enumerate(fig.skel.names) if n.startswith(ARMS)}
-        self.trunk = self._without(arms)
+        self.sleeves = self._share('sleeves', all)
+        self.still = self._share('trunk', lambda q: not any(q))
+        self.trunk = surface_tree([self.still])
+        # Without the folds under the arms as well: every movement opens them.
+        pits = [fig.at(f'upperarm_{x}') - UP * .06 for x in 'lr']
+        self.firm = self._share('firm', lambda q: not any(q), lambda c: min((c - q).length for q in pits) > .17)
         self._girth()
 
-    def _without(self, bones):
+    def _share(self, name, take, near=lambda c: True):
+        """The faces of the body for which take(which corners move with the arms) and near(middle) are true."""
+        arms = {i for i, n in enumerate(self.fig.skel.names) if n.startswith(ARMS)}
         vs, fs = [], []
         for ob in self.body:
             j = np.zeros(len(ob.data.vertices) * 4, np.float32)
@@ -118,8 +124,10 @@ class Fit:
             j = j.reshape(-1, 4)[:, 0].round().astype(int)
             o = len(vs)
             vs += [v.co.copy() for v in ob.data.vertices]
-            fs += [[o + i for i in p.vertices] for p in ob.data.polygons if not any(int(j[i]) in bones for i in p.vertices)]
-        return BVHTree.FromPolygons(vs, fs)
+            fs += [[o + i for i in p.vertices] for p in ob.data.polygons if take([int(j[i]) in arms for i in p.vertices]) and near(p.center)]
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(vs, [], fs)
+        return bpy.data.objects.new(name, me)
 
     # ---- the trunk as a round shape without folds, for things that are stiffer than cloth
     AXIS = -.02
@@ -1032,15 +1040,32 @@ def cap(f, k, s):
     k.box((.030, .062, .006), .002, 1, m=on(m, 0, 90, .001), mat=s['orange'], bone=bone)
 
 
-def bodice(f, k, mat, thick, rows=0, puff=.012, gap=13, z0=1.045, lift=.003, high=1.415, wide=1.0):
-    """The cloth of a vest: a round part under the arms, a chest open down the middle, a back."""
+def brink(a, top=1.262, deep=.080):
+    """The upper edge of a vest's round part at this azimuth: it dips under the arms."""
+    a = abs((a + 180) % 360 - 180)
+    return top - deep * max(0, 1 - ((a - 92) / 30) ** 2) ** .75
+
+
+def bodice(f, k, mat, thick, rows=0, puff=.012, gap=13, z0=1.045, lift=.003, high=1.415, wide=1.0, edge=None):
+    """The cloth of a vest: a round part with deep armholes, a chest open down the middle, a back."""
     wave = (lambda n: lambda u, v: puff * abs(math.sin(math.pi * n * v)) ** .55 * min(1, 12 * min(u, 1 - u))) if rows else lambda n: None
-    f.plate(gap, 360 - gap, z0, 1.262, thick, mat, 34, max(3, rows * 3), lift, bulge=wave(rows))
+    # Closer together where the edge bends.
+    half = sorted({gap, *np.arange(24, 60, 12), *np.arange(60, 125, 5.4), *np.arange(136, 180, 12), 180})
+    az = half + [360 - a for a in half[-2::-1]]
+    turn = lambda u: float(np.interp(u, np.linspace(0, 1, len(az)), az))
+    f.panel(lambda u, v: f.chest(turn(u), z0 + (brink(turn(u)) - z0) * v), len(az) - 1, max(3, rows * 3), thick, mat, lift, bulge=wave(rows))
     top = max(2, round(rows * .75))
     trim = lambda u, v: (u * (1 - .30 * v ** 2), v)
     for flip in (False, True):
         f.plate(360 - gap if flip else gap, 360 - 62 * wide if flip else 62 * wide, 1.262, high, thick, mat, 7, max(3, top * 3), lift, cut=trim, bulge=wave(top))
     f.plate(122, 238, 1.262, high + .015, thick, mat, 12, max(3, top * 3), lift, cut=lambda u, v: (.5 + (u - .5) * (1 - .22 * v ** 2), v), bulge=wave(top))
+    # A rolled edge round each armhole, from the chest down under the arm and up the back.
+    front = [((gap + (62 * wide - gap) * (1 - .30 * v * v)), 1.262 + (high - 1.262) * v) for v in (.96, .72, .48, .24)]
+    rear = [(180 - 58 * (1 - .22 * v * v), 1.262 + (high + .015 - 1.262) * v) for v in (.24, .48, .72, .96)]
+    under = [(a, brink(a)) for a in np.arange(62, 123, 6)]
+    for sx in (-1, 1):
+        line = [(lambda q: q[0] + q[1] * (lift + thick * .6))(f.chest(a * sx, z)) for a, z in front + under + rear]
+        k.tube(f.smooth(line, 1), .0052, 5, mat=edge or mat)
 
 
 @piece('cloth')
@@ -1049,7 +1074,7 @@ def padded(f, k, s):
     bodice(f, k, s['pouch'], .007, 5)
     for sx in (-1, 1):
         f.over(.098 * sx, .092 * sx, 10, 165, .062, .012, s['pouch'], lift=.003, n=14)
-    f.belt(lambda a: 1.255 + .012 * math.cos(math.radians(a)), .042, .006, s['strap'], lift=.018)
+    f.belt(lambda a: brink(a, 1.250, .062), .042, .006, s['strap'], lift=.018)
     rig(f, k, s, .036)
 
 
@@ -1126,7 +1151,7 @@ def plates(f, k, s):
         k.cyl(.0066, .0012, bevel=0, seg=8, m=m, mat=s['black'])
     for sx in (-1, 1):
         f.over(.092 * sx, .088 * sx, 6, 168, .050, .010, s['strap'], lift=.006, n=14)
-        for z in (1.135, 1.215):
+        for z in (1.095, 1.152):
             ps, qs = zip(*(f.chest(a * sx, z) for a in range(48, 136, 11)))
             k.ribbon(ps, qs, .032, .005, lift=.012, mat=s['strap'])
             bit(k, (.022, .040, .010), f.stick(74 * sx, z, .019), s['steel'])
@@ -1155,9 +1180,10 @@ def ceramic(f, k, s):
         while mid + j * wide < run[-1]:
             a, b = max(0, mid + j * wide), min(run[-1], mid + (j + 1) * wide)
             j += 1
-            if b - a < .020 or (i, j) in ((1, -1), (3, 3)):
+            at = float(np.interp((a + b) / 2, run, az))
+            if b - a < .020 or (i, j) in ((1, -1), (3, 3)) or z < 1.27 and z + tall / 2 > brink(at) + .03:
                 continue
-            m = f.stick(float(np.interp((a + b) / 2, run, az)), z, .0140, level=.85)
+            m = f.stick(at, z, .0140, level=.85)
             blue = i == 4 and j % 2 == 0
             # Further out than the wall they are measured on, so a little wider.
             k.box(((b - a) * 1.09 - joint, tall - joint, .010), 0, m=m, mat=s['duck' if (i, j) == (2, 2) else 'tileblue' if blue else 'tile'])
@@ -1375,11 +1401,12 @@ def coils(f, k, s):
     turns, n = 7, 32
     way = []
     for i in range(turns * n + 1):
-        p, q = f.chest(360 * (i % n) / n, 1.075 + .152 * i / (turns * n))
+        a = 360 * (i % n) / n
+        p, q = f.chest(a, 1.075 + (brink(a, 1.226) - 1.075) * i / (turns * n))
         way.append(p + q * .0255)
     k.tube(way, .0088, 5, mat=s['copper'])
-    for z in (1.056, 1.246):
-        f.belt(lambda a, z=z: z, .026, .010, s['bakelite'], lift=.012, n=36)
+    for at in (lambda a: 1.056, lambda a: brink(a, 1.246)):
+        f.belt(at, .026, .010, s['bakelite'], lift=.012, n=48)
     for a in (-52, 52, 128, -128):
         k.box((.024, .200, .016), .005, 1, m=f.stick(a, 1.151, .032), mat=s['bakelite'])
     # A meter on the chest.
@@ -1418,7 +1445,7 @@ def blast(f, k, s):
         k.lathe([(.0060, 0), (.0060, .004), (0, .005)], 8, m=m @ T(0, 0, d / 2 + .010), mat=s['ember'], **o)
         return m @ Vector((0, h * .3, d / 2 + .004))
     for z, ways in ((1.092, (-56, -19, 19, 56, 92, -92)), (1.166, (-56, -19, 19, 56, 92, -92)), (1.240, (-54, -18, 18, 54))):
-        heads.append([brick(f.stick(a, z, .034, level=.5)) for a in sorted(ways)])
+        heads.append([brick(f.stick(a, min(z, brink(a) - .034), .034, level=.5)) for a in sorted(ways)])
     heads.append([brick(f.stick(a, 1.318, .032, level=.7) @ R(6 if a > 0 else -6, 'Z')) for a in (-36, 36)])
     for sx in (-1, 1):
         g, bone = shoulder(f, sx, .96)
@@ -1480,16 +1507,21 @@ BODY_VIEWS = [((1.1, -2.3, 1.62), (0, 0, 1.18), 62), ((-1.15, 2.3, 1.75), (0, 0,
 # ---------------------------------------------------------------- from shapes to a file
 
 def trim(f, names, rays=14, far=.25):
-    """Throws away what nobody can see: faces that lie on the body or inside the piece itself."""
+    """Throws away what nobody can see: faces that lie on the body or inside the piece itself.
+
+    What an arm or a fold under it hides comes to light as soon as it moves: arms only count for what they carry."""
     rng = np.random.default_rng(1)
     d = rng.normal(size=(rays * 8, 3))
     d /= np.linalg.norm(d, axis=1)[:, None]
     gone = kept = 0
     for name in names:
         parts = [ob for ob in f.k.parts if ob['node'] == name]
-        tree = surface_tree(f.body + parts)
+        # What sits on an arm moves against the rest, so neither hides the other.
+        own = lambda ob: ob['bone'].startswith(ARMS)
+        trees = {a: surface_tree([f.sleeves if a else f.firm] + [ob for ob in parts if own(ob) == a]) for a in {own(ob) for ob in parts}}
         for ob in parts:
             me = ob.data
+            tree = trees[own(ob)]
             drop = []
             for p in me.polygons:
                 n = p.normal
@@ -1531,12 +1563,44 @@ def apart(sc, f, names, step=2.0):
         if ob['node'] in where:
             ob.data.transform(Matrix.Translation(where[ob['node']]))
     for ob in f.body:
-        for p in where.values():
-            c = bpy.data.objects.new('shade', ob.data)
-            c.matrix_world = Matrix.Translation(p)
-            sc.collection.objects.link(c)
         ob.hide_render = True
+    for p in where.values():
+        c = bpy.data.objects.new('shade', f.still.data)
+        c.matrix_world = Matrix.Translation(p)
+        sc.collection.objects.link(c)
     return where
+
+
+def stiffen(f, size=.13):
+    """Small things on a vest move as a whole, so that no tile or cartridge is pulled out of shape."""
+    nb = len(f.fig.skel.names)
+    for ob in f.k.parts:
+        if ob['bone']:
+            continue
+        me = ob.data
+        n = len(me.vertices)
+        co = np.array([v.co for v in me.vertices])
+        near = list(range(n))
+
+        def root(i):
+            while near[i] != i:
+                near[i] = near[near[i]]
+                i = near[i]
+            return i
+        for e in me.edges:
+            a, b = (root(i) for i in e.vertices)
+            near[a] = b
+        own = np.array([root(i) for i in range(n)])
+        j, w = read(ob)
+        full = np.zeros((n, nb))
+        for k in range(4):
+            np.add.at(full, (np.arange(n), j[:, k]), w[:, k])
+        for r in np.unique(own):
+            m = own == r
+            if np.linalg.norm(np.ptp(co[m], axis=0)) < size:
+                full[m] = full[m].mean(0)
+        for name, a in zip(('jo', 'we'), top_weights(full)):
+            me.attributes[name].data.foreach_set('color', np.asarray(a, np.float32).ravel())
 
 
 def write(sc, f, names, out, size):
@@ -1545,6 +1609,7 @@ def write(sc, f, names, out, size):
         if ob['bone'] == 'cloth':
             ob['bone'] = ''
     f.fig.finish_weights()
+    stiffen(f)
     where = apart(sc, f, names)
     ob, nodes = join([o for o in f.k.parts if o['node'] in where], 'worn')
     unwrap(ob, .0012, weights={'strap': .7, 'black': .6, 'rubber': .75, 'roll': .7, 'rope': .8, 'felt': .8, 'pouch': .8, 'grout': .5, 'canvas': .85})
@@ -1558,7 +1623,7 @@ def write(sc, f, names, out, size):
     geo = geometry(ob, color_of=np.array([SURFACES[m.name]['mask'] for m in ob.data.materials], np.float32))
     j, w = read(ob)
     g = Out()
-    mat = g.material('worn', maps)
+    mat = g.material('worn', maps, quality=(78, 74, 62))
     _, sk = g.skin(f.fig.skel, f.fig.bind)
     total = 0
     for p, a in geo.items():
