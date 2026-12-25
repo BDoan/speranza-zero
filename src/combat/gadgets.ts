@@ -12,7 +12,7 @@ import { EntityLight } from '../world/materials';
 import { Antic, Thrown, Threat, Touch } from './antic';
 import type { Arsenal } from './arsenal';
 import { Banana } from './banana';
-import { Dance } from './dance';
+import { Dance, Party } from './dance';
 import { Duck } from './duck';
 import { Snowday } from './snowday';
 import { Damage, enemies, firstTarget, missAngle, Target } from './targets';
@@ -394,6 +394,11 @@ export class Gadgets {
     this.samples = p;
     turn.identity();
     for (const name of ['banana', 'duck', 'duckling', 'globe', 'globe_glass', 'disco', 'disco_move', 'snowman', 'heap', 'dome'] as Prop[]) this.cast.add(name, p, turn, 1);
+  }
+
+  /** A band plays: everybody this near has to dance for so many seconds. */
+  public band(song: string, at: THREE.Vector3, floor: number, who: Target, r: number, long: number): Party {
+    return this.kinds.disco.band(song, at, floor, who, r, long);
   }
 
   public clear(): void {

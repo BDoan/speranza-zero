@@ -5,7 +5,15 @@ The game's axes are x = east, y = up, z = south.
 """
 import numpy as np
 
-HALF = 80            # the close ground is a square of +-80 m, one height per metre
+import town_plan as town
+
+# The close ground: a rectangle with one height per metre. The upper valley lies between y = -78 and the dam, the town south of it.
+WEST, EAST, SOUTH, NORTH = -80, 80, -240, 80
+LIMIT = (-71.5, 71.5, -104, 231)    # how far anyone can walk, in the axes of the game: least and greatest x and z
+EDGE = -78           # here the upper valley ends at a wall, with the town at its foot
+TOWN = -6.0          # height of the town's streets
+AROUND = 300         # points in each ring of the mountains
+CANAL = (54, 4, -9)  # the stream goes on through the town between two walls: middle, half its width, height of its bed
 SUN_ELEVATION = 25.0
 SUN = np.array([.80, -.60])  # direction to the sun on the map: south-east
 SUN = SUN / np.hypot(*SUN)
@@ -74,6 +82,7 @@ PADS = [
     (0, 62, 34, 5, .0, 5),            # pool
     (-57, 29, 15.5, 20.5, .2, 5),     # hotel and the square before it
     (31, 65, 4, 6, .0, 4), (-60, 65, 4, 6, .0, 4), (-43, 67.5, 8, 4, .0, 3),    # before the dam: two gates and the steel stairs
+    (0, -75, 71, 3.6, .0, 5),         # the promenade on top of the wall
 ]
 LAKE = 20.3          # height of the water behind the dam
 # The machine hall lies under the lake: here the ground makes room for it (centre, half size, height).
@@ -103,10 +112,23 @@ def heights(x, y):
     # Water basin below the dam, and its banks beside it.
     inside = 1 - step(rect(x, y, 0, 65.5, 25.4, 6.4), 0, .8)
     h = h * (1 - inside) - 2.6 * inside
+    # Towards the wall the stream cuts deeper, so that one can walk under the promenade.
+    cx, wide, bed = CANAL
+    fall, lip, foot = town.CASCADE
+    mid = creek(y) + (cx - creek(y)) * (1 - step(y, -74, -60))
+    gorge = (1 - step(np.abs(x - mid), wide - 1, wide + 1.2 + 2 * step(y, -72, -60))) * (1 - step(y, -72, -52))
+    h = h * (1 - gorge) + np.minimum(h, lip) * gorge
+    # The town lies at the foot of a wall: level streets, and the bed of the canal, into which the stream falls in steps.
+    low = TOWN + .02 * fbm(x / 9, y / 9, 31, 3) * step(ax, 3, 12)
+    bed = bed + (lip - bed) * np.clip((y - foot) / (fall - foot), 0, 1)
+    low = low + (bed - low) * (1 - step(np.abs(x - cx), wide - 1, wide)) * step(y, -236, -235)
+    h = np.where(y < EDGE + 1, low + (h - low) * step(y, EDGE, EDGE + 1), h)
     # Valley sides. Behind the dam they step back in bays.
     bays = step(y, 90, 125) * (1 - step(y, 215, 300)) * (15 + 30 * noise(y / 37 + 40, x / 170, 52) + 10 * noise(x / 21, y / 21, 53))
-    side = np.maximum(ax - 71 - np.maximum(bays, 0), 0)
-    south = np.maximum(-y - 72, 0)
+    # Where the railway goes into the mountain it is hollow.
+    bays = np.maximum(np.maximum(bays, 0), 6 * (1 - step(np.abs(y + 204.75), 6.2, 8.2)))
+    side = np.maximum(ax - 71 - bays, 0)
+    south = np.maximum(-y - 232, 0)
     big = ridged(x / 420, y / 420, 40)
     mid = ridged(x / 120, y / 120, 60, 4)
     rough = fbm(x / 26, y / 26, 80, 4)
@@ -122,16 +144,16 @@ def heights(x, y):
     lake = step(y, 76, 84) * (1 - step(y, 215, 330))
     shore = (22 + .05 * y) * step(y, 215, 330)
     ends = 7 * step(ax, 72, 82) * np.exp(-((y - 84) / 12) ** 2) * step(y, 72, 80)
+    # Rock over the two mouths of the railway tunnel.
+    ends = ends + 9 * step(ax, 72.4, 75) * np.exp(-((y + 204.75) / 10) ** 2)
     out = h * (1 - lake) + 12 * lake + wall + hill + shore + ends + peak + ranges
     cx, cy, hx, hy, z = PIT
     return np.where(rect(x, y, cx, cy, hx, hy) > 0, out, z)
 
 
 def close():
-    """The 161 x 161 heights of the close ground. Row 0 is the north edge, as in the game (z = -80)."""
-    n = HALF * 2 + 1
-    a = np.linspace(-HALF, HALF, n)
-    x, y = np.meshgrid(a, -a)
+    """The heights of the close ground, one per metre. Row 0 is the north edge, as in the game."""
+    x, y = np.meshgrid(np.arange(WEST, EAST + 1.0), np.arange(NORTH, SOUTH - 1.0, -1))
     return x, y, heights(x, y)
 
 
@@ -141,10 +163,20 @@ def slope(x, y, e=.5):
     return np.hypot(dx, dy)
 
 
+def spots(n):
+    """The middles of the dots of a picture of the close ground that is n dots wide. Row 0 is the north edge."""
+    k = (EAST - WEST) / n
+    return np.meshgrid(WEST + (np.arange(n) + .5) * k, NORTH - (np.arange(round((NORTH - SOUTH) / k)) + .5) * k)
+
+
+def place(x, y):
+    """Where a spot lies on such a picture: 0..1 from the west and from the south."""
+    return np.stack([(x - WEST) / (EAST - WEST), (y - SOUTH) / (NORTH - SOUTH)], -1)
+
+
 def layers(n=1024):
-    """What covers the close ground: grass, gravel, asphalt, rock (the rest is soil). (n, n, 4), row 0 north."""
-    a = (np.arange(n) + .5) / n * 2 * HALF - HALF
-    x, y = np.meshgrid(a, -a)
+    """What covers the close ground: grass, gravel, asphalt, rock (the rest is soil, in the town cobbles). (rows, n, 4), row 0 north."""
+    x, y = spots(n)
     ax = np.abs(x)
     n1, n2, n3 = fbm(x / 11, y / 11, 21, 4), fbm(x / 2.6, y / 2.6, 25, 4), fbm(x / .8, y / .8, 29, 3)
     edge = n1 * 1.1 + n2 * .8 + n3 * .35
@@ -167,8 +199,24 @@ def layers(n=1024):
     gravel = np.maximum(1 - step(road + edge * 1.3, .5, 2.1), 1 - step(paths + edge * 1.4, .0, 1.4))
     gravel = np.maximum(gravel, worn)
     s = slope(x, y)
+    # The town: cobbles, asphalt where the traffic went, ballast under the rails.
+    low = y < EDGE + .5
+
+    def inside(r):
+        return np.maximum(np.maximum(r[0] - x, x - r[2]), np.maximum(r[1] - y, y - r[3]))
+    drive = np.minimum.reduce([np.maximum(inside(town.WALL_STREET), np.abs(y + 88.2) - 2.4), np.maximum(inside(town.QUAY), x - 47.6),
+                               np.maximum(inside(town.MAIN_STREET), np.maximum(ax - 4.3, np.where(np.abs(y + 142) < 15.6, 99, -99))), inside((-4.3, -232, 4.3, -199)),
+                               np.maximum(inside(town.YARD), np.abs(y + 216) - 3.0)])
+    asphalt = np.where(low, 1 - step(drive + edge * .55, -.10, .16), asphalt)
+    bed = np.minimum(inside(town.RAILS), inside(town.YARD) + 1.5 * n1)
+    dirt = np.maximum(1 - step(bed + edge * .8, -.2, .6), .9 * step(n1 * 1.2 + n2 * .7, .50, .85))
+    gravel = np.where(low, dirt, gravel)
     rock = step(s + n2 * .28, .62, .95)
     grass = step(n1 * 1.25 + n2 * .55 + .22 + .25 * step(-x, 30, 50) - .5 * step(rect(x, y, 0, 60, 60, 6), 6, 0), .02, .42)
+    # Between the cobbles it grows where nobody walks: along the cliffs, behind the houses, in patches.
+    walked = np.minimum.reduce([inside(r) for r in town.STREETS])
+    wild = step(n1 * 1.3 + n2 * .7 - .45 + .75 * step(ax, 60, 71) + .35 * step(walked, 0, 5) + .5 * step(-y, 222, 234), .02, .42)
+    grass = np.where(low, wild * (1 - .7 * asphalt), grass)
     grass = grass * (1 - gravel) * (1 - rock)
     gravel = gravel * (1 - rock * .6)
     w = np.stack([grass, gravel, asphalt, rock], 2)
@@ -177,26 +225,35 @@ def layers(n=1024):
     return np.clip(w, 0, 1)
 
 
-def backdrop(rings=76, around=232, far=1500):
-    """Rings from the edge of the close ground to the horizon, square at first and round further out:
+def rim(around):
+    """Points round the close ground, a metre inside its edge, counter-clockwise from the east. A little closer together in the north."""
+    a, b, c, d = WEST + 1, EAST - 1, SOUTH + 1, NORTH - 1
+    corners = np.array([(b, (c + d) / 2), (b, d), (a, d), (a, c), (b, c), (b, (c + d) / 2)], float)
+    way = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(corners, axis=0).T))])
+    fine = np.linspace(0, way[-1], 4000)
+    p = np.stack([np.interp(fine, way, corners[:, i]) for i in (0, 1)], 1)
+    dense = np.cumsum(1 + .9 * step(p[:, 1], d - 60, d))
+    at = np.interp(np.arange(around) / around * (dense[-1] - dense[0]) + dense[0], dense, fine)
+    return np.stack([np.interp(at, way, corners[:, i]) for i in (0, 1)], 1)
+
+
+def backdrop(rings=76, around=AROUND, far=1500):
+    """Rings from the edge of the close ground to the horizon, a rectangle at first and round further out:
     vertices (ring by ring), quads. The mountains in the north get more of the points."""
-    t = np.linspace(0, 1, rings)
-    r = 79 * (far / 79) ** t
-    # Same step round the edge, a little closer together towards the north.
-    a = np.linspace(0, 2 * np.pi, around, endpoint=False)
-    a = a - .42 * np.sin(a - np.pi / 2)
-    c, s = np.cos(a), np.sin(a)
-    box = 1 / np.maximum(np.abs(c), np.abs(s))
-    k = step(r, 90, 330)[:, None]
-    rad = r[:, None] * (box * (1 - k) + k)
-    x, y = rad * c, rad * s
+    mid = np.array([(WEST + EAST) / 2, (SOUTH + NORTH) / 2])
+    p = rim(around) - mid
+    near = np.hypot(*p.T)
+    t = np.linspace(0, 1, rings)[:, None]
+    r = near * (far / near) ** t
+    x, y = mid[0] + p[:, 0] / near * r, mid[1] + p[:, 1] / near * r
     # What is finer than the grid would turn into streaks: average over the size of a cell.
-    size = np.maximum(r * 2 * np.pi / around, np.gradient(r))[:, None] * np.ones(around)
+    side = np.hypot(np.roll(x, -1, 1) - x, np.roll(y, -1, 1) - y)
+    size = np.maximum(side, np.gradient(r, axis=0))
     z = np.zeros_like(x)
     for dx, dy in ((0, 0), (.2, .12), (-.2, -.12), (.12, -.2), (-.12, .2)):
         z += heights(x + dx * size, y + dy * size) / 5
-    near = step(r, 79, 100)[:, None]
-    z = heights(x, y) * (1 - near) + z * near
+    away = step(r - near, 0, 21)
+    z = heights(x, y) * (1 - away) + z * away
     z[0] -= .35
     q = []
     for j in range(rings - 1):
@@ -220,19 +277,20 @@ def sunlit(p, reach=700, steps=70):
 if __name__ == '__main__':
     import sys
     from PIL import Image
+    from scipy import ndimage
     x, y, h = close()
-    print('close', h.min(), h.max())
+    print('close', h.shape, h.min(), h.max())
     w = layers(640)
+    rows, cols = w.shape[:2]
     col = np.array([[.35, .42, .18], [.55, .5, .42], [.28, .28, .28], [.5, .45, .4]])
-    base = np.ones((640, 640, 3)) * [.6, .5, .36]
+    base = np.ones((rows, cols, 3)) * [.6, .5, .36]
     for i in range(4):
         base = base * (1 - w[..., i:i + 1]) + col[i] * w[..., i:i + 1]
-    from scipy import ndimage
-    hh = ndimage.zoom(h, 640 / 161, order=1)
+    hh = ndimage.zoom(h, (rows / h.shape[0], cols / h.shape[1]), order=1)
     gy, gx = np.gradient(hh, .25)
     sh = np.clip(1 + (-gx * SUN[0] + gy * SUN[1]) * .9, .3, 1.7)
     Image.fromarray((np.clip(base * sh[..., None], 0, 1) * 255).astype(np.uint8)).save(sys.argv[1])
     p, q = backdrop()
     print('backdrop', len(p), len(q) * 2, 'triangles; top', p[:, 2].max(), 'at', p[p[:, 2].argmax()])
-    for a in ((84, 60), (150, 80), (260, 120), (-84, 60), (-150, 80), (0, -84), (-30, -110)):
+    for a in ((84, 60), (150, 80), (260, 120), (-84, 60), (-150, 80), (84, -160), (-84, -160), (0, -244), (-30, -270), (0, -320)):
         print(a, round(float(heights(*a)), 1))

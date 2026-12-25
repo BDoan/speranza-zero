@@ -54,10 +54,29 @@ const TABLES: Record<BoxKind, Table> = {
 /** Things that lie in these houses and nowhere else, by the folder of the house. */
 const AT_HOME: Record<string, string[]> = {
   hotel: ['guest_soap', 'room_key', 'bathrobe', 'hotel_bell', 'guest_book', 'champagne', 'gold_bar'],
-  power: ['lunch_box', 'safety_memo', 'foreman_whistle', 'crew_photo', 'copper_bar', 'gold_bar', 'last_bulb']
+  power: ['lunch_box', 'safety_memo', 'foreman_whistle', 'crew_photo', 'copper_bar', 'gold_bar', 'last_bulb'],
+  town: ['popcorn', 'odd_shoe', 'mannequin_hand', 'fondue_fork', 'perfume', 'police_badge', 'film_reel', 'cuckoo_clock', 'tin_robot', 'station_watch', 'cow_bell', 'festival_cheese', 'train_ticket', 'rolling_trophy', 'microwave']
 };
-/** Machine hearts only come out of machines, the ledger never leaves the Concierge, and the last bulb is in its socket. */
-const NOT_IN_BOXES = ['leaper_gyro_core', 'bastion_reactor', 'firefly_fuel_cell', 'warden_eye', 'ledger', 'last_bulb'];
+/** What is certain to lie in a box with this name, or how likely it is. */
+const SURE: Record<string, [string, number]> = {
+  DOORBUSTER: ['microwave', 1],
+  'FIRST PRIZE': ['rolling_trophy', 1],
+  'LOST LUGGAGE': ['station_watch', 0.4],
+  'SLEEPER LUGGAGE': ['train_ticket', 0.7],
+  'LEFT SHOES ONLY': ['odd_shoe', 1],
+  'TOY CHEST': ['tin_robot', 0.8],
+  'OLD CLOCKS': ['cuckoo_clock', 0.8],
+  'SECRET RECIPE': ['fondue_fork', 0.8],
+  'DRUM CASE': ['cow_bell', 0.8],
+  'LOST AND FOUND': ['station_watch', 0.7],
+  EVIDENCE: ['police_badge', 0.8],
+  FRAGILE: ['festival_cheese', 0.6],
+  SHOPPING: ['mannequin_hand', 0.5],
+  "TOURIST'S CASE": ['perfume', 0.5],
+  SNACKS: ['popcorn', 1]
+};
+/** Machine hearts only come out of machines, the ledger never leaves the Concierge, the last bulb is in its socket, and some things there are only once: see SURE. */
+const NOT_IN_BOXES = ['leaper_gyro_core', 'bastion_reactor', 'firefly_fuel_cell', 'warden_eye', 'ledger', 'last_bulb', 'microwave', 'rolling_trophy', 'train_ticket'];
 
 function draw(kind: BoxKind, house: string): LootItem {
   const table = TABLES[kind];
@@ -119,6 +138,8 @@ export class LootBox {
     const { least, more } = TABLES[kind];
     const n = least + (more && Math.floor(Math.random() * more) + Math.floor(Math.max(0, rich - 1) + Math.random()));
     for (let i = 0; i < n; i++) this.items.push(draw(kind, house));
+    const [own, chance] = SURE[label] ?? ['', 0];
+    if (Math.random() < chance && LOOT_TEMPLATES.some((t) => t.templateId === own)) this.items.push(makeItem(own));
   }
 
   public get opened(): boolean {
@@ -139,6 +160,14 @@ export class LootBox {
     this.pos.y += by;
     this.sign.y += by;
     if (this.prop) this.prop.root.position.y += by;
+  }
+
+  /** Lies in something that drives along x. */
+  public slide(by: number): void {
+    this.pos.x += by;
+    this.sign.x += by;
+    if (this.prop) this.prop.root.position.x += by;
+    this.lit = false;
   }
 
   /** Somebody was here first. */
@@ -184,21 +213,22 @@ const NAMES: Partial<Record<BoxKind, string>> = { safe: 'SAFE', wardrobe: 'WARDR
 /** What the loose cases of a house are. */
 const CASES: Record<string, string[]> = {
   hotel: ['SUITCASE', 'HAT BOX', 'TRAVEL CASE', "PORTER'S CASE"],
-  power: ['TOOL BOX', 'SPARE PARTS', 'FIRST AID BOX', "PLUMBER'S CASE"]
+  power: ['TOOL BOX', 'SPARE PARTS', 'FIRST AID BOX', "PLUMBER'S CASE"],
+  town: ['LOST LUGGAGE', 'PICNIC BASKET', "TOURIST'S CASE", 'SHOPPING']
 };
 /** The harder it is to get to a floor, the more is left there: in the hotel from the lobby to the roof garden, in the dam from the cellar to the gallery. */
-const RICHER: Record<string, number[]> = { hotel: [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2], power: [1.5, 1.15, 1.3] };
+const RICHER: Record<string, number[]> = { hotel: [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2], power: [1.5, 1.15, 1.3], town: [1.1] };
 
 /** Everything in a house that can be searched. Somebody has been at some of it before. */
 export function searchable(house: House, arena: Arena, rich: number): LootBox[] {
   house.shut();
-  return house.data.cases.map(([x, y, z, turn, kind], i) => {
+  return house.data.cases.map(([x, y, z, turn, kind, name], i) => {
     const k = kind as BoxKind;
     const loose = k === 'case';
-    const label = NAMES[k] ?? CASES[house.name][i % 4];
+    const label = loose && name ? String(name) : (NAMES[k] ?? CASES[house.name][i % 4]);
     const furniture = loose ? null : { front: house.front(i), open: () => house.open(i) };
     const box = new LootBox(k, label, v.set(x, y, z), turn, arena, rich * RICHER[house.name][house.floor(y)], furniture, house.name);
-    if (k !== 'safe' && k !== 'light_bulb' && Math.random() < 0.22) box.loot();
+    if (k !== 'safe' && k !== 'light_bulb' && SURE[label]?.[1] !== 1 && Math.random() < 0.22) box.loot();
     return box;
   });
 }

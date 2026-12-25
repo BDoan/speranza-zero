@@ -16,10 +16,13 @@ get wide (ADR-031).
 1. **The Grand Hotel**: done. Seven floors, each with its own company, see the [game bible](GAME_DEV_BIBLE.md).
 2. **The machine hall inside the dam**: done. A main switch that lights it and wakes it up, The Foreman, a generator that
    can be shot off its crane, and a fourth lift on the dam. Ideas for it: lamps that swing, a secret drain that leads out.
-3. **A larger valley**, about 300 by 260 m, with streets between the buildings.
-4. **Goals that change each raid**, so that there is always a reason to go somewhere else: bring back the power, rob the strong room, find
+3. **A larger valley**: done from outside, 160 by 320 m. The town of Stillwater with its streets, a canal, a railway, 27 houses and four large toys: a rolling cheese, a
+   church bell, a cow band and a night train.
+4. **The big buildings of the town, one after the other**: the cinema LUX, where machines watch a film; the department store, where Black Friday can be switched on; the cheese
+   works; the railway station; the church.
+5. **Goals that change each raid**, so that there is always a reason to go somewhere else: bring back the power, rob the strong room, find
    somebody.
-5. **New maps**, about 400 by 400 m, each packed with big buildings: the town below the dam first, then the pass in the snow.
+6. **New maps**, about 400 by 400 m, each packed with big buildings: the pass in the snow first.
 
 ## Next to it: everything else a full game needs
 1. What the owner finds: feel (TUNE), speed (speed report), anything that breaks.

@@ -8,7 +8,8 @@
 #   fine     their light as the game gets it                             2 hours
 #   put      cleans the light, packs the models, copies it all           3 minutes
 #
-# Without steps: shapes rough put. The first three can be kept to one place: shapes:power, rough:hotel, fine:level.
+# Without steps: shapes rough put. Each can be kept to one place: shapes:power, rough:hotel, fine:level, put:town.
+# `put:town` is enough where only the town has changed since the last whole `put`. The valley always goes as a whole.
 # The surfaces come from textures.py, <work folder>/sky.exr from sky.py.
 # The light belongs to the shapes: as soon as a wall, a lamp or a piece of furniture has moved, it has to be computed again.
 # After any other change, such as names, loot or solids, `shapes put` is enough. `fine` goes on where it was stopped.
@@ -25,8 +26,8 @@ shift 3
 [ $# -gt 0 ] || set -- shapes rough put
 
 # Every place with the script that builds it. The valley comes first: light on the houses comes from there.
-places=(level hotel power)
-declare -A script=([level]=level.py [hotel]=hotel.py [power]=powerhouse.py)
+places=(level hotel power town)
+declare -A script=([level]=level.py [hotel]=hotel.py [power]=powerhouse.py [town]=town.py)
 
 py() { "${PYTHON:-python3}" -I -W ignore "$here/$1" "${@:2}" | { grep -v '^Fra:\|^ *$\|blend  \| INFO: \|^Warning: No mesh' || true; }; }
 
@@ -50,8 +51,9 @@ light() {
   done
 }
 
-# What burns inside a house: its lamps, and where there is a main switch also what that turns on.
-burns() { if [ "$1" = power ]; then echo lamp main; else echo lamp; fi; }
+# What burns inside a house: its lamps, and where there is a main switch also what that turns on. The town lies in the
+# open air: its lamps shine into the picture of the sky's light, and people there take the light near the ground.
+burns() { case $1 in power) echo lamp main ;; town) ;; *) echo lamp ;; esac; }
 
 # baked <place> <samples for: walls, sun on them, furniture and people, sun on furniture>
 baked() {
@@ -62,21 +64,27 @@ baked() {
   fi
   for k in $(burns "$1") sky bounce; do jobs+=("$1 $k $2"); done
   jobs+=("$1 sun $3")
-  for k in $(burns "$1") sky bounce; do jobs+=("$1_boxes $k $4" "$1_people $k $4"); done
+  for k in $(burns "$1") sky bounce; do
+    jobs+=("$1_boxes $k $4")
+    if [ "$1" != town ]; then jobs+=("$1_people $k $4"); fi
+  done
   light "$1" "${jobs[@]}" "$1_boxes sun $5"
 }
 
 rough() { baked "$1" 8 4 24 8; }
 fine() { baked "$1" 96 24 72 24; }
 
+# put [house]
 put() {
-  local at out="$work/out" models=("$work/level.raw.glb" "$work/out/level.glb")
-  py light.py finish "$tex" "$work" "$work/game"
-  for at in "${places[@]:1}"; do models+=("$out/$at/shell.raw.glb" "$out/$at/shell.glb" "$out/$at/kit.raw.glb" "$out/$at/kit.glb"); done
+  local at out="$work/out" models=() houses=("${places[@]:1}")
+  if [ $# -gt 0 ]; then houses=("$1"); else models=("$work/level.raw.glb" "$out/level.glb"); fi
+  py light.py finish "$tex" "$work" "$work/game" "$@"
+  for at in "${houses[@]}"; do models+=("$out/$at/shell.raw.glb" "$out/$at/shell.glb" "$out/$at/kit.raw.glb" "$out/$at/kit.glb"); done
   node "$here/pack.mjs" "$modules" "${models[@]}"
   mkdir -p "$assets/level"
-  cp "$work"/game/level/* "$out/level.glb" "$assets/level/"
-  for at in "${places[@]:1}"; do
+  cp "$work"/game/level/* "$assets/level/"
+  if [ $# -eq 0 ]; then cp "$out/level.glb" "$assets/level/"; fi
+  for at in "${houses[@]}"; do
     mkdir -p "$assets/$at"
     cp "$work/game/$at"/* "$out/$at/shell.glb" "$out/$at/kit.glb" "$assets/$at/"
     cp "$tex/${at}_c.webp" "$assets/$at/signs.webp"
@@ -86,9 +94,9 @@ put() {
 for step in "$@"; do
   only=${step#*:}
   case $step in
-    put) put ;;
+    put | put:level) put ;;
     shapes | rough | fine) for place in "${places[@]}"; do "$step" "$place"; done ;;
-    shapes:* | rough:* | fine:*)
+    shapes:* | rough:* | fine:* | put:*)
       if [ -z "${script[$only]:-}" ]; then echo "unknown place: $only" >&2; exit 1; fi
       "${step%%:*}" "$only" ;;
     *) echo "unknown step: $step" >&2; exit 1 ;;

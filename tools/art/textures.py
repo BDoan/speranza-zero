@@ -201,6 +201,44 @@ def stone():
     return c, normal(blur(h, .8), 1.0), np.zeros((N, N)), .90 + .06 * spec(94, 1, 10), np.zeros((N, N))
 
 
+def cobble():
+    """Small granite blocks laid in arcs, two fans on a tile of 3.2 m, as in the old towns of the Alps."""
+    y, x = np.mgrid[0:N, 0:N] / N
+    x = x + (spec(110, 2.4, 3) - .5) * .010
+    y = y + (spec(111, 2.4, 3) - .5) * .010
+    fans, across, rows = 2, 14, 28
+    fan = np.floor(x * fans).astype(int)
+    u = (x * fans) % 1 - .5
+    # Along the arc the blocks keep their width; the arcs lie on top of each other.
+    along = (u + .5 + .035 * np.sin(u * 2 * np.pi)) * across
+    up = y * rows - 3.6 * (1 - (2 * u) ** 2)
+    row = np.floor(up).astype(int)
+    shift = (np.random.default_rng(21).random(rows) - .5)[row % rows] * .9
+    p = np.clip(along + shift * np.clip(np.minimum(along, across - along), 0, 1), 0, across - 1e-6)
+    col = np.floor(p).astype(int)
+    fx, fy = p % 1, up % 1
+    r = np.random.default_rng(22)
+    pick = lambda: r.random((rows, across * fans))[row % rows, (col + fan * across) % (across * fans)]
+    tone, hue, size, high = pick(), pick(), pick(), pick()
+    # How far it is to the joint, with round corners.
+    a, b = np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy)
+    k = .24 + .08 * size
+    edge = np.where((a < k) & (b < k), k - np.hypot(k - a, k - b), np.minimum(a, b))
+    m = step(edge, .045 + .03 * size, .125 + .03 * size)
+    grain, fine = spec(112, .8, 40), spec(113, 1.6, 6)
+    c = mix(mix(solid('#8f8a82'), rgb('#6d6a68'), step(hue, .45, .55)), rgb('#978a79'), step(hue, .84, .90))
+    c = c * (.74 + .34 * tone)[..., None] * (.84 + .30 * grain)[..., None] * (.88 + .22 * fine)[..., None]
+    joint = mix(solid('#5b5144'), rgb('#59603a'), step(spec(114, 1.4, 5), .50, .80) * .7)
+    c = mix(joint * (.8 + .4 * grain)[..., None], c, m)
+    h = step(edge, .02, .30) * (9 + 5 * high) + grain * 1.6 + fine * 2.2
+    return c, normal(blur(h, .9), 1.0), np.zeros((N, N)), .90 - .10 * m * tone, np.zeros((N, N))
+
+
+def brick(folder):
+    """Red bricks, a CC0 photo surface (Poly Haven)."""
+    return wall(folder, 'wall.brick-red', '#9a6248')
+
+
 def tiles():
     y, x = np.mgrid[0:N, 0:N] / N
     cols, rows = 10, 7
@@ -389,6 +427,16 @@ def parquet(folder):
     c = c * (.6 + .4 * load('ao')[..., :1])
     c = c * (rgb('#8a6440') / c.reshape(-1, 3).mean(0))
     z = np.zeros((512, 512))
+    return np.clip(c, 0, 1), n, z, np.clip(arm[..., 1] * 1.05, 0, 1), z
+
+
+def wall(folder, name, tone):
+    """One of the photo surfaces of fitout-assets, coloured to fit."""
+    load = lambda k: np.asarray(Image.open(f'{folder}/{name}_{k}.webp').convert('RGB').resize((N, N), Image.LANCZOS), float) / 255
+    c, n, arm = load('c'), load('n'), load('arm')
+    c = c * (.55 + .45 * load('ao')[..., :1])
+    c = c * (rgb(tone) / c.reshape(-1, 3).mean(0))
+    z = np.zeros((N, N))
     return np.clip(c, 0, 1), n, z, np.clip(arm[..., 1] * 1.05, 0, 1), z
 
 

@@ -153,12 +153,12 @@ class Dressing:
         p = self.w.space @ Vector((x, y, z))
         self.fires.append([round(p.x, 2), round(p.z + .12 * k, 2), round(-p.y, 2), k])
 
-    def case(self, x, y, z=0.0, yaw=0.0, kind='case'):
-        """Something to search. 'case' is a loose box; other kinds are furniture that stands there already: the piece of
-        that name next to the spot, with its open form waiting in the same place."""
+    def case(self, x, y, z=0.0, yaw=0.0, kind='case', name=None):
+        """Something to search. 'case' is a loose box, with a name if it is a special one; other kinds are furniture that
+        stands there already: the piece of that name next to the spot, with its open form waiting in the same place."""
         p = self.w.space @ Vector((x, y, z))
         a = self.w.space.to_euler('XYZ').z + math.radians(yaw)
-        row = [round(p.x, 2), round(p.z, 2), round(-p.y, 2), round(a, 3), kind]
+        row = [round(p.x, 2), round(p.z, 2), round(-p.y, 2), round(a, 3), kind] + ([name] if name else [])
         self.cases.append(row)
         if kind == 'case':
             self.w.solid((1.0, .62, .62), (x, y, z + .31), yaw, 1, 3)

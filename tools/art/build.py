@@ -25,15 +25,15 @@ TILE = {'concrete': 3.0, 'plate': 2.0, 'corrugated': 2.4, 'steel': 2.0, 'stone':
 INDOOR = {'marble': 2.0, 'carpet': 1.0, 'paper': 2.0, 'panel': 2.0, 'glaze': 1.5, 'parquet': 1.6}
 TILE.update(INDOOR)
 # Glass that shines when the mains are on, and panes with a lake behind them.
-TILE.update(mains=1.0, water=1.0)
+TILE.update(mains=1.0, water=1.0, brick=1.2)
 CONCRETE, METAL, WOOD, STONE = 0, 1, 2, 3
 KIND = {'concrete': 0, 'asphalt': 0, 'plaster': 3, 'plate': 1, 'corrugated': 1, 'steel': 1, 'stone': 3, 'tiles': 3,
-        'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1, 'iron': 1, 'fittings': 2, 'furniture': 2, 'marble': 3, 'carpet': 2, 'paper': 3, 'panel': 2, 'glaze': 3, 'parquet': 2, 'mains': 1, 'water': 1}
+        'planks': 2, 'cliff': 3, 'plain': 1, 'glass': 1, 'lamp': 1, 'iron': 1, 'fittings': 2, 'furniture': 2, 'marble': 3, 'carpet': 2, 'paper': 3, 'panel': 2, 'glaze': 3, 'parquet': 2, 'mains': 1, 'water': 1, 'brick': 3}
 # The order in which the game stacks the surfaces (KINDS in src/world/surfaces.ts). Every corner of a building carries its number.
 KINDS = ['concrete', 'plate', 'corrugated', 'steel', 'stone', 'tiles', 'planks', 'plaster', 'cliff', 'asphalt',
-         'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass', 'mains']
+         'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass', 'mains', 'brick']
 # Surfaces whose paint colour goes over everything; on the others it follows the red channel of the data picture.
-PAINTED = ('stone', 'tiles', 'planks', 'cliff', 'marble', 'panel', 'parquet')
+PAINTED = ('stone', 'tiles', 'planks', 'cliff', 'marble', 'panel', 'parquet', 'brick')
 
 
 def rgb(h):
@@ -303,9 +303,11 @@ class World(Kit):
                 self.tube([p, p + Vector((0, 0, h))], r, 4, mat=mat, tint=tint, cap=False)
             for z in (h, h * .52):
                 self.tube([a + Vector((0, 0, z)), b + Vector((0, 0, z))], r, 4, mat=mat, tint=tint, cap=False)
-            if solid:
-                d = b - a
-                self.solid((d.length, .08, h), (a + b) / 2 + Vector((0, 0, h / 2)), math.degrees(math.atan2(d.y, d.x)), METAL, 2)
+            d = b - a
+            flat, n = math.hypot(d.x, d.y), max(1, math.ceil(abs(d.z) / .6))
+            if solid and flat > .05:                # on stairs in short pieces, each at its own height
+                for i in range(n):
+                    self.solid((flat / n, .08, h), a.lerp(b, (i + .5) / n) + Vector((0, 0, h / 2)), math.degrees(math.atan2(d.y, d.x)), METAL, 2)
 
     def rope(self, a, b, sag=.3, r=.02, n=10, mat='plain', tint=DARK, sides=4):
         a, b = Vector(a), Vector(b)
@@ -700,24 +702,31 @@ def materials(tex, signs='decals'):
 
 
 def merge(parts, mats):
-    """One object from many parts, with material slots and a tint per corner."""
-    names = list(mats)
+    """One object from many parts, with material slots and a tint per corner. (Blender's own way to join objects takes
+    minutes for the thousands of parts of a town.)"""
+    bm, slots = bmesh.new(), []
     for ob in parts:
-        me = ob.data
+        me, mat = ob.data, mats[ob['mat']]
+        if mat not in slots:
+            slots.append(mat)
         a = me.attributes.new('tint', 'FLOAT_COLOR', 'CORNER')
         t = np.ones((len(me.loops), 4), np.float32)
         t[:, :3] = np.array(ob['tint'], np.float32) ** 2.2
         a.data.foreach_set('color', t.ravel())
-        q = me.attributes.new('lit', 'INT', 'FACE')
-        q.data.foreach_set('value', np.full(len(me.polygons), int(ob['lit']), np.int32))
-        q = me.attributes.new('room', 'FLOAT', 'FACE')
-        q.data.foreach_set('value', np.full(len(me.polygons), ob['room'], np.float32))
-        q = me.attributes.new('zone', 'INT', 'FACE')
-        q.data.foreach_set('value', np.full(len(me.polygons), int(ob['zone']), np.int32))
-        me.materials.append(mats[ob['mat']])
-    with bpy.context.temp_override(active_object=parts[0], selected_editable_objects=parts, selected_objects=parts, object=parts[0]):
-        bpy.ops.object.join()
-    return parts[0]
+        n = len(me.polygons)
+        for name, kind, value in (('lit', 'INT', int(ob['lit'])), ('room', 'FLOAT', ob['room']), ('zone', 'INT', int(ob['zone']))):
+            me.attributes.new(name, kind, 'FACE').data.foreach_set('value', np.full(n, value, np.float32 if kind == 'FLOAT' else np.int32))
+        me.polygons.foreach_set('material_index', np.full(n, slots.index(mat), np.int32))
+        bm.from_mesh(me)
+    one = parts[0]
+    old = [ob.data for ob in parts]
+    one.data = bpy.data.meshes.new(one.name)
+    bm.to_mesh(one.data)
+    bm.free()
+    for m in slots:
+        one.data.materials.append(m)
+    bpy.data.batch_remove(parts[1:] + old)
+    return one
 
 
 def triangles(ob):

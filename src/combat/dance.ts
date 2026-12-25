@@ -59,8 +59,15 @@ function sober(p: Person): void {
   p.reach.l.w = p.reach.r.w = 0;
 }
 
-interface Party {
+export interface Party {
   who: Target;
+  /** Metres from which one hears it, seconds of music, how far its light reaches, and whether a ball hangs there. */
+  r: number;
+  long: number;
+  far: number;
+  ball: boolean;
+  /** The loop that plays: two beats a second. */
+  song: string;
   p: THREE.Vector3;
   /** Where it began, how high it goes, and the floor below. */
   start: number;
@@ -105,8 +112,19 @@ export class Dance implements Antic {
     const top = Math.max(x.p.y, Math.min(floor + BALL.high, roof ? x.p.y + roof.dist - 0.3 : Infinity));
     sound.play('scratch', x.p, 1);
     arena.noise(x.p, 30, x.who, 'thing');
-    this.parties.push({ who: x.who, p: x.p.clone(), start: x.p.y, top, floor, t: 0, beat: -1, look: 0, fall: 0, music: sound.loop('disco', 0) });
+    this.begin({ who: x.who, r: BALL.r, long: BALL.long, far: FAR, ball: true, song: 'disco', p: x.p.clone(), start: x.p.y, top, floor });
     return true;
+  }
+
+  /** Music from loudspeakers at this place, high over this floor. */
+  public band(song: string, at: THREE.Vector3, floor: number, who: Target, r: number, long: number): Party {
+    return this.begin({ who, r, long, far: r, ball: false, song, p: at.clone(), start: at.y, top: at.y, floor });
+  }
+
+  private begin(x: Omit<Party, 't' | 'beat' | 'look' | 'fall' | 'music'>): Party {
+    const party = { ...x, t: 0, beat: -1, look: 0, fall: 0, music: this.g.arena.sound.loop(x.song, 0) };
+    this.parties.push(party);
+    return party;
   }
 
   public update(dt: number): void {
@@ -121,7 +139,7 @@ export class Dance implements Antic {
     const { fx, sound } = arena;
     x.t += dt;
     const beats = x.t * TEMPO;
-    const over = x.t > BALL.long;
+    const over = x.t > x.long;
     if (!over) {
       const k = Math.min(1, x.t / BALL.rises);
       x.p.y = x.start + (x.top - x.start) * k * (2 - k);
@@ -135,6 +153,10 @@ export class Dance implements Antic {
     } else {
       // The music stops, and it comes down.
       x.music.set(x.p, 0);
+      if (!x.ball) {
+        x.music.stop();
+        return true;
+      }
       x.fall += DROP * dt;
       x.p.y -= x.fall * dt;
       if (x.p.y <= x.floor + BALL.half) {
@@ -144,6 +166,7 @@ export class Dance implements Antic {
         return true;
       }
     }
+    if (!x.ball) return false;
     turn.setFromAxisAngle(UP, x.t * 2.2);
     c.copy(x.p).setY(x.p.y - BALL.half);
     cast.add('disco', c, turn, 1);
@@ -176,8 +199,8 @@ export class Dance implements Antic {
       const a = x.t * 1.1 + i * 2.4;
       const e = -0.15 - 0.55 * (0.5 + 0.5 * Math.sin(x.t * 1.3 + i * 1.9));
       way.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
-      const hit = solids.ray(x.p.x, x.p.y, x.p.z, way.x, way.y, way.z, FAR);
-      to.copy(x.p).addScaledVector(way, hit ? hit.dist - 0.03 : FAR);
+      const hit = solids.ray(x.p.x, x.p.y, x.p.z, way.x, way.y, way.z, x.far);
+      to.copy(x.p).addScaledVector(way, hit ? hit.dist - 0.03 : x.far);
       spot(fx, x.p, to, PARTY[(i + Math.floor(beats / 2)) % PARTY.length], bright, !!hit);
     }
   }
@@ -185,7 +208,7 @@ export class Dance implements Antic {
   private sees(t: Foe, x: Party): boolean {
     if (!t.alive || this.dancers.has(t) || t === x.who) return false;
     t.center(c);
-    if (Math.hypot(c.x - x.p.x, c.z - x.p.z) > BALL.r + t.reach * 0.3 || Math.abs(c.y - x.p.y) > 5) return false;
+    if (Math.hypot(c.x - x.p.x, c.z - x.p.z) > x.r + t.reach * 0.3 || Math.abs(c.y - x.p.y) > 5) return false;
     return this.g.arena.solids.clear(x.p.x, x.p.y - 0.1, x.p.z, c.x, c.y, c.z);
   }
 
@@ -204,7 +227,7 @@ export class Dance implements Antic {
   private move(foe: Foe, d: Dancer, dt: number): void {
     d.age += dt;
     d.left -= dt;
-    if (!foe.alive || d.left <= 0 || d.party.t > BALL.long) {
+    if (!foe.alive || d.left <= 0 || d.party.t > d.party.long) {
       this.leave(foe);
       this.dancers.delete(foe);
       return;
@@ -235,7 +258,7 @@ export class Dance implements Antic {
   /** Nobody can just stand there. */
   private join(dt: number): void {
     const p = this.g.me;
-    const near = this.parties.some((x) => x.t < BALL.long && Math.hypot(p.pos.x - x.p.x, p.pos.z - x.p.z) < BALL.r && Math.abs(p.pos.y - x.floor) < 3);
+    const near = this.parties.some((x) => x.t < x.long && Math.hypot(p.pos.x - x.p.x, p.pos.z - x.p.z) < x.r && Math.abs(p.pos.y - x.floor) < 3);
     const free = near && p.alive && !p.changing && !this.g.throwing && !p.busy && !p.rolling && !p.crouched && p.quiet > 1.2 && p.aimK < 0.05 && Math.hypot(p.vel.x, p.vel.z) < 0.1;
     this.since += dt;
     if (free) groove(p.person, this.parties[0].t * TEMPO, this.joins ? Math.min(1, this.since * 4) : 0);

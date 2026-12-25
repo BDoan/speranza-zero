@@ -19,6 +19,7 @@ and the lift came ten seconds too late. Three rules follow from that.
   yard, solar panels, pines and three lift stations.
 - **The Grand Hotel Acquaferma**: seven floors on the west side of the valley, all of them open. See below.
 - **The machine hall**: inside the dam, behind the two orange gates, with the lake over its ceiling. See below.
+- **Stillwater**: the town below the station, in the middle of its 87th cheese festival. See below.
 - **Lifters**: people who ride down for a living. You are one. So are your rivals.
 - **Wardens**: machines that once guarded the dam and still do. White shells over dark joints, orange where they are
   dangerous. They speak in tones: a rising one means "I saw something".
@@ -76,6 +77,32 @@ too many buttons, hangs the main switch, and a sign that says not to pull it. Wh
 - **Ways up**: the stair tower goes from the hall to the road in ten flights, and the freight lift takes 12 seconds, with music. Ways out: both gates, a
   door in the face of the dam with stairs down to the valley, and lift 4.
 
+**The town of Stillwater** lies behind the station, six metres lower. They were just celebrating their 87th cheese festival, NOBODY LEAVES HUNGRY, and nobody has left since. Garlands
+hang over the streets, the market stands where it stood, and on the square is the largest fondue pot in the world. One can climb into it, by a stairway, for the secret recipe.
+
+- **Ways down**: the stairs beside the station, the old ramp in the west, and the bridge in the east. Ways home: lift 5 at the far end, behind the railway, and the night train.
+- **To walk into**: the bakery LOAF & ORDER, the shoe shop SOLE SURVIVOR, the police station, whose only prisoner is a cow, the CAFÉ AU REVOIR, a toy shop, half a house, the
+  signal box, a goods shed, and a courtyard with stairs up to a flat roof. The big buildings have their shutters down. For now.
+
+| Toy | What it does |
+| :--- | :--- |
+| **The one-ton cheese** | The grand prize stands at the top of the ramp, held by a wedge. Kick the wedge away, and it rolls along Wall Street: over machines, over rivals, over a parked car, over the player. It ends in the wheel of the mill, which then has something to grind again, and what is left is the first prize |
+| **The church bell** | Shoot it, and every machine within 62 m stands there with ringing ears for almost five seconds |
+| **The cow at the drums** | SOUNDCHECK: two rounds of a polka, and everybody within 24 m dances. Whoever dances does not shoot |
+| **The night train** | It runs through town in its sleep, every one to one and a half minutes, snores, and flattens whatever stands on the rails. The red lever in the signal box makes it stop at platform 1 for 24 seconds. There is luggage in the sleeping car, and whoever stays inside goes home with it |
+
+| Who | What they are busy with |
+| :--- | :--- |
+| Three or four machines in a queue | They wait for Black Friday, behind the mannequins that have been there longer. One may walk past, one may stand in line. NOBODY JUMPS THE QUEUE |
+| The fans before the stage | They look at the cow |
+| A Wrecker on platform 1 | It waits for its train |
+| A Mauler beside the fondue | Sleeps. It has eaten too much |
+| A Shrike round the church tower, a Cinder under a bridge, Skitters in the canal and on the tracks | The usual |
+| A Bulwark behind the cheese works (from level 3) | Guards the recipe |
+| Rivals on the courtyard's roof and in the goods shed | They have come for the same things as you |
+
+Fifteen things are only found in the town, from a bag of popcorn to the one microwave that nobody had ever found.
+
 All names the player reads are in `src/config/names.ts`. Names from other games are not used. Ids inside the code and in
 saves (`leaper_gyro_core`, `shani`, `arcKills`) are from the first version and stay, so that old saves load.
 
@@ -85,7 +112,7 @@ saves (`leaper_gyro_core`, `shani`, `arcKills`) are from the first version and s
 2. **Search**: cases, supply pods and what falls out of machines. Pods are marked and hold the best things.
 3. **Trouble**: some groups are there from the start, others are sent. After a fight the director waits about 22 seconds
    before it sends the next one, and never while the player already has more than three enemies close by.
-4. **The lift**: two of the three stations in the valley take you home, and a fourth on top of the dam once the main switch is on. Pull
+4. **The lift**: two of the three stations in the valley take you home, a fourth on top of the dam once the main switch is on, and a fifth at the far end of the town. Pull
    the lever and the cabin needs 19 seconds. The siren tells everybody. It stays for 42 seconds, and its doors need 3.5 seconds to close.
 5. **Up**: 6.5 seconds after the cabin leaves the ground the raid is won. The view turns to the valley, and Cresta lets off
    fireworks over it.
@@ -478,8 +505,8 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 - **They never hide the player for long.** A blast right in front of the lens bursts open to the sides instead of filling the
   screen, and what glows on the ground stays on the ground, below everybody's knees.
 - Goals for the Fold 7: 60 pictures a second, up to 200 draw calls, up to about 900,000 triangles in the biggest fight.
-- **Indoors** it is dark, and the eyes get used to it: the picture gets brighter after a moment, as in life. A lamp on the lifter's
-  strap helps. The settings have a slider for the brightness, for playing in daylight.
+- **Indoors** it is dark, and the eyes get used to it: the picture gets brighter after a moment, as in life. They do the same in a narrow street
+  where the walls keep the sun out. A lamp on the lifter's strap helps. The settings have a slider for the brightness, for playing in daylight.
 - **Auto** lowers the number of dots first, then grass and shadow, and tries again after a while of smooth running
   (`Stage.pace`). 120 pictures a second can be switched on.
 

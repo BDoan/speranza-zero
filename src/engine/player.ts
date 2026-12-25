@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Arena } from '../ai/arena';
 import { Feet, PULL } from '../world/fall';
 import { findVault, onVault, Vault } from './vault';
-import { weatherUniforms } from '../world/materials';
+import { SUN_DIR, weatherUniforms } from '../world/materials';
 import { angleBetween, rnd, turnTo } from '../ai/foe';
 import { AMMO_SPECS, computeWeaponStats, fits, GUNS, GunSpec } from '../combat/ballistics';
 import { AimAssist } from '../combat/aimAssist';
@@ -110,6 +110,9 @@ const HARD = 12.4;
 /** Metres down from which that happens. */
 const SHEER = HARD ** 2 / (2 * PULL);
 
+/** How much more light eyes let in between high walls that keep the sun out. */
+const SHADED = 0.55;
+
 const v0 = new THREE.Vector3();
 const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
@@ -181,6 +184,8 @@ export class Player implements Target {
   /** Set while standing in the lift: the cabin carries the player. */
   public car: THREE.Object3D | null = null;
   public readonly carAt = new THREE.Vector3(0, 0, 0.55);
+  /** And from where one looks: in a cabin from the bench, over the shoulder, through the door. */
+  public readonly carEye = new THREE.Vector3(-0.62, 1.78, -1.02);
   /** Where hits came from: angle on the screen and age. */
   public hits: { from: THREE.Vector3; age: number; hard: number }[] = [];
 
@@ -227,8 +232,10 @@ export class Player implements Target {
   private fast = 0;
   private flash = 0;
   private lightWait = 0;
-  /** How far the eyes have got used to a dark room: 1 outdoors, more inside. */
+  /** How far the eyes have got used to the dark: 1 in the sun, more in a narrow street, most in a dark room. */
   public eyes = 1;
+  /** In one of the great houses. */
+  public indoors = false;
   private eyesGoal = 1;
   private triggered = false;
   private emptyFor = 0;
@@ -672,11 +679,26 @@ export class Player implements Target {
       const roof = !!this.arena.solids.ray(this.pos.x, this.pos.y + 1.7, this.pos.z, 0, 1, 0, 7);
       this.dark = roof && sky + lamps * 3 < (this.dark ? 0.52 : 0.42);
       this.eyesGoal = 1 + 0.8 * (1 - THREE.MathUtils.smoothstep(sky + Math.min(0.8, lamps) * 0.4, 0.14, 0.5));
+      if (!this.indoors) this.eyesGoal = Math.max(this.eyesGoal, 1 + SHADED * THREE.MathUtils.smoothstep(this.shade(), 0.2, 1));
     }
     // Eyes get used to the dark slowly and to daylight fast.
     this.eyes += (this.eyesGoal - this.eyes) * (1 - Math.exp((this.eyesGoal > this.eyes ? -1.3 : -3) * dt));
     this.strapLamp(dt);
     this.camera(dt, camera);
+  }
+
+  /** How much of the ground between here and the wall one looks at lies in the shade, 0..1. */
+  private shade(): number {
+    const s = this.arena.solids;
+    const [x, y, z] = [this.pos.x, this.pos.y + 1.6, this.pos.z];
+    const [dx, dz] = [-Math.sin(this.yaw), -Math.cos(this.yaw)];
+    const far = (s.ray(x, y, z, dx, 0, dz, 24, BLOCKS_EYES)?.dist ?? 24) - 0.4;
+    let dark = 0;
+    for (let i = 0; i <= 4; i++) {
+      const d = Math.max(0, (far * i) / 4);
+      if (s.ray(x + dx * d, y, z + dz * d, SUN_DIR.x, SUN_DIR.y, SUN_DIR.z, 70, BLOCKS_EYES)) dark++;
+    }
+    return dark / 5;
   }
 
   /** The lamp on the strap comes on by itself in dark rooms. */
@@ -1090,8 +1112,7 @@ export class Player implements Target {
     const roll = options.shakeOff ? 0 : this.kick.x * 0.02 + sx * 0.5;
 
     if (this.car) {
-      // In the cabin: from the bench, over the shoulder, through the door.
-      v0.set(-0.62, 1.78, -1.02).applyMatrix4(this.car.matrixWorld);
+      v0.copy(this.carEye).applyMatrix4(this.car.matrixWorld);
       this.camAt.copy(v0);
       cam.position.copy(v0);
       cam.rotation.set(pitch, yaw, roll, 'YXZ');

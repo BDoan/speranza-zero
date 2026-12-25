@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { assets } from '../assets/loader';
 import { LIGHT_TOP, SHARED, WEATHER, weatherUniforms } from './materials';
 import type { LevelData } from './valley';
-import { Solids } from './solids';
+import { Solids, Stretch } from './solids';
 
 export interface Plants {
   group: THREE.Group;
@@ -190,11 +190,13 @@ export async function buildPlants(data: LevelData, solids: Solids, ground: Groun
   make(['cypress0'], trees.filter((t) => t[0] === 'cypress').map((t) => t.slice(1) as number[]), 1.2);
   make(['bush0', 'bush1'], data.bushes as unknown as number[][], 1);
 
-  const heights = new THREE.DataTexture(solids.heights, 161, 161, THREE.RedFormat, THREE.FloatType);
+  const { x0, z0, wide, deep } = solids.area;
+  const heights = new THREE.DataTexture(solids.heights, wide + 1, deep + 1, THREE.RedFormat, THREE.FloatType);
   heights.needsUpdate = true;
-  const cover = coverTexture(data, ground.splat);
+  const cover = coverTexture(data, solids.area, ground.splat);
   const near = {
     uEye: { value: new THREE.Vector2() },
+    uArea: { value: new THREE.Vector4(x0, z0, wide, deep) },
     uHeights: { value: heights },
     uCover: { value: cover },
     uGroundLight: { value: ground.light },
@@ -269,18 +271,21 @@ function plainPositions(m: THREE.Mesh): THREE.BufferGeometry {
 }
 
 /** Where grass (red) and loose stones (green) may lie: not on roads, floors or under walls. */
-function coverTexture(data: LevelData, splat: ImageData): THREE.Texture {
-  const n = 512;
+function coverTexture(data: LevelData, area: Stretch, splat: ImageData): THREE.Texture {
+  // Half as fine as the painted map.
+  const n = splat.width / 2;
+  const rows = splat.height / 2;
   const c = document.createElement('canvas');
-  c.width = c.height = n;
+  c.width = n;
+  c.height = rows;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.fillStyle = '#fff';
-  g.fillRect(0, 0, n, n);
+  g.fillRect(0, 0, n, rows);
   g.fillStyle = '#000';
-  const k = n / 160;
+  const k = n / area.wide;
   const rect = (x: number, z: number, hx: number, hz: number, yaw: number, grow: number) => {
     g.save();
-    g.translate((x + 80) * k, (z + 80) * k);
+    g.translate((x - area.x0) * k, (z - area.z0) * k);
     g.rotate(-yaw);
     g.fillRect(-(hx + grow) * k, -(hz + grow) * k, (hx + grow) * 2 * k, (hz + grow) * 2 * k);
     g.restore();
@@ -288,13 +293,12 @@ function coverTexture(data: LevelData, splat: ImageData): THREE.Texture {
   for (const b of data.boxes) if (b[1] - b[4] < 40 && b[4] > 0.05 && Math.hypot(b[3], b[5]) < 60) rect(b[0], b[2], b[3], b[5], b[6], 0.12);
   for (const f of data.floors) rect(f[0], f[1], f[2], f[3], f[4], 0.25);
   for (const s of data.shelters) rect(s[0], s[1], s[2], s[3], 0, 0.1);
-  const free = g.getImageData(0, 0, n, n).data;
-  const out = new Uint8Array(n * n * 4);
-  const s = splat.width / n;
-  for (let j = 0; j < n; j++) {
+  const free = g.getImageData(0, 0, n, rows).data;
+  const out = new Uint8Array(n * rows * 4);
+  for (let j = 0; j < rows; j++) {
     for (let i = 0; i < n; i++) {
       const o = (j * n + i) * 4;
-      const p = (Math.floor(j * s) * splat.width + Math.floor(i * s)) * 4;
+      const p = (j * splat.width + i) * 8;
       const f = free[o] / 255;
       const grass = splat.data[p];
       const road = splat.data[p + 2];
@@ -303,16 +307,16 @@ function coverTexture(data: LevelData, splat: ImageData): THREE.Texture {
       out[o + 3] = 255;
     }
   }
-  const t = new THREE.DataTexture(out, n, n);
+  const t = new THREE.DataTexture(out, n, rows);
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
 }
 
 const WRAP = /* glsl */ `
-  uniform vec2 uEye; uniform float uDense; uniform sampler2D uHeights, uCover, uGroundLight, uGroundSun;
+  uniform vec2 uEye; uniform vec4 uArea; uniform float uDense; uniform sampler2D uHeights, uCover, uGroundLight, uGroundSun;
   float groundAt( vec2 p ) {
-    vec2 g = clamp( p + 80.0, 0.0, 159.99 ); ivec2 i = ivec2( g ); vec2 f = g - vec2( i );
+    vec2 g = clamp( p - uArea.xy, vec2( 0.0 ), uArea.zw - .01 ); ivec2 i = ivec2( g ); vec2 f = g - vec2( i );
     float a = texelFetch( uHeights, i, 0 ).r, b = texelFetch( uHeights, i + ivec2( 1, 0 ), 0 ).r;
     float c = texelFetch( uHeights, i + ivec2( 0, 1 ), 0 ).r, d = texelFetch( uHeights, i + ivec2( 1, 1 ), 0 ).r;
     return f.x + f.y < 1.0 ? a + ( b - a ) * f.x + ( c - a ) * f.y : d + ( c - d ) * ( 1.0 - f.x ) + ( b - d ) * ( 1.0 - f.y );
@@ -373,7 +377,7 @@ function makeGrass(map: THREE.Texture, near: Record<string, THREE.IUniform>): TH
         '#include <begin_vertex>',
         /* glsl */ `
         vec2 at = wrapped( aSpot.xy, ${GRASS_BOX.toFixed(1)} );
-        vec2 guv = ( at + 80.0 ) / 160.0;
+        vec2 guv = ( at - uArea.xy ) / uArea.zw;
         float cover = texture2D( uCover, guv ).r;
         float eye = distance( at, cameraPosition.xz );
         float edge = 1.0 - smoothstep( .74, .98, max( abs( at.x - uEye.x ), abs( at.y - uEye.y ) ) / ${(GRASS_BOX / 2).toFixed(1)} );
@@ -458,7 +462,7 @@ function makeStones(src: THREE.Mesh[], map: THREE.Texture, near: Record<string, 
           '#include <begin_vertex>',
           /* glsl */ `
           vec2 at = wrapped( aSpot.xy, ${STONE_BOX.toFixed(1)} );
-          vec2 guv = ( at + 80.0 ) / 160.0;
+          vec2 guv = ( at - uArea.xy ) / uArea.zw;
           float cover = texture2D( uCover, guv ).g;
           float edge = 1.0 - smoothstep( .70, .98, max( abs( at.x - uEye.x ), abs( at.y - uEye.y ) ) / ${(STONE_BOX / 2).toFixed(1)} );
           float size = ( .018 + .085 * pow( aSpot.w, 5.0 ) + .02 * fract( aSpot.z * 5.3 ) ) * edge * step( aSpot.z * .92, cover ) * 1.25;
