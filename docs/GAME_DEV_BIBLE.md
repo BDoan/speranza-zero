@@ -99,13 +99,15 @@ beside it.
   the pylon and through the station.
 - **RAID**: your lifter beside the crate. Weather, free kit or own gear, peaceful lifters, GO DOWN.
 - **GEAR**: your gun on the crate, or your lifter while you pick what to wear. What you touch is on them at once.
-- **STASH**: the grid, what a thing is worth and to whom.
+- **STASH**: the grid, what a thing is worth and to whom. What you choose stands large on a plate, with who pays the most for it.
 - **TOWN**: Odile, Bram and Dr. Seva under the station roof with their jobs, the workbench, and the new cable line.
 - **Settings**: the cog in the corner.
 
 The bar below is a cable with a small cabin that rides to the page you are on. GO DOWN shuts the orange doors of the cabin
 over the whole screen, the metres count down from 2,140, and the doors open on the ride, which counts on to 1,480. The same
-doors bring you home. After a raid the town stands there to greet you, or your crate stands there without you.
+doors bring you home. After a raid the town stands there to greet you, or your crate stands there without you. The page beside it begins
+with the best thing you brought, large, with turning rays behind it if it is rare. All the rest stands on a shelf below: tap a thing, and it
+tells you about itself. What was sold on the way in carries a stamp. Whoever stayed below sees what is still safe in the pocket.
 
 ## 4. Fighting
 
@@ -307,6 +309,10 @@ else first is left alone. Whoever has come home once never sees any of it again.
 tap on the same spot is TAKE ALL. What is in it comes to light one after the other, and next to each thing is how much room
 it takes. The bag alone shows what you have on you instead: gun, health, shield, and medicine to use with one tap. The valley
 goes on meanwhile, and you can walk; a tap beside the sheet closes it. Only the pause menu stops the time.
+
+**Things have faces.** Everything one can find, and all medicine, is a picture of the thing itself, taken in one light, in the bag, in cases, on
+the cards, in the stash and in town. Gear shows the piece itself. The colour of the tile says how rare it is, and a long thing lies long. Look
+closely: labels, maps and tags have something to say too.
 
 **The map** hangs from the top like the bag, and the valley goes on below it. It opens on the whole valley, or on the floor of the hotel
 that you stand on, and it shows what somebody could know who walks there: the way so far, the lifts and how long they take, the supply pod,

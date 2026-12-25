@@ -5,8 +5,9 @@ import places from './finds.json';
 import { icon, lootIcon } from './icons';
 
 /**
- * Pictures of what lies in cases. The 32 things of the valley were photographed beforehand, all in one file (see
- * `tools/art/finds.py`); gear is photographed by the game itself. Until a picture is there, a thing shows its sign.
+ * Pictures of what lies in cases. The things of the valley and the medicine were photographed beforehand, all in one
+ * file (see `tools/art/finds.py`); gear is photographed by the game itself. Until a picture is there, a thing shows its
+ * sign.
  */
 const AT: Record<string, number[]> = places.at;
 /** Kept, so that the browser does not throw the unpacked picture away. */
@@ -36,9 +37,9 @@ export function photographer(c: Camera): void {
 }
 
 /** One of the things of the valley as SVG text, or its sign. */
-export function find(id: string): string {
+export function find(id: string, sign = lootIcon(id)): string {
   const at = AT[id];
-  if (!at || !sheet) return icon(lootIcon(id));
+  if (!at || !sheet) return icon(sign);
   const [x, y, w, h] = at;
   // The inner frame cuts off the neighbours, the outer one fits the picture into any box.
   return `<svg class="shot w${w} h${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><svg width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}"><image href="${sheet.src}" width="${places.cols}" height="${places.rows}"/></svg></svg>`;

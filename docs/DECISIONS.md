@@ -416,3 +416,15 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Half the steps for a usual way, and 1 of 1,500 random pairs without a way instead of 17 of 600. It costs a third of a second
   while loading. A map of 300 or 400 m will need more: rough ways between buildings first, and fine ones only near by.
 
+## ADR-044: Finds are photographed beforehand, gear by the game itself
+- **Status:** Accepted (25 December 2026; the owner wants menus and raid screen to look and feel like those of similar games).
+- **Context:** In games like this the bag is the reward: one looks at things, compares them and is glad about them. Ours showed the same few thin
+  line signs for everything, and the best find of a raid was a line in a list. The game can photograph gear itself, because it has models of it.
+  Finds never lie around as models, so there was nothing to photograph.
+- **Decision:** Every find gets a small model, made by a script like all our art, and is photographed beforehand with real light, glass and metal: better
+  than the phone could do it, and with nothing to do for it. All pictures are on one sheet of 256 pixels for each cell of the bag, so that a big thing
+  has a big picture. Gear is still photographed by the game: there is more of it, it changes, and one wears it. A picture shows the thing alone; how
+  rare it is stays the business of the tile. Labels and papers carry jokes, for those who look closely.
+- **Consequences:** One download of about 800 KB that nobody waits for. A new find costs a model of some thirty lines; until it has one it shows its sign.
+  The models could lie in the cases of the valley one day, but they are made for a picture and would have to become lighter first.
+

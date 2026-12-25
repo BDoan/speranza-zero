@@ -44,7 +44,7 @@ def text(d, at, t, name, size, fill, anchor='mm', turn=0, im=None):
         d.text(at, t, font=font(name, size), fill=fill, anchor=anchor)
         return
     f = font(name, size)
-    w, h = int(f.getlength(t)) + 20, int(size * 1.6)
+    w, h = int(f.getlength(t) + size * .8), int(size * 1.6)
     layer = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     ImageDraw.Draw(layer).text((w / 2, h / 2), t, font=f, fill=(*fill[:3], 255), anchor='mm')
     layer = layer.rotate(turn, expand=True, resample=Image.BICUBIC)
@@ -299,9 +299,161 @@ def label_battery(w=256, h=256):
     return im
 
 
+def label_lunch(w=512, h=160):
+    """A strip of tape with somebody's opinion on it."""
+    im = aged(w, h, 64, (238, 226, 188), (196, 172, 118), .18)
+    d = ImageDraw.Draw(im)
+    text(d, (w / 2 - 6, h / 2 - 4), 'NOT YOURS', 'caveat700', 112, (34, 32, 44), turn=2, im=im)
+    return im
+
+
+def memo(w=640, h=768):
+    """The printed zero was not cheerful enough."""
+    im = aged(w, h, 65, (244, 238, 220), (196, 164, 110), .22)
+    d = ImageDraw.Draw(im)
+    d.rectangle([36, 92, w - 37, 186], fill=(236, 170, 30))
+    text(d, (w / 2, 140), 'SAFETY FIRST', 'barlow700', 92, (28, 26, 28))
+    text(d, (w / 2, 244), 'DAYS SINCE THE', 'barlow700', 72, INK)
+    text(d, (w / 2, 316), 'LAST ACCIDENT', 'barlow700', 72, INK)
+    d.rounded_rectangle([96, 380, 326, 676], 18, fill=(250, 246, 234), outline=INK, width=9)
+    text(d, (211, 528), '0', 'barlow700', 330, RED)
+    # The second one came later, with a face.
+    pen = (32, 78, 168)
+    d.line(ring(452, 530, 92, 126, -84, 60, 24) + ring(450, 532, 95, 130, 60, 292, 36), fill=pen, width=21, joint='curve')
+    for x in (420, 484):
+        d.ellipse([x - 11, 484, x + 11, 512], fill=pen)
+    d.line(ring(452, 540, 46, 48, 16, 160, 16), fill=pen, width=13, joint='curve')
+    # And somebody put his coffee down.
+    stain = Image.new('L', (w, h), 0)
+    e = ImageDraw.Draw(stain)
+    e.ellipse([420, 610, 620, 810], outline=130, width=12)
+    e.ellipse([426, 614, 616, 804], outline=70, width=20)
+    im.paste((140, 92, 46), (0, 0), stain.filter(ImageFilter.GaussianBlur(3)))
+    return im
+
+
+def portrait(w=512, h=720):
+    """Employee of the month, in his good bow tie."""
+    y, x = np.mgrid[0:h, 0:w]
+    cx, cy, r = w / 2, h * .42, w * .43
+    back = 1 - np.hypot((x - cx) / w, (y - cy) / h) * 1.15
+    c = np.array((226, 200, 156))[None, None] * np.clip(back, .42, 1)[..., None]
+    im = Image.fromarray(c.clip(0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    # A curtain, a table, and on it the turbine.
+    for i in range(0, w, 46):
+        d.rectangle([i, 0, i + 12, h * .80], fill=tuple(int(q * .82) for q in im.getpixel((i, 40))))
+    d.rectangle([0, h * .80, w, h], fill=(96, 70, 46))
+    d.rectangle([0, h * .80, w, h * .80 + 8], fill=(188, 152, 104))
+    dark, mid, light = (70, 54, 40), (150, 122, 86), (238, 218, 180)
+    d.polygon([(cx - r * .78, cy + r * .5), (cx + r * .78, cy + r * .5), (cx + r * 1.04, h * .84), (cx - r * 1.04, h * .84)], fill=dark)
+    for q, f in ((1.0, dark), (.96, mid), (.84, light), (.80, dark)):
+        d.ellipse([cx - r * q, cy - r * q, cx + r * q, cy + r * q], fill=f)
+    for i in range(12):
+        a = math.radians(i * 30 + 8)
+        px, py = cx + math.cos(a) * r * .90, cy + math.sin(a) * r * .90
+        d.ellipse([px - 7, py - 7, px + 7, py + 7], fill=dark)
+        # Blades, bent.
+        b = [(cx + math.cos(a + t * .62) * r * (.24 + t * .53), cy + math.sin(a + t * .62) * r * (.24 + t * .53)) for t in np.linspace(0, 1, 8)]
+        e = [(cx + math.cos(a + .30 + t * .50) * r * (.24 + t * .53), cy + math.sin(a + .30 + t * .50) * r * (.24 + t * .53)) for t in np.linspace(1, 0, 8)]
+        d.polygon(b + e, fill=light if i % 2 else (212, 186, 144))
+        d.line(b, fill=dark, width=4)
+    for q, f in ((.30, dark), (.26, light), (.15, mid)):
+        d.ellipse([cx - r * q, cy - r * q, cx + r * q, cy + r * q], fill=f)
+    # The bow tie.
+    ty = cy + r * 1.16
+    for q in (-1, 1):
+        d.polygon([(cx, ty), (cx + q * 84, ty - 48), (cx + q * 92, ty), (cx + q * 84, ty + 48)], fill=(116, 36, 34))
+        d.line([(cx + q * 18, ty), (cx + q * 74, ty - 14)], fill=(70, 20, 22), width=5)
+    d.ellipse([cx - 20, ty - 22, cx + 20, ty + 22], fill=(146, 48, 42))
+    # Old photographs are pale at the rim.
+    a = np.asarray(im).astype(np.float32)
+    v = np.clip(np.hypot((x - cx) / (w * .62), (y - h / 2) / (h * .62)) - .62, 0, 1)[..., None]
+    a = a * (1 - v * .9) + np.array((222, 204, 168)) * v * .9
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8))
+
+
+def label_month(w=768, h=256):
+    im = Image.new('RGB', (w, h), (214, 168, 74))
+    d = ImageDraw.Draw(im)
+    d.rectangle([14, 14, w - 15, h - 15], outline=(92, 62, 22), width=6)
+    text(d, (w / 2, 76), 'EMPLOYEE', 'cinzel800', 84, (54, 34, 14))
+    text(d, (w / 2, 146), 'OF THE MONTH', 'cinzel800', 50, (54, 34, 14))
+    # Eleven years.
+    for i in range(11):
+        px, py = w / 2 + (i - 5) * 56, 204
+        star = [(px + math.sin(math.radians(q * 36)) * (20 if q % 2 == 0 else 8), py - math.cos(math.radians(q * 36)) * (20 if q % 2 == 0 else 8)) for q in range(10)]
+        d.polygon(star, fill=(150, 40, 30))
+    return im
+
+
+def tag(n, w=256, h=352):
+    """Three people who did not trust each other."""
+    im = aged(w, h, 66 + n, ((236, 224, 190), (240, 214, 170), (226, 226, 206))[n], (186, 150, 96), .3)
+    d = ImageDraw.Draw(im)
+    d.ellipse([w / 2 - 26, 22, w / 2 + 26, 74], fill=(150, 70, 40))
+    d.ellipse([w / 2 - 14, 34, w / 2 + 14, 62], fill=(40, 30, 26))
+    ink = ((40, 50, 120), (30, 30, 34), (176, 32, 30))[n]
+    text(d, (w / 2, 186), ('OK', 'OK?', 'OK!!')[n], 'caveat700', (142, 118, 112)[n], ink, turn=(6, -4, 9)[n], im=im)
+    pts = [(36 + i * 15, 288 + math.sin(i * (1.9, 2.6, 1.3)[n]) * (20 - i * .7)) for i in range(13)]
+    d.line(pts, fill=ink, width=7, joint='curve')
+    return im
+
+
+def plaster(n, w=768, h=256):
+    """One is for grown-ups."""
+    base = ((226, 170, 124), (104, 190, 214))[n]
+    im = Image.new('RGB', (w, h), base)
+    d = ImageDraw.Draw(im)
+    for i in range(int(w / 32)):
+        for j in range(7):
+            px, py = 16 + i * 32 + (j % 2) * 16, 32 + j * 32
+            if not w * .32 < px < w * .68:
+                d.ellipse([px - 4, py - 4, px + 4, py + 4], fill=tuple(int(q * .74) for q in base))
+    d.rounded_rectangle([w * .33, 14, w * .67, h - 15], 14, fill=tuple(int(q * .90 + 25) for q in base), outline=tuple(int(q * .80) for q in base), width=5)
+    if n:
+        # Ducks.
+        for px, py, z in ((w * .5, h * .5, 1.5), (w * .15, h * .5, 1.0), (w * .85, h * .5, 1.0)):
+            y = (252, 214, 56)
+            d.ellipse([px - 40 * z, py - 8 * z, px + 34 * z, py + 40 * z], fill=y)
+            d.polygon([(px - 38 * z, py + 14 * z), (px - 58 * z, py - 10 * z), (px - 16 * z, py + 4 * z)], fill=y)
+            d.ellipse([px + 2 * z, py - 44 * z, px + 46 * z, py], fill=y)
+            d.polygon([(px + 42 * z, py - 30 * z), (px + 66 * z, py - 20 * z), (px + 42 * z, py - 12 * z)], fill=(240, 120, 30))
+            d.ellipse([px + 24 * z, py - 32 * z, px + 33 * z, py - 22 * z], fill=(30, 26, 30))
+    return im
+
+
+def label_time(w=256, h=192):
+    im = Image.new('RGB', (w, h), (246, 244, 236))
+    d = ImageDraw.Draw(im)
+    text(d, (w / 2, 46), 'TIME:', 'barlow700', 66, INK)
+    text(d, (w / 2, 128), 'NOW!', 'caveat700', 104, RED, turn=5, im=im)
+    return im
+
+
+def ruler(w=128, h=1024):
+    im = aged(w, h, 70, (232, 184, 92), (180, 122, 48), .2)
+    d = ImageDraw.Draw(im)
+    for i in range(1, 41):
+        y = i * h / 41
+        d.line([(0, y), ((62, 30, 30, 30, 44, 30, 30, 30)[i % 8], y)], fill=INK, width=5)
+        if i % 8 == 0:
+            text(d, (92, y), str(i // 8), 'barlow700', 62, INK)
+    return im
+
+
+def label_kit(w=512, h=128):
+    im = aged(w, h, 71, (242, 234, 208), (196, 172, 118), .15)
+    d = ImageDraw.Draw(im)
+    text(d, (w / 2, h / 2 - 2), 'MOSTLY PLASTERS', 'barlow700', 72, INK)
+    return im
+
+
 DRAWN = {
     'survey': survey, 'plans': plans, 'cableway': cableway, 'page0': lambda: page(0), 'page1': lambda: page(1), 'seed': label_seed, 'oil': label_oil,
-    'bottle': label_bottle, 'pills': label_pills, 'soap': label_soap, 'tape': label_tape, 'dressing': label_dressing, 'battery': label_battery
+    'bottle': label_bottle, 'pills': label_pills, 'soap': label_soap, 'tape': label_tape, 'dressing': label_dressing, 'battery': label_battery,
+    'lunch': label_lunch, 'memo': memo, 'portrait': portrait, 'month': label_month, 'tag0': lambda: tag(0), 'tag1': lambda: tag(1), 'tag2': lambda: tag(2),
+    'plaster0': lambda: plaster(0), 'plaster1': lambda: plaster(1), 'time': label_time, 'ruler': ruler, 'kit': label_kit
 }
 
 

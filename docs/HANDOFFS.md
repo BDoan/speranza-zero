@@ -5,6 +5,34 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #033: Pictures of everything one can find
+- **Date:** 25 December 2026
+- **What it is:** the 38 things that lie in cases and the five kinds of medicine have a picture instead of a line sign, everywhere: bag, cases,
+  cards, stash, town, gear page. Gear shows a photograph of the piece itself. The page after a raid begins with the best find, and all the rest
+  stands on a shelf instead of in a list. Why like this: ADR-044.
+
+### Where things are
+- `tools/art/finds.py`: one small model per thing, and the photographer. `finds_paper.py`: everything written or drawn on them. How to call them
+  stands at the top of the first one. They write `public/assets/finds/finds.webp` (all pictures on one sheet) and `src/ui/finds.json` (where each
+  lies on it).
+- `src/ui/finds.ts`: `find(id)` gives the picture as SVG text, `showGear(host, key)` lets the game photograph a piece of gear, `show(host, item)`
+  takes either. Until a picture is there, a thing shows its line sign, so nobody waits for them.
+- `src/ui/pages/after.ts`: `haul()` is the best find with its story, `shelf()` packs all others into rows eight cells wide.
+- `src/ui/raidSheets.ts`, `src/ui/raid/cards.ts`, `src/ui/pages/{stash,desk,gear}.ts`, `src/ui/parts.ts` (`tile`, `row`) use them.
+
+### Good to know
+- **A new thing** needs its line in `LOOT_TEMPLATES`, a function in `finds.py` and a line in its table `THINGS`. Photograph only that one (about 30
+  seconds), then run `finds.py atlas`: the sheet grows by itself. The other pictures are not in the repository: photograph all of them once
+  (20 minutes) if there is no folder with them.
+- Without a picture a thing shows its line sign, and nothing breaks.
+- Names of CSS movements (`@keyframes`) count for the whole game, not for one file. Four of them had the same name in two files, so the lift's
+  card blinked and small notices came in wrongly. Look first whether a name is taken.
+- Rays stand behind epic and mythic things on the page after a raid and in the stash (`.home .epic > i:has(> .shot)::before`).
+
+### Checked
+CHECKED_LINES
+- **Not checked:** the real phone, and Firefox and Safari.
+
 ## Handoff #032: The machine hall inside the dam
 - **Date:** 25 December 2026
 - **What it is:** the second huge building, behind the two orange gates in the dam: a hall 72 m long and 16 m high under the lake, a

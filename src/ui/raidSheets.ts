@@ -9,7 +9,7 @@ import { LootItem } from '../types/game';
 import { LootBox } from '../world/loot';
 import { capFor, keyed, press } from './caps';
 import { clock, el, esc, Live, money } from './dom';
-import { show } from './finds';
+import { find, show } from './finds';
 import { icon } from './icons';
 import { Chart } from './map/chart';
 import type { Land } from './map/land';
@@ -320,7 +320,7 @@ export class RaidSheets {
     const meds = (Object.keys(MEDS) as MedId[]).map((id) => {
       const n = p.meds[id];
       const m = el(`button.dose${n && p.helps(id) ? '.now' : ''}`, { 'data-med': id, 'aria-label': `${MED_INFO[id].label}, ${n}` });
-      m.innerHTML = `${icon(MEDS[id])}<b>${n}</b><small>${MED_INFO[id].label}</small>${capFor(id)}`;
+      m.innerHTML = `${find(id, MEDS[id])}<b>${n}</b><small>${MED_INFO[id].label}</small>${capFor(id)}`;
       if (!n) m.setAttribute('disabled', '');
       m.addEventListener('click', () => {
         if (!p.helps(id)) return this.act.click('deny');

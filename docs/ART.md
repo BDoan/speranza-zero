@@ -19,7 +19,7 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 | Most icons (`src/ui/icons.ts`) | Phosphor Icons 2.1, npm `@phosphor-icons/core` | MIT |
 | Wardens, guns, lift cabins, cases, buildings, terrain, plants, the other icons | made for this game | as this repository |
 | Loading pictures (`public/cover*.webp`), pictures of the dam (`src/ui/pictures`) | taken in the game; snow and rain drawn over it | as this repository |
-| Pictures of the 32 things that lie in cases (`public/assets/finds`) | models of our own, photographed by `finds.py` | as this repository |
+| Pictures of the 38 things that lie in cases, and of the medicine (`public/assets/finds`) | models of our own, photographed by `finds.py` | as this repository |
 | Pictures of guns and faces in the menus | taken by the game itself when it runs (`src/engine/pictures.ts`, `lobby.ts`) | as this repository |
 | Fire and smoke (`public/assets/fx/fire.webp`) | simulated by `tools/fx` | as this repository |
 | Music, voice, recorded sounds | see [SOUND.md](SOUND.md) | for this game, some CC0 |
@@ -49,7 +49,7 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `arsenal.py`, `household.py`, `gunparts.py` | The ten unusual guns, one file each: six of iron, four out of things from home, and what both are made with. The game loads one only when somebody carries it |
 | `oddities.py` | The 13 odd attachments, all in one file (`public/assets/guns/oddities.glb`), parts that move as nodes of their own, and where those turn (`oddities.json`) |
 | `gadgets.py` | What one can throw, and what it leaves behind: ducklings, a snowman, a heap of snow. All in one file with one picture (`public/assets/guns/gadgets.glb`) |
-| `finds.py`, `finds_paper.py` | The 32 things one finds: a small model of each, photographed in one light onto one sheet (`public/assets/finds/finds.webp`), and where each lies on it (`src/ui/finds.json`). The second one draws the maps, plans, labels and pages (all about 15 minutes) |
+| `finds.py`, `finds_paper.py` | The 38 things one finds and the five kinds of medicine: a small model of each, photographed in one light onto one sheet (`public/assets/finds/finds.webp`), and where each lies on it (`src/ui/finds.json`). The second one draws the maps, plans, labels and pages (all about 20 minutes) |
 | `gear.py` | Helmets, vests and backpacks on the common body, each a node of its own, all in one file with one picture of 2048² (`public/assets/gear/worn.glb`), and a light version of the same for people from 4 m on |
 | `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
 | `terrain.py`, `ground.py`, `level.py`, `kit.py`, `bl.py`, `decals.py`, `plants.py`, `props.py` | The valley, its buildings, plants, cabin and cases, and the simple solids for walking and shooting |

@@ -391,6 +391,12 @@
   height: 23px;
 }
 
+.sheets .dose .shot {
+  width: 46px;
+  height: 46px;
+  margin: -4px 0 -3px;
+}
+
 .sheets .dose b {
   position: absolute;
   right: 5px;

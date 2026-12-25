@@ -1,6 +1,6 @@
-"""What one finds down there: models of all 32 things, and a picture of each.
+"""What one finds down there: models of all 38 things and of the medicine, and a picture of each.
 
-    python -I finds.py <fonts> <out folder> [thing …]          pictures: <thing>.png for every thing (all: 15 minutes)
+    python -I finds.py <fonts> <out folder> [thing …]          pictures: <thing>.png for every thing (all: 20 minutes)
     DRAFT=1 python -I finds.py <fonts> <out folder> [thing …]  small and grainy, all on one sheet: sheet.jpg
     python -I finds.py atlas <out folder>                      the pictures into public/assets/finds/finds.webp, and where
                                                                each lies in it into src/ui/finds.json
@@ -12,7 +12,8 @@ of what was taken, so many cells wide).
 Blender axes: up is +Z, the front looks along -Y, the origin lies on the floor under the middle. They are modelled
 as large as they lie in a case, about 0.2 to 0.3 m, whatever they are: a phone is small.
 
-A new thing needs a line in LOOT_TEMPLATES (src/types/game.ts), a function here, and a line in THINGS.
+A new thing needs a line in LOOT_TEMPLATES (src/types/game.ts), a function here, and a line in THINGS; then only it has
+to be photographed, and `atlas` packs all of them again.
 """
 import json
 import math
@@ -1089,22 +1090,22 @@ def gold_bar(k, s):
     ingot(k, s, T(.016, .012, .0535) @ R(9, 'Z'), '999.9')
 
 
-def ingot(k, s, m, t):
-    L, w, h = .220, .078, .052
+def ingot(k, s, m, t, L=.220, w=.078, h=.052, metal='pure', sunk='pure2', stamp='stamp', side=.030, face=.022):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1)
     for v in bm.verts:
         q = .76 if v.co.z > 0 else 1.0
         v.co = V((v.co.x * (L - (.022 if v.co.z > 0 else 0)), v.co.y * w * q, (v.co.z + .5) * h))
     bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.0050, segments=3, profile=.5, affect='EDGES', clamp_overlap=True)
-    k.add(bm, m=m, mat=s['pure'])
+    k.add(bm, m=m, mat=s[metal])
     # Sunk into the top, and stamped into the long side.
     top = m @ T(0, 0, h)
-    k.prism([(-.082, -.0195), (.082, -.0195), (.082, .0195), (-.082, .0195)], .0010, .0004, 1, m=top @ T(0, 0, .0001), axis='Z', mat=s['pure2'])
+    a, b = L / 2 - .028, w / 4
+    k.prism([(-a, -b), (a, -b), (a, b), (-a, b)], .0010, .0004, 1, m=top @ T(0, 0, .0001), axis='Z', mat=s[sunk])
     if t:
         lean = m @ T(0, -w / 2 * .88, h / 2) @ R(-math.degrees(math.atan2(w * .12, h)), 'X')
-        letters(k, t, .030, lean @ V((0, -.0004, .0002)), lean.to_3x3() @ V((1, 0, 0)), lean.to_3x3() @ V((0, 0, 1)), s['stamp'])
-        letters(k, t, .022, top @ V((0, 0, .0009)), m.to_3x3() @ V((1, 0, 0)), m.to_3x3() @ V((0, 1, 0)), s['stamp'])
+        letters(k, t, side, lean @ V((0, -.0004, .0002)), lean.to_3x3() @ V((1, 0, 0)), lean.to_3x3() @ V((0, 0, 1)), s[stamp])
+        letters(k, t, face, top @ V((0, 0, .0009)), m.to_3x3() @ V((1, 0, 0)), m.to_3x3() @ V((0, 1, 0)), s[stamp])
 
 
 def ledger(k, s):
@@ -1139,6 +1140,366 @@ def ledger(k, s):
     k.ribbon(smooth([m @ V((.030, .004, .004)), m @ V((.034, -.020, .000)), m @ V((.040, -.050, .001)), m @ V((.052, -.080, .003))], 4), [V((0, 0, 1))] * 13, .012, .0012, mat=s['crimson'])
 
 
+# ---------------------------------------------------------------- things out of the dam
+
+def lunch_box(k, s):
+    """The sandwich has outlived its owner. It looks better than most of us."""
+    m = T(-.006, .050, .004) @ R(-8, 'Z')
+    W, D, H = .196, .096, .096
+    k.box((W, D, H), .010, 3, m=m @ T(0, 0, H / 2), mat=s['lunch'])
+    # A lid like a barn's roof: room for the flask.
+    r = D / 2
+    k.prism([(math.cos(a) * r, .010 + math.sin(a) * r * .92) for a in np.linspace(0, math.pi, 15)] + [(-r, 0), (r, 0)], W, .004, 2, m=m @ T(0, 0, H + .003), mat=s['lunch'])
+    k.box((W + .006, D + .006, .008), .003, 2, m=m @ T(0, 0, H + .002), mat=s['tin'])
+    for x in (-1, 1):
+        k.box((.026, .0060, .034), .002, 2, m=m @ T(x * .080, -D / 2 - .0030, H), mat=s['tin'])
+        k.box((.018, .0060, .014), .002, 2, m=m @ T(x * .080, -D / 2 - .0070, H + .008), mat=s['tin'])
+    top = H + .010 + r * .92
+    k.tube([m @ p for p in smooth([V((-.046, 0, top - .004)), V((-.044, 0, top + .018)), V((-.030, 0, top + .026)), V((.030, 0, top + .026)), V((.044, 0, top + .018)), V((.046, 0, top - .004))], 5)], .0074, 10, mat=s['dark'])
+    panel(k, .112, .035, s['p_lunch'], m @ T(-.010, -D / 2 - .0006, H * .69) @ R(-3, 'Y'))
+    # The sandwich on its paper: two halves, one on the other's shoulder.
+    k.box((.172, .104, .0016), .0004, 1, m=T(.030, -.082, .0014) @ R(7, 'Z'), mat=s['white3'])
+    for q in (T(-.012, -.084, .003) @ R(-16, 'Z') @ S(.90, .90, .90), T(.062, -.098, .003) @ R(12, 'Z') @ S(.90, .90, .90)):
+        sandwich(k, s, q)
+
+
+def sandwich(k, s, m):
+    """Half of one, cut from corner to corner, with the cut side in front."""
+    tri = lambda a, d=0.0: [(-a, d), (a, d), (0, a + d)]
+    z = 0
+
+    def slab2(pts, h, mat, bevel=.002, dz=0.0):
+        k.prism(pts, h, bevel, 2, m=m @ T(0, 0, z + h / 2 + dz), axis='Z', mat=s[mat])
+    for i in range(2):
+        slab2(tri(.056), .0150, 'crumb', .0024)
+        # Its crust runs round the two short sides.
+        for sx in (-1, 1):
+            q = m @ T(sx * .0285, .0285, z + .0075) @ R(-45 * sx, 'Z')
+            k.box((.082, .0050, .0156), .0022, 2, m=q, mat=s['crust2'])
+        z += .0150
+        if i:
+            break
+        # Lettuce, cheese, tomato, ham and more lettuce.
+        def leaf(u, v, z=z, k0=0.0):
+            x = (u - .5) * 2
+            d = -.0066 + v * .060 * (1 - abs(x))
+            return V((x * .061, d, z + .0035 + (.0034 * math.sin(u * 31 + k0) * (1 - v) ** 2)))
+        grid(k, lambda u, v: m @ leaf(u, v), 60, 5, s['lettuce'], .0010)
+        z += .0050
+        slab2(tri(.0575, -.0030), .0046, 'cheese', .0010)
+        z += .0046
+        for x, y in ((-.030, .0072), (0, .0072), (.030, .0072)):
+            k.cyl(.0135, .0056, bevel=.0014, seg=22, m=m @ T(x, y, z + .0028), mat=s['tomato'])
+        z += .0056
+        slab2(tri(.0580, -.0036), .0040, 'ham', .0014)
+        slab2(tri(.0560, -.0020), .0034, 'ham', .0014, .0042)
+        z += .0076
+        grid(k, lambda u, v: m @ leaf(u, v, z - .0004, 2.0), 60, 5, s['lettuce'], .0010)
+        z += .0046
+
+
+def safety_memo(k, s):
+    """Days since the last accident: 0. Someone added a second zero to feel better."""
+    lean = T(0, .040, .006) @ R(-22, 'X')
+    W, H = .196, .252
+    k.box((W, .0070, H), .003, 2, m=lean @ T(0, .0040, H / 2), mat=s['walnut'])
+    # The sheet, with a corner that will not lie down.
+    w, h = .176, .211
+
+    def f(u, v):
+        x, z = (u - .5) * w, .010 + v * h
+        c = max(0, (u - .62) / .38 + (.34 - v) / .34 - 1)
+        return lean @ V((x - c * .006, -.0012 - .030 * c * c, z + c * .010))
+    grid(k, f, 14, 16, s['p_memo'], .0008, s['white3'], sharp=0)
+    c = lean @ T(0, -.0030, H - .016)
+    k.box((.100, .0060, .030), .003, 2, m=c, mat=s['tin'])
+    k.cyl(.0080, .104, bevel=.001, seg=16, m=c @ T(0, -.0030, .010), axis='X', mat=s['tin'])
+    k.prism([(-.026, 0), (.026, 0), (.016, .030), (-.016, .030)], .0040, .0016, 2, m=c @ T(0, -.0010, .012), axis='Y', mat=s['tin'])
+    k.cyl(.0070, .0050, bevel=.001, seg=16, m=c @ T(0, -.0020, .032), axis='Y', mat=s['dark'])
+    # The pen of the optimist.
+    m = T(.010, -.074, .0100) @ R(-13, 'Z')
+    k.cyl(.0092, .100, bevel=.002, seg=20, m=m, axis='X', mat=s['capwhite'])
+    k.cyl(.0096, .030, bevel=.003, seg=20, m=m @ T(-.062, 0, 0), axis='X', mat=s['marker'])
+    k.lathe([(.0088, 0), (.0070, .008), (.0044, .010), (.0040, .018), (.0016, .022), (0, .022)], 16, m=m @ T(.050, 0, 0) @ R(90, 'Y'), mat=s['marker'])
+    # Its cap, some way off.
+    k.lathe([(.0070, .0), (.0100, 0), (.0104, .003), (.0104, .034), (.0080, .038), (0, .038)], 20, m=T(.084, -.066, .0104) @ R(38, 'Z') @ R(90, 'Y'), mat=s['marker'])
+
+
+def foreman_whistle(k, s):
+    """One blast: back to work. Two blasts: run. Three: too late."""
+    m = T(-.016, .004, .064) @ R(-16, 'Y')
+    r, w = .050, .054
+    # Round behind, flat in front: one outline, as thick as a thumb.
+    back = [(math.cos(a) * r, math.sin(a) * r) for a in np.radians(np.linspace(74, 332, 26))]
+    out = back + [(.058, -.006), (.066, .004), (.128, .010), (.132, .014), (.132, .038), (.128, .042), (.062, .0485)]
+    k.prism(out, w, .004, 3, m=m, axis='Y', mat=s['brass3'])
+    # Rims on both faces, and the holder's name.
+    for sy in (-1, 1):
+        k.torus(r - .0060, .0024, 44, 7, m=m @ T(0, sy * (w / 2 - .0006), 0) @ R(90, 'X'), mat=s['brass3'])
+    letters(k, 'BACK TO', .0165, m @ V((0, -w / 2 - .0008, .0125)), m.to_3x3() @ V((1, 0, 0)), m.to_3x3() @ V((0, 0, 1)), s['dark'])
+    letters(k, 'WORK', .0215, m @ V((0, -w / 2 - .0008, -.0085)), m.to_3x3() @ V((1, 0, 0)), m.to_3x3() @ V((0, 0, 1)), s['dark'])
+    # The slot on top, with the pea in it.
+    k.prism([(.010, .046), (.052, .046), (.046, .0500), (.014, .0506)], w - .012, .0006, 1, m=m, axis='Y', mat=s['dark'])
+    k.ball(.0135, 20, 12, m=m @ T(.028, -.004, .046), mat=s['cork'])
+    k.prism([(.050, .0476), (.074, .0466), (.074, .0520), (.056, .0540)], w - .004, .0012, 2, m=m, axis='Y', mat=s['brass3'])
+    k.box((.003, w - .012, .012), .0004, 1, m=m @ T(.1318, 0, .026), mat=s['dark'])
+    # An eye, a ring, and a cord that has hung round a thick neck.
+    e = m @ T(-r - .004, 0, .010)
+    k.box((.014, .012, .016), .003, 2, m=e, mat=s['brass3'])
+    k.torus(.0125, .0024, 22, 7, m=e @ T(-.0100, 0, -.006) @ R(90, 'X') @ R(24, 'Y'), mat=s['tin'])
+    a = e @ V((-.0170, 0, -.016))
+    p = smooth([a, V((-.106, -.010, .030)), V((-.108, -.034, .010)), V((-.078, -.066, .007)), V((-.020, -.074, .007)), V((.040, -.062, .007)), V((.092, -.054, .007)), V((.126, -.030, .007)), V((.128, .010, .007)), V((.098, .040, .007))], 8)
+    rope(k, p, .0062, s['cord'], 3, 9, core=True)
+    k.cyl(.0088, .014, bevel=.003, seg=14, m=T(*p[4]) @ R(30, 'Y'), mat=s['tin'])
+
+
+def crew_photo(k, s):
+    """Employee of the Month. It is the same turbine, eleven years running."""
+    lean = T(0, .034, .004) @ R(-9, 'X')
+    W, H, b = .184, .314, .021
+    k.box((W - .010, .008, H - .010), .001, 1, m=lean @ T(0, .006, H / 2), mat=s['dark'])
+    k.box((W - 2 * b, .0030, H - 2 * b), 0, 1, m=lean @ T(0, -.0004, H / 2), mat=s['mount'])
+    for x, z, a, L in ((0, b / 2, 0, W), (0, H - b / 2, 180, W), (-W / 2 + b / 2, H / 2, 90, H), (W / 2 - b / 2, H / 2, -90, H)):
+        # One side of the frame, cut at 45 degrees at both ends.
+        q = lean @ T(x, -.006, z) @ R(a, 'Y')
+        for lo, hi, y, mat in ((0, b, 0, 'walnut'), (b * .16, b * .40, -.0055, 'gilded'), (b * .82, b, -.0040, 'gilded')):
+            k.prism([(-L / 2 + lo, lo - b / 2), (L / 2 - lo, lo - b / 2), (L / 2 - hi, hi - b / 2), (-L / 2 + hi, hi - b / 2)], .018, .0018, 2, m=q @ T(0, y, 0), axis='Y', mat=s[mat])
+    pw = .138
+    panel(k, pw, pw * 720 / 512, s['p_portrait'], lean @ T(0, -.0026, H - b - .003 - pw * 360 / 512))
+    k.box((.132, .0040, .046), .0014, 2, m=lean @ T(0, -.0044, b + .031), mat=s['gilded'])
+    panel(k, .128, .128 / 3, s['p_month'], lean @ T(0, -.0068, b + .031))
+    # A rosette for the winner.
+    c = lean @ T(W / 2 - .020, -.0200, H - .040) @ R(8, 'Y')
+    for sx in (-1, 1):
+        p = smooth([V((sx * .004, .004, -.010)), V((sx * .012, .002, -.040)), V((sx * .017, .004, -.074))], 6)
+        k.ribbon([c @ q for q in p], [c.to_3x3() @ V((0, -1, 0))] * len(p), .019, .0012, mat=s['ribbonred'])
+
+    def ruffle(u, v, r0=.0100, r1=.0300, y=0.0):
+        a, r = 2 * math.pi * u, r0 + (r1 - r0) * v
+        return c @ V((math.cos(a) * r, y - .0050 * math.sin(u * 2 * math.pi * 20) * v - .004 * (1 - v), math.sin(a) * r))
+    grid(k, ruffle, 160, 2, s['ribbonred'], .0010, sharp=0)
+    grid(k, lambda u, v: ruffle(u, v, .008, .0215, -.0060), 160, 2, s['napwhite'], .0010, sharp=0)
+    k.cyl(.0135, .0080, bevel=.003, seg=28, m=c @ T(0, -.0110, 0), axis='Y', mat=s['gilded'])
+    right, up = c.to_3x3() @ V((1, 0, 0)), c.to_3x3() @ V((0, 0, 1))
+    letters(k, '1', .0210, c @ V((0, -.0153, 0)), right, up, s['dark'])
+
+
+def copper_bar(k, s):
+    """Stamped, weighed and signed for by three people who did not trust each other."""
+    m = T(-.004, .022, .002) @ R(4, 'Z')
+    w, h = .092, .064
+    ingot(k, s, m, None, .268, w, h, 'copper3', 'copper4')
+    top = m @ T(0, 0, h)
+    right, up = m.to_3x3() @ V((1, 0, 0)), m.to_3x3() @ V((0, 1, 0))
+    letters(k, 'STILLWATER', .0245, top @ V((0, .0100, .0009)), right, up, s['stamp2'])
+    letters(k, '29 Cu', .0180, top @ V((-.034, -.0125, .0009)), right, up, s['stamp2'])
+    letters(k, '12.4 KG', .0180, top @ V((.040, -.0125, .0009)), right, up, s['stamp2'])
+    # A string round it, and the three tags.
+    for i, (x, lx, turn, up2) in enumerate(((-.086, -.092, 8, 50), (.002, .000, -6, 46), (.088, .094, 7, 54))):
+        o = .0024
+        q = [V((x, -w / 2 - o, .004)), V((x, -w / 2 * .82 - o, h + o)), V((x, w / 2 * .82 + o, h + o)), V((x, w / 2 + o, .004))]
+        k.tube([m @ p for p in q], .0023, 6, mat=s['string'])
+        tag = T(lx, -.090 - (.006 if i == 1 else 0), .0020) @ R(turn, 'Z') @ R(up2 - 90, 'X')
+        W, H = .062, .085
+        k.prism([(-W / 2, 0), (W / 2, 0), (W / 2, H - .014), (W / 2 - .014, H), (-W / 2 + .014, H), (-W / 2, H - .014)], .0016, .0004, 1, m=tag, axis='Y', mat=s['leaf'])
+        # The print stops where the corners are cut.
+        def f(u, v, tag=tag):
+            z = v * H
+            e = W / 2 - max(0, z - (H - .014))
+            return tag @ V(((u * 2 - 1) * e, -.0011, z))
+        grid(k, f, 6, 24, s[f'p_tag{i}'], sharp=0)
+        hole = tag @ V((0, -.002, H - .0115))
+        k.tube(smooth([hole, hole + V((.002, -.004, .008)), m @ V((x + .004, -w / 2 * .92 - .010, h * .62)), m @ V((x, -w / 2 * .90 - .004, h * .72))], 5), .0018, 6, mat=s['string'])
+
+
+def last_bulb(k, s):
+    """Has burned since the day the dam was opened. Nobody ever found out what it is plugged into."""
+    m = T(-.030, .026, .000)
+    # A foot of porcelain, a brass thread.
+    k.lathe([(0, 0), (.040, 0), (.043, .003), (.043, .014), (.036, .022), (.030, .026), (.029, .044), (.026, .048), (0, .048)], 36, m=m, mat=s['porcelain'])
+    k.lathe([(0, .046), (.0225, .046), (.0232, .050), (.0232, .072), (.0215, .076), (0, .076)], 28, m=m, mat=s['oldbrass'])
+    for i in range(4):
+        k.torus(.0232, .0018, 28, 6, m=m @ T(0, 0, .052 + i * .0062), mat=s['oldbrass'])
+    z = .074
+    prof = [(.0205, 0), (.0215, .008), (.030, .028), (.0465, .054), (.0560, .080), (.0580, .098), (.0545, .118), (.0440, .137), (.0280, .1500), (.0100, .1560), (.0050, .1620), (0, .1660)]
+    p = smooth([V((a, 0, b)) for a, b in prof], 4)
+    k.lathe([(max(0, q.x), z + q.z) for q in p], 40, m=m, cap=False, mat=s['bulb'], node=k.node + '_glass')
+    # A stem of glass, two wires, and a thread that goes up and down.
+    k.lathe([(.0110, z - .004), (.0070, z + .020), (.0050, z + .044), (0, z + .048)], 16, m=m, mat=s['valve'])
+    for sx in (-1, 1):
+        k.tube([m @ q for q in smooth([V((sx * .004, 0, z + .010)), V((sx * .007, 0, z + .046)), V((sx * .026, 0, z + .070))], 5)], .0013, 6, mat=s['pin'])
+    n = 7
+    th = []
+    for i in range(n):
+        x = -.027 + .054 * i / (n - 1)
+        y = .0050 * (1 if i % 2 else -1)
+        th.append(V((x, y, z + (.070 if i % 2 == 0 else .116 - .010 * abs(i - 3) / 3))))
+    k.tube([m @ q for q in smooth(th, 7)], .0030, 7, mat=s['filament'])
+    # The cord, and the plug that lies there.
+    a = m @ V((.030, -.028, .008))
+    q0 = T(.078, -.030, .013) @ R(-28, 'Z')
+    b = q0 @ V((-.030, 0, 0))
+    c = smooth([a, V((.012, -.040, .005)), V((-.034, -.066, .005)), V((-.040, -.096, .005)), V((.004, -.104, .005)), V((.030, -.078, .006)), V((.040, -.030, .009)), b], 7)
+    k.tube(c, .0046, 9, mat=s['blacktape'])
+    k.lathe([(0, -.032), (.0060, -.032), (.0075, -.020), (.0150, -.012), (.0165, .004), (.0165, .014), (.0145, .017), (0, .017)], 24, m=q0 @ R(90, 'Y'), mat=s['bakelite'])
+    for sy in (-1, 1):
+        k.cyl(.0032, .026, bevel=.0012, seg=12, m=q0 @ T(.029, sy * .0082, 0), axis='X', mat=s['oldbrass'])
+
+
+# ---------------------------------------------------------------- medicine
+
+def bandage(k, s):
+    """The plaster with the ducks is for the brave."""
+    # A roll that stands, with its end coming loose.
+    r, w = .058, .082
+    m = T(-.024, .030, 0)
+    k.cyl(r, w, bevel=.004, seg=44, m=m @ T(0, 0, w / 2), mat=s['gauze'])
+    sp = [m @ V((r * (.12 + .84 * t) * math.cos(t * 33), r * (.12 + .84 * t) * math.sin(t * 33), w + .0004)) for t in np.linspace(0, 1, 150)]
+    k.tube(sp, .0014, 4, mat=s['string'])
+    k.cyl(.0070, .0012, bevel=0, seg=14, m=m @ T(0, 0, w + .0004), mat=s['dark'])
+    a0 = math.radians(-60)
+    e = V((math.cos(a0) * (r + .0014), math.sin(a0) * (r + .0014), w / 2))
+    t = V((-math.sin(a0), math.cos(a0), 0))
+    path = [V((math.cos(a) * (r + .0014), math.sin(a) * (r + .0014), w / 2)) for a in np.linspace(math.radians(-170), a0, 9)]
+    path += [e + t * .030 + V((.002, -.003, 0)), e + t * .060 + V((.004, .004, 0)), e + t * .088 + V((.016, .006, 0))]
+    path = smooth(path, 5)
+
+    def f(u, v):
+        i = min(len(path) - 1, int(round(u * (len(path) - 1))))
+        p = path[i]
+        return m @ V((p.x, p.y, .002 + v * (w - .004)))
+    grid(k, f, len(path) - 1, 1, s['gauze'], .0016, sharp=0)
+    # Two plasters, the way they come out of the box: together.
+    lie = T(.012, -.090, .030) @ R(36, 'X')
+    for i, turn in enumerate((22, -18)):
+        L, H, R0 = .150, .046, .023
+        q = lie @ T(0, 0, i * .0050) @ R(turn, 'Z')
+
+        def g(u, v, q=q, i=i):
+            px, py = (u - .5) * L, (v - .5) * H
+            over = max(0, abs(px) - (L / 2 - R0))
+            half = math.sqrt(max(0, R0 * R0 - over * over)) / R0
+            return q @ V((px, py * half, .010 * (px / L * 2) ** 2 + (.0016 if abs(px) < L * .17 else 0)))
+        grid(k, g, 44, 8, s[f'p_plaster{i}'], .0022, s['white3'], sharp=0, inner=1.0)
+
+
+def tourniquet(k, s):
+    """Tight. Tighter. There."""
+    m = T(0, .012, .0)
+    A, B, w = .092, .066, .044
+    n = 56
+    ring = [V((A * math.cos(a), 0, .070 + B * math.sin(a))) for a in np.linspace(math.radians(96), math.radians(96 + 360), n)]
+    nr = [V((p.x / A ** 2, 0, (p.z - .070) / B ** 2)) for p in ring]
+    lean = m @ R(-6, 'X') @ R(-16, 'Z')
+    k.ribbon([lean @ p for p in ring], [lean.to_3x3() @ q for q in nr], w, .0050, mat=s['strap'])
+    # What is left over hangs out at the side.
+    tail = smooth([V((A * .55, 0, .070 + B * .845)), V((A * .92, -.004, .070 + B * .92)), V((A * 1.24, -.008, .070 + B * .62)), V((A * 1.34, -.012, .070 + B * .10))], 6)
+    tn = []
+    for i in range(len(tail)):
+        d = tail[min(len(tail) - 1, i + 1)] - tail[max(0, i - 1)]
+        tn.append(V((-d.z, 0, d.x)))
+    k.ribbon([lean @ p for p in tail], [lean.to_3x3() @ q for q in tn], w * .94, .0044, mat=s['strap'])
+    # The plate on top, the rod that turns it, and the clip that holds the rod.
+    top = lean @ T(-.010, 0, .070 + B + .0050)
+    k.box((.104, w + .010, .0060), .0024, 2, m=top, mat=s['casing'])
+    k.cyl(.0150, .010, bevel=.002, seg=24, m=top @ T(0, 0, .007), mat=s['casing'])
+    rod = top @ T(0, 0, .020) @ R(-24, 'Z')
+    k.cyl(.0085, .176, bevel=.004, seg=18, m=rod, axis='X', mat=s['orange'])
+    for x in (-1, 1):
+        for i in range(3):
+            k.torus(.0086, .0012, 18, 6, m=rod @ T(x * (.062 + i * .009), 0, 0) @ R(90, 'Y'), mat=s['casing'])
+    k.torus(.0120, .0044, 20, 7, m=rod @ R(90, 'Y'), mat=s['strap'])
+    # The label for the time.
+    q = lean @ T(-.006, -w / 2 - .0050, .070 - B + .0520)
+    k.box((.078, .0030, .056), .002, 2, m=q, mat=s['white3'])
+    panel(k, .072, .054, s['p_time'], q @ T(0, -.0018, 0))
+    k.tube(smooth([q @ V((-.030, 0, .026)), q @ V((-.040, .008, .050)), lean @ V((-.052, -w / 2 - .001, .070 + B * .84))], 5), .0016, 6, mat=s['string'])
+
+
+def splint(k, s):
+    """Two boards, some gauze, and a ruler: five units long, whatever they are."""
+    turn = R(-8, 'Z') @ R(24, 'Y')
+    m = T(0, 0, .148) @ turn
+    H = .300
+    for y, mat, dz in ((.026, 'plank', .006), (-.026, 'plank', -.006)):
+        k.box((.052, .0120, H), .004, 2, m=m @ T(0, y, dz), mat=s[mat])
+    panel(k, .046, H - .012, s['p_ruler'], m @ T(0, -.0322, -.006))
+    # The leg it was meant for is elsewhere. A roll of cloth stands in for it.
+    k.cyl(.0190, H * .90, bevel=.004, seg=20, m=m, mat=s['gauze'])
+    for z, h2, tilt in ((-.098, .046, 4), (.004, .040, -5), (.102, .046, 3)):
+        q = m @ T(0, 0, z) @ R(tilt, 'Y')
+        for j in range(3):
+            r = [V((x, y, (j - 1) * h2 * .30)) for x, y in rounded(.0320 + j * .0004, .0400 + j * .0004, .012)]
+            k.ribbon([q @ p for p in r], [q.to_3x3() @ n2 for n2 in outward(r)], h2 * .46, .0032, closed=True, mat=s['gauze'])
+    # A knot, tied by somebody in a hurry.
+    q = m @ T(.004, -.0450, .004)
+    k.ball(.0095, 14, 9, m=q @ S(1.2, .8, 1), mat=s['gauze'])
+    for sx in (-1, 1):
+        p = smooth([V((0, 0, 0)), V((sx * .026, -.006, .014)), V((sx * .046, -.002, -.004)), V((sx * .054, .000, -.030))], 6)
+        k.ribbon([q @ a for a in p], [q.to_3x3() @ V((0, -1, .2))] * len(p), .013, .0022, mat=s['gauze'])
+
+
+def rounded(a, b, r, n=5):
+    """A rectangle with round corners, as points; a and b are half its sides."""
+    out = []
+    for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        for j in range(n):
+            t = math.radians(i * 90 + 90 * j / (n - 1))
+            out.append((sx * (a - r) + math.cos(t) * r, sy * (b - r) + math.sin(t) * r))
+    return out
+
+
+def outward(ring):
+    n, out = len(ring), []
+    for i in range(n):
+        d = ring[(i + 1) % n] - ring[i - 1]
+        out.append(V((d.y, -d.x, 0)))
+    return out
+
+
+def medkit(k, s):
+    """Mostly plasters."""
+    m = T(0, .006, .004) @ R(-4, 'Z')
+    W, D, H = .222, .086, .160
+    k.box((W, D, H), .020, 5, m=m @ T(0, 0, H / 2), mat=s['enamel'])
+    k.box((W + .003, D + .003, .0060), .0020, 2, m=m @ T(0, 0, H * .70), mat=s['tin'])
+    f = -D / 2
+    # A white cross on green.
+    c = m @ T(0, f - .0008, H * .385)
+    k.cyl(.0480, .0040, bevel=.0012, seg=48, m=c, axis='Y', mat=s['medgreen'])
+    a, b = .0105, .0330
+    k.prism([(-a, -b), (a, -b), (a, -a), (b, -a), (b, a), (a, a), (a, b), (-a, b), (-a, a), (-b, a), (-b, -a), (-a, -a)], .0060, .0012, 2, m=c @ T(0, -.0004, 0), axis='Y', mat=s['capwhite'])
+    panel(k, .112, .028, s['p_kit'], m @ T(0, f - .0006, H * .845))
+    for x in (-1, 1):
+        k.box((.026, .0070, .038), .003, 2, m=m @ T(x * .078, f - .0024, H * .70), mat=s['tin'])
+        k.box((.017, .0070, .014), .002, 2, m=m @ T(x * .078, f - .0062, H * .70 + .009), mat=s['tin'])
+    k.tube([m @ p for p in smooth([V((-.050, 0, H - .003)), V((-.048, 0, H + .020)), V((-.034, 0, H + .028)), V((.034, 0, H + .028)), V((.048, 0, H + .020)), V((.050, 0, H - .003))], 5)], .0085, 12, mat=s['redhide'])
+    for x in (-1, 1):
+        k.cyl(.0125, .0060, bevel=.002, seg=18, m=m @ T(x * .050, 0, H + .001), mat=s['tin'])
+
+
+def shield_cell(k, s):
+    """Smells of thunderstorm."""
+    m = T(0, .004, .012) @ R(-4, 'X')
+
+    def shape(a, top, tip, n=9):
+        # A shield: flat above, round to a point below.
+        side = [(a * (1 - t ** 2.6), top - (top - tip) * (.30 + .70 * t)) for t in np.linspace(0, 1, n)]
+        right = [(a, top)] + side
+        return right + [(-x, z) for x, z in right[-2::-1]]
+    k.prism(shape(.086, .196, .004), .062, .010, 4, m=m, axis='Y', mat=s['casing'])
+    k.prism(shape(.0665, .176, .034), .070, .004, 2, m=m, axis='Y', mat=s['black2'])
+    k.prism(shape(.0560, .166, .049), .0725, .003, 2, m=m, axis='Y', mat=s['cell'])
+    # Ribs before the light, and what charges it.
+    for z in (.140, .114, .088):
+        k.box((.126, .0745, .0058), .0014, 1, m=m @ T(0, 0, z), mat=s['casing'])
+    k.box((.0070, .0745, .128), .0014, 1, m=m @ T(0, 0, .108), mat=s['casing'])
+    for x in (-1, 1):
+        k.lathe([(0, 0), (.0170, 0), (.0170, .008), (.0125, .011), (.0125, .022), (.0100, .025), (0, .025)], 20, m=m @ T(x * .044, 0, .194), mat=s['copper2' if x > 0 else 'tin'])
+        k.box((.0100, .070, .052), .003, 2, m=m @ T(x * .0840, 0, .150), mat=s['servo'])
+        screw(k, s, m @ T(x * .0890, 0, .150) @ R(90 * x, 'Y'), .0062, .004)
+
+
 # ---------------------------------------------------------------- how each is looked at
 
 # name: (function, cells wide, cells high, turned to the right, seen from above, both in degrees)
@@ -1152,7 +1513,12 @@ THINGS = {
     'warden_eye': (warden_eye, 1, 1, -26, 14), 'gold_chronograph': (gold_chronograph, 1, 1, -12, 18), 'orbital_blackbox': (orbital_blackbox, 1, 2, -24, 14),
     'line_drawings': (line_drawings, 2, 1, -10, 20), 'leaper_gyro_core': (leaper_gyro_core, 2, 2, -20, 16), 'bastion_reactor': (bastion_reactor, 2, 2, -22, 18),
     'guest_soap': (guest_soap, 1, 1, -12, 22), 'room_key': (room_key, 1, 1, -8, 16), 'bathrobe': (bathrobe, 2, 2, -16, 34), 'hotel_bell': (hotel_bell, 1, 1, -14, 22),
-    'guest_book': (guest_book, 2, 1, -10, 46), 'champagne': (champagne, 1, 2, -10, 10), 'gold_bar': (gold_bar, 2, 1, -26, 24), 'ledger': (ledger, 1, 2, -22, 14)
+    'guest_book': (guest_book, 2, 1, -10, 46), 'champagne': (champagne, 1, 2, -10, 10), 'gold_bar': (gold_bar, 2, 1, -26, 24), 'ledger': (ledger, 1, 2, -22, 14),
+    'lunch_box': (lunch_box, 1, 1, -14, 24), 'safety_memo': (safety_memo, 1, 1, -12, 14), 'foreman_whistle': (foreman_whistle, 1, 1, -20, 22),
+    'crew_photo': (crew_photo, 1, 2, -14, 8), 'copper_bar': (copper_bar, 2, 1, -14, 30), 'last_bulb': (last_bulb, 1, 1, -8, 18),
+    # What the bag has rings of: medicine.
+    'bandage': (bandage, 1, 1, -10, 34), 'tourniquet': (tourniquet, 1, 1, -10, 20), 'splint': (splint, 1, 1, -14, 12),
+    'medkit': (medkit, 1, 1, -18, 16), 'shieldCell': (shield_cell, 1, 1, -22, 12)
 }
 
 
@@ -1313,6 +1679,33 @@ def main():
     s['p_neck'] = paint('p_neck', '#7a1e22', .5, 0, chips=0, bevel=0, vary=.1, grime=.3, scale=20)
     s['stamp'] = paint('stamp', '#7a3f04', .5, .4, chips=0, bevel=0, vary=.1, grime=0, scale=20)
     s['pure2'] = paint('pure2', '#e89a1c', .42, 1.0, chips=0, bevel=0, vary=.2, grime=0, scale=60)
+    clean = dict(chips=0, bevel=.0012, grime_dist=.02)
+    s['lunch'] = paint('lunch', '#1f8a7c', .32, .05, chips=.6, under='#b8b2a6', edge=.0026, vary=.2, grime=.45, scale=16, bevel=.0014, grime_dist=.02)
+    s['crumb'] = paint('crumb', '#f6e6c0', .85, 0, vary=.3, grime=0, scale=140, bump=.5, bump_scale=300, **{**clean, 'bevel': 0})
+    s['crust2'] = paint('crust2', '#b06a26', .6, 0, vary=.5, grime=0, scale=60, bump=.4, bump_scale=220, **{**clean, 'bevel': 0})
+    s['lettuce'] = paint('lettuce', '#6fc02c', .35, 0, vary=.5, grime=0, scale=60, chips=0, bevel=0)
+    s['cheese'] = paint('cheese', '#ffbe1e', .35, 0, vary=.08, grime=0, scale=30, chips=0, bevel=0)
+    s['tomato'] = paint('tomato', '#d8261a', .15, 0, vary=.15, grime=0, scale=40, chips=0, bevel=0)
+    s['ham'] = paint('ham', '#f29a92', .35, 0, vary=.25, grime=0, scale=60, chips=0, bevel=0)
+    s['marker'] = paint('marker', '#1f50b4', .3, 0, vary=.05, grime=.2, scale=20, **clean)
+    s['brass3'] = paint('brass3', '#eab544', .16, 1.0, chips=0, vary=.2, grime=.7, grime_color='#4a2c08', grime_dist=.008, scale=26, bevel=.0012)
+    s['cord'] = cloth('cord', '#c0262a', .85, weave=1.5, vary=.35, grime=.4)
+    s['mount'] = paint('mount', '#efe4c8', .85, 0, vary=.1, grime=.25, scale=30, chips=0, bevel=0)
+    s['gilded'] = paint('gilded', '#d99a34', .28, .9, chips=0, vary=.25, grime=.7, grime_color='#4a2a08', grime_dist=.006, scale=30, bevel=.0008)
+    s['ribbonred'] = cloth('ribbonred', '#d02430', .38, weave=.3, vary=.15, grime=.35)
+    s['napwhite'] = cloth('napwhite', '#f7f0e0', .5, weave=.3, vary=.1, grime=.3)
+    s['copper3'] = paint('copper3', '#e2763c', .24, 1.0, chips=0, vary=.3, grime=.55, grime_color='#5a2410', grime_dist=.014, scale=16, bevel=.0016)
+    s['copper4'] = paint('copper4', '#c65f2c', .42, 1.0, chips=0, vary=.3, grime=0, scale=50, bevel=0)
+    s['stamp2'] = paint('stamp2', '#4a1c0a', .5, .4, chips=0, bevel=0, vary=.1, grime=0, scale=20)
+    s['bulb'] = clear('bulb', '#fff2dc', .0, 1.06)
+    # `glow` is made for the game, where no channel goes above 1. A lamp in a picture keeps its colour however bright.
+    s['filament'] = glow('filament', '#ffb850')
+    SURFACES['filament']['shader'].inputs['Emission Strength'].default_value = 9.0
+    s['strap'] = weave('strap', '#ff7e24', '#ee6410', .0040, .65)
+    s['plank'] = paint('plank', '#d9a45c', .6, 0, chips=0, vary=.45, grime=.4, grime_color='#5c3418', scale=26, bevel=.0010, grime_dist=.02)
+    s['enamel'] = paint('enamel', '#f4efe2', .2, 0, chips=.5, under='#4a4038', under_metal=.3, edge=.0024, vary=.08, grime=.4, scale=15, bevel=.0014, grime_dist=.02)
+    s['medgreen'] = paint('medgreen', '#1f9a5c', .3, 0, chips=0, vary=.1, grime=.25, scale=20, bevel=0)
+    s['cell'] = glow('cell', '#28dcff', 1.9)
     rig = light(sc)
     bl.camera(sc, (0, -2, 1), (0, 0, 0))
     floor = bpy.data.objects.new('floor', bpy.data.meshes.new('floor'))
@@ -1348,18 +1741,22 @@ def main():
         sheet(done, f'{out}/sheet.jpg', cell, int(os.environ.get('SHEET') or 8))
 
 
-def atlas(out, picture, places, cell=256, cols=8, rows=8):
+def atlas(out, picture, places, cell=256, cols=8):
     """Everything in one picture, and where each thing lies in it: column, row, cells wide, cells high."""
     from PIL import Image
-    im, use, spots = Image.new('RGBA', (cols * cell, rows * cell)), set(), {}
+    use, spots = set(), {}
+    # The large ones first, each in the highest place where it fits.
     for n in sorted(THINGS, key=lambda n: (-THINGS[n][1] * THINGS[n][2], -THINGS[n][2], list(THINGS).index(n))):
         w, h = THINGS[n][1:3]
-        x, y = next((x, y) for y in range(rows - h + 1) for x in range(cols - w + 1)
+        x, y = next((x, y) for y in range(99) for x in range(cols - w + 1)
                     if not any((x + i, y + j) in use for i in range(w) for j in range(h)))
         use |= {(x + i, y + j) for i in range(w) for j in range(h)}
+        spots[n] = [x, y, w, h]
+    rows = 1 + max(y for _, y in use)
+    im = Image.new('RGBA', (cols * cell, rows * cell))
+    for n, (x, y, w, h) in spots.items():
         t = Image.open(f'{out}/{n}.png')
         im.paste(t if t.size == (w * cell, h * cell) else t.resize((w * cell, h * cell), Image.LANCZOS), (x * cell, y * cell))
-        spots[n] = [x, y, w, h]
     im.save(picture, quality=82, alpha_quality=88, method=6)
     lines = ',\n'.join(f'    "{n}": {json.dumps(spots[n])}' for n in THINGS)
     with open(places, 'w') as f:
