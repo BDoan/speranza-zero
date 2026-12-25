@@ -179,7 +179,10 @@ export class Wrecks {
   /** From now on it falls. */
   public release(b: Body): Body {
     const at = this.lying.indexOf(b);
-    if (at >= 0) this.lying.splice(at, 1);
+    if (at >= 0) {
+      this.lying.splice(at, 1);
+      b.floor = NaN;
+    }
     const slab = this.slabs.indexOf(b);
     if (slab >= 0) this.slabs.splice(slab, 1);
     if (!b.on) this.moving.push(b);
@@ -254,6 +257,16 @@ export class Wrecks {
       b.p.y += 0.02;
       this.release(b);
       if (++n >= most) return;
+    }
+  }
+
+  /** What lies in a place falls on: whatever carried it is gone. */
+  public rouse(there: (p: THREE.Vector3) => boolean): void {
+    for (const b of this.moving) if (there(b.p)) b.floor = NaN;
+    for (const b of this.lying.filter((one) => there(one.p))) {
+      b.v.set(rnd(-0.3, 0.3), rnd(0, 0.3), rnd(-0.3, 0.3));
+      b.w.set(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2));
+      this.release(b);
     }
   }
 

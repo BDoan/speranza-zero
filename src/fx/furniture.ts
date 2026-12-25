@@ -156,7 +156,7 @@ export interface Room {
   boxes: readonly number[][];
   solid(box: number, on: boolean): void;
   /** Hurts everybody near a place. `mine`: it was the player's doing; `bare`: without fire and thunder of its own. */
-  hurt(at: THREE.Vector3, radius: number, damage: number, mine: boolean, bare: boolean): void;
+  hurt(at: THREE.Vector3, radius: number, damage: number, mine: boolean, bare: boolean, note: string): void;
 }
 
 /** Furniture that answers: what it is full of flies out, and in the end it breaks (`Ruins`). */

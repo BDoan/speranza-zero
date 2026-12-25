@@ -102,8 +102,8 @@ export interface Host {
   /** The solid boxes of the place, and a way to take one out or put it back. */
   boxes: readonly number[][];
   solid(box: number, on: boolean): void;
-  /** Hurts everybody near a place. `bare`: without fire and thunder of its own. */
-  hurt(at: THREE.Vector3, radius: number, damage: number, mine: boolean, bare: boolean): void;
+  /** Hurts everybody near a place. `bare`: without fire and thunder of its own. `note`: what the player reads when that was somebody's end. */
+  hurt(at: THREE.Vector3, radius: number, damage: number, mine: boolean, bare: boolean, note: string): void;
   /** Light of the sky and of lamps. */
   light(at: THREE.Vector3, amb: THREE.Color, glow: THREE.Color): void;
 }
@@ -365,6 +365,7 @@ export class Ruins {
 
   /** Whatever stood on it or hung over its edge comes down as well. */
   private orphans(p: Piece, top: number, way: THREE.Vector3, hard: number): void {
+    this.wrecks.rouse((q) => q.y > p.at.y + 0.2 && q.y < top + 0.4 && within(p, a1.copy(q).setY(p.mid.y), 0.1));
     for (const o of this.host.pieces) {
       const foot = o.at.y + o.min.y * o.size;
       if (o === p || o.over || o.fixed || foot < p.at.y + 0.2 || foot > top + 0.14) continue;
@@ -588,7 +589,7 @@ export class Ruins {
   private crash(p: Piece, b: Body, fast: number, mine: boolean): void {
     const at = b.p.clone().setY(b.floor + 0.15);
     this.host.say('chandelier-falls', at, 1, 1, 0.2);
-    this.fx.slam(at, 2.2);
+    this.fx.slam(at, 2.2, 0.35);
     this.fx.blink(a0.copy(at).setY(at.y + 0.8), '#ffe6b8', 16, 0.4);
     this.fx.sparks(at, UP, Math.ceil(50 * this.fx.share(at)), 3, 12, 1.1, '#ffd890', 11, 0.026, 1);
     this.fx.shake += 0.7 * Math.max(0, 1 - this.fx.eye.distanceTo(at) / 14);
@@ -608,7 +609,7 @@ export class Ruins {
       one.w.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(rnd(2, 9));
       this.drop(p, one);
     }
-    this.host.hurt(at.setY(b.floor + 0.6), 2.7, 170, mine, true);
+    this.host.hurt(at.setY(b.floor + 0.6), 2.7, mine ? 170 : 70, mine, true, 'Lights out');
     // Some of its candles go on burning where they lie.
     for (let i = 0; i < 5; i++) {
       const spot = at.clone().add(a1.set(rnd(-0.9, 0.9), 0, rnd(-0.9, 0.9))).setY(b.floor + 0.05);
@@ -663,7 +664,7 @@ export class Ruins {
       b.w.set(rnd(-9, 9), rnd(-4, 4), rnd(-9, 9));
       this.drop(p, b);
       const barrel = p.kind === 'barrel';
-      this.host.hurt(at, barrel ? 4.8 : 4.2, mine ? (barrel ? 115 : 95) : 60, mine, false);
+      this.host.hurt(at, barrel ? 4.8 : 4.2, mine ? (barrel ? 115 : 95) : 60, mine, false, barrel ? 'Red barrel. A classic.' : 'Fuel for thought');
     });
   }
 

@@ -201,7 +201,11 @@ export class Raid implements Arena {
       ground: (x, z, y) => this.solids.height(x, z, y),
       light: (at, amb, glow) => void valley.lightAt(at, amb, glow),
       solid: (i, on) => this.solids.setBox(i, on ? (boxes[i][8] ?? 3) : 0),
-      hurt: (at, radius, damage, mine, bare) => this.blast(at, radius, damage, mine ? this.player : null, 5, false, bare)
+      hurt: (at, radius, damage, mine, bare, note) => {
+        const had = this.kills.arc + this.kills.rival;
+        this.blast(at, radius, damage, mine ? this.player : null, 5, false, bare);
+        if (this.kills.arc + this.kills.rival > had) this.earn(50, note);
+      }
     };
     const play = (id: string, at: THREE.Vector3, volume: number, rate: number): void => sound.play(id, at, volume, rate);
     this.fx.furniture = new Furniture(this.fx, valley.houses, room, play);
