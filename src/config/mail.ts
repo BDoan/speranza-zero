@@ -156,6 +156,7 @@ export const REMARKS: [what: string, text: string][] = [
   ['Footstool', 'It was THIS tall. And you had to pick on it.'],
   ['Nightstand', 'It had a drawer full of secrets. And mints.'],
   ['Shelf', 'It held everything together. That was its whole job.'],
+  ['Crate, large', 'It said FRAGILE in large letters.'],
   ['Crate', 'It said FRAGILE. Thank you for checking.'],
   ['Radio', 'It was playing our song.'],
   ['Ammo box', 'Do not ask why we had one.'],
@@ -165,7 +166,14 @@ export const REMARKS: [what: string, text: string][] = [
   ['Hard hat', 'It did its job. Luckily nobody was in it.'],
   ['Parasol', 'It rained anyway.'],
   ['Candles', 'It used to be romantic in here.'],
-  ['Scrap', 'It was scrap before. We charge for the surprise.']
+  ['Scrap', 'It was scrap before. We charge for the surprise.'],
+  ['Bus', 'It was always late. Now it is THE late line 42.'],
+  ['Lorry', 'Good news: your parcel was delivered. Everywhere.'],
+  ['Truck', 'Good news: your parcel was delivered. Everywhere.'],
+  ['Small car', 'One careful owner. One careless visitor.'],
+  ['Street lamp', 'It was the only bright idea this town ever had.'],
+  ['Solar panel', 'It never asked for a thing. Except sun.'],
+  ['Barbecue', 'Summer is canceled.']
 ];
 
 /** For everything else. */
