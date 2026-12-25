@@ -119,7 +119,7 @@ def heights(x, y):
     gorge = (1 - step(np.abs(x - mid), wide - 1, wide + 1.2 + 2 * step(y, -72, -60))) * (1 - step(y, -72, -52))
     h = h * (1 - gorge) + np.minimum(h, lip) * gorge
     # The town lies at the foot of a wall: level streets, and the bed of the canal, into which the stream falls in steps.
-    low = TOWN + .05 * fbm(x / 9, y / 9, 31, 3) * step(ax, 3, 12)
+    low = TOWN + .02 * fbm(x / 9, y / 9, 31, 3) * step(ax, 3, 12)
     bed = bed + (lip - bed) * np.clip((y - foot) / (fall - foot), 0, 1)
     low = low + (bed - low) * (1 - step(np.abs(x - cx), wide - 1, wide)) * step(y, -236, -235)
     h = np.where(y < EDGE + 1, low + (h - low) * step(y, EDGE, EDGE + 1), h)

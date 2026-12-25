@@ -1,0 +1,128 @@
+"""The town of Stillwater below the station: walls, stairs, streets, houses, a canal and a railway.
+
+    python -I town.py <texture folder> <work folder> [preview.jpg [camera ...]]
+
+Writes town.raw.blend (everything that does not repeat, with two uv sets, tints and zones) and town.json (solids, the list of
+furniture, lamps, loot, roofs over one's head, trees). The town is open to the sky: it is lit like the ground around it.
+Where things lie is in town_plan.py. Heights here count from the street.
+"""
+import json
+import math
+import os
+import random
+import sys
+
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+import bpy
+from mathutils import Vector
+from shapely.geometry import box
+
+import bl
+import ground
+import hotel_rooms
+import town_houses as houses
+import town_plan as plan
+import town_things
+import town_works as works
+from build import World, materials, merge, triangles, write_json
+from dressing import Dressing
+
+WALLS, NORTH, INN, SQUARE, SOUTH, WORKS, CANAL, RAILS = range(8)      # parts that are hidden one by one
+
+
+def zone_of(r):
+    x, y = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+    return CANAL if x > 58 else INN if x < -7 and y > -121 else NORTH if y > -121 else SOUTH if x < 7 else WORKS
+
+
+def build(tex, mats):
+    atlas = json.load(open(f'{tex}/town.json'))
+    w = World(atlas, 31)
+    w.trim = None
+    w.fonts = os.path.join(os.path.dirname(os.path.abspath(tex)), 'fonts')
+    d = Dressing(w, mats, tex)
+    hotel_rooms.kit(d)
+    town_things.define(d)
+    d.define('track', works.track)
+    for state in ('up', 'down', 'broken'):
+        d.define(f'boom_{state}', lambda w, k=state: works.boom(w, state=k))
+    d.define('crossbuck', works.crossbuck)
+    rows = [houses.House(**q) for q in plan.HOUSES]
+    heights = [(h.r, h.eaves) for h in rows]
+    with w.at(0, 0, ground.TOWN):
+        for h in rows:
+            w.zone = zone_of(h.r)
+            houses.build(w, d, h, [q for q in heights if q[0] != h.r])
+        w.zone, w.room = WALLS, .8
+        works.wall(w, d)
+        works.stairs(w)
+        works.ramp(w)
+        works.millstairs(w)
+        works.towers(w, d)
+        works.marks(w)
+        for name, shape in works.pavements(w):
+            w.zone, w.room = {'north': NORTH, 'inn': INN, 'south': SOUTH, 'works': WORKS, 'far': CANAL}[name], .6
+            houses.floors(w, shape, houses.CURB, 'concrete', works.SLAB)
+            houses.curbs(w, shape)
+        w.zone, w.room = CANAL, .8
+        works.canal(w, d)
+        works.bridges(w)
+        w.zone = RAILS
+        works.portals(w)
+        works.rails(w, d)
+        works.shed(w, d)
+        works.signalbox(w, d)
+        works.watertower(w, -66, -225)
+        w.room = .4
+        works.rocks(w)
+    w.flush()
+    return w, d
+
+
+T = ground.TOWN
+CAMERAS = {
+    'north': ((-4, -86, T + 1.8), (14, -104, T + 6), 20), 'main': ((-5, -126, T + 2), (12, -104, T + 6), 20), 'cow': ((14, -125.5, T + 1.8), (36, -119, T + 4), 20),
+    'south': ((2, -152, T + 2), (-28, -168, T + 5), 20), 'far': ((46, -116, T + 2.5), (66, -108, T + 4), 20), 'far2': ((47, -160, T + 2.5), (66, -176, T + 4), 20),
+    'inn': ((-52, -90, T + 2), (-52, -100, T + 5), 14), 'stairs': ((6, -99, T + 2.0), (-1, -80, T + 3), 18), 'ramp': ((-8, -89.5, T + 1.8), (-46, -81, T + 3), 20), 'arches': ((14, -89.5, T + 1.8), (40, -80, T + 3), 18),
+    'canal': ((54, -117, T - 1.0), (54, -90, T + 1), 18), 'canal2': ((46, -128, T + 2.6), (56, -104, T - 1), 18), 'rails': ((-3, -195, T + 2), (-60, -208, T + 2), 18), 'yard2': ((-10, -214, T + 2), (24, -214, T + 3), 18),
+    'title': ((0, -150, 24), (0, -80, -2), 22), 'signal': ((-46, -206, T + 2), (-66, -216, T + 3), 20), 'promenade': ((-24, -74.5, 1.8), (30, -80, 0), 20), 'air': ((24, -160, T + 34), (18, -106, T + 2), 26), 'yard': ((22, -108, T + 1.8), (30, -101, T + 4), 18),
+}
+
+
+def main():
+    tex, out = (os.path.abspath(p) for p in sys.argv[1:3])
+    s = bl.reset()
+    mats = materials(tex, 'town')
+    w, d = build(tex, mats)
+    n = len(w.parts)
+    ob = merge(w.parts, mats)
+    ob.name = 'town'
+    names, rows = d.table()
+    size = {k: sum(len(p.vertices) - 2 for p in d.kit[k].polygons) for k in names}
+    print('parts', n, 'triangles', triangles(ob), 'boxes', len(w.boxes), 'cylinders', len(w.cyls), 'floors', len(w.floors), flush=True)
+    print('kit', len(names), 'pieces', sum(size.values()), 'triangles;', len(rows), 'copies', sum(size[names[r[0]]] for r in rows), 'triangles', flush=True)
+    write_json(f'{out}/town.json', {**w.solids(), 'pieces': names, 'boxes_of': d.frames(names), 'rows': rows, 'lamps': d.lamps, 'cases': d.cases, 'fires': d.fires})
+    d.show()
+    bpy.ops.wm.save_as_mainfile(filepath=f'{out}/town.raw.blend', compress=False, relative_remap=False)
+    if len(sys.argv) > 3:
+        scene(s, tex, out)
+        for name in (sys.argv[4:] or CAMERAS):
+            loc, tgt, lens = CAMERAS[name]
+            bl.camera(s, loc, tgt, lens)
+            bl.render(s, sys.argv[3].replace('.jpg', f'_{name}.jpg'), 1000, 750, 12)
+
+
+def scene(s, tex, work):
+    """The ground, the station above the town if it is built already, sun and sky for quick looks."""
+    import terrain
+    terrain.stand(tex, work)
+    if os.path.exists(f'{work}/level.raw.blend'):
+        with bpy.data.libraries.load(f'{work}/level.raw.blend') as (there, here):
+            here.objects = [n for n in there.objects if n == 'level']
+        for o in here.objects:
+            s.collection.objects.link(o)
+    terrain.sky(s, f'{work}/sky.exr' if os.path.exists(f'{work}/sky.exr') else None)
+
+
+if __name__ == '__main__':
+    main()

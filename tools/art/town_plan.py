@@ -6,7 +6,7 @@ Rectangles are (x0, y0, x1, y1).
 
 # The wall between the valley and the town: its face, and how far its top reaches back. The promenade runs along it.
 WALL, TOP = -79.4, -76.7
-STAIRS = (3.2, 13.6, 3.2)                 # half the width of the platform, where the flights end, how far they stand out from the wall
+STAIRS = (3.2, 14.2, 3.2)                 # half the width of the platform, where the flights end, how far they stand out from the wall
 RAMP = (-46, -41, -16, 6.0)               # the road down: end of its platform, where it begins to fall, its foot, its width
 
 # Streets and squares.
@@ -38,3 +38,41 @@ CASCADE = (-78, -3.6, -94)
 
 # The pylons of lift 3 stand astride Main Street: x, y, height of the rope.
 TOWERS = [(0, -100, 21), (0, -184, 27)]
+
+# The houses: where each stands, how many storeys, colour of its walls and shutters, which way the ridge runs (x, y, hip all
+# round, or flat), its style, the sides with an arcade, and what the ground floor of each front is made of, from left to right
+# seen from the street. `open:` is a shop one can go into, `passage` leads through the house.
+HOUSES = [dict(at=at, high=high, wall=wall, leaves=leaves, roof=roof, style=style, **more) for at, high, wall, leaves, roof, style, more in (
+    # Between Main Street and the canal, round a courtyard.
+    ((7, -102, 18, -91), 3, 'ochre', 'green', 'hip', 'rich', dict(arcade='WN', W='shop:watches door win', N='shop:travel door')),
+    ((18, -102, 27, -91), 2, 'sand', 'red', 'y', 'half', dict(N='open:bakery door', pitch=.95, room=(20.2, -98, 26.7, -91.3))),
+    ((27, -102, 35, -91), 2, 'sky', 'blue', 'x', 'plain', dict(N='passage win')),
+    ((35, -102, 44, -91), 3, 'terracotta', 'green', 'hip', 'rich', dict(N='shop:barber door', E='win door win win')),
+    ((7, -111.5, 18, -102), 3, 'rose', 'teal', 'y', 'plain', dict(arcade='W', W='open:shoes door win', room=(10.3, -108.6, 17.4, -102.3))),
+    ((7, -121, 18, -111.5), 4, 'white', 'blue', 'hip', 'rich', dict(arcade='WS', W='shop:pharmacy door', S='shop:flowers door win')),
+    ((18, -121, 29, -111), 3, 'mint', 'brown', 'flat', 'plain', dict(S='shop:dentist door shop:lawyer')),
+    ((29, -121, 36, -111), 2, 'ochre', 'brown', 'x', 'half', dict(S='passage win', pitch=.85)),
+    ((36, -121, 44, -109), 3, 'cream', 'teal', 'hip', 'plain', dict(S='shop:grave door', E='win win door win')),
+    # Behind the department store.
+    ((-61, -101, -44, -91), 2, 'white', 'green', 'y', 'chalet', dict(N='win win shop:inn door win win', pitch=.52, up=.5)),
+    ((-61, -111, -52, -101), 3, 'olive', 'brown', 'y', 'plain', dict(W='win door win win')),
+    ((-52, -111, -44, -101), 3, 'wine', 'grey', 'y', 'plain', dict(E='door win win')),
+    ((-61, -121, -44, -111), 3, 'cream', 'red', 'x', 'half', dict(S='shop:butcher door shop:ski win gate')),
+    # South of the square.
+    ((-57, -178, -47, -163), 3, 'sky', 'blue', 'hip', 'plain', dict(N='open:police door win', S='win door win win', room=(-54.6, -171.4, -47.3, -163.3))),
+    ((-47, -178, -38, -163), 3, 'sand', 'green', 'x', 'rich', dict(N='shop:bank door', S='win door win win')),
+    ((-38, -178, -27, -163), 3, 'white', 'red', 'y', 'half', dict(N='passage shop:rain', S='gate passage', pitch=.85)),
+    ((-27, -178, -17, -163), 3, 'rose', 'grey', 'x', 'plain', dict(N='shop:piano door win', S='win win door win')),
+    ((-17, -178, -7, -163), 4, 'ochre', 'teal', 'hip', 'rich', dict(arcade='EN', E='win door open:cafe win', N='open:cafe door', S='win win door win', room=(-16.7, -177.4, -10.3, -166.3))),
+    # Along the far side of the canal, with their backs to the cliff.
+    ((61, -103, 71, -93), 2, 'white', 'green', 'x', 'chalet', dict(W='win door win win', pitch=.55, up=.4)),
+    ((61, -112, 71, -103), 3, 'ochre', 'blue', 'y', 'plain', dict(W='shop:hats door win')),
+    ((61, -123, 71, -112), 2, 'rose', 'brown', 'x', 'half', dict(W='open:toys door win win', pitch=.85, room=(61.3, -118.8, 68.4, -112.3))),
+    ((61, -138, 71, -128), 3, 'terracotta', 'teal', 'y', 'rich', dict(W='win door win win')),
+    ((61, -158, 71, -147), 3, 'mint', 'grey', 'y', 'plain', dict(W='win win door win')),
+    ((61, -172, 71, -163), 2, 'white', 'red', 'x', 'chalet', dict(W='win door win', pitch=.55, up=.4)),
+    ((61, -183, 71, -172), 3, 'sky', 'blue', 'y', 'rich', dict(W='win door win win')),
+    ((61, -194, 71, -183), 2, 'sand', 'green', 'x', 'half', dict(W='gate door win', pitch=.85)),
+)]
+# The house nobody mended: one can climb what is left of it.
+RUIN = (61, -147, 71, -138)

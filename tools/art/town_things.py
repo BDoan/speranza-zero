@@ -194,6 +194,41 @@ def shop_front(w, kind=0, W=3.1, H=2.7):
 
 
 @piece
+def shop_open(w, W=3.0, H=2.72):
+    """The front of a shop one can walk into, for a hole of this size: a window without its pane, and a doorway to the right of it."""
+    r = random.Random(8)
+    door = (.22, 1.42)
+    k = dict(tint=MAIN, bevel=.01)
+    for x in (-W / 2 + .06, door[0] - .06, W / 2 - .04):
+        bx(w, 'wood', (.12 if x < 1 else .08, .16, H), (x, .02, H / 2), **k)
+    bx(w, 'wood', (W, .18, .10), (0, .02, H - .05), **k)
+    bx(w, 'wood', (W, .12, .08), (0, .02, 2.20), **k)
+    a, b = -W / 2 + .12, door[0] - .12
+    bx(w, 'wood', (b - a, .14, .58), ((a + b) / 2, .02, .29), **k)
+    bx(w, 'wood', (b - a - .2, .03, .34), ((a + b) / 2, -.06, .31), **k)
+    bx(w, 'wood', (b - a, .30, .05), ((a + b) / 2, .02, .60), **k)
+    # Shards round the edge, and panes over the door.
+    pane = box(a, .62, b, 2.16)
+    hole = star((a + b) / 2, 1.35, .95, r, 17)
+    for y, n in ((.02, 1), (.03, -1)):
+        q = pane.difference(hole)
+        rooms.sheet(w, q, (0, y, 0), X, Z, (0, -n, 0), 'glass')
+    for x0, x1 in ((a, (a + b) / 2 - .02), ((a + b) / 2 + .02, b), door):
+        for y, n in ((.02, 1), (.03, -1)):
+            rooms.sheet(w, box(x0, 2.24, x1, H - .10), (0, y, 0), X, Z, (0, -n, 0), 'glass')
+    # The door stands open into the shop.
+    old, w.space = w.space, w.space @ T(door[1] - .02, .06, 0) @ R(-82, 'Z') @ T(-1.14, 0, 0)
+    bx(w, 'wood', (1.14, .04, .80), (.57, 0, .42), **k)
+    for x in (.06, 1.08):
+        bx(w, 'wood', (.12, .04, 1.34), (x, 0, 1.49), **k)
+    bx(w, 'wood', (1.14, .04, .12), (.57, 0, 2.10), **k)
+    w.space = old
+    bx(w, 'stone', (door[1] - door[0], .30, .03), (sum(door) / 2, 0, .005), (.8, .76, .7), 0)
+    w.solid((b - a + .24, .2, .62), ((a + b) / 2, .02, .31), 0, WOOD, 3)
+    w.solid((b - a + .24, .2, H - .6), ((a + b) / 2, .02, H / 2 + .3), 0, WOOD, 2)
+
+
+@piece
 def awning(w, torn=False, W=3.1, out=1.35, drop=.55):
     """A striped awning; its upper edge lies on the wall at z = 0."""
     n = 8
@@ -498,6 +533,7 @@ def define(d):
         d.define(f'flowers_{"abc"[i]}', lambda w, k=i: flower_box(w, k + 1))
         d.define(f'feast_{"abc"[i]}', lambda w, k=i: feast(w, k + 1))
         d.define(f'bread_{"abc"[i]}', lambda w, k=i: bread(w, 1.1, k + 1))
+    d.define('shop_open', shop_open)
     d.define('house_door', house_door)
     d.define('awning', awning)
     d.define('awning_torn', lambda w: awning(w, True))

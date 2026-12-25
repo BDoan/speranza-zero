@@ -1,5 +1,6 @@
 """The ground and mountains as Blender meshes, and the sky, for previews and light baking."""
 import math
+import os
 
 import bpy
 import numpy as np
@@ -146,6 +147,23 @@ def build(tex, fine=False):
     for name, x, y0, y1, z in (('water', 26, 59, 72, -.75), ('lake', 130, 83.6, 300, ground.LAKE)):
         grid_mesh(name, np.array([(-x, y0, z), (x, y0, z), (x, y1, z), (-x, y1, z)], float), np.array([[0, 1, 2, 3]]), w, False)
     return close
+
+
+def stand(tex, work):
+    """The ground with its photographs for previews. It is kept in the work folder, because its heights take a minute."""
+    kept = f'{work}/ground.preview.blend'
+    if os.path.exists(kept):
+        with bpy.data.libraries.load(kept) as (there, here):
+            here.objects = there.objects
+        for o in here.objects:
+            bpy.context.scene.collection.objects.link(o)
+        return
+    before = set(bpy.data.objects)
+    build(tex, True)
+    for im in bpy.data.images:
+        if im.source == 'GENERATED':
+            im.pack()
+    bpy.data.libraries.write(kept, set(bpy.data.objects) - before, path_remap='ABSOLUTE')
 
 
 def sun_vector():
