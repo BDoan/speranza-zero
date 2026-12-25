@@ -9,7 +9,7 @@ import { HAND_LIGHT, LIGHT_TOP, SHARED, WEATHER, weatherUniforms } from './mater
  */
 export const KINDS = [
   'concrete', 'plate', 'corrugated', 'steel', 'stone', 'tiles', 'planks', 'plaster', 'cliff', 'asphalt',
-  'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass'
+  'marble', 'carpet', 'paper', 'panel', 'glaze', 'parquet', 'fittings', 'furniture0', 'furniture1', 'plain', 'lamp', 'glass', 'mains'
 ] as const;
 type Kind = (typeof KINDS)[number];
 
@@ -79,7 +79,7 @@ export class SurfaceStack {
     }
     const kind = KINDS.map((k) => {
       const l = LOOK[k];
-      const special = k === 'lamp' ? 1 : k === 'glass' ? 2 : 0;
+      const special = k === 'lamp' ? 1 : k === 'glass' ? 2 : k === 'mains' ? 3 : 0;
       return new THREE.Vector4(layerOf(k), l?.avg ?? 0, l?.paint ?? 1, special);
     });
     this.uniforms = { uColorA: { value: this.color }, uNormalA: { value: this.normal }, uDataA: { value: this.data }, uKind: { value: kind } };
@@ -149,6 +149,8 @@ export interface Baked {
   sun: THREE.Texture;
   /** The light of lamps, where a building has its own picture for it. */
   lamp?: THREE.Texture;
+  /** The light of what only burns with the mains on. */
+  main?: THREE.Texture;
 }
 
 const FRAGMENT_HEAD = /* glsl */ `
@@ -156,7 +158,7 @@ const FRAGMENT_HEAD = /* glsl */ `
 #define SHELTER smoothstep( .10, .26, bakedSky.g )
 uniform float uLamps;
 varying vec2 vTile;
-vec3 surfaceData, bakedSky, bakedLamp;
+vec3 surfaceData, bakedSky, bakedLamp, bakedMain;
 float bakedSun;
 #ifdef SHEET
   uniform sampler2D uSheet;
@@ -177,20 +179,30 @@ float bakedSun;
 #ifdef PIECES
   varying vec4 vSky;
   varying vec3 vGlow;
+  #ifdef MAINS
+    varying vec3 vMain;
+  #endif
 #else
   uniform sampler2D uSunMask;
   #ifdef LAMPS
     uniform sampler2D uLampMap;
+  #endif
+  #ifdef MAINS
+    uniform sampler2D uMainMap;
   #endif
 #endif
 ${SHARED}`;
 
 const FRAGMENT_MAP = /* glsl */ `
 vec3 paint = pow( vColor.rgb, vec3( 2.2 ) );
+bakedMain = vec3( 0.0 );
 #ifdef PIECES
   bakedSky = vSky.rgb;
   bakedLamp = vGlow;
   bakedSun = vSky.a;
+  #ifdef MAINS
+    bakedMain = vMain;
+  #endif
 #else
   bakedSky = texture2D( lightMap, vLightMapUv ).rgb;
   bakedSun = texture2D( uSunMask, vLightMapUv ).r;
@@ -198,6 +210,9 @@ vec3 paint = pow( vColor.rgb, vec3( 2.2 ) );
     bakedLamp = texture2D( uLampMap, vLightMapUv ).rgb;
   #else
     bakedLamp = vec3( 0.0 );
+  #endif
+  #ifdef MAINS
+    bakedMain = texture2D( uMainMap, vLightMapUv ).rgb;
   #endif
 #endif
 #ifdef SHEET
@@ -220,7 +235,12 @@ vec3 paint = pow( vColor.rgb, vec3( 2.2 ) );
     diffuseColor.rgb *= clamp( .52 + .48 * macro / kind.y, .6, 1.4 );
   }
   diffuseColor.rgb *= mix( vec3( 1.0 ), paint, max( surfaceData.r, kind.z ) );
-  if ( kind.w > 1.5 ) { diffuseColor.rgb = vec3( .0116, .0185, .0222 ); surfaceData = vec3( 0.0, .12, .25 ); }
+  #if defined( MAINS ) && ! defined( PIECES )
+    // What has no place of its own in the light pictures lies in the corner that is always open sky. There is none in here.
+    if ( kind.w > .5 ) { bakedSky = vec3( .02 ); bakedLamp = bakedMain = vec3( 0.0 ); bakedSun = 0.0; }
+  #endif
+  if ( kind.w > 2.5 ) { totalEmissiveRadiance += paint * 2.4 * mainsAt( vWPos.x ); diffuseColor.rgb = paint * .22 + .02; surfaceData = vec3( 0.0, .4, 0.0 ); }
+  else if ( kind.w > 1.5 ) { diffuseColor.rgb = vec3( .0116, .0185, .0222 ); surfaceData = vec3( 0.0, .12, .25 ); }
   else if ( kind.w > .5 ) totalEmissiveRadiance += paint * 3.2 * uLamps;
 #endif
 `;
@@ -238,20 +258,28 @@ const FRAGMENT_LIGHT = /* glsl */ `
 vec3 skyLight = max( bakedSky * ${(Math.PI * LIGHT_TOP).toFixed(4)} * uBaked, vec3( .23, .25, .28 ) );
 irradiance += skyLight;
 vec3 lampLight = bakedLamp * ${LIGHT_TOP.toFixed(2)} * uLamps;
+#ifdef MAINS
+  lampLight += bakedMain * ${LIGHT_TOP.toFixed(2)} * mainsAt( vWPos.x );
+#endif
 irradiance += lampLight * PI;
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
   // Deep in a house shiny things mirror the room, which is about as bright as the light that falls on them.
-  radiance += mix( skyLight * RECIPROCAL_PI, getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ), smoothstep( .015, .17, dot( bakedSky, vec3( .333 ) ) ) );
+  #ifdef MAINS
+    radiance += skyLight * RECIPROCAL_PI;
+  #else
+    radiance += mix( skyLight * RECIPROCAL_PI, getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ), smoothstep( .015, .17, dot( bakedSky, vec3( .333 ) ) ) );
+  #endif
   // Lamps are mirrored only roughly: as if they came from everywhere, more so from above.
   radiance += lampLight * ( .55 + .45 * inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ).y );
 #endif
 `;
 
-function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sheet?: THREE.Texture): THREE.MeshStandardMaterial {
+function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sheet?: THREE.Texture, mains = !!baked?.main): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ name, vertexColors: true, lightMap: baked?.light ?? null });
   const defines: Record<string, string> = {};
   if (!baked) defines.PIECES = '';
   if (baked?.lamp) defines.LAMPS = '';
+  if (mains) defines.MAINS = '';
   if (sheet) defines.SHEET = '';
   if (name === 'iron') defines.CUT = '';
   m.defines = { ...m.defines, ...defines };
@@ -260,6 +288,7 @@ function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sh
     if (sheet) shader.uniforms.uSheet = { value: sheet };
     if (baked) shader.uniforms.uSunMask = { value: baked.sun };
     if (baked?.lamp) shader.uniforms.uLampMap = { value: baked.lamp };
+    if (baked?.main) shader.uniforms.uMainMap = { value: baked.main };
     const step = sheet ? SHEET_STEP.toString() : `( abs( color.a * 255.0 - ${(SHEET_FROM + 1).toFixed(1)} ) < 1.5 ? ${SHEET_STEP} : ${TILE_STEP} )`;
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -270,6 +299,10 @@ function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sh
            attribute vec4 glow;
            varying vec4 vSky;
            varying vec3 vGlow;
+           #ifdef MAINS
+             attribute vec4 mains;
+             varying vec3 vMain;
+           #endif
          #endif`
       )
       .replace(
@@ -278,6 +311,9 @@ function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sh
          #ifdef PIECES
            vSky = vec4( pow( sky.rgb, vec3( 2.2 ) ), sky.a );
            vGlow = pow( glow.rgb, vec3( 2.2 ) );
+           #ifdef MAINS
+             vMain = pow( mains.rgb, vec3( 2.2 ) );
+           #endif
          #endif`
       );
     shader.fragmentShader = shader.fragmentShader
@@ -304,8 +340,8 @@ function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sh
 /** Walls, roofs, stairs: everything a building is made of. */
 export const buildingMaterial = (stack: SurfaceStack, baked: Baked): THREE.MeshStandardMaterial => build('building', stack, baked);
 
-/** Furniture. It carries its light at its corners (`sky`, `glow`) instead of in a picture. */
-export const pieceMaterial = (stack: SurfaceStack): THREE.MeshStandardMaterial => build('piece', stack, null);
+/** Furniture. It carries its light at its corners (`sky`, `glow`, `mains`) instead of in a picture. */
+export const pieceMaterial = (stack: SurfaceStack, mains = false): THREE.MeshStandardMaterial => build('piece', stack, null, undefined, mains);
 
 /** Signs, paint marks and stains that lie on other surfaces. */
 export function decalMaterial(sheet: THREE.Texture, baked: Baked): THREE.MeshStandardMaterial {

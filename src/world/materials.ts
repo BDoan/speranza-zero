@@ -17,6 +17,8 @@ export const weatherUniforms = {
   uWind: { value: new THREE.Vector2(0.12, 0.05) },
   /** How bright the lamps of the buildings burn. */
   uLamps: { value: 1 },
+  /** The mains of the machine hall: how many metres from the switch its lamps burn, where the switch is, and how bright they are. */
+  uMains: { value: new THREE.Vector3(-99, 0, 1) },
   /** The lamp on the player's strap: a cone that lights dark rooms. */
   uLampAt: { value: new THREE.Vector3() },
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
@@ -25,6 +27,15 @@ export const weatherUniforms = {
   uBlinkAt: { value: new THREE.Vector3() },
   uBlinkCol: { value: new THREE.Color(0, 0, 0) }
 };
+
+/** Do the lamps of the mains burn here? 0 to 1. The same as `mainsAt` in SHARED. */
+export function mainsAt(x: number): number {
+  const m = weatherUniforms.uMains.value;
+  return THREE.MathUtils.smoothstep(m.x - Math.abs(x - m.y), -2.5, 2.5) * m.z;
+}
+
+/** The inside of the dam: its face, its roof, and least and greatest x. The haze of the valley ends there. */
+const DAM = { face: -71.3, top: 19, x0: -66, x1: 53 };
 
 let fogReady = false;
 
@@ -43,10 +54,25 @@ export function installHaze(): void {
   vec4 haze( vec3 ray ) {
     float d = length( ray );
     vec3 dir = ray / max( d, 1e-3 );
+    vec3 at = cameraPosition + ray;
+    float deep = 0.0;
+    if ( at.z < ${DAM.face.toFixed(1)} && at.y < ${DAM.top.toFixed(1)} && at.x > ${DAM.x0.toFixed(1)} && at.x < ${DAM.x1.toFixed(1)} ) {
+      float open = clamp( ( cameraPosition.z - ( ${DAM.face.toFixed(1)} ) ) / max( 1e-3, cameraPosition.z - at.z ), 0.0, 1.0 );
+      deep = d * ( 1.0 - open );
+      d *= open;
+    }
     float low = exp( - max( cameraPosition.y + ray.y * .5, 0.0 ) * .006 );
     float f = 1.0 - exp( - d * fogDensity * ( .35 + .65 * low ) );
     float s = max( dot( dir, vec3( ${SUN_DIR.x.toFixed(5)}, ${SUN_DIR.y.toFixed(5)}, ${SUN_DIR.z.toFixed(5)} ) ), 0.0 );
     vec3 c = fogColor * mix( vec3( .90, .98, 1.10 ), vec3( 1.55, 1.18, .82 ), pow( s, 5.0 ) );
+    // In the machine hall hangs a dust of its own. It takes the light of the lake, or that of the lamps.
+    #ifdef HALL_DUST
+      if ( deep > 0.0 ) {
+        float g = 1.0 - exp( - deep * .007 );
+        c = mix( vec3( .012, .040, .042 ), vec3( .30, .22, .13 ), mainsAt( at.x ) );
+        return vec4( c, g );
+      }
+    #endif
     return vec4( c, f );
   }
 #endif`;
@@ -60,6 +86,10 @@ export function installHaze(): void {
 type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 
 export const SHARED = /* glsl */ `
+#define HALL_DUST
+uniform vec3 uMains;
+/** Do the lamps of the mains burn here? */
+float mainsAt( float x ) { return smoothstep( - 2.5, 2.5, uMains.x - abs( x - uMains.y ) ) * uMains.z; }
 uniform float uSnow;
 uniform float uWet;
 uniform vec3 uBaked;
