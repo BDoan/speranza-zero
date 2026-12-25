@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { WeaponBuild } from '../types/game';
+import { GadgetId, WeaponBuild } from '../types/game';
 import { Sound } from '../audio/sound';
 import type { Arsenal } from '../combat/arsenal';
+import type { Gadgets } from '../combat/gadgets';
 import type { Oddities } from '../combat/oddities';
 import { ShotSpec } from '../combat/shots';
 import { Target } from '../combat/targets';
@@ -55,6 +56,8 @@ export interface Arena {
   readonly arsenal: Arsenal;
   /** What the odd parts on guns do: horns, dragons, music. */
   readonly oddities: Oddities;
+  /** What is thrown: bananas, ducks. */
+  readonly gadgets: Gadgets;
   /** Everyone who is still standing, the player included. */
   readonly targets: Target[];
   time: number;
@@ -64,7 +67,7 @@ export interface Arena {
   readonly skill: number;
   noise(p: THREE.Vector3, radius: number, from: Target | null, kind: NoiseKind): void;
   shoot(s: ShotSpec): void;
-  blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push?: number, hop?: boolean): void;
+  blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push?: number, hop?: boolean, bare?: boolean): void;
   /** Tells friends nearby where the enemy is. */
   alarm(from: Target, about: Target, at: THREE.Vector3, radius: number): void;
   /** Somebody has something to say. Whether they get a word in, `Chatter` decides. */
@@ -74,7 +77,7 @@ export interface Arena {
   killed(who: Target, by: Target | null): void;
   salvage(p: THREE.Vector3, n: number, kind: string): void;
   /** Leaves someone's pack on the ground: some of what they carried and wore is in it, and all of `also`. */
-  bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn?: Worn, also?: string[]): void;
+  bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn?: Worn, also?: string[], gadget?: GadgetId | null): void;
   /** Puts something into the light of the place it is at. Returns how bright it is there: 1 like open ground. */
   light(p: THREE.Vector3, out: EntityLight): number;
 }

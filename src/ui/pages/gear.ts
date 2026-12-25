@@ -25,7 +25,7 @@ const PLACES: Record<string, [string, string]> = {
 };
 const PARTS: string[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'] satisfies PartKind[];
 /** These have a picture of their own in the lists; the others show their sign. */
-const PICTURED: string[] = ['optic', 'muzzle', 'barrel', 'mag', 'helmet', 'armor', 'pack'] satisfies GearKind[];
+const PICTURED: string[] = ['optic', 'muzzle', 'barrel', 'mag', 'helmet', 'armor', 'pack', 'gadget'] satisfies GearKind[];
 /** What is really on: a part that does not go on the gun in hand stays at home. */
 const wearing = (l: LifterLoadout): Record<GearKind, string> => worn({ ...l, weapon: fitted(l.weapon) });
 const label = (kind: string): [string, string] => PLACES[kind] ?? [kind.toUpperCase(), 'part'];
@@ -63,6 +63,7 @@ export class GearPage implements Page {
     if (!this.slot) return this.low ? 'person' : 'gun';
     if (this.slot === 'helmet' || this.slot === 'pack') return this.slot;
     if (this.slot === 'armor') return 'vest';
+    if (this.slot === 'gadget') return 'belt';
     return this.slot === 'gun' || PARTS.includes(this.slot) ? 'gun' : 'person';
   }
 

@@ -1,4 +1,4 @@
-import { LootCategory, LootItem, LifterProfile, RaidResultSummary, template, TraderId, WeaponPlatformId } from '../types/game';
+import { GadgetId, LootCategory, LootItem, LifterProfile, RaidResultSummary, template, TraderId, WeaponPlatformId } from '../types/game';
 import { add, gear, MED_FULL } from './armory';
 import { cells } from './stashGrid';
 
@@ -110,21 +110,24 @@ export interface CraftRecipe {
   make: (p: LifterProfile) => string;
 }
 
-/** An unusual gun out of what the valley leaves lying around: cheaper than at Bram's. */
-const build = (id: WeaponPlatformId, minLevel: number, costCredits: number, category: Need, n: number, subtitle: string): CraftRecipe => ({
-  id: `craft_${id}`,
-  station: 'workbench',
-  minLevel,
-  title: gear(`gun:${id}`)!.name,
-  subtitle,
-  icon: 'gun',
-  costCredits,
-  needs: { category, n },
-  make: (p) => {
-    add(p, `gun:${id}`);
-    return `The ${gear(`gun:${id}`)!.name} is in your armory`;
-  }
-});
+/** An unusual gun, or something silly to throw, out of what the valley leaves lying around: cheaper than at Bram's. */
+const build = (id: WeaponPlatformId | GadgetId, minLevel: number, costCredits: number, category: Need, n: number, subtitle: string, kind: 'gun' | 'gadget' = 'gun'): CraftRecipe => {
+  const { key, name } = gear(`${kind}:${id}`)!;
+  return {
+    id: `craft_${id}`,
+    station: 'workbench',
+    minLevel,
+    title: name,
+    subtitle,
+    icon: kind === 'gun' ? 'gun' : 'bomb',
+    costCredits,
+    needs: { category, n },
+    make: (p) => {
+      add(p, key);
+      return kind === 'gun' ? `The ${name} is in your armory` : `${name} is in your armory`;
+    }
+  };
+};
 
 export const CRAFT_RECIPES: CraftRecipe[] = [
   {
@@ -180,6 +183,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
   build('riveter', 2, 3300, 'weapon_part', 3, 'A desk stapler with an alarm clock'),
   build('stoker', 2, 3900, 'firefly_fuel_cell', 1, 'A barbecue you can point at people'),
   build('breakwater', 3, 7200, 'optic_prism', 2, 'A lighthouse, gull included'),
+  build('duck', 1, 900, 'arc_core', 1, 'A bath duck with a short fuse', 'gadget'),
+  build('disco', 2, 2500, 'optic_prism', 1, 'A mirror ball that nobody can resist', 'gadget'),
   {
     id: 'craft_trauma_bundle',
     station: 'medstation',

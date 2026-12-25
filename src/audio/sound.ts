@@ -5,6 +5,7 @@ import { WeaponBuild } from '../types/game';
 import { Surface } from '../world/solids';
 import { ARSENAL_CLIPS, ARSENAL_REACH } from './arsenalClips';
 import { CLIPS, RATE } from './clips';
+import { GADGET_CLIPS, GADGET_REACH } from './gadgetClips';
 import { HOUSEHOLD_CLIPS, HOUSEHOLD_REACH } from './householdClips';
 import { ODD_CLIPS, ODD_REACH } from './oddClips';
 import { Line, Quips } from './quips';
@@ -16,6 +17,7 @@ const REACH: Record<string, number> = {
   ...ARSENAL_REACH,
   ...ODD_REACH,
   ...HOUSEHOLD_REACH,
+  ...GADGET_REACH,
   boom: 170, bigboom: 300, crash: 130, bigdie: 130, roar: 160, firework: 240, slam: 90, siren: 210, thunder: 400, rocket: 90, pop: 80, gatling: 120, alert: 62, growl: 60, powerdown: 46,
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
   dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20,
@@ -32,8 +34,8 @@ const GUN_REACH: Record<WeaponBuild['platform'], number> = {
   carbine74: 130, vesper9: 105, ferro308: 190, kestrel12: 150, twiceshy: 180, bellringer: 180, sawtooth: 90, cloudburst: 100, livewire: 70, millrace: 150,
   hush: 30, riveter: 100, stoker: 70, breakwater: 260
 };
-/** The sounds that are made by the game itself, those of the unusual guns and of the odd parts in files of their own. All others are recorded. */
-const MADE = { ...CLIPS, ...ARSENAL_CLIPS, ...ODD_CLIPS, ...HOUSEHOLD_CLIPS };
+/** The sounds that are made by the game itself, those of the unusual guns, of the odd parts and of what is thrown in files of their own. All others are recorded. */
+const MADE = { ...CLIPS, ...ARSENAL_CLIPS, ...ODD_CLIPS, ...HOUSEHOLD_CLIPS, ...GADGET_CLIPS };
 /** Written by tools/audio/mix.py: where each recorded sound begins in its file, and how long it is. Several places: several takes. */
 interface Places {
   clips: Record<string, [number, number][]>;
@@ -41,7 +43,7 @@ interface Places {
   lines: Record<Line, [number, number, number]>;
 }
 /** The band steps back for these: how far, and for how many seconds. */
-const DUCK: Record<string, [number, number]> = { bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1] };
+const DUCK: Record<string, [number, number]> = { bigboom: [0.3, 1.5], boom: [0.55, 0.4], roar: [0.35, 1.8], bigdie: [0.5, 1.2], 'ringer-big': [0.4, 1.2], slam: [0.55, 0.4], thunder: [0.6, 1], scratch: [0.05, 5.4] };
 
 export interface Loop {
   /** Moves it and sets how loud and how fast it runs. No place: it is everywhere. */
@@ -494,7 +496,8 @@ export class Sound {
     this.start('tink', p, 0.6, 0.9 + Math.random() * 0.2, 24);
   }
 
-  public loop(id: string): Loop {
+  /** Goes round until it is stopped. Begins anywhere, or at this share of the clip. */
+  public loop(id: string, from = Math.random()): Loop {
     let src: AudioBufferSourceNode | null = null;
     let gain: GainNode;
     let pan: StereoPannerNode;
@@ -522,7 +525,7 @@ export class Sound {
           gain.gain.value = 0;
           pan = c.createStereoPanner();
           src.connect(tone).connect(gain).connect(pan).connect(this.world);
-          src.start(0, take.at + Math.random() * take.long);
+          src.start(0, take.at + from * take.long);
         }
         const t = c.currentTime;
         let g = vol;

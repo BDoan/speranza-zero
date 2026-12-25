@@ -12,6 +12,7 @@ import { LINES } from '../audio/quips';
 import { Loop, Sound } from '../audio/sound';
 import { Arsenal } from '../combat/arsenal';
 import { GUNS, suits } from '../combat/ballistics';
+import { Gadgets } from '../combat/gadgets';
 import { Kit } from '../combat/kit';
 import { Oddities } from '../combat/oddities';
 import { Shots, ShotSpec } from '../combat/shots';
@@ -26,7 +27,7 @@ import { CHEERS, Effects } from '../fx/effects';
 import { Furniture } from '../fx/furniture';
 import { gear, gearItem, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
-import { LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
+import { GadgetId, LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
 import { heartOf, LootBox, makeItem, Scrap, searchable } from '../world/loot';
 import { EntityLight } from '../world/materials';
@@ -116,6 +117,7 @@ export class Raid implements Arena {
   public readonly arsenal: Arsenal;
   public readonly kit: Kit;
   public readonly oddities: Oddities;
+  public readonly gadgets: Gadgets;
   private dropped = new Scrap(this);
   private director: Director;
   private squads: Squad[] = [];
@@ -206,6 +208,7 @@ export class Raid implements Arena {
       land: (...hit) => this.land(...hit),
       blow: (from, dir, far, wide) => this.shots.blow(this.player, from, dir, far, wide)
     });
+    this.gadgets = new Gadgets(this, this.arsenal, { loose: (name, light) => this.rack.gadgets(name, light), tell: (text) => this.events.onFeed(text, 'info') });
     this.chatter = new Chatter(sound, this.hud, this.solids, this.player.pos, new Set(setup.known), (name) => events.onMeet(name));
     this.portrait = new Portrait(valley.sun);
     this.wirePlayer();
@@ -366,10 +369,11 @@ export class Raid implements Arena {
     this.shots.add(s);
   }
 
-  public blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push = 5, hop = false): void {
-    const big = radius / 5;
-    this.fx.explosion(p, big);
-    this.sound.play(radius > 7 ? 'bigboom' : radius > 4 ? 'boom' : 'pop', p, 1, rnd(0.93, 1.05));
+  public blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push = 5, hop = false, bare = false): void {
+    if (!bare) {
+      this.fx.explosion(p, radius / 5);
+      this.sound.play(radius > 7 ? 'bigboom' : radius > 4 ? 'boom' : 'pop', p, 1, rnd(0.93, 1.05));
+    }
     const pd = this.player.pos.distanceTo(p);
     this.fx.shake += Math.max(0, 1.1 - pd / (radius * 3.2));
     if (pd < radius * 1.1 && this.player.alive) this.sound.stun(0.9);
@@ -464,7 +468,7 @@ export class Raid implements Arena {
     this.dropped.drop(p, n, kind);
   }
 
-  public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn: Worn = {}, also: string[] = []): void {
+  public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn: Worn = {}, also: string[] = [], gadget: GadgetId | null = null): void {
     const box = new LootBox('bag', `${owner.toUpperCase()}'S PACK`, p, Math.random() * 6, this, 1);
     // What they carried is there to be taken: the gun, or a part of it.
     const on = (['optic', 'muzzle', 'barrel', 'mag'] as const).filter((k) => suits(gun.platform, k, gun[k])).map((k) => `${k}:${gun[k]}`);
@@ -474,6 +478,7 @@ export class Raid implements Arena {
     // Now and then something they wore as well.
     const clothes = Object.values(worn).map(keyOf).filter((k) => gear(k)?.price);
     if (clothes.length && Math.random() < 0.3) box.items.unshift(gearItem(clothes[Math.floor(Math.random() * clothes.length)]));
+    if (gadget && gear(`gadget:${gadget}`)?.price) box.items.unshift(gearItem(`gadget:${gadget}`));
     box.items.unshift(...also.map(makeItem));
     this.boxes.push(box);
     this.fx.scatter(v0.copy(p).setY(p.y + 1));
@@ -586,6 +591,7 @@ export class Raid implements Arena {
     }
     const at = v0.clone();
     this.fx.furniture?.shot(muzzle, at);
+    this.gadgets.shot(muzzle, at);
     if (hit) this.land(at, dir, hit.target, hit.zone, hit.dist, 1);
     else {
       this.arsenal.missed(wall && at, dir);
@@ -794,6 +800,8 @@ export class Raid implements Arena {
       x.fn();
     }
     this.rideOn(dt, c, camera);
+    // The hands decide first: a throw is called off by whatever else they are asked for.
+    this.gadgets.hands(dt, c);
     if (this.began && p.alive && !this.ride) this.interact(dt, c);
     if (c.talk && p.alive) this.talk();
 
@@ -813,6 +821,7 @@ export class Raid implements Arena {
     this.arsenal.update(dt);
     this.kit.update(dt);
     this.oddities.update(dt);
+    this.gadgets.update(dt);
     this.dropped.update(dt, p.pos, p.alive);
     for (const b of this.boxes) b.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
@@ -1013,6 +1022,7 @@ export class Raid implements Arena {
         p.stopTask();
         this.sound.play('win', null, 0.8);
         this.shots.clear();
+        this.gadgets.clear();
         return;
       }
     } else {
@@ -1280,13 +1290,13 @@ export class Raid implements Arena {
     const med = p.nextMed();
     h.med = med ? { id: med, label: MED_INFO[med].label, n: p.meds[med], urgent: p.bleed > 0 || p.hp < 45 } : null;
     h.task = p.task ? { label: p.task.label, share: 1 - p.task.left / p.task.long } : this.closing > 0 ? { label: 'DOORS CLOSING', share: 1 - this.closing / LIFT_SHUT } : null;
+    h.gadget = this.gadgets.button;
     h.bag = { n: cells(this.bag), cap: this.bagSize[0] * this.bagSize[1], worth: this.worth() };
     h.talk = this.began && p.alive && !!this.talker();
     h.frost = this.frost;
     h.shelter = this.shelter;
     h.hits = p.hits.map((x) => ({ angle: this.toward(x.from), age: x.age, hard: x.hard }));
-    h.grenades = this.shots
-      .threats()
+    h.grenades = [...this.shots.threats(), ...this.gadgets.threats()]
       .filter((g) => enemies(g.from.team, 'player') && g.p.distanceTo(p.pos) < g.r * 1.7)
       .map((g) => ({ angle: this.toward(g.p), left: g.left }));
     // Who is about to notice you.
@@ -1386,6 +1396,7 @@ export class Raid implements Arena {
     this.arsenal.dispose();
     this.kit.dispose();
     this.oddities.dispose();
+    this.gadgets.dispose();
     this.player.dispose();
     this.chatter.dispose();
     this.portrait.dispose();
