@@ -32,6 +32,9 @@ const DUST: Record<number, string> = {
   [Surface.Ground]: '#a08a68'
 };
 
+/** The fireworks over a fallen giant, and on the way home. */
+export const CHEERS = ['#ff5a3a', '#ffc845', '#59d9ff', '#a5e35a', '#ff6fc4'];
+
 const METAL = ['#c9ccd0', '#c9ccd0', '#d6a24a', '#b9703c', '#6d7278', '#e07a2e'];
 
 /** Air squeezed together by a blast. The picture bends where it passes, see `Stage`. */
@@ -187,38 +190,42 @@ export class Effects {
     this.add(to.x, to.y, to.z, 0, 0, 0, { life: life * 0.8, wait, size: width * 6, color, bright: 3, light: 1, tile: Tile.Star });
   }
 
+  /** One way through the air. Every half of it is bent once more, so it has long bends and short ones. */
   private strike(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation, width: number, life: number, wait: number, forks: boolean): void {
-    const a = t3.copy(from);
     const d = from.distanceTo(to);
-    const n = Math.max(3, Math.min(14, Math.round(d / 0.4)));
-    const sway = d * 0.085 + 0.04;
-    for (let i = 1; i <= n; i++) {
-      const k = i / n;
-      t4.lerpVectors(from, to, k);
-      if (i < n) t4.add(t0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(sway * Math.sqrt(4 * k * (1 - k))));
-      const long = a.distanceTo(t4) + 1e-4;
-      this.add((a.x + t4.x) / 2, (a.y + t4.y) / 2, (a.z + t4.z) / 2, ((t4.x - a.x) / long) * 1e-3, ((t4.y - a.y) / long) * 1e-3, ((t4.z - a.z) / long) * 1e-3, {
-        life, wait, size: width, color, bright: 9, light: 1, tile: Tile.Arc, stretch: (long * 1.04) / width
-      });
-      if (forks && i < n && Math.random() < 0.3) {
-        const x = t4.x;
-        const y = t4.y;
-        const z = t4.z;
-        const ax = t1.set(x, y, z);
-        const end = t2.subVectors(to, from).multiplyScalar(rnd(0.12, 0.3)).add(ax).add(t0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(d * 0.16));
-        const long2 = ax.distanceTo(end) + 1e-4;
-        this.add((x + end.x) / 2, (y + end.y) / 2, (z + end.z) / 2, ((end.x - x) / long2) * 1e-3, ((end.y - y) / long2) * 1e-3, ((end.z - z) / long2) * 1e-3, {
-          life: life * 0.7, wait, size: width * 0.5, color, bright: 6, light: 1, tile: Tile.Arc, stretch: long2 / (width * 0.5)
-        });
-      }
-      a.copy(t4);
+    const n = d < 1.6 ? 4 : d < 5 ? 8 : d < 30 ? 16 : 32;
+    const way: THREE.Vector3[] = [];
+    way[0] = from.clone();
+    way[n] = to.clone();
+    for (let gap = n; gap > 1; gap /= 2) {
+      const bend = (d * gap * 0.17) / n;
+      for (let i = 0; i < n; i += gap) way[i + gap / 2] = way[i].clone().lerp(way[i + gap], 0.5).add(t0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(bend));
     }
+    for (let i = 0; i < n; i++) {
+      this.reach(way[i], way[i + 1], color, width, life, wait, 9);
+      if (!forks || !i || Math.random() > (n > 16 ? 0.16 : 0.3)) continue;
+      // A side arm that leads nowhere.
+      const a = way[i].clone();
+      const arm = d * rnd(0.05, 0.11);
+      for (let k = 0; k < 3; k++) {
+        const b = a.clone().addScaledVector(t0.subVectors(to, from).divideScalar(d || 1), arm * 0.7).add(t0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(arm * 0.7));
+        this.reach(a, b, color, width * (0.55 - 0.13 * k), life * 0.8, wait, 6);
+        a.copy(b);
+      }
+    }
+  }
+
+  /** A straight stretch of lightning. */
+  private reach(a: THREE.Vector3, b: THREE.Vector3, color: THREE.ColorRepresentation, width: number, life: number, wait: number, bright: number): void {
+    const long = a.distanceTo(b) + 1e-4;
+    const k = 1e-3 / long;
+    this.add((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, (b.x - a.x) * k, (b.y - a.y) * k, (b.z - a.z) * k, { life, wait, size: width, color, bright, light: 1, tile: Tile.Arc, stretch: (long * 1.04) / width });
   }
 
   /** Lightning from the clouds to the mountains. */
   public skyBolt(from: THREE.Vector3, to: THREE.Vector3): void {
-    const w = from.distanceTo(to) * 0.028;
-    for (let k = 0; k < 4; k++) this.strike(from, to, '#b9d4ff', w * (1 - 0.15 * k), 0.09, [0, 0.07, 0.15, 0.2][k], k < 2);
+    const w = 0.35 + this.eye.distanceTo(to) * 0.016;
+    for (let k = 0; k < 3; k++) this.strike(from, to, '#a9c8ff', w * (1 - 0.2 * k), 0.1, [0, 0.09, 0.18][k], k < 2);
   }
 
   /** A pillar of light that stands over something worth walking to. */
@@ -532,8 +539,8 @@ export class Effects {
     for (let i = 0; i < junk; i++) this.debris.spill(at, t2.set(rnd(-1, 1), rnd(0.5, 1.8), rnd(-1, 1)).multiplyScalar(rnd(3, 6.5) * S), rnd(0.09, 0.2) * (0.7 + 0.4 * S), Math.floor(rnd(0, 4)) as Junk, pick(METAL), rnd(5, 9), Math.random() < 0.35 ? rnd(0.5, 1) : 0);
   }
 
-  /** The end of something huge: blast after blast, then a beam into the sky. */
-  public finale(at: THREE.Vector3, size: number, onBlast?: (p: THREE.Vector3, k: number) => void): void {
+  /** The end of something huge: blast after blast, a beam into the sky, and fireworks beyond it. `heard` plays the sounds. */
+  public finale(at: THREE.Vector3, size: number, heard?: (what: 'pop' | 'bigboom' | 'firework', p: THREE.Vector3) => void): void {
     const c = at.clone();
     this.wreck(c, size);
     this.explosion(c, size);
@@ -541,7 +548,7 @@ export class Effects {
       this.soon(0.16 + i * 0.17, () => {
         const p = c.clone().add(t0.set(rnd(-1.5, 1.5), rnd(-0.8, 1.6), rnd(-1.5, 1.5)));
         this.explosion(p, rnd(0.45, 0.8) * size * 0.6);
-        onBlast?.(p, i);
+        heard?.('pop', p);
       });
     }
     this.soon(1.3, () => {
@@ -551,10 +558,61 @@ export class Effects {
       this.wave(c, 30, 1.6, 0.9);
       this.ring(c, 14, '#bfe6ff', 0.8, 3);
       this.blink(c, '#8fd0ff', 40, 0.9);
+      this.shake += 0.9 * Math.max(0, 1 - this.eye.distanceTo(c) / 45);
       this.flash = Math.max(this.flash, 0.7);
       this.punch = 1;
-      onBlast?.(c, 6);
+      heard?.('bigboom', c);
     });
+    CHEERS.forEach((color, i) =>
+      this.soon(1.75 + i * 0.36, () => {
+        const p = this.beyond(c);
+        this.firework(p, color, rnd(0.8, 1.15));
+        heard?.('firework', p);
+      })
+    );
+  }
+
+  /** Somewhere in the sky behind a place, as seen from the camera. */
+  public beyond(at: THREE.Vector3): THREE.Vector3 {
+    const { eye } = this;
+    const a = Math.atan2(at.x - eye.x, at.z - eye.z) + rnd(-0.42, 0.42);
+    const r = Math.hypot(at.x - eye.x, at.z - eye.z) + rnd(26, 44);
+    return new THREE.Vector3(eye.x + Math.sin(a) * r, eye.y + r * rnd(0.22, 0.42), eye.z + Math.cos(a) * r);
+  }
+
+  /** A giant roars: it pushes the air away three times, and the dust with it. */
+  public roar(mouth: THREE.Vector3, reach: number): void {
+    const c = mouth.clone();
+    for (let i = 0; i < 3; i++) {
+      this.soon(0.05 + i * 0.26, () => {
+        this.wave(c, reach, 0.85 - 0.2 * i, 0.55);
+        this.add(c.x, c.y, c.z, 0, 0, 0, { life: 0.5, size: 0.6, grow: reach * 0.55, color: '#ffb48a', bright: 0.9, light: 1, tile: Tile.Shock });
+      });
+    }
+    const g = this.ground(c.x, c.z, c.y);
+    const n = Math.round(14 * this.share(c));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 6.283 + rnd(-0.2, 0.2);
+      const v = rnd(0.5, 0.8) * reach;
+      this.add(c.x + Math.cos(a) * 1.4, g + 0.3, c.z + Math.sin(a) * 1.4, Math.cos(a) * v, rnd(0.2, 0.9), Math.sin(a) * v, { life: rnd(0.8, 1.4), wait: rnd(0, 0.3), size: rnd(1, 1.7), grow: 1, color: '#ab9a80', alpha: 0.5, film: Film.Puff, from: 0.1, drag: 2.6, floor: g });
+    }
+  }
+
+  /** Small change: nuts, gears and springs hop out of somebody's pockets. */
+  public scatter(at: THREE.Vector3, n = 6): void {
+    for (let i = 0; i < n * this.share(at); i++) this.debris.spill(at, t2.set(rnd(-2.4, 2.4), rnd(2.5, 5.5), rnd(-2.4, 2.4)), rnd(0.06, 0.13), Math.floor(rnd(0, 4)) as Junk, pick(METAL), rnd(3, 6));
+  }
+
+  /** A shield bursts like a pane of blue glass. */
+  public shatter(at: THREE.Vector3, size = 1): void {
+    this.blink(at, '#7fdcff', 7 * size, 0.25);
+    this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.12, size: 1.6 * size, grow: size, color: '#a8ecff', bright: 6, light: 1, tile: Tile.Burst });
+    this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.3, size: 0.6 * size, grow: 1.5 * size, color: '#7fdcff', bright: 2.6, light: 1, tile: Tile.Shock });
+    const n = Math.round(18 * this.share(at));
+    for (let i = 0; i < n; i++) {
+      t0.set(rnd(-1, 1), rnd(-0.4, 1.2), rnd(-1, 1)).normalize().multiplyScalar(rnd(2.5, 7));
+      this.add(at.x + t0.x * 0.06, at.y + t0.y * 0.06, at.z + t0.z * 0.06, t0.x, t0.y, t0.z, { life: rnd(0.35, 0.8), size: rnd(0.05, 0.13) * size, color: '#9fe8ff', bright: 5, light: 1, tile: Tile.Star, spin: rnd(-9, 9), gravity: 9, drag: 1.2 });
+    }
   }
 
   /** Something heavy comes down: no fire, but the ground jumps. */
@@ -583,21 +641,30 @@ export class Effects {
     this.hole(t2.set(at.x, g, at.z), up, radius * 0.9, Tile.Crack, 0.55, 2.5);
   }
 
-  /** A rocket for the fun of it, high up. */
+  /** A rocket for the fun of it, high up. By day it is the coloured smoke that one sees, in a storm the sparks. */
   public firework(at: THREE.Vector3, color: THREE.ColorRepresentation, size = 1): void {
     this.blink(at, color, 30 * size, 0.7);
     this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.16, size: 9 * size, color, bright: 12, light: 1, tile: Tile.Burst });
     this.add(at.x, at.y, at.z, 0, 0, 0, { life: 0.8, size: 26 * size, color, bright: 0.5, light: 1, tile: Tile.Dot });
-    const n = Math.round(90 * this.much);
-    for (let i = 0; i < n; i++) {
-      t0.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(15, 18) * size);
-      const last = rnd(1.2, 2.2);
-      this.add(at.x, at.y, at.z, t0.x, t0.y, t0.z, { life: last, size: 0.16 * size, color, bright: 14, light: 1, tile: Tile.Streak, streak: 0.13, drag: 1.5, gravity: 3.4 });
-      if (i % 3 === 0) {
-        // Crackle at the end.
-        flight(at, t0, 1.5, 3.4, last, t4);
-        this.add(t4.x, t4.y, t4.z, 0, -1, 0, { life: rnd(0.1, 0.3), wait: last * rnd(0.9, 1.05), size: rnd(0.7, 1.3) * size, color: '#fff2d0', bright: 10, light: 1, tile: Tile.Star });
+    const arms = Math.round(16 + 14 * this.much);
+    const turn = rnd(0, 6.283);
+    for (let i = 0; i < arms; i++) {
+      // Evenly all round, like the seeds of a dandelion.
+      const y = 1 - (2 * (i + 0.5)) / arms;
+      const r = Math.sqrt(1 - y * y);
+      const a = turn + i * 2.4;
+      t0.set(Math.cos(a) * r, y, Math.sin(a) * r).multiplyScalar(17 * size * rnd(0.92, 1.08));
+      const last = rnd(1.7, 2.3);
+      this.add(at.x, at.y, at.z, t0.x, t0.y, t0.z, { life: last, size: 0.4 * size, color, bright: 5, light: 0.45, tile: Tile.Streak, streak: 0.1, drag: 1.7, gravity: 3 });
+      for (let k = 1; k <= 4; k++) {
+        const t = 0.05 + k * 0.13;
+        flight(at, t0, 1.7, 3, t, t4);
+        this.add(t4.x, t4.y, t4.z, t0.x * 0.1, t0.y * 0.1, t0.z * 0.1, { life: rnd(1.2, 1.9), wait: t, size: (0.9 + 0.35 * k) * size, grow: 1.5 * size, color, bright: 1.5, alpha: 0.85 - 0.1 * k, film: Film.Puff, from: 0.12, drag: 1, gravity: 0.5 });
       }
+      if (i % 2) continue;
+      // Crackle at the end.
+      flight(at, t0, 1.7, 3, last, t4);
+      this.add(t4.x, t4.y, t4.z, 0, -1, 0, { life: rnd(0.1, 0.3), wait: last * rnd(0.85, 1), size: rnd(1, 1.8) * size, color: '#fff2d0', bright: 10, light: 1, tile: Tile.Star });
     }
   }
 

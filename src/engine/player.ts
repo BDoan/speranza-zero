@@ -233,6 +233,7 @@ export class Player implements Target {
       feel = 'shield';
       if (this.shield <= 0) {
         this.arena.sound.play('shieldbreak', null, 0.9);
+        this.arena.fx.shatter(this.center(v0), 0.8);
         buzz([30, 30, 60]);
         // The shield still softens the hit that breaks it.
         a *= 0.3;

@@ -14,10 +14,10 @@ import { GAME, WARDEN } from '../config/names';
 import { options, T } from '../config/tuning';
 import { GunRack } from '../entities/guns';
 import { MachineKind } from '../entities/robots';
-import { Effects } from '../fx/effects';
+import { CHEERS, Effects } from '../fx/effects';
 import { gear, gearItem } from '../systems/armory';
 import { cells, pack, POUCH_COLS, POUCH_ROWS } from '../systems/stashGrid';
-import { LootItem, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
+import { LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
 import { heartOf, LootBox, Scrap } from '../world/loot';
 import { Solids, Surface } from '../world/solids';
@@ -60,6 +60,9 @@ const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
 const n0 = new THREE.Vector3();
 const blowing = new THREE.Vector2();
+/** The light over what is worth a walk. */
+const GLEAM: Partial<Record<LootRarity, string>> = { epic: '#c07cff', mythic: '#ffb13d' };
+const finest = (items: LootItem[]): LootRarity => (['mythic', 'epic', 'rare'] as const).find((r) => items.some((i) => i.rarity === r)) ?? 'common';
 const isGiant = (t: Target): boolean => t instanceof Warden && (t.kind === 'mauler' || t.kind === 'bulwark');
 
 /** One trip into the valley, from the lift down to the lift up. */
@@ -126,6 +129,7 @@ export class Raid implements Arena {
   private met = new Set<Foe>();
   private circus = 0;
   private bled = 0;
+  private cheers = 0;
 
   constructor(
     private valley: Valley,
@@ -393,6 +397,13 @@ export class Raid implements Arena {
     const box = new LootBox('bag', 'MACHINE CORE', this.nav.snap(p.clone(), 0.5), Math.random() * 6, this, 1);
     box.items = [item];
     this.boxes.push(box);
+    // A light stands over it until somebody has taken it.
+    const shine = (): void => {
+      if (!box.items.length) return;
+      this.fx.pillar(v0.copy(box.pos), GLEAM[item.rarity] ?? '#8fd0ff', 26, 5, 1);
+      this.later(4.2, shine);
+    };
+    this.later(2.2, shine);
   }
 
   public salvage(p: THREE.Vector3, n: number, kind: string): void {
@@ -407,6 +418,7 @@ export class Raid implements Arena {
     if (gear(parts[0])?.kind === 'gun' && Math.random() < 0.5) box.items.unshift(gearItem(parts[0]));
     else if (parts.length && Math.random() < 0.8) box.items.unshift(gearItem(parts[Math.floor(Math.random() * parts.length)]));
     this.boxes.push(box);
+    this.fx.scatter(v0.copy(p).setY(p.y + 1));
   }
 
   // ------------------------------------------------------------------ who is here
@@ -554,7 +566,7 @@ export class Raid implements Arena {
     if (!this.stow(b.items[i], toPouch)) return false;
     const [item] = b.items.splice(i, 1);
     const rare = item.rarity === 'epic' || item.rarity === 'mythic';
-    this.sound.play(rare ? 'rare' : 'take', null, 0.6);
+    this.sound.play('take', null, 0.6);
     if (rare) this.sound.announcer.say(item.rarity === 'mythic' ? 'jackpot' : ['shiny', 'keepers'], 0.35);
     this.xp += 6;
     this.hud.gain(item.value);
@@ -665,7 +677,7 @@ export class Raid implements Arena {
       const [x] = this.pending.splice(i, 1);
       x.fn();
     }
-    this.rideOn(dt, c);
+    this.rideOn(dt, camera);
     if (this.began && p.alive && !this.ride) this.interact(dt, c);
     if (c.talk && p.alive) this.talk();
 
@@ -774,7 +786,7 @@ export class Raid implements Arena {
     }
   }
 
-  private rideOn(dt: number, c: Controls): void {
+  private rideOn(dt: number, camera: THREE.PerspectiveCamera): void {
     const r = this.ride;
     if (!r) return;
     const p = this.player;
@@ -782,12 +794,17 @@ export class Raid implements Arena {
       if (r.lift.state === 'open' && r.lift.doors > 0.55) this.endRideIn();
       return;
     }
+    // Home alive: somebody up there has rockets left.
+    if (r.lift.time > 0.45 + this.cheers * 0.42 && this.cheers < 9) {
+      const at = this.fx.beyond(v0.copy(camera.position).addScaledVector(camera.getWorldDirection(v1), 14));
+      this.fx.firework(at, CHEERS[this.cheers++ % CHEERS.length], rnd(0.8, 1.2));
+      if (this.cheers % 2) this.sound.play('firework', at, 0.9);
+    }
     if (r.lift.time > LIFT_RIDE - 1.2) this.fade = Math.min(1, this.fade + dt * 0.9);
     if (r.lift.time > LIFT_RIDE) {
       p.frozen = true;
       this.finish('EXTRACTED');
     }
-    void c;
   }
 
   private interact(dt: number, c: Controls): void {
@@ -875,6 +892,11 @@ export class Raid implements Arena {
       this.metrics.cratesSearched++;
       this.xp += 20;
       if (b.kind !== 'bag') this.sound.play('lid', b.pos, 0.9);
+      const light = GLEAM[finest(b.items)];
+      if (light) {
+        this.fx.pillar(v0.copy(b.pos), light, 18, 3, 0.9);
+        this.sound.play('rare', null, 0.6);
+      }
       this.events.onOpen(b);
       this.noise(b.pos, 9, p, 'thing');
     }, 1.2);
@@ -921,7 +943,7 @@ export class Raid implements Arena {
       if (this.storm <= 0) {
         this.storm = rnd(7, 15);
         this.valley.lightning(1);
-        this.thunder = rnd(0.4, 1.8);
+        this.bolt(camera);
         this.later(0.09, () => this.valley.lightning(0.25));
         this.later(0.16, () => this.valley.lightning(0.9));
         this.later(0.3, () => this.valley.lightning(0));
@@ -973,6 +995,26 @@ export class Raid implements Arena {
         for (const l of this.lifts) if (l.state === 'open') l.leave(false);
         p.die(null, 'missing the last lift');
       }
+    }
+  }
+
+  /** Lightning, somewhere ahead: most of it far off, now and then close enough to make one jump. */
+  private bolt(camera: THREE.PerspectiveCamera): void {
+    const a = Math.atan2(camera.getWorldDirection(v0).x, v0.z) + rnd(-0.55, 0.55);
+    const near = Math.random() < 0.3;
+    const far = near ? rnd(24, 46) : rnd(120, 260);
+    const { x, z } = camera.position;
+    const to = new THREE.Vector3(x + Math.sin(a) * far, 0, z + Math.cos(a) * far);
+    to.y = this.solids.height(to.x, to.z);
+    const from = new THREE.Vector3(to.x + rnd(-0.25, 0.25) * far, to.y + (near ? 60 : 130), to.z + rnd(-0.25, 0.25) * far);
+    if (near && !this.targets.some((t) => t.pos.distanceTo(to) < 7)) {
+      this.fx.skyBolt(from, to);
+      this.fx.explosion(to, 0.7, '#a8ccff');
+      this.fx.shake += 0.4;
+      this.thunder = 0.08;
+    } else {
+      this.fx.skyBolt(from, to);
+      this.thunder = rnd(0.4, 1.4);
     }
   }
 
