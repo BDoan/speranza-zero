@@ -354,7 +354,8 @@
   }
 }
 
-.raid .pad.menu {
+.raid .pad.menu,
+.raid .pad.map {
   box-shadow: none;
 }
 
@@ -1166,8 +1167,8 @@
   transform: translateY(26px);
 }
 
-.raid[data-phase='down'] .pad:not(.menu),
-.raid[data-phase='up'] .pad:not(.menu) {
+.raid[data-phase='down'] .pad:not(.menu, .map),
+.raid[data-phase='up'] .pad:not(.menu, .map) {
   opacity: 0;
   pointer-events: none;
   transform: scale(0.5);

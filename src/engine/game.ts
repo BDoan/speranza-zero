@@ -21,6 +21,7 @@ import { CloudState, Home } from '../ui/home';
 import { Shout } from '../ui/pages/shout';
 import { RaidHud } from '../ui/raidHud';
 import { RaidSheets } from '../ui/raidSheets';
+import { Land } from '../ui/map/land';
 import { fitLayer, playWith } from '../ui/scale';
 import { copyButton, SettingsActions } from '../ui/settings';
 import { loadProps } from '../world/props';
@@ -69,6 +70,8 @@ export class Game {
   public manual = false;
   private touched = false;
   private valley!: Valley;
+  /** What the map of the valley is drawn from. */
+  private land: Promise<Land> | null = null;
   private nav!: Nav;
   private rack!: GunRack;
   private lobby!: Lobby;
@@ -141,7 +144,8 @@ export class Game {
       pause: (on) => this.pause(on),
       arrow: (on) => (on ? this.input.mouse.free() : this.fighting && this.input.grab()),
       giveUp: () => this.raid?.abort(),
-      gun: () => this.gunPicture
+      gun: () => this.gunPicture,
+      land: () => this.survey()
     });
     this.home = new Home(layer, {
       ...act,
@@ -172,6 +176,7 @@ export class Game {
     this.input.onButton = (id) => {
       if (this.mode !== 'raid' || !this.raid) return;
       if (id === 'bag' && this.raid.player.alive) this.sheets.bag();
+      if (id === 'map' && this.raid.player.alive) this.sheets.map();
       if (id === 'menu') this.sheets.pause();
     };
     this.input.onAct = (act) => (this.mode === 'raid' ? this.sheets.key(act) : 'pass');
@@ -493,7 +498,9 @@ export class Game {
     void this.stayAwake();
     this.changed();
     const files = [...this.rack.around, ...filesOf(p.loadout.weapon)];
-    const need = this.rack.need(files).then(() => this.rack.show(files, this.stage.renderer));
+    const guns = this.rack.need(files).then(() => this.rack.show(files, this.stage.renderer));
+    // A raid without a map is better than none.
+    const need = Promise.all([guns, this.survey().catch(() => null)]);
     const trip = { way: 'GOING DOWN', place: GAME.map.toUpperCase(), from: TOWN, to: VALLEY };
     this.doors.shut(trip, () => {
       this.home.hide();
@@ -510,6 +517,10 @@ export class Game {
       this.hud.tips(this.profile);
       this.input.setActive(true);
     }, { need });
+  }
+
+  private survey(): Promise<Land> {
+    return (this.land ??= Land.of(this.valley));
   }
 
   private endRaid(): void {

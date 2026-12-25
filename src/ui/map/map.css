@@ -1,0 +1,209 @@
+/* The map of the valley: a sheet that hangs from the top, so that both thumbs can go on below it. */
+
+.sheets .atlas {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  translate: -50% 0;
+  width: min(640px, calc(100% - 16px));
+  height: min(500px, 70cqh);
+}
+
+.sheets .atlas.fresh {
+  animation: hang 0.24s var(--ease);
+}
+
+.sheets .atlas > .x {
+  position: absolute;
+  right: 1px;
+  top: 0;
+}
+
+.sheets .atlas header {
+  min-height: 48px;
+  padding-right: 52px;
+}
+
+.atlas .until {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.atlas .until small {
+  font: 600 13.5px/1 var(--head);
+  letter-spacing: 0.03em;
+  color: var(--dim);
+}
+
+.atlas .until b {
+  font: 800 15px/1 var(--wide);
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas .until b.hot {
+  color: #ff9a8e;
+}
+
+.atlas .tip {
+  padding: 7px 16px 9px;
+  font: 500 13.5px/1.25 var(--body);
+  color: var(--dim);
+}
+
+.chart {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #0b1317;
+  touch-action: none;
+  cursor: grab;
+}
+
+.chart:active {
+  cursor: grabbing;
+}
+
+.chart canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The sheet opens like a map that is spread out. */
+.atlas.fresh .chart canvas {
+  animation: spread 0.42s var(--ease);
+}
+
+@keyframes spread {
+  from {
+    transform: scale(1.09);
+  }
+}
+
+/* ---------------------------------------------------------------- floors, and the way back to oneself */
+
+.chart .levels {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 7px;
+  background: rgba(8, 14, 17, 0.88);
+  box-shadow: inset 0 0 0 1px var(--f2);
+}
+
+.chart .levels:empty {
+  display: none;
+}
+
+.chart .level {
+  position: relative;
+  width: 44px;
+  height: min(42px, (70cqh - 110px) / 7);
+  font: 800 15px/1 var(--wide);
+  color: var(--dim);
+}
+
+.chart .level.on {
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* The player is on this floor. */
+.chart .level.here::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  margin-top: -4.5px;
+  border: 4.5px solid transparent;
+  border-left: 7px solid var(--orange);
+  border-right: 0;
+}
+
+/* Something that was seen there is still shut. */
+.chart .level.left::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.chart .level.on.left::after {
+  background: #c98a00;
+}
+
+.chart .me {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(8, 14, 17, 0.88);
+  box-shadow: inset 0 0 0 1.5px var(--f3);
+  font-size: 17px;
+}
+
+/* The player is somewhere beside what is shown. */
+.chart .me.away {
+  background: var(--orange);
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- the phone folded */
+
+.raid[data-shape='wide'] .atlas {
+  width: min(520px, 62cqw);
+  height: calc(100% - 16px);
+}
+
+.raid[data-shape='wide'] .atlas header {
+  min-height: 42px;
+}
+
+.raid[data-shape='wide'] .atlas .tip {
+  display: none;
+}
+
+.raid[data-shape='wide'] .chart .level {
+  height: min(38px, (100cqh - 74px) / 7);
+}
+
+.raid[data-shape='tall'] .atlas {
+  height: min(470px, 58cqh);
+}
+
+.raid[data-shape='tall'] .chart .level {
+  height: min(42px, (58cqh - 110px) / 7);
+}
+
+.raid[data-shape='tall'] .atlas .until small {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- a computer */
+
+.desk [data-shape='inner'] .atlas {
+  top: 47%;
+  translate: -50% -50%;
+  width: min(1000px, calc(100% - 40px));
+  height: min(680px, calc(100% - 60px));
+}
+
+.desk .atlas .tip {
+  padding-block: 9px 11px;
+}

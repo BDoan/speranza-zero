@@ -1,0 +1,430 @@
+import type { HudState, Marker } from '../../engine/hud';
+import type { Raid } from '../../engine/raid';
+import { el, Live } from '../dom';
+import { icon, stamp } from '../icons';
+import { markColor, markIcon } from '../raid/compass';
+import { AMBER, CREAM, DIM, floorArrow, write } from '../raid/ink';
+import { placeOf, ui } from '../scale';
+import './map.css';
+import { House, Land, Storey, storeyAt } from './land';
+import { cream, G, paint, View } from './paint';
+
+/** Metres that stay free round what the map is fitted to. */
+const MARGIN = 4;
+/** Pixels for a metre at most. */
+const CLOSEST = 26;
+/** A finger that goes further than this pushes the map, a mouse sooner. */
+const SLIP = { touch: 9, mouse: 4 };
+/** How near to a sign a tap counts as meant for it. */
+const NEAR = 20;
+
+const canvas = (cls: string): HTMLCanvasElement => el(`canvas.${cls}`) as unknown as HTMLCanvasElement;
+const inside = (h: House, x: number, z: number): boolean => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1;
+
+/** The map in the hands of the player: it can be pushed about and made larger, and it shows what is going on. */
+export class Chart {
+  public readonly root = el('div.chart');
+  private under = canvas('ground');
+  private over = canvas('marks');
+  private levels = el('div.levels');
+  private me = new Live(el('button.me', { 'aria-label': 'Where I am' }));
+  private land: Land | null = null;
+  private view: View = { x: 0, z: 0, k: 1 };
+  private flight: { from: View; to: View; t: number } | null = null;
+  /** The floor that is shown of each house. */
+  private shown = new Map<House, Storey>();
+  /** The house whose floors can be picked. */
+  private near: House | null = null;
+  private buttons = new Map<Storey, Live>();
+  private fingers = new Map<number, { x: number; y: number }>();
+  private press: { x: number; y: number; t: number; moved: boolean } | null = null;
+  private w = 0;
+  private h = 0;
+  private dpr = 1;
+  private stale = true;
+  private signs = 0;
+  private last = 0;
+  private time = 0;
+
+  constructor(
+    private raid: () => Raid | null,
+    private click: () => void
+  ) {
+    this.me.e.innerHTML = icon('aim');
+    this.me.e.addEventListener('click', () => this.home());
+    this.root.append(this.under, this.over, this.levels, this.me.e);
+    this.root.addEventListener('pointerdown', (e) => this.down(e));
+    this.root.addEventListener('pointermove', (e) => this.move(e));
+    this.root.addEventListener('pointerup', (e) => this.up(e));
+    this.root.addEventListener('pointercancel', (e) => this.up(e));
+    this.root.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const at = this.at(e);
+      this.zoom(Math.exp(-Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 100) * 0.24), at.x, at.y);
+    });
+  }
+
+  /** The map is opened: the whole place, or the house the player is in. */
+  public open(land: Land): void {
+    this.land = land;
+    this.shown.clear();
+    this.fingers.clear();
+    this.flight = null;
+    this.near = null;
+    this.last = performance.now();
+    this.fit();
+    const p = this.raid()!.player.pos;
+    const h = land.houses.find((q) => inside(q, p.x, p.z));
+    for (const q of land.houses) this.shown.set(q, q === h ? storeyAt(q, p.y) : q.storeys[0]);
+    this.view = this.around(h ?? land.reach);
+    this.stale = true;
+  }
+
+  private fit(): void {
+    const w = this.root.clientWidth;
+    const h = this.root.clientHeight;
+    if (!w || (w === this.w && h === this.h)) return;
+    this.w = w;
+    this.h = h;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1) * ui.k;
+    for (const c of [this.under, this.over]) {
+      c.width = Math.round(w * this.dpr);
+      c.height = Math.round(h * this.dpr);
+    }
+    this.stale = true;
+  }
+
+  // ------------------------------------------------------------------ which part of the place
+
+  /** A view that shows all of this. */
+  private around(b: { x0: number; z0: number; x1: number; z1: number }): View {
+    // Above a house stands its name.
+    return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 - 1, k: Math.min(CLOSEST, this.w / (b.x1 - b.x0 + MARGIN * 2), this.h / (b.z1 - b.z0 + MARGIN * 2)) };
+  }
+
+  private set(v: View): void {
+    const { reach } = this.land!;
+    const least = this.around(reach).k * 0.92;
+    this.view = {
+      k: Math.max(least, Math.min(CLOSEST, v.k)),
+      x: Math.max(reach.x0, Math.min(reach.x1, v.x)),
+      z: Math.max(reach.z0, Math.min(reach.z1, v.z))
+    };
+    this.stale = true;
+  }
+
+  /** Larger or smaller, while the spot under the finger stays where it is. */
+  private zoom(by: number, x: number, y: number): void {
+    const { view } = this;
+    this.flight = null;
+    const spot = this.spot(x, y);
+    this.set({ ...view, k: view.k * by });
+    const { k } = this.view;
+    this.set({ k, x: spot.x - (x - this.w / 2) / k, z: spot.z - (y - this.h / 2) / k });
+  }
+
+  private fly(to: View): void {
+    this.flight = { from: this.view, to, t: 0 };
+  }
+
+  /** To the player, close enough to see the next corner. */
+  private home(): void {
+    const p = this.raid()!.player.pos;
+    const h = this.land?.houses.find((q) => inside(q, p.x, p.z));
+    this.click();
+    if (h) this.shown.set(h, storeyAt(h, p.y));
+    this.fly({ x: p.x, z: p.z, k: Math.max(this.view.k, 9) });
+  }
+
+  private spot(x: number, y: number): { x: number; z: number } {
+    const { view } = this;
+    return { x: view.x + (x - this.w / 2) / view.k, z: view.z + (y - this.h / 2) / view.k };
+  }
+
+  private on(x: number, z: number): [number, number] {
+    const { view } = this;
+    return [(x - view.x) * view.k + this.w / 2, (z - view.z) * view.k + this.h / 2];
+  }
+
+  // ------------------------------------------------------------------ fingers and the mouse
+
+  private at(e: MouseEvent): { x: number; y: number } {
+    const r = placeOf(this.root);
+    return { x: e.clientX / ui.k - r.x, y: e.clientY / ui.k - r.y };
+  }
+
+  private down(e: PointerEvent): void {
+    if ((e.target as HTMLElement).closest('button') || !this.land || e.button > 0) return;
+    e.preventDefault();
+    this.root.setPointerCapture(e.pointerId);
+    const at = this.at(e);
+    this.fingers.set(e.pointerId, at);
+    this.flight = null;
+    // A second finger makes it a pinch, not a tap.
+    this.press = { ...at, t: e.timeStamp, moved: this.fingers.size > 1 };
+  }
+
+  private move(e: PointerEvent): void {
+    const f = this.fingers.get(e.pointerId);
+    if (!f || !this.press) return;
+    const at = this.at(e);
+    const slip = e.pointerType === 'mouse' ? SLIP.mouse : SLIP.touch;
+    if (!this.press.moved && Math.hypot(at.x - this.press.x, at.y - this.press.y) < slip) return;
+    this.press.moved = true;
+    const { view } = this;
+    const other = [...this.fingers].find(([id]) => id !== e.pointerId)?.[1];
+    if (other) {
+      const was = Math.hypot(f.x - other.x, f.y - other.y);
+      const now = Math.hypot(at.x - other.x, at.y - other.y);
+      if (was > 10 && now > 10) this.zoom(now / was, (at.x + other.x) / 2, (at.y + other.y) / 2);
+      this.set({ ...this.view, x: this.view.x - (at.x - f.x) / 2 / this.view.k, z: this.view.z - (at.y - f.y) / 2 / this.view.k });
+    } else this.set({ ...view, x: view.x - (at.x - f.x) / view.k, z: view.z - (at.y - f.y) / view.k });
+    this.fingers.set(e.pointerId, at);
+  }
+
+  private up(e: PointerEvent): void {
+    if (!this.fingers.delete(e.pointerId)) return;
+    const p = this.press;
+    if (p && !p.moved && e.type === 'pointerup' && e.timeStamp - p.t < 500) this.tap(p.x, p.y);
+    if (!this.fingers.size) this.press = null;
+  }
+
+  /** Sets the player's own mark, or takes it away. On a sign it snaps to what the sign stands for. */
+  private tap(x: number, y: number): void {
+    const r = this.raid()!;
+    const land = this.land!;
+    this.click();
+    const off = (p: { x: number; z: number }): number => {
+      const [a, b] = this.on(p.x, p.z);
+      return Math.hypot(a - x, b - y);
+    };
+    if (r.mark && off(r.mark) < NEAR) {
+      r.mark = null;
+      return;
+    }
+    const signs = [...r.lifts.map((l) => l.center), ...this.cases(r).map((c) => c.at)].sort((a, b) => off(a) - off(b));
+    if (signs[0] && off(signs[0]) < NEAR) {
+      r.mark = signs[0].clone();
+      return;
+    }
+    const s = this.spot(x, y);
+    const { reach } = land;
+    const h = land.houses.find((q) => inside(q, s.x, s.z));
+    s.x = Math.max(reach.x0, Math.min(reach.x1, s.x));
+    s.z = Math.max(reach.z0, Math.min(reach.z1, s.z));
+    r.mark = r.player.pos.clone().set(s.x, h ? this.shown.get(h)!.y : r.solids.height(s.x, s.z, r.solids.ground(s.x, s.z) + 1), s.z);
+  }
+
+  // ------------------------------------------------------------------ floors
+
+  /** Offers the floors of the house in the middle of the map. */
+  private pick(): void {
+    const { view, w, h } = this;
+    const middle = (q: House): number => Math.hypot((q.x0 + q.x1) / 2 - view.x, (q.z0 + q.z1) / 2 - view.z);
+    const seen = (q: House): boolean => (q.x1 - view.x) * view.k > -w / 2 && (q.x0 - view.x) * view.k < w / 2 && (q.z1 - view.z) * view.k > -h / 2 && (q.z0 - view.z) * view.k < h / 2;
+    const best = this.land!.houses.filter((q) => q.storeys.length > 1 && seen(q)).sort((a, b) => middle(a) - middle(b))[0] ?? null;
+    if (best === this.near) return;
+    this.near = best;
+    this.buttons.clear();
+    for (const s of best?.storeys ?? []) {
+      const b = el('button.level', { 'aria-label': s.name, 'data-level': s.sign }, s.sign);
+      b.addEventListener('click', () => {
+        this.click();
+        this.shown.set(best!, s);
+        this.stale = true;
+        // From far away one would not see much of it.
+        const close = this.around(best!);
+        if (this.view.k < close.k * 0.6) this.fly(close);
+      });
+      this.buttons.set(s, new Live(b));
+    }
+    this.levels.replaceChildren(...[...this.buttons.values()].map((b) => b.e).reverse());
+  }
+
+  /** Cases that the player knows of, with their floor if they are in a house. */
+  private cases(r: Raid): { at: Raid['boxes'][number]['pos']; box: Raid['boxes'][number]; house: House | null; storey: Storey | null }[] {
+    const all = [];
+    for (const box of r.boxes) {
+      if (!r.found.has(box)) continue;
+      const house = this.land!.houses.find((q) => inside(q, box.pos.x, box.pos.z)) ?? null;
+      const storey = house && storeyAt(house, box.pos.y);
+      all.push({ at: box.pos, box, house, storey });
+    }
+    return all;
+  }
+
+  // ------------------------------------------------------------------ every frame
+
+  public update(): void {
+    const r = this.raid();
+    const { land } = this;
+    if (!r || !land) return;
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - this.last) / 1000);
+    this.last = now;
+    this.time += dt;
+    this.fit();
+    if (!this.w) return;
+    const f = this.flight;
+    if (f) {
+      f.t = Math.min(1, f.t + dt / 0.38);
+      const e = 1 - (1 - f.t) ** 3;
+      const mix = (a: number, b: number): number => a + (b - a) * e;
+      this.set({ x: mix(f.from.x, f.to.x), z: mix(f.from.z, f.to.z), k: f.from.k * (f.to.k / f.from.k) ** e });
+      if (f.t === 1) this.flight = null;
+    }
+    // Names make room for the lifts, and for the pod once it is known.
+    const signs = [...r.lifts.map((l) => l.center), ...r.boxes.filter((b) => b.kind === 'pod' && r.found.has(b)).map((b) => b.pos)];
+    if (this.stale || signs.length !== this.signs) {
+      this.stale = false;
+      this.signs = signs.length;
+      this.pick();
+      paint(this.under.getContext('2d')!, land, this.view, this.w, this.h, this.dpr, (q) => this.shown.get(q)!, signs);
+    }
+    this.live(r);
+  }
+
+  private live(r: Raid): void {
+    const g = this.over.getContext('2d')!;
+    const h = r.hud;
+    const p = r.player.pos;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.clearRect(0, 0, this.w, this.h);
+    this.trail(g, r);
+    const cases = this.cases(r);
+    const hall = this.land!.houses.find((q) => inside(q, p.x, p.z));
+    const floor = hall && storeyAt(hall, p.y);
+    for (const [s, b] of this.buttons) {
+      b.cls('on', this.shown.get(this.near!) === s);
+      b.cls('here', floor === s);
+      b.cls('left', cases.some((c) => c.storey === s && !c.box.opened));
+    }
+    for (const c of cases) if (!c.house || this.shown.get(c.house) === c.storey) this.box(g, c.box, ...this.on(c.at.x, c.at.z));
+    // The one that matters now lies on top.
+    const rank = (m: Marker): number => (m.kind === 'liftgone' ? 0 : m.kind === 'lift' ? 1 : 2);
+    for (const m of [...h.markers].sort((a, b) => rank(a) - rank(b))) this.sign(g, m);
+    this.player(g, r, hall && floor !== this.shown.get(hall) ? Math.sign(floor!.y - this.shown.get(hall)!.y) : 0);
+    const [x, y] = this.on(p.x, p.z);
+    this.me.cls('away', x < 20 || y < 20 || x > this.w - 20 || y > this.h - 20);
+  }
+
+  /** The way so far. In a house only what was walked on the floor that is shown. */
+  private trail(g: G, r: Raid): void {
+    const { houses } = this.land!;
+    g.beginPath();
+    let on = false;
+    for (const q of [...r.trail, r.player.pos]) {
+      const h = houses.find((o) => inside(o, q.x, q.z));
+      const see = !h || storeyAt(h, q.y) === this.shown.get(h);
+      if (see && on) g.lineTo(...this.on(q.x, q.z));
+      else if (see) g.moveTo(...this.on(q.x, q.z));
+      on = see;
+    }
+    g.setLineDash([0.1, 5]);
+    g.lineCap = 'round';
+    g.lineWidth = 2.4;
+    g.strokeStyle = cream(0.5);
+    g.stroke();
+    g.setLineDash([]);
+  }
+
+  private box(g: G, b: Raid['boxes'][number], x: number, y: number): void {
+    const shut = !b.opened;
+    const r = shut ? 8 : 6.5;
+    g.globalAlpha = b.empty ? 0.62 : 1;
+    disc(g, x, y, r, shut ? AMBER : 'rgba(8,14,17,.86)', shut ? 'rgba(8,14,17,.7)' : b.empty ? DIM : CREAM);
+    stamp(g, b.empty ? 'check' : b.kind === 'bag' ? 'pack' : 'case', x, y, r * 1.35, shut ? '#0a0f12' : b.empty ? DIM : CREAM);
+    g.globalAlpha = 1;
+  }
+
+  /** A lift, a pod, the player's own mark: the same signs as on the compass. */
+  private sign(g: G, m: Marker): void {
+    const at = m.kind === 'mark' ? this.raid()!.mark! : m.at;
+    const [x, y] = this.on(at.x, at.z);
+    const color = markColor(m);
+    const strong = m.kind === 'liftcoming' || m.kind === 'liftopen';
+    if (strong) {
+      const beat = (this.time * 0.9) % 1;
+      g.globalAlpha = 1 - beat;
+      g.strokeStyle = color;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(x, y, 12 + 16 * beat, 0, 7);
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+    if (m.kind === 'mark') {
+      pin(g, x, y, color);
+    } else {
+      disc(g, x, y, 12, strong ? color : 'rgba(8,14,17,.9)', strong ? 'rgba(8,14,17,.6)' : color);
+      stamp(g, markIcon(m), x, y, 16, strong ? '#0a0f12' : color);
+    }
+    const low = m.kind === 'mark' ? 14 : 25;
+    const far = `${Math.round(m.dist)} m`;
+    if (m.kind.startsWith('lift')) {
+      write(g, m.name.replace(/^L/, 'LIFT '), x, y + low, 13.5, color, { weight: 700 });
+      write(g, m.text || far, x, y + low + 12.5, 12.5, color, { weight: 700 });
+    } else write(g, far, x, y + low, 12.5, color, { weight: 700 });
+  }
+
+  /** `floor`: up or down from what the map shows to where the player is. */
+  private player(g: G, r: Raid, floor: number): void {
+    const { pos, yaw } = r.player;
+    const [x, y] = this.on(pos.x, pos.z);
+    g.save();
+    g.translate(x, y);
+    g.rotate(-yaw);
+    if (!floor) {
+      const far = g.createRadialGradient(0, 0, 6, 0, 0, 52);
+      far.addColorStop(0, cream(0.42));
+      far.addColorStop(1, cream(0));
+      g.fillStyle = far;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.arc(0, 0, 52, -Math.PI / 2 - 0.62, -Math.PI / 2 + 0.62);
+      g.fill();
+    }
+    g.beginPath();
+    g.moveTo(0, -11);
+    g.lineTo(8.5, 9);
+    g.lineTo(0, 4.5);
+    g.lineTo(-8.5, 9);
+    g.closePath();
+    g.lineJoin = 'round';
+    g.lineWidth = 5;
+    g.strokeStyle = 'rgba(8,14,17,.9)';
+    g.stroke();
+    g.fillStyle = floor ? DIM : CREAM;
+    g.fill();
+    g.restore();
+    if (floor) floorArrow(g, x + 16, y, floor, CREAM, 5);
+  }
+}
+
+/** Its tip is the place. */
+function pin(g: G, x: number, y: number, color: string): void {
+  g.beginPath();
+  g.arc(x, y - 17, 8.5, Math.PI * 0.85, Math.PI * 2.15);
+  g.lineTo(x, y);
+  g.closePath();
+  g.lineJoin = 'round';
+  g.lineWidth = 4;
+  g.strokeStyle = 'rgba(8,14,17,.85)';
+  g.stroke();
+  g.fillStyle = color;
+  g.fill();
+  g.beginPath();
+  g.arc(x, y - 17, 3.4, 0, Math.PI * 2);
+  g.fillStyle = '#0a0f12';
+  g.fill();
+}
+
+function disc(g: G, x: number, y: number, r: number, color: string, edge: string): void {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = color;
+  g.fill();
+  g.lineWidth = 1.4;
+  g.strokeStyle = edge;
+  g.stroke();
+}
