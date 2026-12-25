@@ -36,6 +36,15 @@ export interface Reach {
   w: number;
 }
 
+/** Where a foot stands, if not where the clips want it: the sole under the ankle, how far the toes point down and outwards, where the knee looks. */
+export interface Stand {
+  at: THREE.Vector3;
+  down: number;
+  out: number;
+  knee: THREE.Vector3;
+  w: number;
+}
+
 /** Metres covered by one turn of each walking clip. */
 const STRIDE = { walk: 1.37, jog: 5.7, sprint: 6.15, crouch_walk: 1.46 };
 /** Where in its clip the left foot lands, so that blends keep in step. */
@@ -193,8 +202,17 @@ export class Person {
   public pitch = 0;
   public reload = -1;
   public stowed = false;
+  /** Where the gun lies while nobody holds it, seen from the feet, if not on the back. */
+  public laid: { at: THREE.Vector3; turn: THREE.Quaternion } | null = null;
   /** Hands that hold no gun can be taken somewhere. */
   public readonly reach: { l: Reach; r: Reach } = { l: { at: V(), fingers: V().set(0, 0, 1), palm: V().set(0, 1, 0), w: 0 }, r: { at: V(), fingers: V().set(0, 0, 1), palm: V().set(0, 1, 0), w: 0 } };
+  public readonly foot: { l: Stand; r: Stand } = { l: { at: V(), down: 0, out: 0, knee: V().set(0, 0, 1), w: 0 }, r: { at: V(), down: 0, out: 0, knee: V().set(0, 0, 1), w: 0 } };
+  /** How far the back bends forward, turns to the left and leans to the left, on top of everything else. */
+  public readonly bow = { ahead: 0, left: 0, side: 0 };
+  /** Where an arm is too short, the upper body goes along. */
+  public stoops = false;
+  /** Stays at this moment of what it does to pass the time, in seconds; null = goes on. */
+  public frozen: number | null = null;
   /** A place on the belt, at the left side. What hangs there goes along. */
   public readonly hip = new THREE.Object3D();
   /** How far the head turns to the left and up, on top of everything else. */
@@ -233,6 +251,8 @@ export class Person {
   private full: { name: FullBody; time: number; rate: number; hold: boolean; w: number } | null = null;
   private upper: { name: UpperBody; time: number; rate: number; stop: number; w: number } | null = null;
   private hands: { r: HandFrame; l: HandFrame };
+  /** The sole under the ankle, seen from the bone of the foot. */
+  private soles: { r: THREE.Vector3; l: THREE.Vector3 };
   private gunPos = V();
   private gunRot = Q();
   private at = new THREE.Vector3();
@@ -287,6 +307,8 @@ export class Person {
     const frame = skeletonOf(made.figure, new Map(this.bones.map((b) => [b.name, b])));
     this.fk();
     this.rest = this.wq.map((q) => q.clone());
+    const sole = (n: string): THREE.Vector3 => V().set(0, -this.wp[this.i(n)].y, 0).applyQuaternion(this.rest[this.i(n)].clone().invert());
+    this.soles = { r: sole('foot_r'), l: sole('foot_l') };
 
     this.mesh = this.skinned(folkMaterial(this.light, { uFlow: this.flow, uMark: this.markColor }, outfit.dress), frame);
     this.mesh.geometry = made.geometry;
@@ -472,9 +494,12 @@ export class Person {
     this.fist(0.3);
   }
 
-  /** 0 = open hands, 1 = closed round something. */
-  public fist(k: number): void {
-    for (const [n, q] of shared!.hold) if (FINGERS.some((f) => n.startsWith(f))) this.bones[this.id.get(n)!]?.quaternion.copy(shared!.scene.getObjectByName(n)!.quaternion).slerp(q, k);
+  /** 0 = open hands, 1 = closed round something. `side`: only this one. `index`, `middle`: these two fingers do something else. */
+  public fist(k: number, side?: 'l' | 'r', index = k, middle = k): void {
+    for (const [n, q] of shared!.hold) {
+      if (!FINGERS.some((f) => n.startsWith(f)) || (side && !n.endsWith(side))) continue;
+      this.bones[this.id.get(n)!]?.quaternion.copy(shared!.scene.getObjectByName(n)!.quaternion).slerp(q, n.startsWith('index') ? index : n.startsWith('middle') ? middle : k);
+    }
   }
 
   /** Something the arms do while the legs go on. `till`, 0..1: there they wait until somebody says `carryOn()`. */
@@ -626,7 +651,8 @@ export class Person {
       if (!(n in w)) continue;
       a.setEffectiveWeight(w[n] * rest);
       const d = a.getClip().duration;
-      if (n === 'idle' || n === 'crouch_idle' || this.pastimes.has(n as Habit)) a.time = this.idleTime % d;
+      if (this.frozen !== null && n === this.pastime) a.time = Math.min(this.frozen, d - 0.001);
+      else if (n === 'idle' || n === 'crouch_idle' || this.pastimes.has(n as Habit)) a.time = this.idleTime % d;
       else a.time = ((this.phase + LAND[n as keyof typeof LAND]) % 1) * d;
     }
   }
@@ -694,6 +720,8 @@ export class Person {
       const blade = 0.42 * this.aim - 0.1 * this.sprint;
       const forward = 0.05 + run * 0.16 + this.sprint * 0.12 + this.crouch * 0.34 + this.aim * 0.07;
       const aimPitch = this.pitch * (0.25 + 0.75 * this.aim) * (1 - this.sprint);
+      const { ahead, left: round, side: aslant } = this.bow;
+      const bent = (share: number): THREE.Quaternion => Q().setFromEuler(new THREE.Euler(ahead * share * body, round * share * body, -aslant * share * body, 'YXZ'));
       const spine = (name: string, from: THREE.Quaternion, share: number, hips: number) => {
         const i = I(name);
         this.place(i);
@@ -704,7 +732,7 @@ export class Person {
           'YXZ'
         );
         const goal = Q().setFromEuler(e).multiply(this.rest[i]);
-        this.set(i, from.clone().slerp(goal, steady));
+        this.set(i, bent(share).multiply(from.clone().slerp(goal, steady)));
       };
       spine('spine_01', low, 0.35, 0.35);
       spine('spine_02', mid, 0.7, 0.12);
@@ -724,9 +752,10 @@ export class Person {
       const hd = I('Head');
       const headGoal = look.clone().multiply(this.rest[hd]);
       const neckGoal = look.clone().slerp(Q().setFromEuler(new THREE.Euler(forward, -blade, 0, 'YXZ')), 0.5).multiply(this.rest[nk]);
-      this.set(nk, neck.slerp(neckGoal, 0.8 * body * (1 - this.ease)));
+      // The head goes along only a little: whoever bends down still looks ahead.
+      this.set(nk, bent(0.6).multiply(neck.slerp(neckGoal, 0.8 * body * (1 - this.ease))));
       this.place(hd);
-      this.set(hd, head.slerp(headGoal, 0.85 * body * (1 - 0.6 * this.ease)));
+      this.set(hd, bent(0.25).multiply(head.slerp(headGoal, 0.85 * body * (1 - 0.6 * this.ease))));
       const { left, up } = this.gaze;
       if (left || up) {
         // The neck does a part of it.
@@ -744,6 +773,7 @@ export class Person {
         this.place(I(n.replace('clavicle', 'upperarm')));
       }
     }
+    if (this.stoops) this.stoop();
     this.poseGun(dt, body);
     if (arms && u) {
       for (const [i, q] of arms) {
@@ -753,6 +783,10 @@ export class Person {
     }
     this.take(false, this.reach.l);
     this.take(true, this.reach.r);
+    this.tread(false, this.foot.l);
+    this.tread(true, this.foot.r);
+    // Somebody may want to know where a hand is that holds no gun.
+    if (this.pastime) this.fk();
     this.blow(dt);
     this.root.updateMatrix();
     this.root.matrixWorld.copy(this.root.matrix);
@@ -851,7 +885,10 @@ export class Person {
       const t = this.target(true, new THREE.Quaternion(), true);
       const r = Q().setFromRotationMatrix(h.multiply(t.transpose()));
       const p = this.hands.r.palm.clone().applyQuaternion(this.wq[hr]).add(this.wp[hr]).sub(g.sockets.right.clone().applyQuaternion(r));
-      if (this.stowed) {
+      if (this.stowed && this.laid) {
+        p.copy(this.laid.at);
+        r.copy(this.laid.turn);
+      } else if (this.stowed) {
         const c = I('spine_03');
         r.setFromEuler(new THREE.Euler(0.15, 0, 0.62)).multiply(Q().setFromAxisAngle(X, Math.PI / 2)).premultiply(this.wq[c]);
         // Close to the back, or behind what hangs there already.
@@ -887,9 +924,6 @@ export class Person {
     if (to.w < 0.01) return;
     const s = right ? 'r' : 'l';
     const out = right ? -1 : 1;
-    const h = right ? this.hands.r : this.hands.l;
-    const across = right ? V().crossVectors(to.fingers, to.palm) : V().crossVectors(to.palm, to.fingers);
-    const hand = Q().setFromRotationMatrix(basis(to.fingers, across, right, new THREE.Matrix4()).multiply(h.inverse));
     // The shoulder goes along when the arm is raised.
     const c = this.i(`clavicle_${s}`);
     const u = this.i(`upperarm_${s}`);
@@ -898,10 +932,80 @@ export class Person {
     this.place(u);
     const high = clamp((to.at.y - this.wp[u].y) / 0.5, 0, 1);
     if (high) this.set(c, Q().setFromAxisAngle(tv.set(0, 0, 1), out * 0.4 * high * to.w).multiply(this.wq[c]));
-    this.arm(u, this.i(`lowerarm_${s}`), this.i(`hand_${s}`), to.at, hand, h.palm, V().set(out * 0.8, -0.6, -0.15), to.w);
+    this.arm(u, this.i(`lowerarm_${s}`), this.i(`hand_${s}`), to.at, this.held(right, to), (right ? this.hands.r : this.hands.l).palm, V().set(out * 0.8, -0.6, -0.15), to.w);
   }
 
-  /** Bends shoulder and elbow so that the palm lands on `grip`. */
+  /** How the hand is turned there. */
+  private held(right: boolean, to: Reach): THREE.Quaternion {
+    const across = right ? V().crossVectors(to.fingers, to.palm) : V().crossVectors(to.palm, to.fingers);
+    return Q().setFromRotationMatrix(basis(to.fingers, across, right, new THREE.Matrix4()).multiply((right ? this.hands.r : this.hands.l).inverse));
+  }
+
+  /** Bends the back until both hands get where they should be, as far as a back bends. */
+  private stoop(): void {
+    const arms = (['l', 'r'] as const)
+      .filter((s) => this.reach[s].w > 0.01)
+      .map((s) => {
+        const to = this.reach[s];
+        const right = s === 'r';
+        return {
+          shoulder: this.wp[this.i(`upperarm_${s}`)].clone(),
+          wrist: (right ? this.hands.r : this.hands.l).palm.clone().applyQuaternion(this.held(right, to)).negate().add(to.at),
+          // Nobody likes to stretch an arm all the way.
+          long: 0.97 * (this.bones[this.i(`lowerarm_${s}`)].position.length() + this.bones[this.i(`hand_${s}`)].position.length()),
+          w: to.w
+        };
+      });
+    const far = (a: (typeof arms)[number]): number => tv.subVectors(a.wrist, a.shoulder).length() - a.long;
+    if (!arms.some((a) => far(a) > 0)) return;
+    const spine = ['spine_01', 'spine_02', 'spine_03'].map((n) => this.i(n));
+    const at = spine.map((i) => this.wp[i].clone());
+    const turn = spine.map(() => Q());
+    for (let n = 0; n < 9; n++) {
+      const j = n % 3;
+      const pull = V();
+      for (const a of arms) {
+        const more = far(a);
+        if (more <= 0) continue;
+        const e = tv.normalize().multiplyScalar(more * a.w);
+        const r = tv2.subVectors(a.shoulder, at[j]);
+        const l = r.lengthSq();
+        pull.addScaledVector(r.cross(e), 1 / l);
+      }
+      const angle = pull.length();
+      if (angle < 0.001) continue;
+      const q = tq2.setFromAxisAngle(pull.divideScalar(angle), Math.min(angle * 0.8, 0.3));
+      for (let k = j; k < 3; k++) {
+        turn[k].premultiply(q);
+        if (k > j) at[k].sub(at[j]).applyQuaternion(q).add(at[j]);
+      }
+      for (const a of arms) a.shoulder.sub(at[j]).applyQuaternion(q).add(at[j]);
+    }
+    const [nk, hd] = [this.i('neck_01'), this.i('Head')];
+    const [neck, head] = [this.wq[nk].clone(), this.wq[hd].clone()];
+    spine.forEach((i, k) => {
+      const angle = 2 * Math.acos(Math.min(1, Math.abs(turn[k].w)));
+      if (angle > 0.95) turn[k].slerp(tq2.identity(), 1 - 0.95 / angle);
+      this.set(i, turn[k].multiply(this.wq[i]));
+    });
+    this.fk();
+    // The eyes stay where they were.
+    this.set(nk, this.wq[nk].clone().slerp(neck, 0.5));
+    this.place(hd);
+    this.set(hd, this.wq[hd].multiplyQuaternions(this.wq[nk], this.bones[hd].quaternion).clone().slerp(head, 0.75));
+  }
+
+  /** Puts a foot where it should stand. */
+  private tread(right: boolean, to: Stand): void {
+    if (to.w < 0.01) return;
+    const s = right ? 'r' : 'l';
+    const out = right ? -1 : 1;
+    const f = this.i(`foot_${s}`);
+    const turn = Q().setFromEuler(new THREE.Euler(to.down, out * to.out, 0, 'YXZ')).multiply(this.rest[f]);
+    this.arm(this.i(`thigh_${s}`), this.i(`calf_${s}`), f, to.at, turn, right ? this.soles.r : this.soles.l, to.knee, to.w);
+  }
+
+  /** Bends shoulder and elbow, or hip and knee, so that the palm lands on `grip`. */
   private arm(u: number, l: number, h: number, grip: THREE.Vector3, hand: THREE.Quaternion, palm: THREE.Vector3, pole: THREE.Vector3, w: number): void {
     const wrist = palm.clone().applyQuaternion(hand).negate().add(grip);
     this.place(u);
@@ -959,6 +1063,27 @@ export class Person {
 
   public bone(name: string, out: THREE.Vector3): THREE.Vector3 {
     return out.copy(this.wp[this.i(name)]).applyMatrix4(this.root.matrixWorld);
+  }
+
+  /** How a hand is, seen from the feet: the middle of its grip, y along the thumb, z along the fingers. */
+  public handle(right: boolean, out: THREE.Matrix4): THREE.Matrix4 {
+    const i = this.i(right ? 'hand_r' : 'hand_l');
+    const h = right ? this.hands.r : this.hands.l;
+    out.makeRotationFromQuaternion(this.wq[i]).multiply(tm.copy(h.inverse).transpose());
+    // From fingers, thumb and back of the hand to z, y and x.
+    const [e, f] = [out.elements, tv];
+    f.set(e[0], e[1], e[2]);
+    for (let k = 0; k < 3; k++) {
+      e[k] = -e[8 + k];
+      e[8 + k] = f.getComponent(k);
+    }
+    return out.setPosition(tv.copy(h.palm).applyQuaternion(this.wq[i]).add(this.wp[i]));
+  }
+
+  /** Where a bone is and how far it has turned since they stood up straight, seen from the feet. */
+  public frame(bone: string, out: THREE.Matrix4): THREE.Matrix4 {
+    const i = this.i(bone);
+    return out.makeRotationFromQuaternion(tq.copy(this.wq[i]).multiply(tq2.copy(this.rest[i]).invert())).setPosition(this.wp[i]);
   }
 
   /** The middle of something as thick as this in the right hand, which holds it from above. It faces where the fingers point. */

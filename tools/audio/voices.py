@@ -88,9 +88,10 @@ CIRCUS = ('Lupe', 'Arvid', 'Henk', 'Grandma', 'Kit')
 SHOUT = (1.04, 1.06, 1.35)
 HOW = {
     **{k: SHOUT for k in ('fight', 'robot', 'hurt', 'load', 'boom', 'cross', 'mate', 'push', 'flank')},
+    'caught': (1.05, 1.08, 1.3), 'slip': SHOUT, 'thaw': (1.0, 1.02, 1.1), 'dance': (1.03, 1.06, 1.25),
     'lost': (1.0, 1.03, 1.15), 'meet': (0.98, 1.0, 1.1), 'last': (0.84, 0.94, 0.7), 'won': (0.94, 0.98, 1.0), 'chat': (0.97, 0.98, 0.85), 'back': (0.97, 0.98, 0.85), 'look': (1.0, 1.0, 0.8),
     **{f'{n}.alive': SHOUT for n in CIRCUS}, **{f'{n}.lost': (1.0, 1.0, 1.0) for n in CIRCUS}, 'Lupe.idle': (0.98, 1.04, 1.25), 'Kit.idle': (1.0, 1.04, 1.2), 'Henk.turn': (1.06, 1.06, 1.05),
-    'The Foreman.idle': (0.97, 0.97, 0.9), 'hat': (0.96, 1.0, 1.05), 'bare': (1.02, 1.04, 1.35), 'count': (0.9, 0.96, 1.2), 'angry': (1.04, 1.08, 1.5), 'power': (1.02, 1.05, 1.25), 'vault': SHOUT, 'The Foreman.last': (0.92, 0.96, 1.0),
+    'The Foreman.idle': (0.97, 0.97, 0.9), 'hat': (0.96, 1.0, 1.05), 'bare': (1.02, 1.04, 1.35), 'count': (0.9, 0.96, 1.2), 'angry': (1.04, 1.08, 1.5), 'power': (1.02, 1.05, 1.25), 'vault': SHOUT, 'stray': SHOUT, 'The Foreman.last': (0.92, 0.96, 1.0),
 }
 
 # What the mask of Goran swallows: the sentence behind the mumbling.
@@ -98,9 +99,12 @@ BEHIND = {
     'meet': 'Hello there! Have you seen my other glove?', 'fight': 'Get off! My! Lawn!', 'robot': 'Look at the state of that paintwork!', 'lost': 'Hello? Hello?', 'chat0': 'The moon. The spoon. The welder weeps at noon.',
     'chat1': 'Under the third pillar, one meter down.', 'back': 'Nonsense.', 'hurt': 'Mother of pearl!', 'load': 'One moment, please!', 'boom': 'Run!', 'yes': 'Come here, brother!', 'no': 'Not today.',
     'cross': 'You rotten, lousy, two faced turnip!', 'mate': 'Good night, sweet friend. You owed me nothing.', 'last': 'It is under... the third...', 'won': 'Better luck next time.', 'look': 'Who is there?', 'push': 'Here I come!', 'flank': 'Round we go!',
+    'caught': 'Excuse me! This is a private concert!', 'slip': 'Who put that there?', 'thaw': 'So cold. So very, very cold.', 'dance': 'Da dee da da, dum dum!',
 }
+# These lines are spoken with a full mouth, whoever says them.
+MOUTHFUL = {'Haru.caught'}
 # Where the model needs help with a word.
-SPELL = {'purl': 'pearl', 'Mwah ha ha': 'Mwah, ha, ha', 'MWAH ha ha': 'Mwah, ha, ha', 'Mwah ha HA': 'Mwah, ha, haaa', 'Ssssh': 'Shhh', 'Hiii': 'Hiiii', 'ouuut': 'out', 'Boooring': 'Boring', 'Surpriiise': 'Surprise', 'Wooo': 'Woo', 'Mm-hm': 'Mm hmm', 'Co-op': 'Coe op', 'I AM the manager': 'I, am the manager', 'payroll': 'pay roll'}
+SPELL = {'Mmf! Do': 'Umpf! Do', 'Brrr': 'Burr', 'purl': 'pearl', 'Mwah ha ha': 'Mwah, ha, ha', 'MWAH ha ha': 'Mwah, ha, ha', 'Mwah ha HA': 'Mwah, ha, haaa', 'Ssssh': 'Shhh', 'Hiii': 'Hiiii', 'ouuut': 'out', 'Boooring': 'Boring', 'Surpriiise': 'Surprise', 'Wooo': 'Woo', 'Mm-hm': 'Mm hmm', 'Co-op': 'Coe op', 'I AM the manager': 'I, am the manager', 'payroll': 'pay roll'}
 
 
 def lines(names):
@@ -138,11 +142,14 @@ class Speech:
         if lang not in self.back:
             self.back[lang] = EspeakBackend(lang, preserve_punctuation=True, with_stress=True, tie='^', language_switch='remove-flags')
         ps = self.back[lang].phonemize([text], strip=True)[0]
+        if british:
+            # As in there, and as in here.
+            ps = ps.replace('e^ə', 'ɛː').replace('i^ə', 'ɪə')
         for a, b in self.SAME:
             ps = ps.replace(a, b)
         ps = re.sub(r'(\S)\u0329', r'ᵊ\1', ps).replace(chr(809), '')
         if british:
-            ps = ps.replace('e^ə', 'ɛː').replace('iə', 'ɪə').replace('ə^ʊ', 'Q')
+            ps = ps.replace('iə', 'ɪə').replace('ə^ʊ', 'Q')
         else:
             ps = ps.replace('o^ʊ', 'O').replace('ɜːɹ', 'ɜɹ').replace('ɜː', 'ɜɹ').replace('ɪə', 'iə').replace('ː', '')
         return ''.join(c for c in ps.replace('^', '') if c in self.vocab)
@@ -155,8 +162,8 @@ class Speech:
             total += float(k or 1)
         return out / total
 
-    def say(self, text, mix, speed):
-        ids = [self.vocab[c] for c in self.sounds(text, mix.startswith('b'))]
+    def say(self, text, mix, speed, before=''):
+        ids = [self.vocab[c] for c in before + self.sounds(text, mix.startswith('b'))]
         v = self.voice(mix)
         style = v[min(len(ids), len(v) - 1)][None].astype(np.float32)
         return self.net.run(None, {self.names[0]: np.array([[0, *ids, 0]], dtype=np.int64), 'style': style, 'speed': np.array([speed], dtype=np.float32)})[0].reshape(-1).astype(np.float64)
@@ -164,6 +171,25 @@ class Speech:
 
 def band(x, kind, f, order=2):
     return sosfilt(butter(order, f, kind, fs=RATE, output='sos'), x)
+
+
+def breath(a):
+    """How much air is heard in the moment before the first vowel."""
+    n = RATE // 100
+    k = len(a) // n
+    air = np.sqrt((band(a, 'highpass', 1800, 4)[:k * n].reshape(-1, n) ** 2).mean(1))
+    voice = np.sqrt(np.maximum(0, (a[:k * n].reshape(-1, n) ** 2).mean(1) - air ** 2))
+    first = int(np.argmax(voice > 0.07))
+    return air[max(0, first - 20):first].sum()
+
+
+def spoken(net, text, mix, speed):
+    """Some voices swallow the first sound of a line, the s of a squad or the ch of a chat. After a pause they do not."""
+    a = net.say(text, mix, speed)
+    if net.sounds(text, mix.startswith('b')).lstrip('“"ˈˌ ')[0] not in 'sfhθʃʧptk':
+        return a
+    b = net.say(text, mix, speed, '… ')
+    return b if breath(a) < 0.5 * breath(b) else a
 
 
 def how(name, kind):
@@ -183,7 +209,7 @@ def take(net, name, moment, text):
     kind = re.sub(r'\d', '', moment)
     s, p, loud = how(name, kind) or (1.0, 1.0, 1.0)
     speed, pitch = speed * s, pitch * p
-    a = net.say(BEHIND[moment] if name == 'Goran' else words(text), mix, speed / pitch)
+    a = spoken(net, BEHIND[moment] if name == 'Goran' else words(text), mix, speed / pitch)
     # Deeper or higher: played slower or faster, after the model has spoken faster or slower.
     a = resample(a, int(len(a) / pitch))
     if what.get('age'):
@@ -214,7 +240,7 @@ def take(net, name, moment, text):
         a = band(a, 'lowpass', 520, 3) + 0.9 * band(a, 'bandpass', [180, 420]) + 0.05 * band(a, 'bandpass', [900, 1500])
     elif m:
         a = 0.45 * a + 0.8 * band(a, 'bandpass', [420, 1900]) + 0.35 * band(a, 'lowpass', 500)
-    if what.get('full'):
+    if what.get('full') or f'{name}.{kind}' in MOUTHFUL:
         a = 0.36 * a + 0.9 * band(a, 'lowpass', 1250)
     a = trim(a)
     if what.get('horn'):
@@ -306,8 +332,10 @@ def crowd(net, word, speed, beat, seed):
 
 def trim(a):
     e = np.convolve(np.abs(a), np.ones(480) / 480, 'same')
-    on = np.nonzero(e > e.max() * 0.03)[0]
-    return a[max(0, on[0] - 480):min(len(a), on[-1] + 1900)].copy()
+    # It may begin with no more than a breath.
+    first = np.nonzero(e > e.max() * 0.008)[0][0]
+    last = np.nonzero(e > e.max() * 0.03)[0][-1]
+    return a[max(0, first - 480):min(len(a), last + 1900)].copy()
 
 
 def calm(a, text):

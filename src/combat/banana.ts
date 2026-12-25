@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { talks } from '../ai/chatter';
 import { Foe, rnd } from '../ai/foe';
 import { isGiant, Warden } from '../ai/wardens';
 import { bonk, dizzy, slipped } from '../fx/gadgets';
@@ -174,6 +175,7 @@ export class Banana implements Antic {
       bonk(fx, person ? person.head(c) : foe.center(c), '#ffe14a');
       fx.dust(foe.pos, 0.9, 6);
       sound.play('bonk', foe.pos, 1, rnd(0.8, 1));
+      if (talks(foe)) this.g.arena.say(foe, 'slip');
     }
     if (by.team === foe.team || (by === this.g.me && foe.team === 'neutral')) return;
     this.g.hurt(by, foe, Math.min(HURTS.most, Math.max(HURTS.least, foe.maxHp * HURTS.share)), v.way);
