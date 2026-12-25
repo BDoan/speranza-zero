@@ -309,6 +309,9 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 - **Effects are loud, bright and a little silly.** Machines burst into gears and springs, giants roar so that the air bends and
   go out in a chain of blasts with fireworks behind them, rare loot stands in a pillar of light, a storm has real lightning,
   and the third hit in a row with the Bellringer swings a bell of light as big as a church's (`src/fx`).
+- **The hotel is no quiet place for a fight.** Feathers fly out of beds, books and letters out of shelves and desks, boxer shorts out of
+  wardrobes, fruit out of the fridge. Bathtubs and toilets become fountains, chandeliers rain crystals, the bell on the desk rings, and
+  whoever hits the radio hears our own song.
 - **They never hide the player for long.** A blast right in front of the lens bursts open to the sides instead of filling the
   screen, and what glows on the ground stays on the ground, below everybody's knees.
 - Goals for the Fold 7: 60 pictures a second, up to 200 draw calls, up to about 900,000 triangles in the biggest fight.

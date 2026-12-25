@@ -5,11 +5,11 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
-## Handoff #023: The menus on a computer, and the first raid
+## Handoff #024: The menus on a computer, and the first raid
 - **Date:** 25 December 2026
 - **What it is:** the menus have keys and use a wide window: pages at the top in the middle, names on the things in the stash, a title
   screen with a camera place of its own. Somebody who has never come home is led through the first raid by one line, on the phone too.
-  The roll button shows when it climbs. New loading pictures with the hotel. Why the first raid is like this: ADR-036.
+  The roll button shows when it climbs. New loading pictures with the hotel. Why the first raid is like this: ADR-037.
 
 ### Where things are
 - `src/ui/home.ts`, `key()`: the keys of the menus. They press buttons, nothing else: Enter the one with the class `enter`, Esc `.back`.
@@ -40,6 +40,40 @@ the first version, "Speranza Zero", oldest first.
 - On the phone nothing has moved: 6,506 buttons and texts in four shapes compared with the version before. The touch tests went
   through, one raid won and one lost among them.
 - **Not checked:** a real computer, a real gamepad, Firefox and Safari, and how somebody new gets on with it.
+
+## Handoff #023: The hotel's furniture answers when it is shot
+- **Date:** 25 December 2026
+- **What it is:** 641 of the hotel's 824 pieces of furniture do something when a bullet, a beam, a flame or a blast hits them. Thirty kinds of
+  answers: beds and sofas lose their feathers, bathtubs and toilets become fountains (one of them with a rubber duck), wardrobes throw
+  out boxer shorts with hearts on them, the piano loses its keys and plays them, the radio plays the game's own songs. With 22 new sounds, made
+  of free ones. Besides, eight sounds for the machine hall in the dam, which nothing uses yet. Why like this: ADR-036.
+
+### Where things are
+- `src/fx/furniture.ts` (`Furniture`): `PARTS` says which piece answers in which way, and where on it: a washbasin is water below and a mirror above.
+  `HEARD` has the sound for each answer. `shot(from, to, how many)` finds what a line goes through, `blast(at, size)` what an explosion shakes.
+- `src/fx/stuff.ts` (`Stuff`): thirteen little things that fly, tumble, land and lie there for a while (feather, letter, sock, shorts, duck, pan,
+  book, key...), each kind drawn in one go. `toss()` takes one from anywhere else too.
+- `Effects` asks for the answers in `impact()`, `bolt()` and `explosion()`, `Raid.bullet()` for bullets of the player, and three guns of the household
+  for themselves (umbrellas, flames, the lighthouse).
+- `tools/audio/mix.py`: `furniture()` and `hall()`.
+- For the machine hall: `sound.play('main-switch')`, `lamps-on` for every row of lamps, `vault`, `wake`, `drip` and `groan` now and then;
+  `sound.loop('generator')` and `sound.loop('turbine')`.
+
+### Good to know
+- A new building needs nothing if its furniture comes in the same lists as the hotel's (`house.data.pieces` and `rows`). A new piece needs a line in
+  `PARTS`, or it only takes the bullet.
+- The furniture itself never changes: rooms are joined into a few big shapes, and one piece cannot be taken out of them. If `House` could
+  make one row vanish or sink, vases and lamps could be gone afterwards and a chandelier could come down.
+- Bullets fly through what has no solid of its own, as before, but the furniture notices them on their way.
+- Things are drawn larger the farther away they are (`big`, up to 1.8 times), or a sock is a dot from across a hall.
+- The hot glow round the mark of a blast is gone after 1.3 seconds instead of 2.6. In dark rooms it looked like red paint.
+
+### Checked
+- Every kind of answer in pictures, by a shot and by a blast, close by and in the view of the real game.
+- Seven fights of the bot in the hotel in three weathers, four of them with the household guns, and three whole raids: no errors.
+- A shot costs 0.025 ms, a blast 0.3 ms, 300 things in the air 0.2 ms of a picture on the test computer, and three draw calls more.
+- What a sound recogniser takes the new sounds for: glass, a gong, a flush, a piano and a squeaking toy are clear. Billiard balls and leaves are not.
+- **Not checked:** speed on the phone, and how it sounds to a person.
 
 ## Handoff #022: Four guns out of the household
 - **Date:** 25 December 2026
