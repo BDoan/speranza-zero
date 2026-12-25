@@ -16,7 +16,7 @@ const SONG = { every: 6, rests: 2.6, throws: [[3.4, 1.5, 0.35], [6, 3, 0.55], [1
 /** Bass Drop: seconds until the bass comes, how far it is heard, and for how long they have to dance. */
 const DROP = { comes: 0.35, r: 7, long: 2.8, wait: 1.1 };
 /** Surprise Party: seconds until somebody jumps out, how far the paper flies, and how much it hurts. */
-const PARTY = { comes: 0.32, r: 4.3, hurts: 55 };
+const PARTY = { comes: 0.32, r: 4.3, hurts: 70 };
 /** Exhibit A: ducks in everybody. */
 const DUCKS = 2;
 /** Second Chance: seconds until it gets up, how long that takes, for how long it is grateful, how many at a time, and how much life it has. */

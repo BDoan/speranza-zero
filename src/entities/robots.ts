@@ -518,16 +518,17 @@ export class Machine {
     return out.set(x, y, z).applyMatrix4(this.bones.get(part)!.matrixWorld);
   }
 
-  /** Where shots land. World matrices must be up to date. */
+  /** Where shots land. World matrices must be up to date. One that has shrunk stays as thick as it was: nobody could hit it otherwise. */
   public solids(): Shape[] {
     const S = SHAPES[this.kind];
+    const thick = this.build.scale * Math.max(1, this.root.scale.x);
     for (let i = 0; i < S.length; i++) {
       const [part, a, b] = S[i];
       const m = this.bones.get(part)!.matrixWorld;
       const o = this.shapes[i];
       o.a.set(a[0], a[1], a[2]).applyMatrix4(m);
       o.b.set(b[0], b[1], b[2]).applyMatrix4(m);
-      o.r = this.broken.has(part) ? 0 : S[i][3] * this.build.scale * this.root.scale.x;
+      o.r = this.broken.has(part) ? 0 : S[i][3] * thick;
     }
     return this.shapes;
   }
