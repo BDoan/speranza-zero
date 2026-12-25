@@ -324,7 +324,8 @@ closely: labels, maps and tags have something to say too.
 that you stand on, and it shows what somebody could know who walks there: the way so far, the lifts and how long they take, the supply pod,
 every case you have seen (yellow while it is shut), and in frost the fires. No enemies, and no cases that nobody has seen yet. A tap sets a
 mark of your own, which then stands on the compass and in the valley until you get there. Every floor has a button, with a yellow dot when
-something is left up there; the map goes with you from floor to floor unless you are looking at another one.
+something is left up there; the map goes with you from floor to floor unless you are looking at another one. The buttons belong to the house
+nearest to you, or, once you look at a part of the valley, to the one in the middle of the map. Its name is orange.
 
 **On a computer** there are no buttons on the glass. The gun, what is left in it, medicine and bag stand at the bottom right with
 their keys, health at the bottom left, and the key for a thing is written on the thing: E OPEN. Somebody who has never been down

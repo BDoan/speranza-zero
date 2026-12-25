@@ -116,7 +116,8 @@ export class Home implements Desk {
       this.a.click();
       this.go(this.tab === 'settings' ? 'raid' : TABS[(at + TABS.length) % TABS.length][0]);
     } else if (e.code === 'Escape') {
-      if (press('.back') || press('.tile.chosen')) return;
+      // First out of a page inside a page, or a thing is let go. After a raid one of them is always chosen.
+      if (press('.back') || (!this.isAfter && press('.tile.chosen'))) return;
       this.a.click('back');
       this.go(this.tab === 'raid' && !this.isAfter ? 'settings' : 'raid');
     } else if (e.code === 'Enter' && document.activeElement === document.body) press('.btn.enter');
