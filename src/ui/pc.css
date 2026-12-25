@@ -591,8 +591,8 @@
   }
 }
 
-/* What lies on the shelves says its name, over its picture. */
-.desk .home .tile::before {
+/* What lies in the stash says its name, over its picture. */
+.desk .home .stash .tile::before {
   content: attr(data-name);
   position: absolute;
   inset: 5px 5px auto 6px;
@@ -605,11 +605,11 @@
 }
 
 /* Two cells high: room for a second line. */
-.desk .home .tile:has(.h2)::before {
+.desk .home .stash .tile:has(.h2)::before {
   white-space: normal;
 }
 
-.desk .home .tile .shot {
+.desk .home .stash .tile .shot {
   top: 16px;
   height: calc(100% - 18px);
 }
@@ -619,7 +619,7 @@
   --feet: 92px;
 }
 
-.desk .home .tile .ic {
+.desk .home .stash .tile .ic {
   width: calc(var(--cell) * 0.48);
   height: calc(var(--cell) * 0.48);
   margin-top: calc(var(--cell) * 0.13);
