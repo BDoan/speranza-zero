@@ -33,7 +33,7 @@ const DUST: Record<number, string> = {
 };
 
 /** The fireworks over a fallen giant, and on the way home. */
-export const CHEERS = ['#ff5a3a', '#ffc845', '#59d9ff', '#a5e35a', '#ff6fc4'];
+export const CHEERS = ['#ff6644', '#ffc845', '#59d9ff', '#a5e35a', '#ff6fc4'];
 
 const METAL = ['#c9ccd0', '#c9ccd0', '#d6a24a', '#b9703c', '#6d7278', '#e07a2e'];
 
@@ -660,7 +660,7 @@ export class Effects {
     this.hole(t2.set(at.x, g, at.z), up, radius * 0.9, Tile.Crack, 0.55, 2.5);
   }
 
-  /** A rocket for the fun of it, high up. By day it is the coloured smoke that one sees, in a storm the sparks. */
+  /** A rocket for the fun of it, high up: arms of coloured smoke, which is what one sees by day, with a glowing tip on each. */
   public firework(at: THREE.Vector3, color: THREE.ColorRepresentation, size = 1): void {
     // One that has to go off close by must not swallow the whole picture.
     size *= THREE.MathUtils.clamp(this.eye.distanceTo(at) / 45, 0.3, 1);
@@ -676,16 +676,20 @@ export class Effects {
       const a = turn + i * 2.4;
       t0.set(Math.cos(a) * r, y, Math.sin(a) * r).multiplyScalar(17 * size * rnd(0.92, 1.08));
       const last = rnd(1.7, 2.3);
-      this.add(at.x, at.y, at.z, t0.x, t0.y, t0.z, { life: last, size: 0.4 * size, color, bright: 5, light: 0.45, tile: Tile.Streak, streak: 0.1, drag: 1.7, gravity: 3 });
+      this.add(at.x, at.y, at.z, t0.x, t0.y, t0.z, { life: last, size: 0.5 * size, color, bright: 7, light: 0.55, tile: Tile.Streak, streak: 0.16, drag: 1.7, gravity: 3 });
+      this.add(at.x, at.y, at.z, t0.x, t0.y, t0.z, { life: last, size: 1.3 * size, color, bright: 5, light: 0.8, tile: Tile.Dot, drag: 1.7, gravity: 3 });
       for (let k = 1; k <= 4; k++) {
-        const t = 0.05 + k * 0.13;
+        const t = 0.03 + k * 0.12;
         flight(at, t0, 1.7, 3, t, t4);
-        this.add(t4.x, t4.y, t4.z, t0.x * 0.1, t0.y * 0.1, t0.z * 0.1, { life: rnd(1.2, 1.9), wait: t, size: (0.9 + 0.35 * k) * size, grow: 1.5 * size, color, bright: 1.5, alpha: 0.85 - 0.1 * k, film: Film.Puff, from: 0.12, drag: 1, gravity: 0.5 });
+        this.add(t4.x, t4.y, t4.z, t0.x * 0.08, t0.y * 0.08, t0.z * 0.08, { life: rnd(1.1, 1.8), wait: t, size: (0.5 + 0.4 * k) * size, grow: 1.3 * size, color, bright: 1.5, alpha: 0.95 - 0.1 * k, film: Film.Puff, from: 0.08, till: 0.8, drag: 1, gravity: 0.5 });
       }
-      if (i % 2) continue;
-      // Crackle at the end.
-      flight(at, t0, 1.7, 3, last, t4);
-      this.add(t4.x, t4.y, t4.z, 0, -1, 0, { life: rnd(0.1, 0.3), wait: last * rnd(0.85, 1), size: rnd(1, 1.8) * size, color: '#fff2d0', bright: 10, light: 1, tile: Tile.Star });
+      // Crackle: here and there on the way down, and at the end of every other arm.
+      for (let k = i % 2; k < 3; k++) {
+        const t = k === 2 ? last * rnd(0.85, 1) : rnd(0.35, last);
+        flight(at, t0, 1.7, 3, t, t4);
+        const off = k === 2 ? 0 : 1.4 * size;
+        this.add(t4.x + rnd(-off, off), t4.y + rnd(-off, off), t4.z + rnd(-off, off), 0, -0.6, 0, { life: rnd(0.1, 0.28), wait: t, size: rnd(0.7, 1.5) * size, color: '#fff2d0', bright: 9, light: 0.9, tile: Tile.Star });
+      }
     }
   }
 
