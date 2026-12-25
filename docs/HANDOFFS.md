@@ -32,6 +32,8 @@ the first version, "Speranza Zero", oldest first.
 - Friendly ones do not look out for the player. They notice whoever comes closer than 3 m, or 8 m in front of them. Those who have made
   peace may be watched.
 - The gun hangs on their back until both hands are free again: about 0.6 seconds after the fright.
+- Whoever lies on their belly puts the head back when they stare at somebody, and round what is up in the world (`gaze.side`). What lies on a
+  lap is told so with `h.lap()`: it sinks down on the seat when its owner jumps up.
 - The things of one hobby are 1 to 10 draw calls and 500 to 8,400 triangles, usually 3 and 2,600. It costs 0.1 ms in every picture, as much
   as walking, and 1 to 9 ms once when it begins. The material must be known before the raid, or the picture stops when the first one begins:
   `crumb()` is drawn once in `Game.rehearse()`, and never thrown away.
