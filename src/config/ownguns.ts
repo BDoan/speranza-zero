@@ -54,7 +54,7 @@ const LIST: [who: string, gun: WeaponPlatformId, name: string, quip: string, lin
   ['Haru', 'carbine74', 'Dripping Tap', 'Plip. Plip. Plip. That is not the tap.', 'Another round drips into the magazine about every second.'],
   ['Emil', 'kestrel12', 'From One to Ten', 'Four out of ten. See me after the raid.', 'Every shot gets a grade. Hope for a ten.'],
   ['Idris', 'ferro308', 'Cliffhanger', 'And when they finally pulled the trigger, there was a', 'The last round in the magazine hits like four.'],
-  ['Tadeo', 'kestrel12', 'Zero Stars', 'The bread was old, the soup was cold, and the main course was lead.', 'Every kill is a meal. None of them is good.'],
+  ['Tadeo', 'kestrel12', 'Zero Stars', 'The bread was old, the soup was cold, and the main course was lead.', 'Every kill is a meal and heals you. None of them is good.'],
   ['Sven', 'stoker', 'Bug Spray', 'Kills everything with more than two legs. Sven also checks the chairs.', 'Nearly twice as strong on anything with more than two legs.'],
   ['Baptiste', 'vesper9', 'Buy One, Get One', 'The second one is free. The first one was stolen.', 'Every second round is free.'],
   ['Goran', 'sawtooth', 'Mmmf', 'Mmmf mmf! (He says it is very good.)'],
