@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Sign } from '../combat/kit';
 import { Target, Team } from '../combat/targets';
 import { LootItem } from '../types/game';
 import { MedId } from './player';
@@ -58,6 +59,8 @@ export class HudState {
   public spread = 0;
   /** What an unusual gun has built up: barrels that turn, a charge, bells in a row. */
   public gauge: { kind: 'spin' | 'charge' | 'rings'; v: number } | null = null;
+  /** Worn gear that does something of its own, and how far it is on the way back to it. */
+  public signs: Sign[] = [];
   public left = 0;
   public yaw = 0;
   public crouched = false;
