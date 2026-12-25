@@ -255,7 +255,9 @@ export class Bot {
 
   private walk(r: Raid, c: Controls, goal: THREE.Vector3, dt: number): void {
     const p = r.player;
-    if (this.way.length === 0 || goal.distanceTo(this.to) > 1) {
+    // Stands under or over the next point: fell down, or was chased somewhere else on the way.
+    const off = this.way[0] && Math.abs(this.way[0].y - p.pos.y) > 1.6 && Math.hypot(this.way[0].x - p.pos.x, this.way[0].z - p.pos.z) < 1.2;
+    if (this.way.length === 0 || goal.distanceTo(this.to) > 1 || off) {
       this.to.copy(goal);
       this.way.length = 0;
       r.nav.path(p.pos, goal, 0.6, this.way);

@@ -66,6 +66,8 @@ const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
 const n0 = new THREE.Vector3();
 const blowing = new THREE.Vector2();
+/** How near a fire of this size one gets burnt. */
+const burns = (size: number): number => 0.3 + size * 0.55;
 /** The light over what is worth a walk. */
 const GLEAM: Partial<Record<LootRarity, string>> = { epic: '#c07cff', mythic: '#ffb13d' };
 const finest = (items: LootItem[]): LootRarity => (['mythic', 'epic', 'rare'] as const).find((r) => items.some((i) => i.rarity === r)) ?? 'common';
@@ -133,6 +135,8 @@ export class Raid implements Arena {
   private last = false;
   /** Seconds until the fire one stands in bites again. */
   private singe = 0;
+  /** Seconds at an edge that is too high to walk over. After a moment there it says once how to get down. */
+  private atEdge = 0;
   private pending: { at: number; fn: () => void }[] = [];
   private closing = 0;
   private banter: Banter;
@@ -197,6 +201,7 @@ export class Raid implements Arena {
     this.river = sound.loop('water');
     for (const b of valley.data.braziers) this.fires.push({ p: new THREE.Vector3(...b), size: 0 });
     for (const [x, y, z, size] of valley.house.data.fires) this.fires.push({ p: new THREE.Vector3(x, y, z), size });
+    for (const f of this.fires) if (f.size) nav.shun(f.p, burns(f.size) + 0.1);
     this.crackle = [sound.loop('fire'), sound.loop('fire')];
     sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
 
@@ -747,6 +752,7 @@ export class Raid implements Arena {
     p.car?.updateMatrixWorld();
     p.update(dt, c, camera);
     camera.updateMatrixWorld();
+    if (p.brink && this.atEdge < 0.5 && (this.atEdge += dt) >= 0.5) this.events.onFeed('That is a long way down. Run or roll to jump.', 'info');
     this.enemies(dt);
     this.shots.update(dt);
     this.arsenal.update(dt);
@@ -1105,7 +1111,7 @@ export class Raid implements Arena {
         this.fx.fire(v0.set(f.p.x + Math.sin(a) * 0.5 * f.size, f.p.y - 0.08, f.p.z + Math.cos(a) * 0.5 * f.size), (0.75 - 0.12 * k) * f.size, i * 0.37 + k * 0.29, dt * 0.3);
       }
       // Hot.
-      if (p.alive && !this.ride && Math.abs(p.pos.y - f.p.y) < 1 && Math.hypot(p.pos.x - f.p.x, p.pos.z - f.p.z) < 0.3 + f.size * 0.55) this.scorch(dt);
+      if (p.alive && !this.ride && Math.abs(p.pos.y - f.p.y) < 1 && Math.hypot(p.pos.x - f.p.x, p.pos.z - f.p.z) < burns(f.size)) this.scorch(dt);
     });
     near.sort((a, b) => a[0] - b[0]);
     this.crackle.forEach((l, i) => l.set(near[i]?.[1] ?? null, near[i] ? 0.8 : 0));

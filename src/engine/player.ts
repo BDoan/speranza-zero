@@ -63,6 +63,8 @@ const SHIELD = { 1: 60, 2: 90, 3: 125 } as const;
 const ROLL = 0.62;
 /** A landing faster than this hurts: about three and a half metres down. */
 const HARD = 12.4;
+/** Metres down from which that happens. */
+const SHEER = HARD ** 2 / (2 * PULL);
 
 const v0 = new THREE.Vector3();
 const v1 = new THREE.Vector3();
@@ -117,6 +119,8 @@ export class Player implements Target {
   public quiet = 99;
   /** Nothing can hurt for this many seconds. */
   public safe = 0;
+  /** Stands at an edge and does not go over it. */
+  public brink = false;
   /** Machines take the player for one of theirs. */
   public masked = false;
   public deadFor = 0;
@@ -704,9 +708,11 @@ export class Player implements Target {
       this.vel.x += (mx * want - this.vel.x) * k;
       this.vel.z += (mz * want - this.vel.z) * k;
     }
+    const s = A.solids;
+    const wasX = this.pos.x;
+    const wasZ = this.pos.z;
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;
-    const s = A.solids;
     s.push(this.pos, 0.34, this.crouched || this.roll > 0 ? 1.1 : 1.75);
     for (const o of A.targets) {
       if (o === this || !o.alive) continue;
@@ -719,6 +725,7 @@ export class Player implements Target {
       this.pos.x += (dx / d) * (r - d) * 0.5;
       this.pos.z += (dz / d) * (r - d) * 0.5;
     }
+    this.brink = !sprint && this.roll <= 0 && !this.feet.falling && this.holdBack(wasX, wasZ);
     const hit = this.feet.step(this.pos, s.height(this.pos.x, this.pos.z, this.pos.y), dt, 18);
     if (hit) this.landed(hit);
 
@@ -783,6 +790,28 @@ export class Player implements Target {
         A.sound.play('heart', null, 0.7 - this.hp * 0.012);
       }
     }
+  }
+
+  /**
+   * Nobody walks over an edge by accident when the fall would hurt: he stops there, or goes along it.
+   * Running and rolling take him over. Says if there was such an edge between the place before and this one.
+   */
+  private holdBack(x0: number, z0: number): boolean {
+    const { x, y, z } = this.pos;
+    const s = this.arena.solids;
+    const d = Math.hypot(x - x0, z - z0);
+    if (d < 1e-5) return false;
+    // The same a step further on, so that a gap between two boards is no edge.
+    const deep = (ax: number, az: number, ux: number, uz: number): boolean =>
+      y - s.height(ax, az, y) > SHEER && y - s.height(ax + ux * 0.3, az + uz * 0.3, y) > SHEER;
+    if (!deep(x, z, (x - x0) / d, (z - z0) / d)) return false;
+    if (!deep(x, z0, Math.sign(x - x0), 0)) this.pos.z = z0;
+    else if (!deep(x0, z, 0, Math.sign(z - z0))) this.pos.x = x0;
+    else {
+      this.pos.x = x0;
+      this.pos.z = z0;
+    }
+    return true;
   }
 
   /** Came down on a floor, at this many metres per second. */

@@ -20,6 +20,8 @@ const FAR = 6;
 const SLIM = 0.6;
 /** Ways close to walls count this much longer. */
 const NARROW = 1.35;
+/** And through a fire. */
+const HOT = 8;
 /** From how many far corners the ways are measured. */
 const CORNERS = 5;
 /** Someone standing needs this much room above the floor. */
@@ -84,6 +86,8 @@ export class Nav {
   private readonly crawls = new Map<string, Crawl | null>();
   private heap: number[] = [];
   private readonly key: Float32Array;
+  /** Places where something burns. */
+  private readonly hot: Uint8Array;
 
   constructor(private solids: Solids) {
     const square: number[] = [];
@@ -120,7 +124,18 @@ export class Nav {
     this.stamp = new Uint32Array(n);
     this.done = new Uint32Array(n);
     this.key = new Float32Array(n);
+    this.hot = new Uint8Array(n);
     this.build();
+  }
+
+  /** Something burns there: ways lead round it wherever there is room. */
+  public shun(p: THREE.Vector3, r: number): void {
+    for (let k = 0; k < this.count; k++) {
+      const c = this.square[k];
+      const x = X0 + (c % W) + 0.5 - p.x;
+      const z = Z0 + Math.floor(c / W) + 0.5 - p.z;
+      if (x * x + z * z < r * r && Math.abs(this.high[k] - p.y) < 1) this.hot[k] = 1;
+    }
   }
 
   private inner(k: number): boolean {
@@ -548,6 +563,7 @@ export class Nav {
         if (d > 3 && (this.roomBeside(k, BESIDE[d - 4][0]) < wide * 0.7 || this.roomBeside(k, BESIDE[d - 4][1]) < wide * 0.7)) continue;
         let cost = d > 3 ? 1.414 : 1;
         if (room < wide + 0.8) cost *= NARROW;
+        if (this.hot[o]) cost *= HOT;
         if (avoid) {
           const p = this.place(o, Nav.p);
           const r = Math.hypot(p.x - avoid.p.x, p.z - avoid.p.z);
@@ -605,7 +621,7 @@ export class Nav {
       const d = WAY[(nz - z + 1) * 3 + nx - x + 1];
       if (d === 8) continue;
       k = this.next[k * 8 + d];
-      if (k < 0 || this.room[k] < wide) return false;
+      if (k < 0 || this.room[k] < wide || (this.hot[k] && !this.hot[a] && !this.hot[b])) return false;
       x = nx;
       z = nz;
     }
