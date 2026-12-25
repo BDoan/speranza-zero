@@ -40,6 +40,8 @@ export interface Meeting {
   tag: string;
   /** Above the name. */
   note: string;
+  /** What their own gun is called, if they still have it. */
+  gun: string;
   age: number;
   /** Seconds until the card goes. */
   long: number;
@@ -67,6 +69,8 @@ export class HudState {
   public reserve = 0;
   public reload = 0;
   public weapon = '';
+  /** What the gun on the back is called, if there is one. */
+  public second = '';
   public aim = 0;
   public scoped = false;
   public on = false;

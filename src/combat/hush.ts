@@ -230,7 +230,7 @@ export class Hush implements Trick {
     b.at.lerp(to, share(b.t / 0.3) ** 2);
     b.turn.multiply(q.setFromAxisAngle(X, -14 * dt));
     if (b.t < 0.3) return false;
-    p.reserve = Math.min(p.reserve + 1, p.stats.spare + p.stats.magCapacity);
+    p.arms.load('hush', 1);
     this.A.arena.sound.play('take', null, 0.4, rnd(1.25, 1.45));
     this.A.arena.fx.star(to, 0.3, '#ffd9ea', 0.2);
     this.A.word('plucked');

@@ -1,5 +1,6 @@
 import { HudState, Meeting } from '../../engine/hud';
 import { el, Live } from '../dom';
+import { icon } from '../icons';
 import './meet.css';
 
 /**
@@ -12,12 +13,16 @@ export class MeetCard {
   private note = new Live(el('small'));
   private name = new Live(el('b'));
   private tag = new Live(el('span'));
+  private gun = new Live(el('em'));
   private now: Meeting | null = null;
   private leaving = 0;
 
   /** `raid`: the whole raid screen, which moves the news down while there is a card. */
   constructor(private raid: HTMLElement) {
-    this.root.append(this.face, el('div', {}, this.note.e, this.name.e, this.tag.e));
+    const gun = el('p');
+    gun.innerHTML = icon('gun');
+    gun.append(this.gun.e);
+    this.root.append(this.face, el('div', {}, this.note.e, this.name.e, this.tag.e), gun);
   }
 
   /** The screen has another shape: the window is somewhere else now. */
@@ -50,6 +55,8 @@ export class MeetCard {
     this.name.text(m.name);
     this.name.cls('long', m.name.length > 9);
     this.tag.text(m.tag);
+    this.gun.text(m.gun && `CARRIES ${m.gun.toUpperCase()}`);
+    this.raid.classList.toggle('armed', !!m.gun);
     this.root.dataset.team = m.who.team;
     // From the start again, also when one card follows another at once.
     void this.root.offsetWidth;

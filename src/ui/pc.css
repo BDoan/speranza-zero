@@ -247,6 +247,11 @@
   filter: brightness(1.25);
 }
 
+.readout .slot.swap img {
+  width: 74px;
+  margin: 0 -2px;
+}
+
 .readout .slot.toss.none {
   opacity: 0.5;
 }

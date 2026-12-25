@@ -5,6 +5,42 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #038: Take it off them
+- **Date:** 25 December 2026
+- **What it is:** the guns there is only one of (#034) can be taken off their owners and kept, and any gun one finds can be used at once, with
+  one's own on the back. Every one of the fifty has a joke. Why there is only one of each: ADR-048.
+- **What comes next:** a trick for each of them. So far they only hit 15 % harder.
+
+### Where things are
+- `src/config/ownguns.ts`: name, owner and joke of all fifty, `OWN_FORCE`, and `giveBack()`: what the page after a raid says when a gun is back
+  with its owner.
+- `src/systems/armory.ts`: they are gear with the key `gun:mara` (`OWN_GEAR`), saved as `loadout.weapon.own` beside `platform`. `trophies(p)`: which
+  ones are at home. Not for sale, never two of one, and `loseKit()` writes a plain gun into the last kit, or SAME KIT AGAIN would sell one.
+- `src/combat/arms.ts` (`Arms`): the gun from home and the one that was found, which one is in the hands, what is left in each. `use(item)` takes one out of a
+  pack, `swap()` changes them, `loot` is the one that has to come home. `Player.arm()` puts a gun into the hands, `Raid.wield()` is what the
+  buttons call.
+- `src/entities/people.ts`: `strap` is where a gun hangs on somebody's back, `behind` how far a backpack pushes it out.
+- `src/ai/rival.ts`: `own` is the gun they carry, `disarm()` takes it off the body. `GunRack.robbed` holds the names of those whose gun is at home with the
+  player. They come with something else.
+- `src/ui/only.ts`: the golden card, in packs and on the page after a raid. `src/ui/pages/album.ts`: the page in the armory.
+
+### Good to know
+- Whoever remembers the gun of the player has to follow `p.onArm`: it can change in the middle of everything. `Oddities.refit()` is what the odd
+  attachments do then. `p.changing` is true for half a second: no shots, no sights, no medicine, no throwing.
+- A wish to change guns waits up to 0.8 seconds for free hands (`PATIENCE`), for instance until a roll is over.
+- The pack of somebody with such a gun always has it, whatever else is rolled. `Raid.taken()` is the moment it changes hands.
+- A key that opens nothing in an open sheet still reaches the player: X over the map changes guns. X over a pack takes the first gun in it.
+- `dev/raid.ts` has to know every event of `RaidEvents`; the type check does not look at that file.
+
+### Checked
+- All 14 kinds of guns on the back from two sides, and changed in the middle of firing, loading, healing and rolling, from a pack, from the bag
+  and one for another.
+- Home with one, home with two, dead with one, dead in the middle of changing: what is in the armory afterwards, and who has theirs back.
+- The button against all others in 120 layouts: three shapes, ten sizes, both hands, old saved places too. Keys and mouse wheel on a PC, also over an
+  open bag and an open map. Pack, bag and the page after a raid in 728 × 656, 840 × 330, 360 × 840 and on a PC in 1280 × 720.
+- 21 raids by the bot, which took 63 guns out of packs and changed them 163 times, mostly at bad moments: no errors, and no gun or round in the wrong place.
+- **Not checked:** the real phone. How strong 15 % feel is a guess.
+
 ## Handoff #037: Furniture that breaks
 - **Date:** 25 December 2026
 - **What it is:** 458 of the hotel's 824 pieces of furniture and 93 in the machine hall have an end now, 86 kinds of them. Whoever shoots long

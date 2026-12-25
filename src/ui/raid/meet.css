@@ -120,6 +120,38 @@
   }
 }
 
+/* What there is to get from them: a gun there is only one of. */
+.raid .meet p {
+  position: absolute;
+  left: 2px;
+  top: 94px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--amber);
+  font: 700 14px/16px var(--head);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px rgba(5, 9, 10, 0.95),
+    0 0 8px rgba(5, 9, 10, 0.75);
+  animation: fade 0.3s 0.5s backwards;
+}
+
+.raid .meet p em {
+  font-style: normal;
+}
+
+.raid .meet p .ic {
+  width: 17px;
+  height: 17px;
+}
+
+.raid:not(.armed) .meet p {
+  display: none;
+}
+
 .raid .meet.out div {
   opacity: 0;
   transform: translateX(-14px);
@@ -128,6 +160,7 @@
     transform 0.18s;
 }
 
+.raid .meet.out p,
 .raid .meet.out .face {
   opacity: 0;
   transition: opacity 0.12s 0.08s;
@@ -142,6 +175,10 @@
 /* What was taken moves down for it. */
 .raid.meets .side {
   transform: translateY(98px);
+}
+
+.raid.meets.armed .side {
+  margin-top: 20px;
 }
 
 /* Clear of the lift at the left end of the compass, and how far it is. */
