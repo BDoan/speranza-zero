@@ -176,10 +176,11 @@ export class Effects {
       this.waves[i].age += dt;
       if (this.waves[i].age >= this.waves[i].long) this.waves.splice(i, 1);
     }
+    // Before the sprites: what it shows for one frame only is sent with them.
+    this.furniture?.update(dt);
     this.sprites.update(dt);
     this.marks.update(dt);
     this.debris.update(dt);
-    this.furniture?.update(dt);
   }
 
   /** A shot on its way from one place to another: up to so many pieces that it goes through answer. `worth`: see `Furniture.shot`. */
