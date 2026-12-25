@@ -69,7 +69,7 @@ export class Chart {
     });
   }
 
-  /** The map is opened: the whole place, or the house the player is in. */
+  /** The map is opened: the house the player is in, or the part of the place where they are. */
   public open(land: Land): void {
     this.land = land;
     this.shown.clear();
@@ -84,7 +84,19 @@ export class Chart {
     for (const q of land.houses) this.shown.set(q, storeyAt(q, 0));
     this.floor = null;
     this.follow(p);
-    this.set(this.around(h ?? land.reach, true));
+    this.set(h ? this.around(h, true) : this.part(p.z));
+  }
+
+  /** The place is long and narrow, a screen is not: as much of it as is still easy to read, at this height of the map. */
+  private part(z: number): View {
+    const { reach } = this.land!;
+    const { x0, y0, x1, y1 } = this.free;
+    const whole = this.around(reach, true);
+    const k = Math.max(whole.k, Math.min(whole.k * 2, (x1 - x0) / (reach.x1 - reach.x0)));
+    const half = (y1 - y0) / k / 2;
+    const middle = (reach.z0 + reach.z1) / 2;
+    const at = reach.z1 - reach.z0 > half * 2 ? Math.max(reach.z0 + half, Math.min(reach.z1 - half, z)) : middle;
+    return { k, x: (reach.x0 + reach.x1 + (this.w - x0 - x1) / k) / 2, z: at + (this.h - y0 - y1) / k / 2 };
   }
 
   /** Shows the floor that the player comes to, unless they are looking at another one. */

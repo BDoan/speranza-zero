@@ -1,9 +1,9 @@
 import { script } from '../../config/lines';
-import { DREAMS, Leaf, SAYS, WHERE } from '../../config/scrapbook';
+import { Leaf, SAYS, WHERE } from '../../config/scrapbook';
 import { LobbyView } from '../../engine/lobby';
 import { isGear } from '../../systems/armory';
 import { CATEGORY_NAME } from '../../systems/hideoutData';
-import { ALL, BOOK, calls, dreams, found, has, lookAt, scrapbookOf, takePrize, waits } from '../../systems/scrapbook';
+import { ALL, BOOK, calls, found, has, lookAt, scrapbookOf, takePrize, waits } from '../../systems/scrapbook';
 import { LifterProfile, LOOT_TEMPLATES, LootItem, LootRarity } from '../../types/game';
 import { CloseUp } from '../closeup';
 import { el, esc, money } from '../dom';
@@ -39,7 +39,7 @@ export interface Chapter {
   /** The one that is looked at. */
   chosen?(): string | null;
   /** What Grandma says now, instead of what she wrote on the page. */
-  says?(): string | undefined;
+  says?(p: LifterProfile): string | undefined;
   /** Under the places: what there is to say about that one. */
   foot?(p: LifterProfile): HTMLElement | null;
   /** The same below whoever stands beside the paper. */
@@ -53,10 +53,9 @@ export interface Chapter {
 /** A thing of the valley from close up. As long as it never was carried home one sees its outline, and where to look for it. */
 export function closeUp(p: LifterProfile, id: string): CloseUp {
   const [w, h] = sizeOf(id);
-  const t = LOOT_TEMPLATES.find((x) => x.templateId === id);
+  const t = LOOT_TEMPLATES.find((x) => x.templateId === id)!;
   const n = scrapbookOf(p).had[id] ?? 0;
   const base = { w, h, quick: find(id), sharp: () => sharp(id) };
-  if (!t) return { ...base, dark: true, kind: "ON GRANDMA'S LIST", title: DREAMS[id].name, text: DREAMS[id].text, hand: true };
   if (!n) return { ...base, dark: true, rarity: t.rarity, kind: 'NOT FOUND YET', title: '? ? ?', text: WHERE[id] ?? '', hand: true };
   return { ...base, rarity: t.rarity, kind: CATEGORY_NAME[t.category].toUpperCase(), title: t.name, text: t.description, facts: [['WORTH', money(t.value)], ['CARRIED HOME', `×${n}`]] };
 }
@@ -70,15 +69,17 @@ export function showAll(d: Desk, list: LootItem[], at: LootItem): void {
 /** Things out of the valley. A tap shows them from close up. */
 const things = (leaf: Leaf): Chapter => ({
   leaf,
-  places: (p) => [
-    ...leaf.things.map((id): Place => {
+  places: (p) =>
+    leaf.things.map((id): Place => {
       const t = LOOT_TEMPLATES.find((x) => x.templateId === id)!;
       return { id, state: has(p, id) ? 'full' : 'dark', look: find(id), name: t.name, hint: WHERE[id] ?? '', rarity: t.rarity, count: scrapbookOf(p).had[id] };
     }),
-    ...dreams(leaf).map((id): Place => ({ id, state: 'dark', look: find(id), name: DREAMS[id].name, hint: DREAMS[id].where }))
-  ],
-  tap: (d, n) => d.look([...leaf.things, ...dreams(leaf)].map((id) => closeUp(d.a.profile(), id)), n)
+  tap: (d, n) => d.look(leaf.things.map((id) => closeUp(d.a.profile(), id)), n),
+  says: (p) => (thanks(p, leaf) ? leaf.thanks!.note : undefined)
 });
+
+/** The one thing that Grandma wanted most on this page is there. */
+const thanks = (p: LifterProfile, leaf: Leaf): boolean => !!leaf.thanks && has(p, leaf.thanks.for);
 
 /** Pages that collect something else than things, by their id. */
 const OTHERS: Record<string, (leaf: Leaf) => Chapter> = { neighbors };
@@ -121,9 +122,10 @@ export class Scrapbook {
   private enter(): void {
     const { leaf, enter } = CHAPTERS[this.at];
     const news = enter?.(this.d);
-    if (!news && this.read.has(leaf.id)) return;
-    if (!news) this.read.add(leaf.id);
-    this.say(news ?? leaf.id, SAID);
+    const note = thanks(this.d.a.profile(), leaf) ? `${leaf.id}-thanks` : leaf.id;
+    if (!news && this.read.has(note)) return;
+    if (!news) this.read.add(note);
+    this.say(news ?? note, SAID);
   }
 
   /** Grandma says one of her lines after so many seconds, if the page is still open and nobody else has the word. */
@@ -195,7 +197,7 @@ export class Scrapbook {
     return el(
       'div.paper',
       this.moving ? { 'data-in': '' } : {},
-      el('header', {}, el('h2', {}, leaf.name), this.hand(chapter)),
+      el('header', {}, el('h2', {}, leaf.name), this.hand(chapter, p)),
       el(
         'div.places.scroll',
         {},
@@ -209,13 +211,13 @@ export class Scrapbook {
   }
 
   /** In her own hand. Something new is written down while she says it. */
-  private hand({ leaf, says }: Chapter): HTMLElement {
-    const text = says?.() ?? leaf.note;
+  private hand({ leaf, says }: Chapter, p: LifterProfile): HTMLElement {
+    const text = says?.(p) ?? leaf.note;
     const fresh = this.wrote !== text && text !== leaf.note;
     this.wrote = text;
-    const p = el(`p.hand${fresh ? '.writes' : ''}`);
-    p.innerHTML = text.split(' ').map((w, n) => `<span style="--n:${n}">${esc(w)}</span>`).join(' ');
-    return p;
+    const note = el(`p.hand${fresh ? '.writes' : ''}`);
+    note.innerHTML = text.split(' ').map((w, n) => `<span style="--n:${n}">${esc(w)}</span>`).join(' ');
+    return note;
   }
 
   private place(x: Place, n: number, late: number, on: boolean, tap: () => void): HTMLElement {

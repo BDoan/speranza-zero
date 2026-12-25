@@ -104,11 +104,12 @@ export function paint(g: G, land: Land, v: View, w: number, h: number, dpr: numb
     write(g, q.name, x, y - 18, 12, CREAM, { wide: true });
     write(g, s.name, x, y - 4, 13.5, ORANGE, { weight: 700 });
   }
-  for (const n of land.names) {
+  // From far away there is no room for all of them. The big buildings come first, and the rest appears when one comes closer.
+  for (const n of [...land.names].sort((a, b) => Number(!!b.roof) - Number(!!a.roof))) {
     const box = { x0: X(n.x), y0: Z(n.z0), x1: X(n.x), y1: Z(n.z1) };
     if (!seen(box)) continue;
     const wide = measure(g, n.text, letters(10, true));
-    const at = n.roof ? on(wide, 10, box, free, taken) : label(wide, 10, box, free, taken);
+    const at = n.roof ? on(wide, 10, box, free, taken) : label(wide, 10, box, free, taken, false);
     if (at) write(g, n.text, ...at, 10, CREAM, { wide: true });
   }
 }
@@ -126,8 +127,10 @@ interface Room {
   y1: number;
 }
 
-/** Where the name of a thing has room: over it, below it, further to the side, further away. Gives the middle of its lower edge. */
-function label(wide: number, high: number, thing: Room, free: Room, taken: Room[]): [number, number] | null {
+const apart = (a: Room, b: Room): boolean => a.x1 < b.x0 || a.x0 > b.x1 || a.y1 < b.y0 || a.y0 > b.y1;
+
+/** Where the name of a thing has room: over it, below it, further to the side, further away. Gives the middle of its lower edge. `must`: it is written even if it lies on another one. */
+function label(wide: number, high: number, thing: Room, free: Room, taken: Room[], must = true): [number, number] | null {
   const half = wide / 2 + 3;
   const x = Math.max(free.x0 + half, Math.min(free.x1 - half, (thing.x0 + thing.x1) / 2));
   const at = (dx: number, y: number): Room => ({ x0: x + dx - half, x1: x + dx + half, y0: y - high + 1, y1: y + 2 });
@@ -139,7 +142,7 @@ function label(wide: number, high: number, thing: Room, free: Room, taken: Room[
   const tries = rows
     .flatMap(([ds, y]) => ds.map((d) => at(d, y)))
     .filter((r) => r.x0 >= free.x0 && r.x1 <= free.x1 && r.y0 >= free.y0 && r.y1 <= free.y1);
-  const r = tries.find((q) => taken.every((t) => q.x1 < t.x0 || q.x0 > t.x1 || q.y1 < t.y0 || q.y0 > t.y1)) ?? tries[0];
+  const r = tries.find((q) => taken.every((t) => apart(q, t))) ?? (must ? tries[0] : null);
   if (!r) return null;
   taken.push(r);
   return [(r.x0 + r.x1) / 2, r.y1 - 2];
@@ -148,7 +151,7 @@ function label(wide: number, high: number, thing: Room, free: Room, taken: Room[
 /** Big buildings that nobody gets into have their name on the roof. */
 function on(wide: number, high: number, { x0, y0 }: Room, free: Room, taken: Room[]): [number, number] | null {
   const r = { x0: x0 - wide / 2 - 3, x1: x0 + wide / 2 + 3, y0: y0 - high / 2 - 1, y1: y0 + high / 2 + 2 };
-  if (r.x0 < free.x0 || r.x1 > free.x1 || r.y0 < free.y0 || r.y1 > free.y1) return null;
+  if (r.x0 < free.x0 || r.x1 > free.x1 || r.y0 < free.y0 || r.y1 > free.y1 || !taken.every((t) => apart(r, t))) return null;
   taken.push(r);
   return [x0, r.y1 - 2];
 }

@@ -145,10 +145,11 @@ HAS QUIT. The one thing to do with a letter is to tear it up. There is a pink co
 token, but the sum is never forgotten.
 
 **Grandma's album** remembers everything you have ever carried home, whether you sold it or not. Each thing is a sticker, on the colour of how
-rare it is; what you never had is a dark shape with a few words in Grandma's handwriting about where to look. There are five pages of things: the hotel, the
-dam, the machines, the old valley, and her shopping list. A new thing is slapped onto its place while you watch, and teaches
+rare it is; what you never had is a dark shape with a few words in Grandma's handwriting about where to look. There are seven pages of things: the hotel, the
+dam, the machines, the old valley, Main Street, the last festival, and her shopping list. A new thing is slapped onto its place while you watch, and teaches
 you something (40 to 320 experience). A full page pays tokens once and gives you a name that stands beside your level: TOWEL THIEF, DAM GOOD LIFTER,
-HEARTBREAKER, TRASH ROYALTY, ERRAND HERO. A microwave stands on the list as well, and nobody has ever seen one. In the valley, whatever
+HEARTBREAKER, TRASH ROYALTY, WINDOW SHOPPER, BIG CHEESE, ERRAND HERO. A microwave stands on the list as well. There is only one, at the doors of the department store of the
+town, and a line of robots has been waiting for it since that Friday. Bring it home, and Grandma thanks you in writing. In the valley, whatever
 is not in the album yet carries a small NEW, so that a tin of seeds can be worth more to you than a gold bar.
 
 **The Neighbors** is its last page, and it is about people. Everybody you have met shows their face there, and everybody you have caught at what they do when

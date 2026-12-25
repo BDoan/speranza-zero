@@ -90,6 +90,11 @@ export class Letters {
     this.later = [];
   }
 
+  /** The one that lies there, and not half of the last one, which may still be falling. */
+  private get top(): HTMLElement | null {
+    return this.table.querySelector<HTMLElement>(':scope > .sheet');
+  }
+
   /** Puts the letter, or the next copy of it, on the table. */
   private lay(): void {
     const { a } = this.d;
@@ -143,7 +148,7 @@ export class Letters {
     if (this.busy) return;
     this.whole = true;
     this.d.a.click('on-paper');
-    const old = this.table.querySelector('.sheet')!;
+    const old = this.top!;
     const sheet = this.paper();
     sheet.classList.add('still', ...(old.classList.contains('stamped') ? ['stamped'] : []));
     sheet.style.animation = 'none';
@@ -152,7 +157,7 @@ export class Letters {
 
   /** Down the middle, and both halves fall. There is another one under it, twice. */
   private tear(): void {
-    const sheet = this.table.querySelector<HTMLElement>('.sheet');
+    const sheet = this.top;
     if (!sheet || this.busy) return;
     const { a } = this.d;
     const m = this.mail!;

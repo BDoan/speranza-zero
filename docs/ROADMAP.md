@@ -31,8 +31,8 @@ get wide (ADR-031).
    other 22 come next. After that more to throw (a whoopee cushion, a garden gnome whom everybody shoots at, a vacuum cleaner), and odd
    rounds: rubber that bounces, popcorn, honey.
 3. Menus, title and raid screen are new, on the phone and on a computer, somebody new is led through the first raid, there is a map with
-   every floor, an album of everything one has ever carried home, and post from everybody who had something broken. Next come fifteen new things
-   to find in the town below the station with two pages of their own, photographs of what one wears, and a look back at the way one took.
+   every floor, an album of everything one has ever carried home, the fifteen things of the town below the station included, and post from
+   everybody who had something broken. Next come photographs of what one wears, and a look back at the way one took.
 4. Music, voices, sounds and effects are new, rooms sound like rooms, furniture answers when it is shot and falls apart when it has had
    enough, so do the cars, lamp posts and solar panels of the valley, and a storm carries the circus through it. Next come the crashed supply pod,
    which takes off once more, a dam that leaks where it is shot, and 103 more jokes that wait for their recordings.
