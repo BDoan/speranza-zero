@@ -4,7 +4,8 @@ import { Junk } from './debris';
 import { Effects } from './effects';
 import { Film } from './sheet';
 import { Tile } from './sprites';
-import { Stuff, Thing } from './stuff';
+import { Thing } from './shapes';
+import { HOUSEHOLD, Stuff } from './stuff';
 
 /** What a part of a piece of furniture does when it is shot or blown up. */
 type Answer =
@@ -136,7 +137,7 @@ export class Furniture {
     private play: (sound: string, at: THREE.Vector3, volume: number, rate: number) => void
   ) {
     for (const house of houses) this.fill(house);
-    this.stuff = new Stuff({ ...room, sight: (p, d, max) => fx.sight(p, d, max) });
+    this.stuff = new Stuff({ ...room, sight: (p, d, max) => fx.sight(p, d, max) }, HOUSEHOLD);
     this.stuff.onHop = (kind, at, speed, times) => this.hop(kind, at, speed, times);
     fx.group.add(this.stuff.group);
   }

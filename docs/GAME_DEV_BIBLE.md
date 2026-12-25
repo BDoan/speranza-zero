@@ -315,6 +315,9 @@ A rowdy party band plays along with the raid. Changes come on the beat.
 - **The hotel is no quiet place for a fight.** Feathers fly out of beds, books and letters out of shelves and desks, boxer shorts out of
   wardrobes, fruit out of the fridge. Bathtubs and toilets become fountains, chandeliers rain crystals, the bell on the desk rings, and
   whoever hits the radio hears our own song.
+- **A storm carries the circus away.** Umbrellas, balloons, a beach ball and somebody's washing cross the picture with the gusts, a clown
+  rides by who is nothing but a hat, a nose, gloves and shoes, the lifter's lost sandwich floats past his nose, and once the whole
+  tent flies over the valley in a flash of lightning. Nothing of it hurts, and all of it can be shot.
 - **They never hide the player for long.** A blast right in front of the lens bursts open to the sides instead of filling the
   screen, and what glows on the ground stays on the ground, below everybody's knees.
 - Goals for the Fold 7: 60 pictures a second, up to 200 draw calls, up to about 900,000 triangles in the biggest fight.

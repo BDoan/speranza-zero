@@ -36,9 +36,10 @@ Sounds
   A record that is spun back: the samples of Sonic Pi.
   Trombone: VSCO 2 Community Edition by Sam Gossner and Versilian Studios.
   (all CC0 1.0)
-  Many of the hotel's things and of the dam's machines: earshot by Leon Lin (MIT
-  License, see below), made from CC0 recordings by BigSoundBank (Joseph Sardin),
-  Breviceps, freesoundjon01, Joao_Janz, Kenney, Lightnessko, qubodup, richwise,
+  Many of the hotel's things, of the dam's machines and of what a storm carries:
+  earshot by Leon Lin (MIT License, see below), made from CC0 recordings by
+  BigSoundBank (Joseph Sardin), Breviceps, coalcon, freesoundjon01, Joao_Janz,
+  Karoryfer Samples, Kenney, Lightnessko, qubodup, richwise, SoundsExciting,
   Streety and Versilian Studios.
 
 The machines, guns, buildings, the valley and some of the icons were made for
@@ -79,7 +80,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-EARSHOT (many of the hotel's sounds)
+EARSHOT (many sounds of the hotel, the dam and the storm)
 ==============================================================================
 
 Copyright (c) 2026 Leon Lin, https://github.com/Leonxlnx/earshot

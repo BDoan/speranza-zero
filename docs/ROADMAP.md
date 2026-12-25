@@ -25,8 +25,8 @@ get wide (ADR-031).
    Next could come things to throw, and odd rounds: rubber that bounces, popcorn, honey.
 3. Menus, title and raid screen are new, on the phone and on a computer, and somebody new is led through the first raid. Next come a
    map to unfold during a raid and a look back at the way one took.
-4. Music, voices, sounds and effects are new, rooms sound like rooms, and the hotel's furniture answers when it is shot. Next come 103
-   more jokes that wait for their recordings, and furniture that is gone afterwards.
+4. Music, voices, sounds and effects are new, rooms sound like rooms, the hotel's furniture answers when it is shot, and a storm carries
+   the circus through the valley. Next come 103 more jokes that wait for their recordings, and furniture that is gone afterwards.
 5. Everybody has a look, a personality and a voice, and the town talks back. So do The Concierge and the Bellhop. A stranded
    circus lives round the station, talks to whoever taps it, and throws whoever comes home alive into the air, on the beat. Next
    comes a voice for The Foreman.

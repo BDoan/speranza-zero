@@ -512,6 +512,9 @@ def hall():
     sound('drip', -21.0, *[free(f'drip-{i}', 0.4) for i in range(1, 6)], out=0.03)
     sound('groan', -17.0, free('door-creak', 4.0, None, 0.3), free('tyres', 3.6, None, 0.45), out=1.2)
 
+    # The shift begins. The whole valley hears it, and the valley answers.
+    sound('shift-horn', -8.0, echo(stack((even(free('ship-horn', 2.4, None, 1.5, 0.3)), 1, 0), (even(free('steam', 1.6, None, 1, 1.0)), 0.15, 0)), (0.31, 0.34), (0.62, 0.22), (1.05, 0.13), (1.5, 0.07), dark=1700), out=0.6)
+
 
 def furniture():
     """What a grand hotel says when somebody shoots at it."""
@@ -554,6 +557,80 @@ def furniture():
     # The radio plays what the whole valley listens to.
     tin = lambda name, at, long: stack((fade(warm(3 * even(band(load(OUT / f'{name}.ogg')[int(at * SR):int((at + long) * SR)], 420, 3300)) * 0.12, 1.6), 0.12, 0.03), 1, 0.1), (band(noise(long + 0.2, 3000, tau=9), 500, 3500), 0.02, 0), (noise(0.12, 2600, tau=0.06, kind='hp'), 0.2, 0))
     sound('on-radio', -13.5, tin('song', 32 * 2.4, 2.4), tin('circus-drop', 0, 1.72), tin('brass-drop', 0, 2.4), out=0.15)
+
+
+def storm():
+    """What a storm takes along from the circus."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    of = lambda name, long=0.8, rate=1.0, start=None: even(free(name, long, start, rate))
+    # A slap on rubber, and the air in the ball hums.
+    def bounce(slap, f):
+        t = t_(0.5)
+        hum = sum(gain * np.sin(2 * np.pi * np.cumsum(k * f * (1 + 0.5 * np.exp(-t / 0.02))) / SR) * np.exp(-t * k ** 0.7 / 0.11) for k, gain in ((1, 1), (2.02, 0.55), (3.05, 0.35), (4.6, 0.25), (6.9, 0.12)))
+        return stack((of(slap, 0.25), 0.7, 0), (even(hum), 1, 0.002))
+    sound('gale-ball', -13.0, bounce('ball-kick', 190), bounce('ball-bounce', 215), bounce('ball-kick', 172))
+    # It loses its air: lips of rubber that flutter in little puffs, faster and slower as it whirls about.
+    def leak(long, f0, f1):
+        t = t_(long)
+        dots = int(long * 90)
+        whirl = np.sin(2 * np.pi * (3.5 * t + 3.5 * t * t))
+        f = f0 * (f1 / f0) ** ((t / long) ** 1.4) * np.exp(0.22 * whirl) * (1 + np.interp(t, np.linspace(0, long, dots), rng.normal(0, 0.09, dots)))
+        turn = np.cumsum(f) / SR
+        puff = np.exp(-6 * (turn % 1)) * np.minimum(1, (turn % 1) / 0.04) * rng.uniform(0.6, 1, int(turn[-1]) + 1)[turn.astype(int)]
+        x = puff * (0.55 + 0.9 * rng.standard_normal(len(t)))
+        x = band(x, 260, 700) + 0.8 * band(x, 900, 1700) + 0.5 * band(x, 2200, 5200)
+        return stack((even(x * (0.72 + 0.28 * whirl) * np.minimum(1, t / 0.01)), 1, 0), (fade(of('steam', long, 1.3), 0.6), 0.2, 0))
+    sound('gale-leak', -12.5, leak(1.3, 110, 240), leak(1.5, 95, 270), out=0.12)
+    # Cloth, and cloth as big as a house.
+    def flap(rate):
+        return stack(*[(of(name, 0.4 / rate, k * rate), gain, at / rate) for name, k, gain, at in (('swipe-cloth', 1, 0.8, 0), ('whoosh-cloth', 1.2, 0.9, 0.16), ('swipe-cloth', 1.2, 0.6, 0.3), ('whoosh-cloth', 1, 0.7, 0.42))])
+    sound('gale-flap', -17.0, flap(1), flap(1.12), flap(0.9))
+    sound('gale-tent', -14.5, stack((fade(of('whoosh-gust', 3.0, 0.55), 1.0, 0.2), 0.8, 0), (flap(0.55), 0.8, 0.5), (flap(0.45), 0.7, 1.3), (flap(0.6), 0.4, 2.1), (of('creak-1', 0.7, 0.6), 0.12, 0.9)), out=0.8)
+    # The clown's unicycle, and a balloon.
+    sound('gale-bell', -14.0, stack((of('bicycle-bell', 1.2), 1, 0), (of('bicycle-bell', 1.2, 1.01), 0.9, 0.42)), out=0.3)
+    sound('gale-squeak', -18.0, *[of('squeak', 0.42, rate) for rate in (1.25, 1.4)])
+    sound('gale-pop', -10.5, *[stack((of('balloon', 0.3, rate), 1, 0), CRACK(1.5)) for rate in (1, 1.15, 0.9)])
+
+
+def lounge():
+    """The horns of the rap song, played by a tired band for whoever has to wait: they go 3 and 3 and 2, which happens to be a bossa nova.
+    Eight bars, 120 beats a minute, and what still rings at the end rings on at the beginning."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    hz = lambda key: 440 * 2 ** ((key - 69) / 12)
+    beat = int(0.25 * SR)
+    whole = 64 * beat
+    y = np.zeros(whole)
+    def put(x, gain, at):
+        np.add.at(y, (int(at * beat) + np.arange(len(x))) % whole, gain * x)
+    def note(name, own, key, long):
+        return even(free(name, long, None, hz(key) / own, 0.1))
+    tune = [(0, 76), (3, 76), (6, 78), (8, 71), (10, 76), (16, 76), (19, 76), (22, 78), (24, 83), (26, 81), (29, 78), (32, 79), (35, 79), (38, 81), (40, 83), (42, 79), (45, 76), (48, 81), (51, 81), (54, 83), (56, 78), (59, 75), (62, 71)]
+    for at, key in tune:
+        x = note('vibraphone', 349.2, key, 1.6)
+        put(x * (0.72 + 0.28 * np.sin(2 * np.pi * 5.4 * t_(2)[:len(x)])), 0.8, at)
+    chords = [(40, (64, 67, 71, 74)), (45, (61, 67, 71, 78)), (45, (60, 64, 67, 71)), (38, (60, 66, 69, 76)), (43, (59, 62, 64, 69)), (36, (59, 64, 67, 74)), (42, (60, 64, 69, 76)), (47, (57, 61, 63, 66))]
+    for bar, (root, keys) in enumerate(chords):
+        at = bar * 8
+        fifth = root + (7 if root < 45 else -5)
+        for when, key, long in ((0, root, 0.6), (3, fifth, 0.3), (4, fifth, 0.6), (7, root, 0.3)):
+            put(note('upright-bass', 146.8, key, long), 0.7, at + when)
+        for when, long in ((1.5, 0.35), (4, 0.7)) if bar % 2 else ((0, 0.8), (3, 0.3), (6, 0.4)):
+            for key in keys:
+                put(note('electric-piano', 261.6, key, long), 0.2, at + when)
+        for when in range(8):
+            put(even(free('shaker', 0.12)), 0.16 if when % 2 else 0.26, at + when)
+        for when in (2, 4) if bar % 2 else (0, 3, 6):
+            put(even(free('rim', 0.12)), 0.35, at + when)
+        put(even(free('brush', 0.35)), 0.3, at + 4)
+    # The tape has been running since the opening. It sways, and once a round it nearly falls asleep.
+    t = np.arange(whole) / SR
+    speed = 0.006 * np.sin(2 * np.pi * 9 * t / t[-1]) + 0.0025 * np.sin(2 * np.pi * 71 * t / t[-1]) - 0.09 * np.exp(-((t - 7.5) / 0.4) ** 2)
+    y = np.interp(np.cumsum(1 + speed - speed.mean()) % whole, np.arange(whole + 1), np.r_[y, y[0]])
+    # The loudspeaker is small and broken: on the loud notes its cone touches the frame.
+    x = band(np.tile(y, 2), 330, 3600, 3)
+    x /= np.abs(x).max()
+    x = band(np.tanh(2.6 * x) + 0.25 * np.tanh(6 * x) ** 2, 330, 4200)[whole:]
+    endless('muzak', -25.0, np.r_[x, x[:beat]], 0.25)
 
 
 # What is said, and where it is in the recordings, in seconds.
@@ -736,7 +813,7 @@ def chain(path, parts, rate):
 
 
 def main():
-    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture):
+    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge):
         f()
     OUT.mkdir(parents=True, exist_ok=True)
     places = write(OUT / 'sounds.ogg', [(v, k in ENDLESS) for k, vs in S.items() for v in vs], '40k')
