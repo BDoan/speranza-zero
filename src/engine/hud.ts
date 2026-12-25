@@ -95,6 +95,8 @@ export class HudState {
   public markers: Marker[] = [];
   /** The lift that comes, waits or shuts its doors: how long until then, and how far that is, 0..1. */
   public goal: { state: 'coming' | 'open' | 'closing'; lift: string; left: number; share: number } | null = null;
+  /** The next step for somebody who has never come home, until a lift is on its way. */
+  public lead: 'case' | 'lift' | null = null;
   public captions: Caption[] = [];
   public meeting: Meeting | null = null;
   public news: News[] = [];

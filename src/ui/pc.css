@@ -472,6 +472,10 @@
     background: radial-gradient(100% 100% at 0 100%, rgba(5, 11, 15, 0.72), transparent 72%);
   }
 
+  .desk .home .first {
+    display: block;
+  }
+
   .desk .home .map {
     height: 128px;
   }
@@ -503,6 +507,51 @@
   .desk .home .stats {
     grid-template-columns: repeat(3, 1fr);
   }
+}
+
+/* The first time: what a raid is. */
+.home .first {
+  display: none;
+  position: fixed;
+  left: 28px;
+  bottom: 30px;
+  width: 300px;
+  padding: 16px 20px 17px 21px;
+  border-radius: 10px;
+  background: rgba(8, 14, 17, 0.8);
+  box-shadow: inset 4px 0 0 var(--orange);
+  pointer-events: none;
+}
+
+.home .first h3 {
+  font-size: 15px;
+}
+
+.home .first ol {
+  display: grid;
+  gap: 9px;
+  margin: 13px 0 13px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.home .first li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  font: 600 17px/1.2 var(--head);
+  counter-increment: step;
+}
+
+.home .first li::before {
+  content: counter(step);
+  color: var(--orange);
+  font: 800 16px/1.3 var(--wide);
+}
+
+.home .first p {
+  font: 500 14px/1.35 var(--body);
+  color: var(--dim);
 }
 
 /* No room for the name of the game beside the tabs. */

@@ -54,6 +54,8 @@ export interface RaidSetup {
   dyes?: { jacket?: string; pack?: string; head?: string };
   /** The rivals whose faces are not new to the player. */
   known?: readonly string[];
+  /** Has never come home before, and is shown the way. */
+  first?: boolean;
 }
 
 export interface RaidEvents {
@@ -282,7 +284,7 @@ export class Raid implements Arena {
     p.pitch = pitch;
     this.ride = null;
     this.began = true;
-    this.events.onFeed('Take what you can. Call a lift to get home.', 'info');
+    if (!this.setup.first) this.events.onFeed('Take what you can. Call a lift to get home.', 'info');
     // The cabin goes back up without you.
     this.later(26, () => l.state === 'open' && !l.inside(p.pos) && l.leave(false));
   }
@@ -1313,10 +1315,28 @@ export class Raid implements Arena {
       }
     }
     h.goal = busy ? this.due(busy) : null;
+    h.lead = !this.setup.first || this.ride || h.goal ? null : this.bag.length ? 'lift' : 'case';
+    if (h.lead === 'case') this.wayToCase();
     h.project(camera, this.player);
   }
 
   /** How long until the lift is there, leaves, or has shut its doors. */
+  /** A sign on the closest case that is still shut. Stairs count more than steps. */
+  private wayToCase(): void {
+    const p = this.player.pos;
+    let next: LootBox | null = null;
+    let least = Infinity;
+    for (const b of this.boxes) {
+      if (b.opened || b.empty || b.kind === 'pod') continue;
+      const far = b.pos.distanceTo(p) + Math.abs(b.pos.y - p.y) * 4;
+      if (far >= least) continue;
+      least = far;
+      next = b;
+    }
+    // Close by, the case has a sign of its own.
+    if (next && next.pos.distanceTo(p) > 4) this.hud.markers.push({ kind: 'pod', name: 'CASE', text: '', dist: next.pos.distanceTo(p), angle: this.toward(next.pos), up: next.pos.y - p.y, at: v2.copy(next.sign).setY(next.sign.y + 0.6).clone() });
+  }
+
   private due(l: Lift): HudState['goal'] {
     if (l.state === 'coming') return { state: 'coming', lift: l.name, left: l.eta(), share: 1 - l.eta() / l.wait };
     if (l.state === 'closing') return { state: 'closing', lift: l.name, left: this.closing, share: 1 - this.closing / LIFT_SHUT };

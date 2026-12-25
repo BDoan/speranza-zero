@@ -434,7 +434,7 @@ export class Game {
       this.sound,
       this.stage,
       this.scene,
-      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, known: p.hideout.met },
+      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, known: p.hideout.met, first: !p.raidsCompleted },
       {
         onOpen: (b) => this.sheets.loot(b),
         onFeed: (t, k) => rehearsal || this.hud.feed(t, k),

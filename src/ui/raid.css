@@ -579,6 +579,46 @@
   }
 }
 
+/* The very first raid: what to do next. */
+.raid .step {
+  display: none;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 10px 14px 11px 16px;
+  border-radius: 6px;
+  background: rgba(8, 14, 17, 0.78);
+  box-shadow: inset 4px 0 0 var(--orange);
+}
+
+.raid[data-phase='raid'] .step.show {
+  display: grid;
+}
+
+.raid .step.new {
+  animation: enter-step 0.5s var(--ease);
+}
+
+@keyframes enter-step {
+  from {
+    transform: translateX(-46px);
+    opacity: 0;
+  }
+}
+
+.raid .step b {
+  font: 800 14px/1.1 var(--wide);
+}
+
+.raid .step span {
+  font: 600 15px/1.25 var(--head);
+  color: #d3d7d3;
+}
+
+.raid .step .cap {
+  font-size: 12px;
+  vertical-align: 1px;
+}
+
 .raid .feed {
   position: relative;
   margin-top: 6px;
