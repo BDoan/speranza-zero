@@ -203,18 +203,6 @@ export class Clip {
     return this;
   }
 
-  /** Folds the last bit over the start, so that the clip can repeat without a gap. */
-  public loop(fold: number): Float32Array {
-    const n = Math.floor(fold * RATE);
-    const keep = this.out.length - n;
-    const res = this.out.slice(0, keep);
-    for (let i = 0; i < n; i++) {
-      const u = i / n;
-      res[i] = this.out[i] * Math.sqrt(u) + this.out[keep + i] * Math.sqrt(1 - u);
-    }
-    return level(res, 0.8);
-  }
-
   public done(peak = 0.92): Float32Array {
     const { out } = this;
     const n = Math.min(out.length, Math.floor(0.012 * RATE));
@@ -233,22 +221,13 @@ function level(x: Float32Array, peak: number): Float32Array {
 
 /** How to make each sound. Values are functions so that they are only built when the game loads. */
 export const CLIPS: Record<string, () => Float32Array> = {
-  // Guns
-  empty: () => new Clip(0.08).ring(0, [1900, 2740, 4100], 0.006, 0.6).noise({ type: 'hp', f0: 3000, tau: 0.004, g: 0.2 }).done(0.5),
-
   // What a hit tells you
   hit: () => new Clip(0.07).tone({ f0: 1750, f1: 1500, tau: 0.009, g: 0.8 }).noise({ type: 'hp', f0: 5200, tau: 0.005, g: 0.35 }).done(0.55),
-  plate: () => new Clip(0.14).ring(0, [690, 1130, 1840, 2700], 0.02, 0.7).noise({ type: 'bp', f0: 2400, tau: 0.006, g: 0.3 }).done(0.5),
   shieldhit: () => new Clip(0.14).tone({ f0: 1500, f1: 640, sweep: 0.02, tau: 0.024, g: 0.5, shape: 'sq', lp: 3800 }).noise({ type: 'bp', f0: 3600, tau: 0.014, g: 0.35 }).done(0.5),
 
   // You
   shieldhurt: () => new Clip(0.3).noise({ type: 'bp', f0: 2600, f1: 1100, q: 1.2, tau: 0.05, g: 0.7 }).tone({ f0: 900, f1: 210, sweep: 0.04, tau: 0.06, g: 0.5, shape: 'sq', lp: 2600 }).crackle(0.02, 0.2, 9, 3600, 0.5).done(0.68),
   shieldup: () => new Clip(0.8).tone({ f0: 260, f1: 720, sweep: 0.35, lin: true, tau: 0.16, a: 0.2, hold: 0.12, g: 0.5, shape: 'tri' }).tone({ at: 0.32, f0: 1440, tau: 0.12, g: 0.24 }).done(0.45),
-  heart: () => new Clip(0.6).tone({ f0: 74, f1: 44, tau: 0.045, a: 0.008, g: 1 }).tone({ at: 0.22, f0: 66, f1: 40, tau: 0.055, a: 0.008, g: 0.75 }).done(0.8),
-  healed: () => new Clip(0.7).tone({ f0: 523, tau: 0.12, a: 0.01, g: 0.4, shape: 'tri' }).tone({ at: 0.09, f0: 784, tau: 0.16, a: 0.01, g: 0.4, shape: 'tri' }).done(0.42),
-
-  // Shots that hit things
-  tink: () => new Clip(0.24).ring(0, [1980, 3120, 4630], 0.04, 0.8).ring(0.05, [2100, 3300], 0.02, 0.2).done(0.6),
 
   // Machines
   notice: () =>
@@ -258,19 +237,16 @@ export const CLIPS: Record<string, () => Float32Array> = {
       .noise({ at: 0.02, type: 'bp', f0: 1600, f1: 2200, q: 5, tau: 0.12, a: 0.05, hold: 0.2, g: 0.16 })
       .done(0.6),
   calm: () => new Clip(0.6).tone({ f0: 760, f1: 520, sweep: 0.08, tau: 0.05, hold: 0.04, a: 0.01, g: 0.5, shape: 'tri' }).tone({ at: 0.2, f0: 500, f1: 320, sweep: 0.1, tau: 0.08, hold: 0.05, a: 0.01, g: 0.5, shape: 'tri' }).done(0.5),
-  tick: () => new Clip(0.06).ring(0, [2700, 4300, 6700], 0.007, 0.8).noise({ type: 'hp', f0: 4000, tau: 0.003, g: 0.4 }).done(0.6),
-  fall: () => new Clip(1.2).tone({ f0: 1050, f1: 170, sweep: 0.9, lin: true, tau: 0.09, hold: 0.95, g: 0.45, shape: 'saw', lp: 2400, am: (t) => 0.6 + 0.4 * Math.sin(6.28 * (26 * t - 7 * t * t)) }).noise({ type: 'bp', f0: 1700, f1: 700, sweep: 0.8, q: 0.9, tau: 0.1, hold: 0.9, a: 0.05, g: 0.35 }).done(0.75),
-  swing: () => new Clip(0.46).noise({ type: 'bp', f0: 260, f1: 1300, sweep: 0.12, q: 1, tau: 0.07, a: 0.1, g: 1 }).tone({ f0: 170, f1: 90, tau: 0.1, a: 0.06, g: 0.25, shape: 'saw', lp: 700 }).done(0.8),
+  // The Borrowed Face: how machines say hello, and how they take it back.
+  'mask-on': () => new Clip(0.9).tone({ f0: 420, f1: 840, sweep: 0.05, tau: 0.05, hold: 0.05, g: 0.4, shape: 'sq', lp: 2600 }).tone({ at: 0.15, f0: 630, f1: 1260, sweep: 0.05, tau: 0.05, hold: 0.05, g: 0.4, shape: 'sq', lp: 3000 }).tone({ at: 0.3, f0: 1260, tau: 0.13, hold: 0.06, g: 0.34, shape: 'tri', fm: [0.5, 0.02] }).echo(0.11, 0.2, 2200).done(0.5),
+  'mask-off': () => new Clip(0.9).tone({ f0: 1260, f1: 300, sweep: 0.16, tau: 0.1, hold: 0.1, g: 0.42, shape: 'sq', lp: 2600, fm: [0.25, 0.1] }).noise({ at: 0.02, type: 'bp', f0: 2600, f1: 900, q: 1.4, tau: 0.1, g: 0.35 }).tone({ at: 0.26, f0: 210, tau: 0.1, hold: 0.12, g: 0.4, shape: 'saw', lp: 1200 }).done(0.55),
 
   // People
   radio: () => new Clip(0.16).noise({ type: 'bp', f0: 1900, q: 1.2, tau: 0.02, hold: 0.03, a: 0.002, g: 0.5 }).tone({ at: 0.045, f0: 1180, tau: 0.012, hold: 0.02, g: 0.3 }).done(0.32),
-
-  // Weather
-  water: () => new Clip(5).noise({ type: 'bp', f0: 520, q: 0.6, tau: 99, g: 0.8, am: (t) => 0.8 + 0.2 * Math.sin((t * 6.28) / 2) }).noise({ type: 'bp', f0: 1900, q: 0.7, tau: 99, g: 0.3 }).loop(1),
 
   // Screens
   ui: () => new Clip(0.07).tone({ f0: 940, f1: 1180, sweep: 0.02, tau: 0.012, g: 0.6, shape: 'tri' }).noise({ type: 'hp', f0: 5000, tau: 0.003, g: 0.2 }).done(0.32),
   back: () => new Clip(0.09).tone({ f0: 760, f1: 540, sweep: 0.02, tau: 0.016, g: 0.6, shape: 'tri' }).done(0.32),
   deny: () => new Clip(0.22).tone({ f0: 210, tau: 0.03, hold: 0.04, g: 0.5, shape: 'sq', lp: 1300 }).tone({ at: 0.09, f0: 170, tau: 0.03, hold: 0.04, g: 0.5, shape: 'sq', lp: 1300 }).done(0.4),
-  beep: () => new Clip(0.12).tone({ f0: 1320, tau: 0.014, hold: 0.04, g: 0.5, shape: 'tri' }).done(0.4),
+  beep: () => new Clip(0.12).tone({ f0: 1320, tau: 0.014, hold: 0.04, g: 0.5, shape: 'tri' }).done(0.4)
 };

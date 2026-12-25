@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { talks } from '../ai/chatter';
 import { Foe, rnd } from '../ai/foe';
 import { isGiant } from '../ai/wardens';
 import type { Loop } from '../audio/sound';
@@ -169,8 +170,10 @@ export class Snowday implements Antic {
     flakes(fx, foe.pos, m.tall, broken);
     sound.play('thaw', foe.pos, 1, broken ? rnd(0.9, 1) : rnd(1.15, 1.3));
     if (broken && foe.alive) this.g.hurt(m.by, foe, Math.min(BREAKS.most, foe.maxHp * BREAKS.share), way.subVectors(foe.pos, m.by.pos).setY(0), 'shock');
-    if (foe.alive) foe.stunned = Math.max(foe.stunned, 0.4);
-    else if (person) this.heaps.set(foe, { at: this.beside(foe), tall: m.tall });
+    if (foe.alive) {
+      foe.stunned = Math.max(foe.stunned, 0.4);
+      if (talks(foe)) this.g.arena.say(foe, 'thaw');
+    } else if (person) this.heaps.set(foe, { at: this.beside(foe), tall: m.tall });
   }
 
   /** Where the snow goes: to his left, or to his right when there is a wall. */

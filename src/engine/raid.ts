@@ -776,6 +776,7 @@ export class Raid implements Arena {
     }
     if (!best) return;
     const b = best;
+    b.hail();
     const words = this.sound.quips.say(b.squad.truce ? 'together' : 'ask');
     // Without the voice the words are at least on the screen.
     if (!words) this.hud.caption(p, b.squad.truce ? LINES.close : LINES.easy);
@@ -849,7 +850,7 @@ export class Raid implements Arena {
     this.dropped.update(dt, p.pos, p.alive);
     for (const b of this.boxes) b.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
-    dressAhead();
+    dressAhead(this.rack);
     this.sky(dt, camera);
     this.effects(dt, camera);
 

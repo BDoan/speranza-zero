@@ -194,6 +194,7 @@ export class Dance implements Antic {
       foe.getUp();
       foe.person.habit('dance');
       foe.person.stowed = true;
+      this.g.arena.say(foe, 'dance');
     }
     foe.daze(0.3);
     this.dancers.set(foe, { party, age: 0, left: isGiant(foe) ? GIANT : 99, round: Math.random() < 0.5 ? -1 : 1 });

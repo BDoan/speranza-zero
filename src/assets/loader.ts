@@ -50,6 +50,11 @@ class AssetStore {
     this.listeners.forEach((f) => f(p));
   }
 
+  /** Where the page finds a file by itself. */
+  public address(path: string): string {
+    return `${BASE}${path}?v=${__ASSETS__}`;
+  }
+
   private async bytes(path: string): Promise<ArrayBuffer> {
     let last: unknown = null;
     const text = !!AS_TEXT?.test(path);

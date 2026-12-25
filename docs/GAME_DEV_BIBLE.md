@@ -99,13 +99,15 @@ beside it.
   the pylon and through the station.
 - **RAID**: your lifter beside the crate. Weather, free kit or own gear, peaceful lifters, GO DOWN.
 - **GEAR**: your gun on the crate, or your lifter while you pick what to wear. What you touch is on them at once.
-- **STASH**: the grid, what a thing is worth and to whom.
+- **STASH**: the grid, what a thing is worth and to whom. What you choose stands large on a plate, with who pays the most for it.
 - **TOWN**: Odile, Bram and Dr. Seva under the station roof with their jobs, the workbench, and the new cable line.
 - **Settings**: the cog in the corner.
 
 The bar below is a cable with a small cabin that rides to the page you are on. GO DOWN shuts the orange doors of the cabin
 over the whole screen, the metres count down from 2,140, and the doors open on the ride, which counts on to 1,480. The same
-doors bring you home. After a raid the town stands there to greet you, or your crate stands there without you.
+doors bring you home. After a raid the town stands there to greet you, or your crate stands there without you. The page beside it begins
+with the best thing you brought, large, with turning rays behind it if it is rare. All the rest stands on a shelf below: tap a thing, and it
+tells you about itself. What was sold on the way in carries a stamp. Whoever stayed below sees what is still safe in the pocket.
 
 ## 4. Fighting
 
@@ -139,10 +141,15 @@ name, body, face and clothes of their own, so the same name is always the same p
 squad's mood: red shoots, green is friendly.
 
 **Every one of them is somebody.** Bruno repairs things while he robs you, Signe is an accountant and not a witch, Kofi has
-been jogging for nine years. Each has a voice and 19 lines of their own (`src/config/lines.ts`): for meeting you, fighting,
+been jogging for nine years. Each has a voice and 23 lines of their own (`src/config/lines.ts`): for meeting you, fighting,
 reloading, being hurt, a grenade, losing sight of you, a mate who falls, a truce, winning, and the last word. Pairs pass the
 time while they feel unwatched, so whoever sneaks up hears them before seeing them. Peaceful ones say hello first. Nobody
 tells the same joke twice in a raid (`src/ai/chatter.ts`).
+
+**And everybody has something they love to do when nobody is looking.** Joss rides a horse on a stick. Greta holds a funeral for a robot.
+Ludo swims on dry land, Vesna listens to a wall, Ulf runs a shop for ice in a valley full of snow. Sneak up and watch: they hear and see
+less while they are at it. Come too close, and they freeze, stare, throw up their arms, drop everything, and think of an excuse. Then
+they think of the gun. Friendly ones are only embarrassed, and with those who are on your side you may stay until the end.
 
 **The grand hotel still has its staff.** The Concierge wears a tailcoat and the bell from the reception desk, which rings when
 he is hit on the head. For him the hotel never closed, and everybody with a gun is a guest who has not paid. His Bellhop carries
@@ -238,7 +245,7 @@ happen. Bram sells them, cases and machines hold them now and then, and three ri
 | Jack-in-the-box | Magazine | 5,400 | Plays "Pop! Goes the Weasel" one note a shot. The last round bursts: 4.5 m, 115 damage |
 
 **Unusual guns** change what a fight is about instead of being a better carbine. Each one takes only some parts; the others
-stay at home and are not lost with it. Rivals carry them too, two kinds in each raid, and drop them. Bram sells them, the
+stay at home and are not lost with it. Rivals carry them too, three kinds in each raid, and drop them. Bram sells them, the
 workbench makes them cheaper out of what is found in the valley. The last four in the table are put together from things out of the
 household, like the odd attachments.
 
@@ -257,6 +264,12 @@ household, like the odd attachments.
 
 - **Against rivals with one of these:** a bright line means that a Breakwater is about to fire, step out of it. A roll shakes off
   rivets. A barbecue reaches 11 m and not one more. An umbrella flies slowly enough to step aside.
+
+**One of a kind.** Each of the 48 lifters, The Concierge and Bellhop have a gun that is theirs alone, painted in the colours they wear
+and with what they are known for. Tamsin's Twice Shy says HOLD MY SOUP, and what drips from it is not soup. Wanda, who never forgets
+the rent, has painted hers RENT IS DUE. Osk's Vesper is a sign for a wet floor, Casimir's Longhand is written full with his speech and
+goes on on the other side, and Suri's says NOBODY HERE. The parts on it change from raid to raid, the paint never does. Who has which one:
+`src/config/ownguns.ts`.
 
 **Things to throw** hang on the belt, one kind at a time, as chosen in the armory. They are there again in every raid, and lost with the kit.
 Hold THROW and slide to aim, let go to throw; a tap throws at once. They hurt little. They make somebody harmless for a while.
@@ -308,11 +321,16 @@ tap on the same spot is TAKE ALL. What is in it comes to light one after the oth
 it takes. The bag alone shows what you have on you instead: gun, health, shield, and medicine to use with one tap. The valley
 goes on meanwhile, and you can walk; a tap beside the sheet closes it. Only the pause menu stops the time.
 
+**Things have faces.** Everything one can find, and all medicine, is a picture of the thing itself, taken in one light, in the bag, in cases, on
+the cards, in the stash and in town. Gear shows the piece itself. The colour of the tile says how rare it is, and a long thing lies long. Look
+closely: labels, maps and tags have something to say too.
+
 **The map** hangs from the top like the bag, and the valley goes on below it. It opens on the whole valley, or on the floor of the hotel
 that you stand on, and it shows what somebody could know who walks there: the way so far, the lifts and how long they take, the supply pod,
 every case you have seen (yellow while it is shut), and in frost the fires. No enemies, and no cases that nobody has seen yet. A tap sets a
 mark of your own, which then stands on the compass and in the valley until you get there. Every floor has a button, with a yellow dot when
-something is left up there; the map goes with you from floor to floor unless you are looking at another one.
+something is left up there; the map goes with you from floor to floor unless you are looking at another one. The buttons belong to the house
+nearest to you, or, once you look at a part of the valley, to the one in the middle of the map. Its name is orange.
 
 **On a computer** there are no buttons on the glass. The gun, what is left in it, medicine and bag stand at the bottom right with
 their keys, health at the bottom left, and the key for a thing is written on the thing: E OPEN. Somebody who has never been down

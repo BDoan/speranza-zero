@@ -1,13 +1,16 @@
 import { GAME } from '../../config/names';
 import { LobbyView } from '../../engine/lobby';
-import { Gear, rebuy, rebuyPrice } from '../../systems/armory';
-import { offerFor, sell } from '../../systems/hideoutData';
+import { Gear, isGear, rebuy, rebuyPrice } from '../../systems/armory';
+import { CATEGORY_NAME, offerFor, sell } from '../../systems/hideoutData';
 import { Homecoming, levelOf, levelShare } from '../../systems/saveGame';
+import { pack } from '../../systems/stashGrid';
+import { LootItem } from '../../types/game';
 import { keyed, menuKey } from '../caps';
-import { clock, el, money } from '../dom';
+import { clock, el, esc, money } from '../dom';
+import { show, showGear } from '../finds';
 import { icon } from '../icons';
 import { count } from '../motion';
-import { button, progress, row } from '../parts';
+import { button, grid, progress } from '../parts';
 import { Desk, Page, Tab } from './desk';
 import { Talk } from './talk';
 
@@ -20,6 +23,8 @@ const FATES: Record<string, string> = {
   'the fall': 'You fell too far. Rolling as you land takes half of it.',
   'the valley': 'The valley got you.'
 };
+/** Cells side by side on the shelf for what was carried home. */
+const SHELF = 8;
 const fate = (how?: string): string => (how ? (FATES[how] ?? `Taken down by ${how}.`) : 'You did not make it.');
 
 /** What came of a raid. */
@@ -27,6 +32,8 @@ export class AfterPage implements Page {
   public home: Homecoming | null = null;
   /** The numbers have run up once. */
   private told = false;
+  /** The thing whose story is told; the best one until something else is tapped. */
+  private chosen = '';
   private talk: Talk;
 
   constructor(
@@ -40,6 +47,7 @@ export class AfterPage implements Page {
   public open(h: Homecoming): void {
     this.home = h;
     this.told = false;
+    this.chosen = '';
     this.talk.welcome(h);
   }
 
@@ -54,10 +62,7 @@ export class AfterPage implements Page {
     const s = h.summary;
     const worth = offerFor(p, h.loot.filter((i) => p.stash.some((x) => x.id === i.id)));
     const price = rebuyPrice(p);
-    const names = (list: Gear[]): string[] => [...new Set(list.map((g) => g.name))].map((n) => {
-      const many = list.filter((g) => g.name === n).length;
-      return many > 1 ? `${n} ×${many}` : n;
-    });
+    const safe = s.securedLoot.filter((i) => !isGear(i));
     const box = el(
       `section.page.side.broad.debrief${h.won ? '.won' : '.lost'}`,
       {},
@@ -70,16 +75,17 @@ export class AfterPage implements Page {
       el(
         'div.scroll.stack',
         {},
+        h.won && h.loot.length ? this.haul(h.loot, worth <= 0) : null,
         this.facts(h),
         this.level(h),
-        ...h.jobs.map((j) => el('p.news', {}, `Job done: ${j}. The pay waits in ${GAME.town}.`)),
+        safe.length ? el('h3', {}, 'SAFE IN YOUR POCKET') : null,
+        safe.length ? this.shelf(safe) : null,
         h.gear.length ? el('h3', {}, 'NEW IN YOUR ARMORY') : null,
-        h.gear.length ? el('div.chips', {}, ...names(h.gear).map((n) => el('p.found', {}, n))) : null,
-        h.won && h.loot.length ? el('h3', {}, worth > 0 ? 'CARRIED HOME' : 'CARRIED HOME, ALL SOLD') : null,
-        h.won && h.loot.length ? el('div.brought', {}, ...[...h.loot].sort((x, y) => y.value - x.value).map((i) => row(i, () => a.click()))) : null,
+        h.gear.length ? this.pieces(h.gear, 'found') : null,
+        ...h.jobs.map((j) => el('p.news', {}, `Job done: ${j}. The pay waits in ${GAME.town}.`)),
         h.won && !h.loot.length && !h.gear.length ? el('p.hint', {}, 'An empty bag, but you are alive.') : null,
         !h.won && h.lost.length ? el('h3', {}, 'LEFT BEHIND') : null,
-        !h.won && h.lost.length ? el('div.chips', {}, ...names(h.lost).map((n) => el('p.gone', {}, n))) : null,
+        !h.won && h.lost.length ? this.pieces(h.lost, 'gone') : null,
         !h.won && !h.own ? el('p.hint', {}, 'You went down with the free kit: nothing lost but the loot.') : null,
         !h.won && h.insured ? el('p.news', {}, 'Your gear was insured. It is back in your armory.') : null
       ),
@@ -109,6 +115,40 @@ export class AfterPage implements Page {
     );
     this.told = true;
     box.append(this.talk.stage());
+    return box;
+  }
+
+  /** The best thing large and with its story, and under it all of them. */
+  private haul(loot: LootItem[], sold: boolean): HTMLElement {
+    const best = loot.reduce((a, b) => (b.value > a.value ? b : a));
+    const it = loot.find((i) => i.id === this.chosen) ?? best;
+    const prize = el(`div.prize.${it.rarity}`);
+    prize.innerHTML = `<i></i><small>${it === best ? 'BEST FIND' : esc(CATEGORY_NAME[it.category].toUpperCase())}</small><b>${esc(it.name)}</b><p>${esc(it.description)}</p>`;
+    show(prize.querySelector('i')!, it);
+    return el(`div.prizes${sold ? '.sold' : ''}${this.told ? '' : '.fresh'}`, {}, prize, this.shelf(loot, it.id), sold ? el('span.sale', {}, 'SOLD') : null);
+  }
+
+  /** Things side by side, each as large as it is in the bag. */
+  private shelf(things: LootItem[], chosen = ''): HTMLElement {
+    const laid = pack(things, SHELF, 20) ?? things;
+    const rows = Math.max(...laid.map((i) => (i.gy ?? 0) + (i.rotated ? i.w : i.h)));
+    const onTap = (i: LootItem): void => {
+      this.d.a.click();
+      this.chosen = i.id;
+      this.d.draw();
+    };
+    const g = grid(laid, SHELF, rows, chosen ? { chosen, onTap } : {});
+    [...g.children].forEach((t, n) => (t as HTMLElement).style.setProperty('--n', String(n)));
+    return el('div.shelf', {}, g);
+  }
+
+  /** Pieces of gear with their photographs. */
+  private pieces(list: Gear[], cls: string): HTMLElement {
+    const box = el('div.chips');
+    for (const g of new Set(list)) {
+      const many = list.filter((x) => x === g).length;
+      box.append(el(`p.${cls}`, {}, showGear(el('i'), g.key), el('span', {}, many > 1 ? `${g.name} ×${many}` : g.name)));
+    }
     return box;
   }
 

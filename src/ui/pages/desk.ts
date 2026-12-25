@@ -1,6 +1,7 @@
 import { FreeArea, LobbyView } from '../../engine/lobby';
 import { LifterLoadout, LifterProfile, RaidMode, TraderId, WeaponBuild, WeaponPlatformId, WeatherCondition } from '../../types/game';
 import { el, esc, money } from '../dom';
+import { find, showGear } from '../finds';
 import { icon } from '../icons';
 import { SettingsActions } from '../settings';
 
@@ -122,14 +123,17 @@ export function poor(d: Desk, price: number): void {
   d.toast(`You need ${money(price - d.a.profile().credits)} more tokens`, 'bad');
 }
 
-/** A line that costs something. `look` is an icon, or a picture of the thing. */
+/** A line that costs something. `look` is an icon, one of the things of the valley, a piece of gear by its key, or a picture. */
 export function buyRow(d: Desk, look: string | HTMLElement, title: string, sub: string, price: number, act: () => boolean): HTMLElement {
   const b = el('button.offer');
-  b.innerHTML = `<i>${typeof look === 'string' ? icon(look) : ''}</i><span>${esc(title)}<small>${esc(sub)}</small></span>${coins(price)}`;
+  const i = el('i');
+  b.innerHTML = `<span>${esc(title)}<small>${esc(sub)}</small></span>${coins(price)}`;
+  b.prepend(i);
   if (typeof look !== 'string') {
-    b.firstElementChild!.append(look);
+    i.append(look);
     b.classList.add('pictured');
-  }
+  } else if (look.includes(':')) showGear(i, look);
+  else i.innerHTML = find(look);
   b.classList.toggle('poor', d.a.profile().credits < price);
   b.addEventListener('click', () => {
     if (d.a.profile().credits < price) return poor(d, price);

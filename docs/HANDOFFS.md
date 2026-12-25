@@ -5,6 +5,157 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #036: Pictures of everything one can find
+- **Date:** 25 December 2026
+- **What it is:** the 38 things that lie in cases and the five kinds of medicine have a picture instead of a line sign, everywhere: bag, cases,
+  cards, stash, town, gear page. Gear shows a photograph of the piece itself. The page after a raid begins with the best find, and all the rest
+  stands on a shelf instead of in a list. Why like this: ADR-046.
+
+### Where things are
+- `tools/art/finds.py`: one small model per thing, and the photographer. `finds_paper.py`: everything written or drawn on them. How to call them
+  stands at the top of the first one. They write `public/assets/finds/finds.webp` (all pictures on one sheet) and `src/ui/finds.json` (where each
+  lies on it).
+- `src/ui/finds.ts`: `find(id)` gives the picture as SVG text, `showGear(host, key)` lets the game photograph a piece of gear, `show(host, item)`
+  takes either. Until a picture is there, a thing shows its line sign, so nobody waits for them.
+- `src/ui/pages/after.ts`: `haul()` is the best find with its story, `shelf()` packs all others into rows eight cells wide.
+- `src/ui/raidSheets.ts`, `src/ui/raid/cards.ts`, `src/ui/pages/{stash,desk,gear}.ts`, `src/ui/parts.ts` (`tile`, `row`) use them.
+
+### Good to know
+- **A new thing** needs its line in `LOOT_TEMPLATES`, a function in `finds.py` and a line in its table `THINGS`. Photograph only that one (about 30
+  seconds), then run `finds.py atlas`: the sheet grows by itself. The other pictures are not in the repository: photograph all of them once
+  (20 minutes) if there is no folder with them.
+- Without a picture a thing shows its line sign, and nothing breaks.
+- Names of CSS movements (`@keyframes`) count for the whole game, not for one file. Four of them had the same name in two files, so the lift's
+  card blinked and small notices came in wrongly. Look first whether a name is taken.
+- Rays stand behind epic and mythic things on the page after a raid and in the stash (`.home .epic > i:has(> .shot)::before`).
+- The map offers the floors of the house nearest to the player as long as it shows the whole valley, and else of the one in its middle
+  (`Chart.pick()`).
+
+### Checked
+- By touch: menus with buying and selling, cases, bag, pocket and medicine, the gun page, one raid won and one lost, and the map (23 steps).
+- With real keys and a real mouse: one whole raid from the title to the page after it, and down again. It found that Esc no longer left that
+  page, because the best find is always chosen there. Repaired, and tried again.
+- Every page with pictures, the bag and the cases looked at in 728 × 656, 384 × 780, 840 × 330 and on a PC in 1366 × 768.
+- The finished website and the copy for the private page fetch the sheet and show it.
+- **Not checked:** the real phone, and Firefox and Safari.
+
+## Handoff #035: Caught in the act
+- **Date:** 25 December 2026
+- **What it is:** rivals have time for themselves. As long as they think that nobody is looking, each of the 48 does what only they do: Joss
+  rides a horse on a stick, Ludo swims on the road, Vik knits a scarf that has been finished for a while. Whoever sneaks up can watch.
+  Whoever is noticed sees them freeze, stare, throw up their arms, drop everything and look for the gun. Besides, 198 new lines: for being
+  caught, for slipping on a peel, for thawing as a snowman and for having to dance. Why like this: ADR-045.
+
+### Where things are
+- `src/ai/pastime.ts`: `Leisure` is the clock of a squad: when they begin, and for how long. It runs four times as fast while the player could
+  see them. `nook()` looks for a place with level ground, headroom, and nothing in the way.
+- `src/entities/hobby/`: `hobby.ts` (`Hobby`) takes over the body: hands, feet, back, eyes, things in hands and on the ground, and how it all
+  ends (`stop()` freezes, `drop()` startles, `pack()` tidies up). The 48 ideas are in `home.ts`, `play.ts`, `stage.ts`, `wonder.ts` and `work.ts`,
+  one function each: it makes the things, and gives back what happens in every picture. `index.ts` says how much room each of them needs.
+- `src/entities/things.ts`: how a thing is made: a list of simple shapes with colours becomes one mesh, and all of them share one material.
+  The things of the circus are made the same way.
+- `src/ai/rival.ts`: `play()` starts and ends it, `startle()` is the moment they are caught, `company()` is how a friendly one notices somebody.
+  All its numbers are at the top of the file: `ABSORBED`, `COMPANY`, `FRIGHT`, `PLAIN`.
+- `src/config/lines.ts`: `caught`, `slip`, `thaw` and `dance` for everybody. They are said from `rival.ts`, and from `banana.ts`, `snowday.ts` and
+  `dance.ts` in `src/combat`.
+
+### Good to know
+- A new hobby: an entry in one of the five files, and one in `LARGE` if it needs more room than usual. Places are given from the feet: x is
+  to the left, z is ahead, in metres for a body of usual size (`h.size` for the others).
+- While they are at it they see and hear less than half as far (`senses.keen`). A noise makes them look up; if there was nothing, they go on.
+- Friendly ones do not look out for the player. They notice whoever comes closer than 3 m, or 8 m in front of them. Those who have made
+  peace may be watched.
+- The gun hangs on their back until both hands are free again: about 0.6 seconds after the fright.
+- Whoever lies on their belly puts the head back when they stare at somebody, and round what is up in the world (`gaze.side`). What lies on a
+  lap is told so with `h.lap()`: it sinks down on the seat when its owner jumps up.
+- The things of one hobby are 1 to 10 draw calls and 500 to 8,400 triangles, usually 3 and 2,600. It costs 0.1 ms in every picture, as much
+  as walking, and 1 to 9 ms once when it begins. The material must be known before the raid, or the picture stops when the first one begins:
+  `crumb()` is drawn once in `Game.rehearse()`, and never thrown away.
+- Whoever calls out to a rival has been heard. Hostile ones now turn round to where the voice came from.
+- `tools/audio/voices.py` records a line again with a pause before it when the voice swallows the first sound of it (`spoken()`): some said
+  "quad" for "squad". 77 lines had that. British voices now say "there" and "here" as one would in London.
+
+### Checked
+- Each of the 48 from three sides or moments, in the hands and on the ground. In raids: hostile and friendly pairs, a noise, a shout, a shot from
+  behind, a mate who falls, the snow globe, the mirror ball, and the gallery of the hotel.
+- 22 raids by the bot in the valley and the hotel, six of them with everybody's own gun (#034): no errors, nobody with the gun on their back
+  in a fight. In about half of them somebody is seen or caught at it.
+- 79 of 80 random places in the valley have room for a small one close by, 73 for a large one. A search takes 0.01 ms.
+- No new graphics program when one begins, and two at a time cost 4 to 16 draw calls.
+- A speech recogniser understands the new lines.
+- **Not checked:** how they sound, whether they are funny, and speed on the phone.
+
+---
+
+## Handoff #034: Everybody has a gun of their own
+- **Date:** 25 December 2026
+- **What it is:** each of the 48 rivals, The Concierge and Bellhop carry a gun nobody else has, painted in the colours they wear, with its
+  name on it. Looks only, so far. The owner loves Borderlands and wild things, and asked for more unique weapons. Why the game paints
+  them itself: ADR-044.
+- **What comes next:** taking such a gun off its owner and keeping it, a page in the armory for all fifty, and a trick for each.
+
+### Where things are
+- `src/config/ownguns.ts`: whose gun is which, and what it is called. `ownGun('Mara')`. In a `WeaponBuild` the owner stands in `own`;
+  `fitted()` drops it when it does not go with the gun.
+- `src/entities/wraps.ts` (`ART`): the fifty designs, a few lines each. `src/entities/brush.ts` (`Brush`): what they paint with (stripes, plaid, waves, pictures,
+  words, a name), and `PLANS`: where on each of the 14 guns stock, guard, magazine and name lie, and what stays bare.
+- `src/entities/coat.ts` (`coat()`): lays the strip round the gun, in the material. `src/entities/motifs.ts`: 56 small pictures. `src/entities/letters`: 14 kinds of letters.
+- `src/entities/guns.ts` (`GunRack`): `need(['paint'])` fetches all of that as a file of its own, 80 KB. `paint(name)` paints ahead of time, `assemble()`
+  puts the paint on. 18 strips are kept, the oldest leave.
+- `Game.rumors()` looks who comes next, and fetches the unusual guns of the first ones, three kinds with the one of The Concierge.
+  Whoever has another one waits for a later raid (`letPass()` in `names.ts`). `Game.unpack()` paints the guns of the first ten behind the shut
+  doors, `dressAhead()` those of the later ones, long before they turn up.
+
+### How to paint a gun
+- Everything is measured in centimetres from where the grip meets the receiver: x to the muzzle, y down, seen from the right. The left side is painted
+  as a mirror picture, only words are not. A design asks for places by name (`b.on('stock guard', ...)`, `b.at('stock', (x, y, r) => ...)`, `b.name(...)`), so it does not
+  need to know which gun it is on.
+- Guns made of many things (wood, brass, shells, a bowl of ketchup) have `keys`: the colours that take paint. Guns with round parts say
+  `round`, or a picture on the side would show again on top.
+- A new letter in a word needs a new run of `tools/art/letters.py`. Without it the word is partly written in the letters of the menus.
+- Look at it from both sides, with a short barrel, and with the long scope.
+
+### Good to know
+- The magazines of the four common guns were built inside out: one saw their back walls, black. `guns.py` turns them the right way round now.
+- The strip for a rival has 8 pixels for a centimetre (1024 x 512), the one for the player at home 16.
+
+### Checked
+- All fifty from both sides, and seven of them with short and long barrels, scopes, drums and odd parts. In the hands of twelve rivals in the valley.
+- 74 raids by the bot, 48 of them with painted guns: no errors, and no harder than before. The finished build by touch.
+- 1 to 31 ms to paint one, 0.5 seconds for all fifty, on this machine. **Not checked:** the same on the phone.
+
+---
+
+## Handoff #033: Recordings for everything that exists
+- **Date:** 25 December 2026
+- **What it is:** 25 sounds that the game computed while it loaded are recordings or real instruments now: an empty gun, a shot that a plate stops,
+  shells on the floor, the feet of Skitters (nothing is heard more often), the Wrecker's arm, a Shrike that falls, a heart, first aid that has
+  worked, the river, the blades of the Sawtooth, the Live Wire, the Millrace, the canary, the Kettle, the Trombone, the Corkscrew, the
+  Jack-in-the-box, the bell of the Good Seats and the Crystal Ball. It finishes what ADR-034 began.
+
+### Where things are
+- `leftovers()` in `tools/audio/mix.py`: all of them, with the same names as before, so nothing in the game had to change.
+- `src/audio/clips.ts`: the 13 sounds that stay computed, because they are signals. `arsenalClips.ts` is gone: what was left of it is in
+  `clips.ts`, how far its sounds carry in `REACH` in `sound.ts`.
+- `tools/audio/bank.py`: a harp and a celesta more.
+
+### Good to know
+- The old heartbeat was a tone of 74 and 66 Hz. A phone's speaker cannot play that, so nobody has ever heard it there. The new one has overtones.
+- `brass` and `jack-note` are played faster and slower for other notes: they have to stay at 233 and 523 Hz.
+- What still waits for a recording: `cock` and `coin` (`oddClips.ts`) and seven sounds in `householdClips.ts`. They are made already and lie outside
+  the repository (see #020).
+
+### Checked
+- Each new sound next to the old one: as loud as it (the loudest 60 thousandths of a second, without what a phone cannot play), as long as it, and what a
+  sound recogniser takes it for. A heart, a canary, a ratchet, a chainsaw, a stream and a brass instrument are taken for just that. The old ones
+  were taken for ring tones, car horns and whistles.
+- `brass` is 5 cents off its note, `jack-note` 1. Two runs of the mixer give the same bytes.
+- Five raids by the bot with the guns, attachments and gear in question, in clear weather, storm and frost: every sound is heard, none is
+  missing. Both finished builds by touch: no errors. 221 KB more to download.
+- **Not checked:** how they sound to a person, and on the phone's own speaker.
+
+---
+
 ## Handoff #032: The machine hall inside the dam
 - **Date:** 25 December 2026
 - **What it is:** the second huge building, behind the two orange gates in the dam: a hall 72 m long and 16 m high under the lake, a
@@ -42,7 +193,7 @@ the first version, "Speranza Zero", oldest first.
 - Changed only names, loot, solids or openings? `world.sh … shapes:power put` keeps no light. Write the list with `powerhouse.py` into a
   folder of its own, copy only `power.json` over the old one, and run `put`: that takes two minutes instead of two hours.
 - `Company`, `Works` and `Hoist` see the raid as a `Yard`, a short list of what they may use. Tests can hand them something smaller.
-- The Foreman says 14 lines (`WORKS_VOICES`). The one for a stray shot has no recording yet, so it is only written on the screen.
+- The Foreman says 14 lines (`WORKS_VOICES`).
 - In raids with a bot the bot never runs away from The Foreman. A person should.
 - Test tools: `dev/raid.html`, then `test.raid.works`, `test.valley().works`, and `test.load(false)` to try a raid before the hall has arrived.
 
@@ -162,7 +313,7 @@ the first version, "Speranza Zero", oldest first.
 - **Date:** 25 December 2026
 - **What it is:** 13 recorded lines, a deep voice out of a small loudspeaker, and a card for the machine that runs the hall in the dam. His
   running joke is the clock on the wall of the hall: it stopped at six, and his shift ends at seven. So far nobody but a rival could
-  say anything in a raid. Now anybody can who has a name for it. Not in the game yet: he himself comes with the machine hall.
+  say anything in a raid. Now anybody can who has a name for it. He himself came with the machine hall (#032).
 
 ### Where things are
 - `src/config/lines.ts`: `WORKS_VOICES`. Whoever is at work has moments of their own (`Duty`): `hat`, `bare`, `count`, `angry`, `power`,
@@ -649,7 +800,6 @@ node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.00
   and kneeling.
 - Not checked: how it feels and how fast it is on the phone.
 
-
 ## Handoff #014: Rivals with personalities, voices and a card
 - **Date:** 25 December 2026
 - **What it is:** 48 rivals who each have a character, 19 lines and a voice of their own, talk to each other, and are introduced by a
@@ -1113,6 +1263,4 @@ The site is a Cloud Run service (`speranza-zero`, `us-east1`) that is deployed f
   - `tsc --noEmit && vite build && node --check server.js` zero errors (`309.45 kB` gzipped).
   - Live automated Chromium browser verification at Galaxy Z Fold 7 Unfolded viewport (`728×656`) with `Touch Overlay: Forced ON`: verified real coordinate taps on `BAG [TAB]`, `COMMS [G]`, and left-quarter / center / right-quarter of `#hud-interact-btn` (`TAP / [F] OPEN Raider Drop Footlocker` and `OPEN ARC TICK Salvage`, spanning across both `#touch-stick-zone` and `#touch-look-zone`) all opened their modals cleanly, stayed open past 500ms, transferred loot via `Take All` (`BAG 0 → BAG 1`), and produced zero JS errors.
   - Cloud Run revision `speranza-zero-00005-h22` deployed (`6.2M` pruned bundle) and verified `Ready: True`.
-
-
 

@@ -12,13 +12,13 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `prowl-a`, `prowl-b`, `brass-sneak`, `circus-sneak` | Nobody has seen you | 620 KB |
 | `brass-hunted`, `circus-hunted`, `brass-fight`, `circus-fight` | Somebody looks for you; somebody has found you | 583 KB |
 | `brass-build`, `brass-drop`, `circus-drop` | The lift is almost there; its doors open; a giant is down | 315 KB |
-| `sounds.ogg`, `sounds.json` | 149 recorded sounds in 297 takes, one after another, and where each begins. Nine of them go round and round: wind, rain, fire, the motor of the lift, a generator, a turbine, music for a lift, a music box and a disco | 1927 KB |
+| `sounds.ogg`, `sounds.json` | 174 recorded sounds in 343 takes, one after another, and where each begins. Twelve of them go round and round: wind, rain, the river, fire, the motor of the lift, a generator, a turbine, music for a lift, a music box, a disco, the hum of the Live Wire and the motor of the Millrace | 2148 KB |
 | `voice.ogg` | 154 wisecracks of the player's lifter, each packed on its own. 103 more are written and wait for their recordings | 1115 KB |
-| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,071 lines, and the "Hip, hip, hooray!" of all five | 4.3 MB, 55 to 101 KB each |
+| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals, three townspeople, two people from the hotel, the five of the circus and The Foreman say: 1,270 lines, and the "Hip, hip, hooray!" of all five | 5.1 MB, 58 to 118 KB each |
 
-What nobody can record (signals, shields, zaps, buttons, some 40 sounds) is computed when the game starts (`src/audio/clips.ts`,
-`arsenalClips.ts`, `oddClips.ts`). Everything that exists out there is a recording. Seven more, for the four guns out of the
-household, are computed until their recordings are in (`householdClips.ts`).
+What nobody can record (what a hit tells you, shields, the beeps of machines and buttons: 13 sounds) is computed when the game starts
+(`src/audio/clips.ts`). Everything that exists out there is a recording. Nine more, for the four guns out of the household and two odd
+attachments, are computed until their recordings are in (`householdClips.ts`, `oddClips.ts`).
 
 - **`src/audio/score.ts`** plays the music. Every piece is cut on its bar lines, so any piece can follow any other: a change
   waits for the next bar (after at most 2.4 seconds), loops go round without a gap, and the drums before a lift start so that
@@ -51,6 +51,10 @@ household, are computed until their recordings are in (`householdClips.ts`).
   `peep` for the duck and her children; `freeze`, `snowman` (with sleigh bells), `thaw` and the waltz of a `musicbox` for the winter under glass;
   `scratch`, when the needle goes from the game's own music to another record, and `disco`, which is on that one. The disco has 120 beats a
   minute and has to start on its first beat (`sound.loop('disco', 0)`), as the ball flashes and everybody dances to it.
+- **What was computed for want of a recording** until handoff #033 is in `leftovers()` in `mix.py`: 25 sounds, from an empty gun to the river.
+  Two of them are instruments and have to keep their pitch, because the game plays them faster or slower to make other notes:
+  `brass` is the B flat below middle C (233 Hz), `jack-note` the C above it (523 Hz). `millrace-up` takes 0.66 seconds to its full
+  speed, as the gun does, and `millrace-spin` goes on at that pitch.
 - **Feet** (`Sound.foot()`) sound like what they stand on, rivals' too: ground, stone, metal, wood, and snow outdoors in a cold snap.
 - Music and voice are fetched after the game has started. Without them it plays on in silence.
 - Of the voice only the bytes are kept. A line is unpacked in the quarter of a second before it is said: all 334 seconds
@@ -79,7 +83,9 @@ household, are computed until their recordings are in (`householdClips.ts`).
   is good. And measure how loud it is to the ear (A-weighted) next to what it replaces.
 - **What a rival says:** the words are in `src/config/lines.ts`, how somebody sounds in `WHO` of `tools/audio/voices.py`, how a
   moment is said in `HOW`. After a change `python tools/audio/voices.py <work> public/assets/voices [names]` records what is
-  new and packs those people again. It needs no graphics card and about two seconds for each line.
+  new and packs those people again. It needs no graphics card and about two seconds for each line. Some of these voices swallow
+  the first sound of a line that begins with s, f, h, sh, ch, th, p, t or k ("quad" for "squad"): `spoken()` measures the first
+  breath, and if it is too soft, says the line again with a short pause before it.
 - **A new wisecrack:** a take in `tools/audio/takes`, where it begins and ends in `LINES` of `mix.py`, its words in `LINES` and its
   moment in `MOMENTS` of `quips.ts`. Our own jokes only, none from other games. For the same man again: give the model a dozen
   seconds of `takes/voice.ogg` to listen to, and compare the voices afterwards.
@@ -121,14 +127,16 @@ him from getting on one's nerves (`Quips.say()`):
 | `bicycle-bell` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
 | Things to throw: `chirp-robin`, `clap-group`, `duck-quack`, `ice-crack`, `ice-cubes`, `knock-hollow`, `pop-mouth`, `step-powder` | earshot, from CC0 recordings by BigSoundBank, BlueSiren, florianreichelt, Mrguff, OZØNA and Versilian Studios | MIT, as above |
 | `cork-pop`, `wood-block` | the same package, computed by earshot | MIT, as above |
+| Leftovers: `chainsaw`, `freewheel`, `fridge-hum`, `grinder`, `heart-beat`, `kettle-whistle`, `stream`, `vacuum-cleaner`, `whoosh-low`, `whoosh-spin`, `wings-flap` | earshot, from CC0 recordings by AO-SoundPawz, BigSoundBank (Joseph Sardin), Capashen, crharvey12, DJT4NN3R, Kinoton, ohrpilot and Sadiquecat | MIT, as above |
+| `bird-1`, `bird-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
 | `ice-1` to `ice-4`, `squish-3` to `squish-5` | npm `game-sound-effects` 0.2.5 (OpenGameArt) | CC0 1.0 |
-| Strings, brass, bass, guitar, drums, music box (`band-*`), single notes taken out by `bank.py` | Fluid R3 GM by Frank Wen and friends, from Ubuntu's package `fluid-soundfont-gm` | MIT, its text is in `public/licences.txt` |
+| Strings, brass, bass, guitar, drums, music box, harp, celesta (`band-*`), single notes taken out by `bank.py` | Fluid R3 GM by Frank Wen and friends, from Ubuntu's package `fluid-soundfont-gm` | MIT, its text is in `public/licences.txt` |
 | `bottle-1`, `bottle-2`, `dishes-3`, `flush`, `leaves-2`, `leaves-3`, `paper-*`; `coins`, `pot` | npm `game-sound-effects` 0.2.5; Kenney: RPG Audio | CC0 1.0 |
 | Wind (`wind`) | Felix Blume, freesound.org 217506, from Blanket 0.8.0 | CC0 1.0 |
 | Fireplace (`fireplace`, eight seconds of it) | ezwa, soundbible.com 1543, from Blanket 0.8.0 | public domain |
 | Coins, fireworks, whoosh (`whoosh-fast`) | npm `sfx-brain-kit` 1.0.1 | CC0 1.0 |
 | Record that is spun back | samples of Sonic Pi (`vinyl_backspin`) | CC0 1.0 |
-| Sad trombone (`trombone-*`) | VSCO 2 Community Edition, Sam Gossner and Versilian Studios | CC0 1.0 |
+| Trombone, sad and otherwise (`trombone-*`) | VSCO 2 Community Edition, Sam Gossner and Versilian Studios | CC0 1.0 |
 | Voices of rivals and townspeople (`public/assets/voices`) | made for this game with Kokoro-82M, a free speech model that runs on any computer (weights: npm `kokoro-fp32a-shards`, `-b-`, `-c-` 1.0.0; speakers: npm `kokoro-js` 1.2.1), then changed by `tools/audio/voices.py` | model Apache 2.0; the recordings: as this repository |
 | Everything computed in `src/audio` | made for this game | as this repository |
 

@@ -416,3 +416,37 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Half the steps for a usual way, and 1 of 1,500 random pairs without a way instead of 17 of 600. It costs a third of a second
   while loading. A map of 300 or 400 m will need more: rough ways between buildings first, and fine ones only near by.
 
+## ADR-044: The game paints the guns that belong to somebody
+- **Status:** Accepted (25 December 2026; the owner asked for more unique weapons, likes them wild, and loves Borderlands).
+- **Context:** Fifty people should each carry a gun nobody else has. A picture for each would be about 10 MB, and painting them outside the game would
+  mean a new export for every idea. Pictures out of an AI service do not know where on a gun the stock ends, and cannot write.
+- **Decision:** A gun's paint is a strip of 1.28 m by 32 cm for each side, painted by the game with a brush of its own out of a few lines of code per
+  design, and laid round the gun in the shader like paper round a parcel. The models stay as they are. Small pictures come from the icon set
+  we have, letters from 14 free fonts that are cut down to what is written.
+- **Consequences:** All fifty together are 80 KB, and each one is sharp from close by. A design costs ten lines and no tools. What is on a gun already
+  (seams, rivets, scratches) shows through the paint, because it only changes colours. Things on the side of a gun look right, things on top
+  are folded in from there: nothing that has to be read belongs on top.
+
+## ADR-045: Rivals have a life of their own, and one can walk in on it
+- **Status:** Accepted (25 December 2026; the owner wants people who are each unique, and humor like in Duke Nukem and Borderlands).
+- **Context:** Everybody had a look, a voice and jokes. But a player meets a rival from 40 m away, in a fight, and there all of them did the same.
+  Their personality was heard, and hardly ever seen. And sneaking up on somebody had no reward but the first shot.
+- **Decision:** As long as nobody is looking, each of the 48 does one thing that only they would do. It can be watched from behind a wall,
+  and ends the moment they notice: they freeze, stare, throw up their arms and drop everything. That moment is the joke. So it has a time of
+  its own, half a second, in which nobody shoots. While they are at it they see and hear less: whoever is careful gets to see the show, or
+  the first shot. Everything is made of simple shapes in code, all in one material, because 48 sets of models and textures would have cost
+  more than all the people together. It begins sooner when the player could see it, and never closer than 7 m.
+- **Consequences:** Nothing to download but the new lines (0.9 MB, a few KB for each person met). Sneaking pays, and so does waiting. A rival who
+  is caught is easier to beat for a second or two, which is what they deserve. Whoever adds a person has to think of what they love to do.
+
+## ADR-046: Finds are photographed beforehand, gear by the game itself
+- **Status:** Accepted (25 December 2026; the owner wants menus and raid screen to look and feel like those of similar games).
+- **Context:** In games like this the bag is the reward: one looks at things, compares them and is glad about them. Ours showed the same few thin
+  line signs for everything, and the best find of a raid was a line in a list. The game can photograph gear itself, because it has models of it.
+  Finds never lie around as models, so there was nothing to photograph.
+- **Decision:** Every find gets a small model, made by a script like all our art, and is photographed beforehand with real light, glass and metal: better
+  than the phone could do it, and with nothing to do for it. All pictures are on one sheet of 256 pixels for each cell of the bag, so that a big thing
+  has a big picture. Gear is still photographed by the game: there is more of it, it changes, and one wears it. A picture shows the thing alone; how
+  rare it is stays the business of the tile. Labels and papers carry jokes, for those who look closely.
+- **Consequences:** One download of about 860 KB that nobody waits for. A new find costs a model of some thirty lines; until it has one it shows its sign.
+  The models could lie in the cases of the valley one day, but they are made for a picture and would have to become lighter first.
