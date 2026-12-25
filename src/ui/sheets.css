@@ -194,6 +194,31 @@
   font-size: 16px;
 }
 
+/* Its picture stands out of the plate, where there is room for one. */
+.sheets .thing i {
+  display: none;
+}
+
+.raid[data-shape='inner'] .pack:not(.broad) .thing {
+  position: relative;
+}
+
+.raid[data-shape='inner'] .pack:not(.broad) .thing i {
+  position: absolute;
+  right: 10px;
+  top: -22px;
+  display: block;
+  width: 124px;
+  height: 80px;
+  color: color-mix(in srgb, var(--r) 60%, #fff);
+  animation: spring 0.34s var(--ease);
+}
+
+.raid[data-shape='inner'] .pack:not(.broad) .thing :is(b, p) {
+  display: block;
+  margin-right: 132px;
+}
+
 /* A case: its things come to light one after the other. */
 .sheets .haul .rows {
   flex: 1;
@@ -235,6 +260,15 @@
   opacity: 0;
   animation: gleam 0.5s calc(var(--i) * 150ms + 130ms) ease-out backwards;
   pointer-events: none;
+}
+
+.sheets .rows.found .shot {
+  animation: spring 0.42s calc(var(--i) * 150ms + 260ms) var(--ease) backwards;
+}
+
+/* A photograph that was taken only now has nothing to wait for. */
+.sheets .rows.found .shot.late {
+  animation-delay: 0s;
 }
 
 @keyframes found {
@@ -357,10 +391,20 @@
   height: 23px;
 }
 
+.sheets .dose .shot {
+  width: 46px;
+  height: 46px;
+  margin: -4px 0 -3px;
+}
+
 .sheets .dose b {
   position: absolute;
-  right: 5px;
-  top: 5px;
+  right: 0;
+  top: 0;
+  z-index: 1;
+  padding: 4px 5px 3px;
+  border-radius: 0 5px;
+  background: rgba(10, 15, 18, 0.74);
   font: 800 11.5px/1 var(--wide);
 }
 

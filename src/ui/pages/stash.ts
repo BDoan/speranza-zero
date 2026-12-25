@@ -4,7 +4,7 @@ import { cells, normalizeGridItems, pack, POUCH_COLS, POUCH_ROWS, STASH_COLS, ST
 import { LootItem } from '../../types/game';
 import { press } from '../caps';
 import { el, esc, money } from '../dom';
-import { icon, lootIcon } from '../icons';
+import { show } from '../finds';
 import { button, grid } from '../parts';
 import { Desk, head, Page } from './desk';
 
@@ -43,10 +43,10 @@ export class StashPage implements Page {
         {},
         grid(p.stash, STASH_COLS, STASH_ROWS, { chosen: this.chosen, onTap: tap }),
         el(
-          'div.sidebar',
+          `div.sidebar${item ? '.open' : ''}`,
           {},
           el('h3', {}, 'INNER POCKET'),
-          el('div.pocket', {}, grid(p.securePouch, POUCH_COLS, POUCH_ROWS, { chosen: this.chosen, onTap: tap }), el('p.hint', {}, 'What is in here stays yours, whatever happens below.')),
+          el('div.pocket', {}, grid(p.securePouch, POUCH_COLS, POUCH_ROWS, { chosen: this.chosen, onTap: tap }), item ? null : el('p.hint', {}, 'What is in here stays yours, whatever happens below.')),
           this.about(item)
         )
       ),
@@ -80,7 +80,8 @@ export class StashPage implements Page {
     const inPocket = p.securePouch.some((i) => i.id === item.id);
     const o = bestOffer(p, item);
     const box = el(`div.about.${item.rarity}`);
-    box.innerHTML = `<i>${icon(lootIcon(item.templateId))}</i><b>${esc(item.name)}</b><small>${esc(CATEGORY_NAME[item.category].toUpperCase())}</small><p>${esc(item.description)}</p>`;
+    box.innerHTML = `<i></i><b>${esc(item.name)}</b><small>${esc(CATEGORY_NAME[item.category].toUpperCase())}</small><p>${esc(item.description)}</p>`;
+    show(box.querySelector('i')!, item);
     box.append(
       el(
         'div.acts',
@@ -92,7 +93,7 @@ export class StashPage implements Page {
           a.changed();
           this.d.draw();
         }, '.go'),
-        button(inPocket ? 'TO THE SHELF' : 'TO THE POCKET', () => {
+        button(inPocket ? 'SHELF' : 'POCKET', () => {
           const to = inPocket ? pack([...p.stash, item], STASH_COLS, STASH_ROWS) : pack([...p.securePouch, item], POUCH_COLS, POUCH_ROWS);
           if (!to) return a.click('deny');
           if (inPocket) {
@@ -107,7 +108,7 @@ export class StashPage implements Page {
           this.d.draw();
         })
       ),
-      el('p.who', {}, `${o.trader.name} pays the most for this.`)
+      el('p.who', {}, `${o.trader.name} pays the most.`)
     );
     return box;
   }

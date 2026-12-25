@@ -5,6 +5,40 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #036: Pictures of everything one can find
+- **Date:** 25 December 2026
+- **What it is:** the 38 things that lie in cases and the five kinds of medicine have a picture instead of a line sign, everywhere: bag, cases,
+  cards, stash, town, gear page. Gear shows a photograph of the piece itself. The page after a raid begins with the best find, and all the rest
+  stands on a shelf instead of in a list. Why like this: ADR-046.
+
+### Where things are
+- `tools/art/finds.py`: one small model per thing, and the photographer. `finds_paper.py`: everything written or drawn on them. How to call them
+  stands at the top of the first one. They write `public/assets/finds/finds.webp` (all pictures on one sheet) and `src/ui/finds.json` (where each
+  lies on it).
+- `src/ui/finds.ts`: `find(id)` gives the picture as SVG text, `showGear(host, key)` lets the game photograph a piece of gear, `show(host, item)`
+  takes either. Until a picture is there, a thing shows its line sign, so nobody waits for them.
+- `src/ui/pages/after.ts`: `haul()` is the best find with its story, `shelf()` packs all others into rows eight cells wide.
+- `src/ui/raidSheets.ts`, `src/ui/raid/cards.ts`, `src/ui/pages/{stash,desk,gear}.ts`, `src/ui/parts.ts` (`tile`, `row`) use them.
+
+### Good to know
+- **A new thing** needs its line in `LOOT_TEMPLATES`, a function in `finds.py` and a line in its table `THINGS`. Photograph only that one (about 30
+  seconds), then run `finds.py atlas`: the sheet grows by itself. The other pictures are not in the repository: photograph all of them once
+  (20 minutes) if there is no folder with them.
+- Without a picture a thing shows its line sign, and nothing breaks.
+- Names of CSS movements (`@keyframes`) count for the whole game, not for one file. Four of them had the same name in two files, so the lift's
+  card blinked and small notices came in wrongly. Look first whether a name is taken.
+- Rays stand behind epic and mythic things on the page after a raid and in the stash (`.home .epic > i:has(> .shot)::before`).
+- The map offers the floors of the house nearest to the player as long as it shows the whole valley, and else of the one in its middle
+  (`Chart.pick()`).
+
+### Checked
+- By touch: menus with buying and selling, cases, bag, pocket and medicine, the gun page, one raid won and one lost, and the map (23 steps).
+- With real keys and a real mouse: one whole raid from the title to the page after it, and down again. It found that Esc no longer left that
+  page, because the best find is always chosen there. Repaired, and tried again.
+- Every page with pictures, the bag and the cases looked at in 728 × 656, 384 × 780, 840 × 330 and on a PC in 1366 × 768.
+- The finished website and the copy for the private page fetch the sheet and show it.
+- **Not checked:** the real phone, and Firefox and Safari.
+
 ## Handoff #035: Caught in the act
 - **Date:** 25 December 2026
 - **What it is:** rivals have time for themselves. As long as they think that nobody is looking, each of the 48 does what only they do: Joss
@@ -764,7 +798,6 @@ node tools/art/pack.mjs <folder> --error 0.035 --most 0.012,sign=0.001,pads=0.00
   and kneeling.
 - Not checked: how it feels and how fast it is on the phone.
 
-
 ## Handoff #014: Rivals with personalities, voices and a card
 - **Date:** 25 December 2026
 - **What it is:** 48 rivals who each have a character, 19 lines and a voice of their own, talk to each other, and are introduced by a
@@ -1228,6 +1261,4 @@ The site is a Cloud Run service (`speranza-zero`, `us-east1`) that is deployed f
   - `tsc --noEmit && vite build && node --check server.js` zero errors (`309.45 kB` gzipped).
   - Live automated Chromium browser verification at Galaxy Z Fold 7 Unfolded viewport (`728×656`) with `Touch Overlay: Forced ON`: verified real coordinate taps on `BAG [TAB]`, `COMMS [G]`, and left-quarter / center / right-quarter of `#hud-interact-btn` (`TAP / [F] OPEN Raider Drop Footlocker` and `OPEN ARC TICK Salvage`, spanning across both `#touch-stick-zone` and `#touch-look-zone`) all opened their modals cleanly, stayed open past 500ms, transferred loot via `Take All` (`BAG 0 → BAG 1`), and produced zero JS errors.
   - Cloud Run revision `speranza-zero-00005-h22` deployed (`6.2M` pruned bundle) and verified `Ready: True`.
-
-
 

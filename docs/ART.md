@@ -14,12 +14,13 @@ without a window and without a graphics card. Nothing was drawn by hand and noth
 | Sky and its light | "Table Mountain 1 (Pure Sky)", Greg Zaal and Jarod Guest, Poly Haven | CC0 1.0 |
 | Letters | Barlow and Barlow Condensed, The Barlow Project Authors, npm `@fontsource` | SIL OFL 1.1 |
 | Wide letters of headings | Archivo at width 125 and weight 800, cut down to 8 KB (`src/ui/fonts`), The Archivo Project Authors | SIL OFL 1.1 |
-| Letters on the hotel's signs (in the picture `public/assets/hotel/signs.webp`) | Cinzel, The Cinzel Project Authors; Limelight, Nicole Fally and Sorkin Type, npm `@fontsource` | SIL OFL 1.1 |
+| Letters on the hotel's signs, and on the papers and labels of what lies in cases (only inside the pictures `public/assets/hotel/signs.webp` and `public/assets/finds/finds.webp`) | Cinzel, The Cinzel Project Authors; Limelight, Nicole Fally and Sorkin Type; Caveat, The Caveat Project Authors; npm `@fontsource` | SIL OFL 1.1 |
 | Letters on the signs, posters and dials of the machine hall (in the picture `public/assets/power/signs.webp`) | Josefin Sans, The Josefin Sans Project Authors; Limelight as above, npm `@fontsource` | SIL OFL 1.1 |
 | Letters on painted guns (`src/entities/letters`), cut down by `letters.py` | Rye, Permanent Marker, Bangers, Press Start 2P, Special Elite, Lobster, Black Ops One, UnifrakturCook, Monoton, Limelight, Creepster, Rubik Wet Paint, Gochi Hand, Alfa Slab One, npm `@fontsource`; who made them: `public/licences.txt` | SIL OFL 1.1; Permanent Marker and Special Elite Apache 2.0 |
 | Most icons (`src/ui/icons.ts`) and the pictures on painted guns (`src/entities/motifs.ts`) | Phosphor Icons 2.1, npm `@phosphor-icons/core` | MIT |
 | Wardens, guns, lift cabins, cases, buildings, terrain, plants, the other icons | made for this game | as this repository |
 | Loading pictures (`public/cover*.webp`), pictures of the dam (`src/ui/pictures`) | taken in the game; snow and rain drawn over it | as this repository |
+| Pictures of the 38 things that lie in cases, and of the medicine (`public/assets/finds`) | models of our own, photographed by `finds.py` | as this repository |
 | Pictures of guns and faces in the menus | taken by the game itself when it runs (`src/engine/pictures.ts`, `lobby.ts`) | as this repository |
 | Fire and smoke (`public/assets/fx/fire.webp`) | simulated by `tools/fx` | as this repository |
 | Music, voice, recorded sounds | see [SOUND.md](SOUND.md) | for this game, some CC0 |
@@ -50,6 +51,7 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `letters.py` | The lettering on guns that belong to somebody: free fonts, cut down to the letters that are painted (52 KB for all 14). A new word there may need a new letter here. The paint itself is made by the game: `src/entities/wraps.ts` |
 | `oddities.py` | The 13 odd attachments, all in one file (`public/assets/guns/oddities.glb`), parts that move as nodes of their own, and where those turn (`oddities.json`) |
 | `gadgets.py` | What one can throw, and what it leaves behind: ducklings, a snowman, a heap of snow. All in one file with one picture (`public/assets/guns/gadgets.glb`) |
+| `finds.py`, `finds_paper.py` | The 38 things one finds and the five kinds of medicine: a small model of each, photographed in one light onto one sheet (`public/assets/finds/finds.webp`), and where each lies on it (`src/ui/finds.json`). The second one draws the maps, plans, labels and pages (all about 20 minutes) |
 | `gear.py` | Helmets, vests and backpacks on the common body, each a node of its own, all in one file with one picture of 2048² (`public/assets/gear/worn.glb`), and a light version of the same for people from 4 m on |
 | `machines.py`, `robots.mjs` | The six Wardens, with the parts that can be shot off |
 | `terrain.py`, `ground.py`, `level.py`, `kit.py`, `bl.py`, `decals.py`, `plants.py`, `props.py` | The valley, its buildings, plants, cabin and cases, and the simple solids for walking and shooting |

@@ -2,7 +2,8 @@ import { HudState, News } from '../../engine/hud';
 import { LootItem } from '../../types/game';
 import { capFor } from '../caps';
 import { clock, el, esc, Live, money } from '../dom';
-import { icon, lootIcon } from '../icons';
+import { show } from '../finds';
+import { icon } from '../icons';
 import { replay } from '../motion';
 
 /** L1 is LIFT 1, and so is LIFT L1. */
@@ -122,7 +123,7 @@ export class Cards {
     // Several things taken at once follow each other.
     if ((this.wait -= dt) <= 0 && this.queue.length) {
       const i = this.queue.shift()!;
-      this.card(`.pick.${i.rarity}`, `<i>${icon(lootIcon(i.templateId))}</i><span>${esc(i.name)}</span><b>${money(i.value)}</b>`);
+      show(this.card(`.pick.${i.rarity}`, `<i></i><span>${esc(i.name)}</span><b>${money(i.value)}</b>`).querySelector('i')!, i);
       this.wait = 0.09;
     }
     this.where(h);
