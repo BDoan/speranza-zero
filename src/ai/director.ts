@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { T } from '../config/tuning';
 import { MachineKind } from '../entities/robots';
-import { Lift } from '../world/lift';
+import type { Station } from '../world/lift';
 import { Arena } from './arena';
 import { Foe, rnd } from './foe';
 import { Rival, Somebody, Squad } from './rival';
@@ -51,7 +51,7 @@ export class Director {
   private calm = 0;
   private hot = 0;
   private wait = 45;
-  private waves: { at: number; lift: Lift; n: number }[] = [];
+  private waves: { at: number; lift: Station; n: number }[] = [];
   private tenants: Tenants;
 
   constructor(
@@ -166,11 +166,11 @@ export class Director {
   }
 
   /** The siren has been heard by everyone. */
-  public onLift(lift: Lift): void {
-    this.waves.push({ at: this.stage.time + 3, lift, n: 0 }, { at: this.stage.time + 15, lift, n: 1 });
+  public onLift(lift: Station, waves = 2): void {
+    this.waves.push(...[3, 15].slice(0, waves).map((after, n) => ({ at: this.stage.time + after, lift, n })));
   }
 
-  private wave(lift: Lift, n: number): void {
+  private wave(lift: Station, n: number): void {
     const S = this.stage;
     const near = this.hiddenPlace(lift.center, 22, 40);
     // What flies comes up over the railing.

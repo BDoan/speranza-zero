@@ -7,12 +7,13 @@ import math
 import random
 
 import bpy  # Comes first: it brings mathutils.
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from shapely import affinity
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 import furnish as f_
+import ground
 import town_plan as plan
 from build import METAL, STONE, WOOD, rgb
 from furnish import R, T, bx, piece
@@ -236,6 +237,79 @@ def cheese_wheel(w, r, t, m, seed=1, bite=0, rind=CRUST, segs=14, holes=0):
     w.lathe([(r * .97, 0), (r, t * .12), (r, t * .88), (r * .97, t), (0, t)], segs, m=m, mat='plain', tint=rind, cap=False)
 
 
+PRIZE = (1.2, .96)                        # the wheel that rolls: half its height, how thick it is
+
+
+def prize(w):
+    """First prize of the cheese rolling, one ton of it, standing on its edge: it rolls along x."""
+    from town_train import words
+    r, t = PRIZE
+    wax = rgb('#b8352b')
+    side = xf((0, 0, 0), (90, 0, 0))
+    w.lathe([(0, -t / 2), (r - .09, -t / 2), (r - .02, -t / 2 + .05), (r, -t / 2 + .13), (r, t / 2 - .13), (r - .02, t / 2 - .05), (r - .09, t / 2), (0, t / 2)], 32, m=side, mat='plain', tint=wax, cap=False)
+    spark = lambda z: Polygon([(.13 * (1 if i % 2 == 0 else .42) * math.sin(math.tau * i / 10), z + .13 * (1 if i % 2 == 0 else .42) * math.cos(math.tau * i / 10)) for i in range(10)])
+    for s in (-1, 1):
+        m = Matrix(((-s, 0, 0, 0), (0, 0, s, s * (t / 2 + .006)), (0, 1, 0, 0), (0, 0, 0, 1)))
+        disc = lambda q, x=0, y=0, n=28: Polygon([(x + q * math.cos(math.tau * i / n), y + q * math.sin(math.tau * i / n)) for i in range(n)])
+        sheet_m(w, disc(.86), m, 0, 1, YOLK)
+        sheet_m(w, disc(.79), m, .004, 1, IVORY)
+        words(w, 'GRAND', .42, m @ T(0, .17, .008), wax, 'limelight')
+        words(w, 'PRIX', .42, m @ T(0, -.21, .008), wax, 'limelight')
+        sheet_m(w, spark(.56), m, .008, 1, GOLD)
+        sheet_m(w, spark(-.57), m, .008, 1, GOLD)
+    rnd = random.Random(5)
+    for i in range(11):
+        # Without them one could not see it roll.
+        a, y, q = math.tau * (i + rnd.uniform(-.2, .2)) / 11, rnd.uniform(-.24, .24), rnd.uniform(.07, .13)
+        n = Vector((math.cos(a), 0, math.sin(a)))
+        u = Vector((-n.z, 0, n.x))
+        ring = [n * (r + .004 - q * q * math.sin(math.tau * k / 9) ** 2 / (2 * r)) + Vector((0, y + q * math.cos(math.tau * k / 9), 0)) + u * q * math.sin(math.tau * k / 9) for k in range(9)]
+        nrm = (ring[1] - ring[0]).cross(ring[2] - ring[1])
+        w.flat(ring if nrm.dot(n) > 0 else ring[::-1], [tuple(range(9))], [(0, 0)] * 9, 'plain', YOLK)
+
+
+def wedge(w):
+    """All that keeps it from rolling; it points to -x."""
+    P = [Vector((x, y, z)) for y in (-.3, .3) for x, z in ((-.34, 0), (.34, 0), (.34, .36))]
+    for q in ((0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)):
+        v = [P[i] for i in q]
+        w.flat(v, [tuple(range(len(v)))], [(p.x * 80, p.z * 80) if abs(v[0].y - v[1].y) < .01 and abs(v[1].y - v[2].y) < .01 else (p.y * 80, p.x * 80) for p in v], 'planks', BOARDS)
+    w.torus(.09, .018, 10, 4, m=xf((.36, 0, .2), (0, 90, 0)), mat='plain', tint=SOOT)
+
+
+def race(w, d):
+    """The cheese rolling was to start at three o'clock, down the ramp and along Wall Street."""
+    from town_train import words
+    x0, x1, _, wide = plan.RAMP
+    up, y, x = -ground.TOWN, plan.WALL - wide + 1.0, x1 - 1.6
+    d.put('prize', x, y, up + PRIZE[0], 0, solid=False)
+    d.loose['prize'] = len(d.rows) - 1
+    d.put('wedge', x + .82, y, up, 0, solid=False)
+    d.loose['wedge'] = len(d.rows) - 1
+    d.spare |= {d.loose['prize'], d.loose['wedge']}
+    # The start: a board on two poles, and what those read who stand below.
+    old, w.room = w.room, .9
+    a, b, top = plan.WALL - .4, plan.WALL - wide + .42, up + 4.1
+    for v in (a, b):
+        w.tube([(x1 + .1, v, up), (x1 + .1, v, top + .1)], .06, 6, mat='planks', tint=IVORY, cap=False)
+        w.ball(.10, 8, 6, m=xf((x1 + .1, v, top + .14)), mat='plate', tint=GOLD)
+        w.solid((.16, .16, top - up), (x1 + .1, v, (top + up) / 2), 0, WOOD)
+    m = (a + b) / 2
+    w.b('planks', (.07, a - b - .1, .82), (x1 + .1, m, top - .5), tint=WINE, bevel=0, solid=False)
+    face = lambda s: Matrix(((0, 0, s, x1 + .1 + s * .045), (s, 0, 0, m), (0, 1, 0, top - .5), (0, 0, 0, 1)))
+    words(w, 'CHEESE ROLLING', .52, face(-1), IVORY, 'limelight')
+    words(w, 'IF YOU CAN READ THIS, RUN', .31, face(1), YOLK, spacing=1.05)
+    for i in range(2 * 13):
+        # The line, in black and white.
+        k, j = i // 2, i % 2
+        v0 = plan.WALL - wide + .42 + (wide - .5) * k / 13
+        v1 = v0 + (wide - .5) / 13
+        c = SOOT if (k + j) % 2 else IVORY
+        u = x1 - .62 + j * .3
+        quad(w, (u, v0, up + .012), (u + .3, v0, up + .012), (u + .3, v1, up + .012), (u, v1, up + .012), 'plain', c)
+    w.room = old
+
+
 def sheet_m(w, shape, m, z, up, tint):
     """A flat shape in the plane of a matrix."""
     q = m.to_3x3()
@@ -368,6 +442,8 @@ def define(d):
     d.define('cheese_pallet', cheese_pallet)
     d.define('mill_wheel', mill_wheel)
     d.define('bell', bell)
+    d.define('prize', prize)
+    d.define('wedge', wedge)
     for k in ('box', 'tank', 'flat'):
         d.define(f'wagon_{k}', lambda w, a=k: wagon(w, a))
 
@@ -778,6 +854,7 @@ def church(w, d):
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     w.beam('planks', (cx, y0 + .5, 20.3), (cx, y1 - .5, 20.3), .28, tint=WOODY)
     d.put('bell', cx, cy, 18.65, 0, scale=1.55, solid=False)
+    d.loose['bell'] = len(d.rows) - 1
     # The door, its rim and three steps.
     f = side['W']
     door = arch(mid, 2.4, 3.7, 0)

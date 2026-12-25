@@ -398,4 +398,4 @@ def train(w, d):
     d.swaps['levers'] = d.swap(len(d.rows) - 1, 'levers_stop')
     d.put('signalman', -62.6, -213.5, 3.3, 200)
     # None of the cars is there when the light is computed: they would leave their shadows on the platform.
-    d.spare |= set(d.loose.values())
+    d.spare |= {d.loose[k] for k in (*PARTS, 'door0', 'door1')}

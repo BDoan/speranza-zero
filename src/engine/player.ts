@@ -181,6 +181,8 @@ export class Player implements Target {
   /** Set while standing in the lift: the cabin carries the player. */
   public car: THREE.Object3D | null = null;
   public readonly carAt = new THREE.Vector3(0, 0, 0.55);
+  /** And from where one looks: in a cabin from the bench, over the shoulder, through the door. */
+  public readonly carEye = new THREE.Vector3(-0.62, 1.78, -1.02);
   /** Where hits came from: angle on the screen and age. */
   public hits: { from: THREE.Vector3; age: number; hard: number }[] = [];
 
@@ -1089,8 +1091,7 @@ export class Player implements Target {
     const roll = options.shakeOff ? 0 : this.kick.x * 0.02 + sx * 0.5;
 
     if (this.car) {
-      // In the cabin: from the bench, over the shoulder, through the door.
-      v0.set(-0.62, 1.78, -1.02).applyMatrix4(this.car.matrixWorld);
+      v0.copy(this.carEye).applyMatrix4(this.car.matrixWorld);
       this.camAt.copy(v0);
       cam.position.copy(v0);
       cam.rotation.set(pitch, yaw, roll, 'YXZ');

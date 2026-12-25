@@ -74,6 +74,7 @@ def build(tex, mats):
         works.millstairs(w)
         works.towers(w, d)
         works.marks(w)
+        big.race(w, d)
         for name, shape in works.pavements(w):
             w.zone, w.room = {'north': NORTH, 'inn': INN, 'south': SOUTH, 'works': WORKS, 'far': CANAL}[name], .6
             houses.floors(w, shape, houses.CURB, 'concrete', works.SLAB)
@@ -126,6 +127,7 @@ CAMERAS = {
     'cinema': ((-4, -150.5, T + 1.8), (-27, -141, T + 7), 18), 'foyer': ((-22.6, -138.4, T + 1.7), (-29.6, -143, T + 1.6), 16), 'mural': ((-34, -159.6, T + 1.8), (-44, -157, T + 5), 14),
     'church': ((-2, -152, T + 1.8), (34, -141, T + 13), 18), 'works': ((-2.5, -190, T + 1.8), (14, -178, T + 8), 16), 'silos': ((46.5, -160, T + 1.8), (36, -172, T + 5), 18), 'station': ((-22, -180, T + 1.8), (-42, -188, T + 7), 16),
     'lift5': ((-16, -214, T + 1.9), (-38, -221, T + 3), 18), 'freight': ((9, -204.6, T + 2.2), (26, -207.5, T + 1.6), 18), 'lane': ((-65.5, -93, T + 1.8), (-66, -130, T + 3), 18),
+    'prize': ((-48.4, -80.6, 1.9), (-41, -84, 1.6), 18), 'prize2': ((-24, -87.4, T + 1.8), (-41, -83.6, 2.2), 26),
     'platform': ((-9.5, -203.8, T + 2.2), (-30, -197, T + 2.4), 18), 'mill': ((51.6, -99, T + 2.2), (59, -85, T + 3), 20), 'south2': ((0, -236, T + 34), (4, -170, T + 4), 24),
 }
 

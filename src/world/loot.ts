@@ -141,6 +141,14 @@ export class LootBox {
     if (this.prop) this.prop.root.position.y += by;
   }
 
+  /** Lies in something that drives along x. */
+  public slide(by: number): void {
+    this.pos.x += by;
+    this.sign.x += by;
+    if (this.prop) this.prop.root.position.x += by;
+    this.lit = false;
+  }
+
   /** Somebody was here first. */
   public loot(): void {
     this.items = [];

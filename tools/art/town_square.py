@@ -224,6 +224,7 @@ def stage(w, d):
         d.put('garden_chair', x + u, y0 + v, H, a, '#4f6f56')
     drums(w, x + .9, y0 + 2.35, H)
     d.put('cow', x + .9, y0 + 3.75, H, 0, '#c9713a')
+    d.loose['drummer'] = len(d.rows) - 1
     w.lathe([(.28, 0), (.20, .05), (.09, .22), (.06, .5), (.055, .8)], 14, m=xf((x - 2.35, y0 + 3.1, H + 1.02), (0, 200, 20)), mat='plate', tint=rgb('#c39a4a'), cap=False)
     w.torus(.23, .055, 16, 6, m=xf((x - 2.2, y0 + 3.1, H + .32), (90, 0, 0)), mat='plate', tint=rgb('#c39a4a'))
     w.room = old

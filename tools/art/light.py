@@ -426,6 +426,22 @@ def grey(v, path, q):
     Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=q, method=5)
 
 
+SHADE = .62
+
+
+def lift(c, white, where=1.0):
+    """What the screen can show between sun and shade is less than what eyes can see. Streets between high walls would be too
+    dark to play in: their shade gets light back, the deeper the more, and stays as uneven as it was."""
+    k = np.clip(c.mean(-1, keepdims=True) / white.mean(), 1e-3, 1) ** (SHADE - 1)
+    return c * (1 + (np.minimum(k, 3.5) - 1) * where)
+
+
+def town_part(a):
+    """1 for the rows of a picture of the ground that show the town, 0 for the valley above it."""
+    v = (np.arange(a.shape[0]) + .5) / a.shape[0]
+    return (ground.NORTH - v * (ground.NORTH - ground.SOUTH) < ground.EDGE - 1.4).astype(float)[:, None, None]
+
+
 def finish(work, game):
     from scipy import ndimage
     level = f'{game}/level'
@@ -435,6 +451,8 @@ def finish(work, game):
     open_ = np.percentile(c.mean(2), 85)
     white = c[np.abs(c.mean(2) - open_) < .02].mean(0)
     log('open ground light', white)
+    # The town begins behind its wall.
+    c = lift(c, white, town_part(c))
     save_light(c, f'{level}/ground_light.webp')
     grey(L['sun'], f'{level}/ground_sun.webp', 82)
     L = light(work, 'level')
@@ -447,12 +465,15 @@ def finish(work, game):
     bad = p.mean(2) < .02
     p, _ = spread(p, ~bad, 12)
     p = ndimage.gaussian_filter(p, (.8, .8, 0))
+    p = lift(p, white, town_part(p))
     save_light(p, f'{level}/probe.png')
     for house in HOUSES:
         out = f'{game}/{house}'
         os.makedirs(out, exist_ok=True)
         L = light(work, house)
         c, v = L['sky'] + L['bounce'], L['sun']
+        if house in OPEN:
+            c = lift(c, white)
         c[-8:, :8], v[-8:, :8] = white, 1
         save_light(c, f'{out}/light.webp', 88)
         grey(half(v), f'{out}/sun.webp', 80)
@@ -461,7 +482,7 @@ def finish(work, game):
             save_light(half(L['lamp']) if 'main' in L else L['lamp'], f'{out}/lamp.webp', 88)
         if 'main' in L:
             save_light(L['main'], f'{out}/main.webp', 88)
-        dressed(work, house, out)
+        dressed(work, house, out, white)
     shapes(work, level)
     geometry(work)
 
@@ -470,7 +491,7 @@ def half(a):
     return a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, *a.shape[2:]).mean((1, 3))
 
 
-def dressed(work, house, out):
+def dressed(work, house, out, white):
     """The light on the furniture (four points on five sides of every piece) and round people on each floor."""
     d = json.load(open(f'{work}/{house}.json'))
     n = len(d['rows'])
@@ -489,6 +510,8 @@ def dressed(work, house, out):
         a[:] = np.where(w, a, mean * .5)
     sun = np.repeat((sun.reshape(n, 20, 3).max((1, 2)) > .02)[:, None, None], 20, 1).repeat(3, 2) * TOP
     kinds = [k.reshape(n, 20, 3) for k in kinds]
+    if house in OPEN:
+        kinds[0] = lift(kinds[0], white)
     save_light(np.concatenate([*kinds[:2], sun, *kinds[2:]], 0), f'{out}/pieces.png')
     if HOUSES[house]:
         around(work, house, d, len(kinds), out)
