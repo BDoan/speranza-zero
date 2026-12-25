@@ -70,7 +70,7 @@ export class AfterPage implements Page {
         h.gear.length ? el('h3', {}, 'NEW IN YOUR ARMORY') : null,
         h.gear.length ? el('div.chips', {}, ...names(h.gear).map((n) => el('p.found', {}, n))) : null,
         h.won && h.loot.length ? el('h3', {}, worth > 0 ? 'CARRIED HOME' : 'CARRIED HOME, ALL SOLD') : null,
-        h.won && h.loot.length ? el('div.haul', {}, ...[...h.loot].sort((x, y) => y.value - x.value).map((i) => row(i, () => a.click()))) : null,
+        h.won && h.loot.length ? el('div.brought', {}, ...[...h.loot].sort((x, y) => y.value - x.value).map((i) => row(i, () => a.click()))) : null,
         h.won && !h.loot.length && !h.gear.length ? el('p.hint', {}, 'An empty bag, but you are alive.') : null,
         !h.won && h.lost.length ? el('h3', {}, 'LEFT BEHIND') : null,
         !h.won && h.lost.length ? el('div.chips', {}, ...names(h.lost).map((n) => el('p.gone', {}, n))) : null,
