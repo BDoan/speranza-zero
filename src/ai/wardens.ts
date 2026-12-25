@@ -1297,6 +1297,9 @@ export class Bulwark extends Warden {
   }
 }
 
+/** The two that take a whole magazine, and a story to tell afterwards. */
+export const isGiant = (t: Target): t is Warden => t instanceof Warden && (t.kind === 'mauler' || t.kind === 'bulwark');
+
 export function makeWarden(kind: MachineKind, arena: Arena): Warden {
   switch (kind) {
     case 'skitter':

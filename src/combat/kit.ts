@@ -261,6 +261,7 @@ export class Kit {
     A.fx.ring(c, 1.5, '#ffe27a', 0.45, 2.2);
     A.fx.shake += 0.4;
     A.sound.play('canary-out', null, 0.9);
+    A.sound.quips.say('canary', 1.1);
     this.feed('The canary has left. The next one is yours.', 'bad');
     return true;
   }
@@ -287,6 +288,7 @@ export class Kit {
     p.center(c);
     this.arena.fx.ring(c, this.perks.burst, '#ffcf5a', 0.4, 2.6);
     this.arena.blast(c.clone(), this.perks.burst, 120 * T.damage.v, p, 11);
+    this.arena.sound.quips.say('backfire', 0.6);
   }
 
   /** Lightning for whoever fights the wearer and stands too close. It never gives away somebody who hides. */
@@ -319,6 +321,7 @@ export class Kit {
     strike(A.fx, e, 0.8);
     A.fx.glow(from, 0.4, '#8fd0ff', 2.6, 0.12);
     A.sound.play('zap-jump', from, 0.8, rnd(0.8, 1));
+    A.sound.quips.say('hair', 0.3);
     if (t.team === 'wardens') this.reveal(SHOWN);
     const d: Damage = { amount: 20 * T.damage.v, dir: e.clone().sub(from).normalize(), point: e.clone(), zone: 'body', from: p, kind: 'shock', pen: 50, shield: 1.4, armor: 1.2 };
     A.arsenal.struckBy(d, t);
