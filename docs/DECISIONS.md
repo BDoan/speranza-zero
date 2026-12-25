@@ -215,3 +215,17 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** A blast costs the processor less than a millisecond, once, and next to nothing afterwards (measured on a
   computer; the end of a giant 2.5), and no draw calls of its own. What limits effects now is how much of the screen they
   cover: few big ones are better than many. Weaker phones get fewer sprites (`Effects.much`).
+
+## ADR-028: Rivals have personalities, and say so
+- **Status:** Accepted (25 December 2026; the owner wants people who each look unique, loves games with humor, and laughed out
+  loud about the first jokes).
+- **Context:** 48 rivals looked different and all said the same nine sentences, as text. A look from 30 metres away in the
+  middle of a fight does not show who somebody is.
+- **Decision:** Everybody gets one trait that explains all they do, 19 lines written for it, a voice, and a card with their
+  living face at the first meeting, like a character in a comic. The voices come from a free speech model that runs without a graphics
+  card (Kokoro-82M, Apache 2.0); pitch, age, masks, radios and roughness are added by our own script. That costs nothing,
+  needs no actor's voice, and a changed word is recorded again in seconds. The card shows the real person at this moment, from a
+  second small camera, instead of 48 stored pictures.
+- **Consequences:** 3.7 MB more files, but only about 75 KB for each person who turns up. The card draws one person once more for three
+  or four seconds. The voices are good, but not actors: they do not shout or cry. Texts and recordings belong together, so
+  whoever changes `lines.ts` has to run the script.

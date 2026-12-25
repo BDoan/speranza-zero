@@ -45,9 +45,11 @@ const RULES: Record<Line, Rule> = {
 const EARSHOT = 40;
 /** Those who are unwatched are overheard from this far. */
 const EAVESDROP = 30;
+/** From how far one gets to know somebody. */
+const SIGHT = 34;
 /** Quiet after a line, before the next one that can wait. */
 const BREATH = 1.2;
-const LOUD = 1.5;
+const LOUD = 2.6;
 
 const v0 = new THREE.Vector3();
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -123,12 +125,7 @@ export class Banter {
       }
     }
     if (rude) return others < 3;
-    return others < 2 && !this.busy() && (weight >= 5 || this.time > this.quiet);
-  }
-
-  /** The player's own lifter has the word. */
-  private busy(): boolean {
-    return (this.sound.quips as { talking?: boolean }).talking === true;
+    return others < 2 && !this.sound.quips.talking && (weight >= 5 || this.time > this.quiet);
   }
 
   private speak(who: Rival, line: Line): void {
@@ -183,7 +180,7 @@ export class Banter {
       if (a.who.idle) this.say(a.who, 'back');
     }
     this.chatWait -= real;
-    if (this.chatWait > 0 || a || this.talking.length || this.waiting.length || this.busy()) return;
+    if (this.chatWait > 0 || a || this.talking.length || this.waiting.length || this.sound.quips.talking) return;
     this.chatWait = 1;
     for (const q of squads) {
       const [one, two] = q.alive();
@@ -209,7 +206,7 @@ export class Banter {
     // One of them in every picture is enough.
     const r = all[this.turn++ % all.length];
     const d = r.pos.distanceTo(this.ear);
-    if (d > 26 || (this.shown.has(r) && r.team !== 'neutral')) return;
+    if (d > SIGHT || (this.shown.has(r) && r.team !== 'neutral')) return;
     if (r.team === 'neutral' && r.idle && !r.squad.truce && d < 13 && this.ago(r, 'meet') === Infinity && this.clear(from, r)) this.say(r, 'meet');
     if (this.shown.has(r)) return;
     const inView = this.watched(r);
@@ -224,7 +221,7 @@ export class Banter {
     const camera = this.eye;
     if (!camera) return false;
     who.eye(v0);
-    if (v0.distanceTo(camera.position) > 26 * (50 / camera.fov)) return false;
+    if (v0.distanceTo(camera.position) > SIGHT * (50 / camera.fov)) return false;
     v0.project(camera);
     return v0.z < 1 && Math.abs(v0.x) < 0.9 && Math.abs(v0.y) < 0.85 && this.clear(camera.position, who);
   }
@@ -240,7 +237,7 @@ export class Banter {
     const first = !this.known.has(who.call);
     const n = first ? this.onMeet(who.call) : 0;
     const long = first ? 4 : 2.8;
-    this.cardWait = long + 1;
+    this.cardWait = long + 0.5;
     this.hud.meeting = { who, name: who.call, tag: VOICES[who.call].tag, note: first ? `NEW FACE · ${n} OF ${Object.keys(VOICES).length}` : 'YOU AGAIN', age: 0, long, room: null };
   }
 

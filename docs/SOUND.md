@@ -15,6 +15,8 @@ and giants. All of it is original. No song, text or voice of anybody was copied,
 | `sounds.ogg`, `sounds.json` | 44 recorded sounds in 79 takes, one after another, and where each begins | 588 KB |
 | `voice.ogg` | 17 wisecracks of the player's lifter | 134 KB |
 
+| `public/assets/voices`: one file per person, `voices.json` | What 48 rivals and three townspeople say: 951 lines, 29 minutes | 3.7 MB, 55 to 98 KB each |
+
 The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, wind), are still computed when the game starts
 (`src/audio/clips.ts`, `arsenalClips.ts`).
 
@@ -24,6 +26,9 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
 - **`src/audio/quips.ts`** is the player's lifter, who has something to say about everything: his words, the moments he
   opens his mouth, which of them matters more, and how long he keeps quiet about the same thing. His voice is dry and close.
   Never put an echo on it: with one, nobody can tell who is talking.
+- **`src/audio/voices.ts`** (`sound.cast`) speaks the lines of everybody else. Somebody's file is fetched when they are about to
+  turn up, stays packed, and gives out one line at a time. Voices have a curve of their own over distance, because words have to be
+  understood: half as loud after 28 metres.
 - **`src/audio/sound.ts`** plays everything else, with direction, distance and echo. Walls make it duller, a blast close by
   makes the ears ring, and the music steps back for the loudest things (`DUCK`).
 - Music and voice are fetched after the game has started. Without them it plays on in silence.
@@ -39,6 +44,9 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
 - **A new sound:** one entry in `mix.py`, then `sound.play('name', place)`. How far it carries: `REACH` in `sound.ts`.
 - **A new wisecrack:** a take in `tools/audio/takes`, where it begins and ends in `LINES` of `mix.py`, its words in `LINES` and its
   moment in `MOMENTS` of `quips.ts`. Our own jokes only, none from other games.
+- **What a rival says:** the words are in `src/config/lines.ts`, how somebody sounds in `WHO` of `tools/audio/voices.py`, how a
+  moment is said in `HOW`. After a change `python tools/audio/voices.py <work> public/assets/voices [names]` records what is
+  new and packs those people again. It needs no graphics card and about two seconds for each line.
 - **New music:** 100 beats a minute in E minor (the circus: 140, D minor), cut on bar lines with 0.25 seconds before the first
   one, an entry in `PIECES`.
 - **Listening without a phone:** `await test.listen(60)` in `/dev/raid.html` plays a raid with the bot and gives back a WAV
@@ -55,6 +63,7 @@ The other sounds, about 65 (steps, quiet guns, hits on walls, buttons, motors, w
 | Coins, fireworks | npm `sfx-brain-kit` 1.0.1 | CC0 1.0 |
 | Record that is spun back | samples of Sonic Pi (`vinyl_backspin`) | CC0 1.0 |
 | Sad trombone (`trombone-*`) | VSCO 2 Community Edition, Sam Gossner and Versilian Studios | CC0 1.0 |
+| Voices of rivals and townspeople (`public/assets/voices`) | made for this game with Kokoro-82M, a free speech model that runs on any computer (weights: npm `kokoro-fp32a-shards`, `-b-`, `-c-` 1.0.0; speakers: npm `kokoro-js` 1.2.1), then changed by `tools/audio/voices.py` | model Apache 2.0; the recordings: as this repository |
 | Everything computed in `src/audio` | made for this game | as this repository |
 
 Rules for more: CC0 or made for this game. Sound libraries that are licensed for videos only (such as the Epidemic Sound tool

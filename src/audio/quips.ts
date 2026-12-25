@@ -81,6 +81,11 @@ export class Quips {
     this.to = to;
   }
 
+  /** He has the word at this moment. */
+  public get talking(): boolean {
+    return !!this.now && !!this.ctx && this.ctx.currentTime < this.now.end;
+  }
+
   public learn(id: Line, take: Take): void {
     this.known.set(id, take);
   }
