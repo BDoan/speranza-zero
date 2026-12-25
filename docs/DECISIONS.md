@@ -295,3 +295,16 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Between 430,000 and 770,000 triangles instead of up to 1.5 million, with 41 enemies in the valley. New models
   get all of it without anybody doing anything. It takes about 6 thousandths of a second for a person and half a second for all
   furniture, once. Whoever adds something that shows people through walls has to make them visible again, as `Curtains` does.
+
+## ADR-034: What exists is recorded, what does not is computed
+- **Status:** Accepted (25 December 2026).
+- **Context:** All small sounds were computed from noise and ringing metal when the game loads. That costs no download, but a sound
+  recogniser took the footsteps for a drum machine, the wind for the sea, a shot into metal for music and silenced guns for breaking
+  glass, and there is no reason to believe that people hear anything else. They are the sounds one hears all the time.
+- **Decision:** Steps, doors, hands on a gun, falls, hits, motors and weather are real recordings that belong to everybody (CC0), layered
+  by the same tool as the guns and as loud to the ear as the sounds before them. Computed stays what exists nowhere: signals,
+  shields, zaps, buttons. Each new sound had to be recognised better than the old one, or the old one stayed (the river, an
+  empty gun).
+- **Consequences:** Half a megabyte more to download and 17 MB more memory, but 52 clips fewer to compute at every start. So far only
+  a machine has judged them, and no person. Whoever adds a sound looks for a recording first.
+

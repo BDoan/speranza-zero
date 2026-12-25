@@ -20,6 +20,8 @@ const REACH: Record<string, number> = {
   charge: 48, spinup: 52, lock: 60, vent: 44, zap: 70, snap: 50, stomp: 40, rumble: 30, hover: 26, tick: 12, step: 15, flame: 44, hiss: 40,
   dock: 90, doors: 36, winch: 60, bell: 50, fall: 60, swing: 40, leap: 40, tink: 24, whizz: 20, throw: 24, lid: 20, latch: 16, fire: 12, water: 46, heal: 18, reload: 20
 };
+/** Through walls and ceilings these are dull, although they do not carry far. */
+const DULLED = new Set(['step', 'stone', 'steel', 'wood', 'snow', 'hover', 'rumble', 'reload', 'heal', 'throw']);
 /** Words have to be understood: they carry farther than such a throat would, and are half as loud after so many metres. */
 const VOICE_REACH = 95;
 const VOICE_HALF = 28;
@@ -52,8 +54,31 @@ export interface Take {
   long: number;
 }
 
-/** How loud the valley answers. */
+/** How loud the walls answer, wherever they are. */
 const HALL = 0.55;
+
+/** What comes back from walls: a few clear answers as (second, how loud), then a tail. */
+interface Echo {
+  long: number;
+  /** How fast it dies away, how fast it gets duller, and how dull it is in the end. */
+  fall: number;
+  dulls: number;
+  dull: number;
+  /** How fast the tail sets in after the sound itself. */
+  sets: number;
+  first: [number, number][];
+}
+const ECHOES: Record<'valley' | 'room' | 'hall', Echo> = {
+  /** Mountains, and a concrete dam at the end. */
+  valley: { long: 1.9, fall: 3.1, dulls: 4, dull: 0.07, sets: 14, first: [[0.043, 0.3], [0.097, 0.24], [0.171, 0.2], [0.29, 0.17], [0.44, 0.11]] },
+  /** A room with carpets, curtains and a bed. */
+  room: { long: 0.55, fall: 11, dulls: 9, dull: 0.16, sets: 260, first: [[0.006, 0.3], [0.011, 0.26], [0.019, 0.2], [0.031, 0.13]] },
+  /** Marble from wall to wall. */
+  hall: { long: 2.1, fall: 2.9, dulls: 2.2, dull: 0.12, sets: 40, first: [[0.021, 0.28], [0.038, 0.24], [0.061, 0.2], [0.098, 0.15], [0.15, 0.1]] }
+};
+/** Walls this many metres away make a small room, and a great hall. */
+const NEAR_WALLS = 3;
+const FAR_WALLS = 9;
 
 const v = new THREE.Vector3();
 
@@ -68,6 +93,11 @@ export class Sound {
   private words!: GainNode;
   private dull!: BiquadFilterNode;
   private hall!: GainNode;
+  /** How much of each kind of walls there is around the ear. */
+  private walls!: Record<keyof typeof ECHOES, GainNode>;
+  private roofed = false;
+  /** Everything outside lies under snow. */
+  public snow = false;
   private bank = new Map<string, Take[]>();
   /** Which take of a sound was heard last. */
   private heard = new Map<string, number>();
@@ -166,9 +196,15 @@ export class Sound {
       this.master.connect(limit).connect(half).connect(top).connect(c.destination);
       this.hall = c.createGain();
       this.hall.gain.value = HALL;
-      const room = c.createConvolver();
-      room.buffer = this.valley(c);
-      this.hall.connect(room).connect(this.dull);
+      const walls = (id: keyof typeof ECHOES): GainNode => {
+        const share = c.createGain();
+        share.gain.value = id === 'valley' ? 1 : 0;
+        const answer = c.createConvolver();
+        answer.buffer = echo(c, ECHOES[id]);
+        this.hall.connect(share).connect(answer).connect(this.dull);
+        return share;
+      };
+      this.walls = { valley: walls('valley'), room: walls('room'), hall: walls('hall') };
       this.score.start(c, this.master);
       this.quips.start(c, this.master);
       this.apply();
@@ -203,26 +239,15 @@ export class Sound {
     return this.muted;
   }
 
-  /** The echo of a valley with a concrete dam at its end: a few clear answers, then a soft tail. */
-  private valley(c: AudioContext): AudioBuffer {
-    const long = 1.9;
-    const n = Math.floor(long * c.sampleRate);
-    const b = c.createBuffer(2, n, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = b.getChannelData(ch);
-      let y = 0;
-      for (let i = 0; i < n; i++) {
-        const t = i / c.sampleRate;
-        const k = 0.5 * Math.exp(-t * 4) + 0.07;
-        y += ((Math.random() * 2 - 1) * Math.exp(-t * 3.1) - y) * k;
-        d[i] = y * Math.min(1, t * 14) * 0.6;
-      }
-      for (const [at, g] of [[0.043, 0.3], [0.097, 0.24], [0.171, 0.2], [0.29, 0.17], [0.44, 0.11]]) {
-        const from = Math.floor((at + ch * 0.006) * c.sampleRate);
-        for (let i = 0; i < 180; i++) d[from + i] += (Math.random() * 2 - 1) * g * Math.exp(-i / 45);
-      }
-    }
-    return b;
+  /** Where the ear is: under the sky (null), or under a roof with walls so many metres away. */
+  public around(walls: number | null): void {
+    this.roofed = walls !== null;
+    if (!this.ctx) return;
+    const wide = THREE.MathUtils.smoothstep(walls ?? 0, NEAR_WALLS, FAR_WALLS);
+    const t = this.ctx.currentTime;
+    this.walls.valley.gain.setTargetAtTime(walls === null ? 1 : 0, t, 0.15);
+    this.walls.room.gain.setTargetAtTime(walls === null ? 0 : 1.5 * (1 - wide), t, 0.15);
+    this.walls.hall.gain.setTargetAtTime(walls === null ? 0 : 1.5 * wide, t, 0.15);
   }
 
   public listener(p: THREE.Vector3, front: THREE.Vector3): void {
@@ -276,25 +301,24 @@ export class Sound {
 
   /** Something of your own that can be cut short. `from`: the seconds of it that are over already. */
   public begin(id: string, vol = 1, from = 0): () => void {
-    return this.start(id, null, vol, 1, 1, from) ?? (() => {});
+    return this.start(id, null, vol, 1, 1, 0, from) ?? (() => {});
   }
 
-  /** Gives back what ends it early, if it is heard at all. */
-  private start(clip: string, p: THREE.Vector3 | null | undefined, vol: number, rate: number, reach: number, from = 0): (() => void) | null {
+  /** `send`: how much of it the walls get. Gives back what ends it early, if it is heard at all. */
+  private start(clip: string, p: THREE.Vector3 | null | undefined, vol: number, rate: number, reach: number, send = p ? 0.16 : 0, from = 0): (() => void) | null {
     const c = this.ctx;
     if (!c || c.state !== 'running' || !this.bank.has(clip)) return null;
     const now = c.currentTime;
     let g = vol;
     let pan = 0;
     let tone = 20000;
-    let send = p ? 0.16 : 0;
     if (p) {
       const a = this.place(p, reach);
       g *= a.g;
       pan = a.pan;
       tone = a.tone;
       send += a.far * 0.7;
-      if (g > 0.03 && reach > 30 && this.blocked?.(p)) {
+      if (g > 0.03 && (reach > 30 || DULLED.has(clip)) && this.blocked?.(p)) {
         tone *= 0.32;
         g *= 0.72;
         send += 0.25;
@@ -429,10 +453,10 @@ export class Sound {
     s.start(0, take.at, take.long);
   }
 
-  /** Your own feet, by what you stand on. */
-  public foot(kind: Surface, vol: number): void {
-    const id = kind === Surface.Ground ? 'step' : kind === Surface.Metal ? 'steel' : 'stone';
-    this.start(id, null, vol, 0.92 + Math.random() * 0.14, 1);
+  /** A foot, by what it stands on. Without a place it is your own: indoors one hears it come back from the walls. */
+  public foot(kind: Surface, vol: number, p: THREE.Vector3 | null = null): void {
+    const id = kind === Surface.Metal ? 'steel' : this.snow && !this.roofed ? 'snow' : kind === Surface.Ground ? 'step' : kind === Surface.Wood ? 'wood' : 'stone';
+    this.start(id, p, vol, 0.92 + Math.random() * 0.14, REACH.step, p || this.roofed ? 0.16 : 0);
   }
 
   /** A bullet that hits a wall. */
@@ -468,6 +492,8 @@ export class Sound {
           src = c.createBufferSource();
           src.buffer = take.b;
           src.loop = true;
+          src.loopStart = take.at;
+          src.loopEnd = take.at + take.long;
           tone = c.createBiquadFilter();
           tone.type = 'lowpass';
           tone.Q.value = 0.4;
@@ -475,7 +501,7 @@ export class Sound {
           gain.gain.value = 0;
           pan = c.createStereoPanner();
           src.connect(tone).connect(gain).connect(pan).connect(this.world);
-          src.start(0, Math.random() * take.long);
+          src.start(0, take.at + Math.random() * take.long);
         }
         const t = c.currentTime;
         let g = vol;
@@ -515,6 +541,27 @@ export class Sound {
 /** Recordings are unpacked without a running player, because that needs a touch first. */
 function unpack(file: ArrayBuffer): Promise<AudioBuffer> {
   return new OfflineAudioContext(1, 1, 48000).decodeAudioData(file.slice(0));
+}
+
+/** The sound of an echo itself: what one hears after a clap. */
+function echo(c: AudioContext, e: Echo): AudioBuffer {
+  const n = Math.floor(e.long * c.sampleRate);
+  const b = c.createBuffer(2, n, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    let y = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / c.sampleRate;
+      const k = 0.5 * Math.exp(-t * e.dulls) + e.dull;
+      y += ((Math.random() * 2 - 1) * Math.exp(-t * e.fall) - y) * k;
+      d[i] = y * Math.min(1, t * e.sets) * 0.6;
+    }
+    for (const [at, g] of e.first) {
+      const from = Math.floor(at * (1 + ch * 0.06) * c.sampleRate);
+      for (let i = 0; i < 180; i++) d[from + i] += (Math.random() * 2 - 1) * g * Math.exp(-i / 45);
+    }
+  }
+  return b;
 }
 
 /** For whatever is still too loud after the limiter: it is pressed together instead of cut off. For half the signal, so up to 2. */

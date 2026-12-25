@@ -636,7 +636,7 @@ export class Rival extends Foe {
       if (this.steps <= 0) {
         this.steps = p.sprinting ? 2.4 : v > 3 ? 1.9 : 1;
         const loud = p.sprinting ? 16 : v > 3 ? 10 : 5;
-        if (this.pos.distanceTo(this.arena.player.pos) < 22) this.arena.sound.play('step', this.pos, v > 3 ? 0.5 : 0.25, rnd(0.85, 1.05));
+        if (this.pos.distanceTo(this.arena.player.pos) < 22) this.arena.sound.foot(this.arena.solids.underfoot(this.pos.x, this.pos.z, this.pos.y), v > 3 ? 0.5 : 0.25, this.pos);
         this.arena.noise(this.pos, loud, this, 'steps');
       }
     }
