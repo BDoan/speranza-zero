@@ -17,6 +17,13 @@ Surfaces
   Poly Haven, https://polyhaven.com, and ambientCG by Lennart Demes,
   https://ambientcg.com  (CC0 1.0)
 
+Furniture, lamps, vases, plants and cloth in the hotel
+  Poly Haven, https://polyhaven.com  (CC0 1.0), by Amin, Caspian Fortune, Ethan
+  Place, Flo Tasser, Fran Calvente, James Ray Cock, Jenelle van Heerden, John
+  Malcolm, Kirill Sannikov, Kuutti Siitonen, Patrik Pangerl, Rico Cilliers, Rob
+  Tuytel, Serhii Khromov, Ulan Cabanilla, Vibrant Nordic and colormass. Changed
+  for this game.
+
 Sky
   "Table Mountain 1 (Pure Sky)" by Greg Zaal and Jarod Guest, Poly Haven.
   (CC0 1.0)

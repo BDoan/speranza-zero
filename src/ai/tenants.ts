@@ -85,25 +85,26 @@ export class Tenants {
     });
   }
 
-  /** The hall: something big sleeps under the glass roof, or somebody waits on the gallery, or it only seems empty. */
+  /** The hall: something big sleeps beside the grand stairs, or somebody waits on the gallery, or it only seems empty. */
   private hall(): void {
     const dice = Math.random();
-    if (dice < 0.4) this.machine('mauler', COURT, spot(10, 17, HALL), true);
+    if (dice < 0.4) this.machine('mauler', COURT, spot(8.6, 21.7, HALL), true);
     else if (dice < 0.65) {
       this.machine('wrecker', COURT);
       this.machine('skitter', COURT);
       this.machine('skitter', COURT);
-    } else if (dice < 0.85) {
+    } else if (dice < 0.85 && this.rank > 1) {
+      // Not for beginners: together with the camp upstairs it is a lot of guns.
       const s = this.stage.squad('hostile');
       for (let i = 0; i < 2; i++) this.person(s, whole(GALLERY), spot(9 + i * 2, 10.6, GALLERY));
     } else for (let i = 0; i < 4; i++) this.machine('skitter', i < 2 ? area(0, 30, 13, 36, HALL) : area(0, 0, 13, 9, HALL));
   }
 
-  /** Lifters who have stayed: one makes the rounds, two sit over the map, one watches the stairs. */
+  /** Lifters who have stayed: two sit over the map, one makes the rounds, one watches the stairs. */
   private camp(): void {
-    const s = this.stage.squad(Math.random() < 0.15 ? 'neutral' : 'hostile');
+    const s = this.stage.squad(Math.random() < (this.rank > 1 ? 0.15 : 0.3) ? 'neutral' : 'hostile');
     const floor = whole(CAMP);
-    this.person(s, floor, spot(6, 21, CAMP));
+    if (this.rank > 1) this.person(s, floor, spot(6, 21, CAMP));
     this.person(s, floor, spot(9.55, 2.04, CAMP), undefined, { yaw: turned(200), habit: 'sit_talk' });
     this.person(s, floor, spot(10.57, 3.95, CAMP), undefined, { yaw: turned(-10), habit: 'sit_talk' });
     if (this.rank >= 3) this.person(s, floor, spot(14.2, 21.6, CAMP), undefined, { yaw: turned(180), habit: 'arms' });

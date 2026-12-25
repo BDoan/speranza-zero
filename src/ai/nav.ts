@@ -381,13 +381,15 @@ export class Nav {
     const k = this.at(p);
     const land = this.land(wide);
     if (land[k]) return k;
+    // Things to search are in the way themselves: it is enough to get close.
+    const close = this.solids.free(p.x, p.z, 0.15, p.y) ? 0 : 0.75;
     let best = -1;
     let near = Infinity;
     this.around(p, 4, (o) => {
       if (!land[o]) return;
       const q = this.place(o, Nav.q);
       const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 + (q.y - p.y) ** 2;
-      if (d >= near || !this.reach(p, q, 0.15)) return;
+      if (d >= near || !this.reach(q, p, 0.15, close)) return;
       near = d;
       best = o;
     });
@@ -615,18 +617,18 @@ export class Nav {
     return this.reach(this.place(a, Nav.p), this.place(b, Nav.q));
   }
 
-  /** Does a body get from p to q without touching anything or falling? */
-  public reach(p: THREE.Vector3, q: THREE.Vector3, body = 0.36): boolean {
+  /** Does a body get from p to q, or as close as this, without touching anything or falling? */
+  public reach(p: THREE.Vector3, q: THREE.Vector3, body = 0.36, close = 0): boolean {
     const s = this.solids;
     const far = Math.hypot(q.x - p.x, q.z - p.z);
-    const n = Math.ceil(far * 2.5);
+    const n = Math.ceil(far * (close ? 5 : 2.5));
     const dx = (q.x - p.x) / n;
     const dz = (q.z - p.z) / n;
     // A little to the left and right, to stay clear of edges.
     const ex = (-dz * n * 0.3) / far;
     const ez = (dx * n * 0.3) / far;
     let y = p.y;
-    for (let i = 1; i < n; i++) {
+    for (let i = 1; i < n && far * (1 - i / n) >= close; i++) {
       const x = p.x + dx * i;
       const z = p.z + dz * i;
       if (!s.free(x, z, body, y)) return false;

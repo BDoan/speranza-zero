@@ -706,7 +706,7 @@ def camp(d, ROOMS):
     look.put('ammo', .5, 4.4, 90)
     for u in (1.5, 4.5):
         look.wall('curtain', 'N', u, tint='#6b4a35', solid=False)
-    look.case(2.6, .55, 180)
+    look.case(.45, 3.3, 90)
     bathroom(look, (4.0, .52, 180), (3.1, 1.3, 90), (5.9, 1.2, -90))
 
 

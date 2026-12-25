@@ -215,3 +215,28 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** A blast costs the processor less than a millisecond, once, and next to nothing afterwards (measured on a
   computer; the end of a giant 2.5), and no draw calls of its own. What limits effects now is how much of the screen they
   cover: few big ones are better than many. Weaker phones get fewer sprites (`Effects.much`).
+
+## ADR-028: Hand-made places, packed with big buildings
+- **Status:** Accepted (25 December 2026; the owner asked for huge buildings and big maps, and chose maps packed with big
+  buildings over wide open country).
+- **Context:** A map can be made by hand or by a program that makes a new one each time. Places made by a program all feel the
+  same after a while, and nobody learns them. On a phone, distance is also the most expensive thing to draw.
+- **Decision:** Places are made by hand and stay the same. Loot, enemies, goals and weather change each raid. Maps grow upwards
+  and inwards before they grow wide: first the Grand Hotel with seven floors, then the hall inside the dam, then a larger valley.
+  A building is a floor plan painted on a grid of metres; a script turns it into walls, doors, stairs and the simple solids for
+  feet, bullets and eyes (`tools/art/rooms.py`). Furniture is a kit: each piece is stored once and copied when the game loads.
+  Every floor has its own story, its own light and its own company, and the higher, the worse (`src/ai/tenants.ts`).
+- **Consequences:** All surfaces of the world, 23 of them, are one stack of pictures, so a floor with its furniture is one draw call.
+  Each building brings its own pictures of stored light, about 3 to 4 MB with everything. Enemies, noises and the search for ways
+  had to learn about storeys: somebody one floor up is far away, even when they stand right above.
+
+## ADR-029: What is indoors only exists when somebody is near
+- **Status:** Accepted (25 December 2026).
+- **Context:** The hotel has 824 pieces of furniture and up to 25 inhabitants. All of it at once is too much for the phone, and nobody
+  can see more than two floors at a time.
+- **Decision:** Furniture is drawn by part of the building and by floor, only when the camera is near. Inhabitants come in one at a
+  time while the player walks towards them, always out of sight, and are neither drawn nor moved while walls hide them and
+  nothing concerns them. The eyes get used to the dark: the picture gets brighter indoors, as in life.
+- **Consequences:** A full house costs little more than the open valley. Whoever adds a floor has to say which part of the building
+  its furniture belongs to (`zone`), and who lives there.
+

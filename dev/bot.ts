@@ -53,6 +53,9 @@ export class Bot {
   private lastHp = 0;
   private idle = 0;
   private aimBox: LootBox | undefined;
+  /** Seconds it has stood before a wall wishing it could get at somebody, and whom it leaves alone until when. */
+  private vain = 0;
+  private later = new Map<number, number>();
 
   constructor(
     private skill: BotSkill = AVERAGE,
@@ -75,7 +78,7 @@ export class Bot {
     let foe: Foe | null = null;
     let best = Infinity;
     for (const f of r.foes) {
-      if (!f.alive || !enemies(f.team, 'player')) continue;
+      if (!f.alive || !enemies(f.team, 'player') || (this.later.get(f.id) ?? 0) > r.time) continue;
       f.aimAt(at);
       const d = at.distanceTo(eye);
       if (d > 62) continue;
@@ -159,6 +162,9 @@ export class Bot {
       // As far away as its gun likes to be.
       const like = g.foe.like;
       c.moveY = d > like + Math.min(8, like * 0.5) ? 1 : d < like * 0.56 ? -0.8 : 0;
+      this.vain = !c.fire && p.pos.distanceTo(this.last) < 0.03 ? this.vain + dt : 0;
+      this.last.copy(p.pos);
+      if (this.vain > 2) this.later.set(foe.id, r.time + 25);
       return;
     }
 

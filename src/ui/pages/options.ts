@@ -96,7 +96,7 @@ export class OptionsPage implements Page {
   private about(): HTMLElement[] {
     return [
       el('p.hint', {}, `${GAME.short} is made for one phone and one player.`),
-      el('p.hint', {}, 'People: MakeHuman (Data Collection AB, Joel Palmius, Jonas Hauquier), CC0. Movements: Universal Animation Library by Quaternius, CC0. Surfaces and sky: Poly Haven (Greg Zaal, Jarod Guest and others) and ambientCG, CC0. Letters: Barlow by Jeremy Tribby and Archivo by Omnibus-Type, Open Font License. Icons: Phosphor Icons, MIT. Built with three.js, MIT.'),
+      el('p.hint', {}, 'People: MakeHuman (Data Collection AB, Joel Palmius, Jonas Hauquier), CC0. Movements: Universal Animation Library by Quaternius, CC0. Surfaces, furniture and sky: Poly Haven (Greg Zaal, Jarod Guest, James Ray Cock, Rico Cilliers and others) and ambientCG, CC0. Letters: Barlow by Jeremy Tribby and Archivo by Omnibus-Type, Open Font License. Icons: Phosphor Icons, MIT. Built with three.js, MIT.'),
       el('p.hint', {}, 'Machines, guns, buildings, the valley, sounds and music were made for this game.'),
       el('a.hint', { href: `${import.meta.env.BASE_URL}licences.txt`, target: '_blank', rel: 'noopener' }, 'All licences')
     ];
