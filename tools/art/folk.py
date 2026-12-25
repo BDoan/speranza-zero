@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bl
 import folk_clothes
 import folk_head
+import folk_hotel
 from body import top_weights
 from folk_body import (HEAD_LOW, Head, Shapes, corner_uv, limb, raster, sample, spread, triangles)
 from folk_hair import STYLES, comb, hairstyle
@@ -34,21 +35,22 @@ from people import read, store
 from rig import mat_q
 
 TROUSERS = ['jeans', 'cargo', 'breeches', 'slim', 'shorts']
-HATS = ['beanie', 'cap', 'brim', 'bucket', 'flyer', 'kerchief', 'balaclava']
-SLEEVES = ['jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'coat', 'robe', 'boiler', 'dungarees']
+HATS = ['beanie', 'cap', 'brim', 'bucket', 'flyer', 'kerchief', 'balaclava', 'tophat', 'bell', 'pillbox']
+SLEEVES = ['jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'coat', 'robe', 'boiler', 'dungarees', 'tails', 'tunic', 'bowtie']
+SKIRTS = ['jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'coat', 'robe', 'tails', 'tunic', 'puffer', 'shafts']
 HAIR = [*STYLES, 'mohawk']
 #: What may lie over a piece. Covered points are drawn in to the skin, so that nothing pokes through. At most 16 each.
-UNDER = {**{n: ['jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'coat', 'robe', 'puffer', 'shafts'] for n in TROUSERS},
+UNDER = {**{n: SKIRTS for n in TROUSERS},
          **{n: ['puffer', 'waist'] for n in ('shirt', 'tee', 'tank', 'jumper')},
          **{n: HATS for n in HAIR},
-         **{n: ['jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'coat', 'robe', 'puffer', 'shafts', 'boots'] for n in ('slim', 'breeches')},
-         'boiler': ['puffer', 'shafts'], 'dungarees': ['puffer', 'shafts'], 'chest': ['coat', 'robe'],
+         'breeches': [*SKIRTS, 'boots'],
+         'boiler': ['puffer', 'shafts'], 'dungarees': ['puffer', 'shafts'], 'chest': ['coat', 'robe'], 'bowtie': ['tails'],
          **{n: SLEEVES for n in ('head', 'hands', 'forearms', 'shoulders')}, 'legs': ['shorts']}
 #: Hard things keep their form: they are only stretched and moved as a whole.
-FIT = ['cap', 'brim', 'bucket', 'goggles', 'glasses', 'visor', 'respirator', 'headset', 'bobble']
+FIT = ['cap', 'brim', 'bucket', 'tophat', 'bell', 'pillbox', 'goggles', 'glasses', 'visor', 'respirator', 'headset', 'bobble']
 #: How much larger or smaller than its true size a material's share of the picture is.
 SHARE = {**{f'hair_{n}': .55 for n in HAIR}, 'forearm': .45, 'shoulder': .45, 'leg': .4, 'undershirt': .6, 'fur': .7, 'beard': .8,
-         'coat_skirt1': .8, 'coat_skirt-1': .8, 'cloak': .75, 'poncho': .9, 'goggle_glass': .5, 'glasses_glass': .5,
+         'coat_skirt1': .8, 'coat_skirt-1': .8, 'tails_tail1': .8, 'tails_tail-1': .8, 'suitcase': .8, 'cloak': .75, 'poncho': .9, 'goggle_glass': .5, 'glasses_glass': .5,
          'goggle_frame': 1.4, 'filter': 1.3, 'filter_cap': 1.3, 'headset': 1.2, 'palm': 1.1, 'tip': 1.1}
 SKINS = ['young_african_female', 'young_african_male', 'young_asian_female', 'young_asian_male', 'young_caucasian_female',
          'young_caucasian_male', 'middleage_african_male', 'middleage_asian_female', 'middleage_caucasian_female',
@@ -89,10 +91,12 @@ def hair_material(name, look, height):
 
 
 def make(t, skull):
-    for f in folk_clothes.ALL:
+    for f in (*folk_clothes.ALL, *folk_hotel.CLOTHES):
         f(t)
     say('clothes')
     folk_head.everything(t, skull)
+    for f in folk_hotel.HEADS:
+        f(t, skull)
     say('hats, masks, beards')
     head = t.names.index('Head')
     for name, combed in zip(HAIR, together(lambda n: comb(t, skull, n), HAIR)):
@@ -156,11 +160,20 @@ def covers(t):
             q = Vector(q)
             s, n, _, d = body.find_nearest(q)
             out = (q - s).normalized() if d > .006 and (q - s).dot(n) > 0 else n
-            tuck[i] = -n * bare if bare else s + n * .0035 - q
-            up = Vector((0, .014, 0)) if name not in ('hands', 'forearms') else Vector((.010 * np.sign(q.x), -.010, 0))
+            tuck[i] = -n * bare if bare else s + n * (.0020 if name in HAIR else .0035) - q
+            if name in ('hands', 'forearms'):
+                ways = [Vector((.010 * np.sign(q.x), -.010, 0))]
+            else:
+                # Along the skin: up and down, on top of head and shoulders to the front and back, for hair also sideways.
+                up = Vector((0, 1, 0)) - n * n.y
+                if up.length < .35:
+                    up = Vector((0, 0, 1)) - n * n.z
+                up = up.normalized() * .014
+                ways = [up, n.cross(up)] if name in HAIR else [up]
+            # Cloth hides only what lies a bit inside its edges. A hat presses the hair flat, also just beside its rim.
+            enough = any if name in HAIR else all
             for k, o in enumerate(over):
-                # Hidden only if the cloth over it goes on for a bit in both directions.
-                if all(trees[o].ray_cast(s + e - out * .004, out, .16)[0] is not None for e in (Vector(), up, -up)):
+                if enough(trees[o].ray_cast(s + e - out * .004, out, .16)[0] is not None for e in (Vector(), *ways, *(-e for e in ways))):
                     bits[i] |= 1 << k
         return tuck, bits
     for ob, (tuck, bits) in zip((ob for obs in by.values() for ob in obs), together(look, todo)):
@@ -282,7 +295,8 @@ class FaceCells:
         line = np.interp(b, [0, 20, 34, 46, 58, 74, 88, 100, 118, 180], [1.704, 1.703, 1.708, 1.694, 1.676, 1.636, 1.628, 1.662, 1.606, 1.584]) + wave
         scalp = np.clip((y - line) / .006 + .5, 0, 1)
         cheek = np.interp(b, [0, 16, 24, 45, 66, 84], [1.552, 1.556, 1.588, 1.592, 1.614, 1.640]) + wave
-        jaw = np.clip((cheek - y) / .008 + .5, 0, 1) * np.clip((88 - b) / 16, 0, 1) * np.clip((y - 1.500) / .02, 0, 1)
+        low = np.interp(b, [0, 30, 60, 85], [1.503, 1.513, 1.533, 1.560])
+        jaw = np.clip((cheek - y) / .008 + .5, 0, 1) * np.clip((88 - b) / 16, 0, 1) * np.clip((y - low) / .02, 0, 1)
         tash = np.clip((26 - b) / 4, 0, 1) * np.clip((1.5925 - y) / .004, 0, 1) * np.clip((y - 1.5735) / .003, 0, 1)
         lips = np.sqrt((a / 17) ** 2 + ((y - 1.5665) / .0095) ** 2) < 1
         beard = np.maximum(jaw, tash) * ~lips

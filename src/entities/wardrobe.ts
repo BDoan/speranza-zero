@@ -434,35 +434,60 @@ function straighten(from: Float32Array, to: Float32Array, part?: number[], low =
   }
 }
 
+/**
+ * Goggles on a forehead have been moved point by point. Now rubber, rim and glass of each eye go together, as far as the
+ * front of them has to; what lies deeper stays in the hair.
+ */
+function cups(from: Float32Array, to: Float32Array, all: number[][]): void {
+  const by = (i: number) => [0, 1, 2].map((c) => to[i * 3 + c] - from[i * 3 + c]);
+  const out = (i: number) => from[i * 3 + 1] * Math.sin(UP) + from[i * 3 + 2] * Math.cos(UP);
+  // A strap is no such thing.
+  const hard = all.filter((part) => !part.some((i) => Math.abs(from[i * 3] - from[part[0] * 3]) > 0.09));
+  const side = (part: number[]) => Math.round(part.reduce((s, i) => s + from[i * 3], 0) / part.length / 0.03);
+  const moved = [-1, 1].map((s) => {
+    const eye = hard.filter((part) => Math.sign(side(part)) === s).flat();
+    const front = Math.max(...eye.map(out)) - 0.006;
+    return eye.filter((i) => out(i) > front).map(by).reduce((a, b) => (Math.hypot(...b) > Math.hypot(...a) ? b : a), [0, 0, 0]);
+  });
+  const middle = moved[0].map((v, c) => (v + moved[1][c]) / 2);
+  for (const part of hard) {
+    const s = side(part);
+    const go = s ? moved[s < 0 ? 0 : 1] : middle;
+    for (const i of part) for (let c = 0; c < 3; c++) to[i * 3 + c] = from[i * 3 + c] + go[c];
+  }
+}
+
 // ------------------------------------------------------------------ a person
 
-const TOPS = ['jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'boiler', 'coat', 'robe', 'dungarees'];
+export const TOPS = ['jacket', 'shirt', 'tee', 'tank', 'jumper', 'parka', 'boiler', 'coat', 'robe', 'dungarees', 'tails', 'tunic'];
 const LEGS_ = ['jeans', 'cargo', 'breeches', 'slim', 'shorts'];
 /** Trousers that are stuck into the boots. All others fall over them. */
-const TIGHT = ['slim', 'breeches'];
+const TIGHT = ['breeches'];
 /** Skirts swing open: what they cover is still drawn. */
-const SKIRTS = ['coat', 'robe'];
+const SKIRTS = ['coat', 'robe', 'tails'];
 /** Pieces whose print lies round a wider body than a shirt's. */
 const WIDE: Record<string, number> = { poncho: 0.3, cloak: 0.28, robe: 0.2, coat: 0.2, parka: 0.2 };
 /** What sits on the front of the face is pushed forward, not sideways. */
-const FRONT = ['glasses', 'goggles', 'visor', 'patch', 'respirator', 'mask'];
+const FRONT = ['glasses', 'goggles', 'visor', 'patch', 'respirator', 'mask', 'monocle', 'handlebar'];
 /** Hair that is combed back; all other hair falls from the crown. */
 const COMBED = new Set(['slick', 'quiff', 'mohawk', 'bun', 'pony']);
+export const BEARDS = ['beard', 'longbeard', 'moustache', 'goatee', 'handlebar'];
 /** What has to stay outside of which other pieces, and by how much, in the order it is put on. */
 const OUTSIDE: [string, string[], number][] = [
-  ['boots', TIGHT, 0.005], ...['jeans', 'cargo'].map((n): [string, string[], number] => [n, ['boots'], 0.009]), ['shafts', [...LEGS_, 'boiler', 'dungarees', 'boots'], 0.005], ...['jacket', 'shirt', 'coat', 'robe'].map((n): [string, string[], number] => [n, ['chest'], 0.008]),
+  ['boots', TIGHT, 0.005], ...['jeans', 'cargo', 'slim'].map((n): [string, string[], number] => [n, ['boots'], n === 'slim' ? 0.006 : 0.009]), ['shafts', [...LEGS_, 'boiler', 'dungarees', 'boots'], 0.005], ...['jacket', 'shirt', 'coat', 'robe'].map((n): [string, string[], number] => [n, ['chest'], 0.008]),
   ['puffer', TOPS, 0.004], ['poncho', TOPS, 0.01], ['cloak', TOPS, 0.01], ['kerchief', ['head', 'hair'], 0.004],
   ['glasses', ['head'], 0.002], ['goggles', ['head', 'hats'], 0.004], ['visor', ['head', 'hats'], 0.004], ['patch', ['head'], 0.003],
-  ['mask', ['head'], 0.003], ['respirator', ['head'], 0.002], ['headset', ['head', 'hats'], 0.005],
+  ['mask', ['head'], 0.003], ['respirator', ['head'], 0.002], ['headset', ['head', 'hats'], 0.005], ['monocle', ['head'], 0.002], ['handlebar', ['head'], 0.001],
+  ['bowtie', ['head'], 0.003], ['tails', ['head', 'bowtie'], 0.005], ['keys', [...TOPS, ...LEGS_], 0.006], ['suitcase', TOPS, 0.004],
   ['scarf', [...TOPS, 'puffer', 'cloak', 'poncho'], 0.005], ['scarf', ['coat', 'robe', 'parka'], 0.014], ['shemagh', [...TOPS, 'puffer', 'cloak', 'poncho'], 0.006],
   ['satchel', [...TOPS, 'chest', 'puffer', 'cloak', 'poncho', 'scarf'], 0.006], ['pouches', [...TOPS, ...LEGS_], 0.004], ['bedroll', [...TOPS, 'puffer', 'cloak'], 0.004],
-  ['armband', [...TOPS, 'poncho'], 0.004], ['armband', ['parka', 'coat', 'jumper'], 0.012], ['armband', ['robe'], 0.02]
+  ['armband', [...TOPS, 'poncho'], 0.004], ['armband', ['parka', 'coat', 'jumper', 'tails', 'tunic'], 0.012], ['armband', ['robe'], 0.02]
 ];
-const HATS = ['beanie', 'cap', 'flyer', 'kerchief', 'balaclava', 'bucket', 'brim'];
+export const HATS = ['beanie', 'cap', 'flyer', 'kerchief', 'balaclava', 'bucket', 'brim', 'tophat', 'bell', 'pillbox'];
 /** What nobody can see any more under gear that covers this. Hair is up to the file, see `meta.hair`. */
 const COVERED: Record<Cover, string[]> = {
-  hair: ['kerchief', 'beanie'], hat: HATS, hood: ['balaclava'], goggles: ['goggles', 'glasses', 'visor', 'patch'], mask: ['mask', 'respirator'], scarf: ['scarf', 'shemagh'],
-  face: ['goatee', 'moustache', 'beard', 'longbeard', 'mask', 'respirator']
+  hair: ['kerchief', 'beanie'], hat: HATS, hood: ['balaclava'], goggles: ['goggles', 'glasses', 'visor', 'patch', 'monocle'], mask: ['mask', 'respirator'], scarf: ['scarf', 'shemagh'],
+  face: ['goatee', 'moustache', 'handlebar', 'beard', 'longbeard', 'mask', 'respirator']
 };
 
 /** Numbers above the prints: cloth in the colour of the mark, and a light of that colour. */
@@ -529,11 +554,10 @@ function* cut(d: Dress): Generator<void, Made> {
   const figure = new Figure(d.body, d.face, d.size);
   const list = ['head', 'eyes', ...new Set(d.pieces)].map((n) => f.piece.get(n)).filter((p): p is Piece => !!p);
   const worn = new Set(d.pieces);
+  const hairs = new Set(meta.hair);
   const over = (p: Piece, o: string) => {
     if (o === 'waist') return !!d.tucked;
     if (o === 'beanie' && d.helmet) return true;
-    // A kerchief is tied over the hair, all other hats press it flat.
-    if (o === 'kerchief') return false;
     return worn.has(o) && !(d.tucked && LEGS_.includes(p.name) && ['shirt', 'tee', 'tank', 'jumper'].includes(o));
   };
   const points = list.reduce((s, p) => s + p.count, 0);
@@ -551,7 +575,8 @@ function* cut(d: Dress): Generator<void, Made> {
     p.under?.forEach((n, k) => {
       if (!over(p, n)) return;
       hide |= 1 << k;
-      if (!(LEGS_.includes(p.name) && SKIRTS.includes(n))) shut |= 1 << k;
+      // Hair is pressed flat up to a finger's width beside the hat, where it can still be seen.
+      if (!(LEGS_.includes(p.name) && SKIRTS.includes(n)) && !hairs.has(p.name)) shut |= 1 << k;
     });
     const gone = new Uint8Array(p.count);
     const rest = new Float32Array(at);
@@ -578,8 +603,17 @@ function* cut(d: Dress): Generator<void, Made> {
       const b = shaped.get(n);
       if (b && n !== name) ground.add(b.to, facing(b.to, f.index, b.piece.start * 3, (b.piece.start + b.piece.triangles) * 3, b.ready.weld, b.ready.welds), b.ready.weld, b.gone);
     }
+    const before = name === 'goggles' && d.raised ? s.to.slice() : null;
     ground.raise(s.to, f.index, s.piece.start * 3, (s.piece.start + s.piece.triangles) * 3, s.ready.weld, s.ready.welds, gap, FRONT.includes(name));
+    if (before) cups(before, s.to, parts(s.ready.weld, s.ready.welds, f.index.subarray(s.piece.start * 3, (s.piece.start + s.piece.triangles) * 3)));
     yield;
+  }
+  // The legs of boots have spread the trousers that fall over them. Nobody sees them in there.
+  const boots = shaped.get('boots');
+  const wide = ['jeans', 'cargo', 'slim'].map((n) => shaped.get(n)).find((s) => s);
+  if (boots && wide) {
+    const hem = wide.rest.reduce((low, v, i) => (i % 3 === 1 && v < low ? v : low), 9) + 0.012;
+    for (let i = 0; i < boots.gone.length; i++) if (boots.rest[i * 3 + 1] > hem) boots.gone[i] = 2;
   }
 
   const ground = new Ground();
@@ -617,7 +651,7 @@ function* cut(d: Dress): Generator<void, Made> {
     const face = p.guide !== undefined;
     const eyes = p.name === 'eyes';
     const round = WIDE[p.name] ?? 0.155;
-    const hairy = meta.hair.includes(p.name) || p.name === 'beard' || p.name === 'longbeard' || p.name === 'goatee' || p.name === 'moustache';
+    const hairy = meta.hair.includes(p.name) || BEARDS.includes(p.name);
     for (let i = 0; i < p.count; i++) {
       const s = p.first + i;
       const v = o + i;
@@ -653,9 +687,11 @@ function* cut(d: Dress): Generator<void, Made> {
         let pu = turn * round;
         let pv = y + (colors.tilt ? Math.sign(x) * Math.sin(turn) * 0.09 : 0);
         if (hairy) {
-          // Strands run down from the crown, or from the forehead to the back.
-          pu = (COMBED.has(p.name) ? Math.abs(x) + y * 0.9 : Math.abs(Math.atan2(x, z - 0.03)) * 0.1) * 4.5;
-          pv = COMBED.has(p.name) ? z : y - 1.2;
+          // Strands run from the forehead to the back, or down from the crown: then the picture works out which way that is.
+          const combed = COMBED.has(p.name);
+          pu = combed ? (Math.abs(x) + y * 0.9) * 4.5 : x;
+          pv = combed ? z : y - 1.2;
+          if (!combed) cloth[v * 4 + 2] = clamp16((-z - 1) / 2);
         } else if (arm > 0) {
           const e = Math.abs(x) - ax;
           const along = (e * (bx - ax) + (y - ay) * (by - ay) + (z - az) * (bz - az)) / al;
@@ -738,11 +774,14 @@ function loose(piece: string, y: number, z: number): number {
   };
   if (piece === 'cloak') return s(1.32, 0.5, y) * s(0.12, -0.02, z);
   if (piece === 'coat' || piece === 'robe') return 0.62 * s(0.95, 0.42, y) * (0.25 + 0.75 * s(0.1, -0.08, z));
+  if (piece === 'tails') return 0.8 * s(1.0, 0.5, y);
   if (piece === 'poncho') return 0.3 * s(1.25, 0.95, y);
   if (piece === 'long' || piece === 'pony' || piece === 'braid') return 0.3 * s(1.52, 1.3, y);
   return 0;
 }
 
+/** How far goggles turn when they are pushed up on the forehead. */
+const UP = 0.72;
 /** Pushes goggles up: the band turns round the middle of the head, a little wider than before. */
 function push(p: Float32Array): void {
   let lo = 9;
@@ -755,8 +794,8 @@ function push(p: Float32Array): void {
     hi = Math.max(hi, p[i * 3 + 2]);
   }
   const z = (lo + hi) / 2;
-  const c = Math.cos(0.72);
-  const s = Math.sin(0.72);
+  const c = Math.cos(UP);
+  const s = Math.sin(UP);
   for (let i = 0; i < n; i++) {
     const a = (p[i * 3 + 1] - y) * 1.02;
     const b = (p[i * 3 + 2] - z) * 1.02;
@@ -1084,8 +1123,8 @@ interface Ware {
 }
 const wares = new WeakMap<THREE.BufferGeometry, Ware>();
 
-/** The hard things on a piece, each as the points it has: what is no larger than a hand, and all that a single bone carries. */
-function islands(at: Float32Array, joint: Uint8Array, weight: Float32Array, weld: Uint16Array, count: number, index: ArrayLike<number>): number[][] {
+/** The parts of a piece that do not touch each other, each as the points it has. */
+function parts(weld: Uint16Array, count: number, index: ArrayLike<number>): number[][] {
   const next = Uint16Array.from({ length: count }, (_, i) => i);
   const root = (i: number): number => {
     while (next[i] !== i) i = next[i] = next[next[i]];
@@ -1102,8 +1141,13 @@ function islands(at: Float32Array, joint: Uint8Array, weight: Float32Array, weld
     if (list) list.push(i);
     else out.set(r, [i]);
   }
+  return [...out.values()];
+}
+
+/** The hard things on a piece: what is no larger than a hand, and all that a single bone carries. */
+function islands(at: Float32Array, joint: ArrayLike<number>, weight: ArrayLike<number>, weld: Uint16Array, count: number, index: ArrayLike<number>): number[][] {
   const plates = new Map<number, number[]>();
-  const small = [...out.values()].filter((part) => {
+  const small = parts(weld, count, index).filter((part) => {
     const size = [0, 1, 2].map((c) => {
       let lo = 9;
       let hi = -9;
@@ -1390,7 +1434,9 @@ export function folkMaterial(light: EntityLight, live: Live, dress: Dress): THRE
           vec3 dye = vDye1.rgb;
           if ( vDye1.a > 249.0 ) dye = uMark;
           else if ( vDye1.a > .5 ) {
-            float print = texture( uPrints, vec3( vCloth.xy * 5.6, floor( vDye1.a + .5 ) ) ).r;
+            vec2 at = vCloth.xy;
+            if ( vCloth.z < -.1 ) at.x = abs( atan( at.x * 2.0, -vCloth.z * 2.0 - 1.03 ) ) * .225;
+            float print = texture( uPrints, vec3( at * 5.6, floor( vDye1.a + .5 ) ) ).r;
             second = print;
           }
           diffuseColor.rgb = min( px.rgb * 2.38, vec3( 1.6 ) ) * mix( dye, vDye2.rgb, second );
