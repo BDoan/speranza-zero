@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { outfitFor, Outfit, Person, Piece } from '../entities/people';
+import { outfitFor, Outfit, Person } from '../entities/people';
 import { Gun, GunRack } from '../entities/guns';
 import { LifterLoadout, TraderId, WeatherCondition } from '../types/game';
 import { newEntityLight } from '../world/materials';
@@ -21,9 +21,9 @@ const STAND = new THREE.Vector3(-0.6, 0, 56.5);
 const CASE = new THREE.Vector3(0.82, 0, 56.0);
 
 const FOLK: Record<TraderId, Outfit> = {
-  shani: { pieces: ['body', 'goggles', 'scarf', 'hood', 'harness'] as Piece[], jacket: '#b5563c', pack: '#6d7a68', head: '#e6d3ad' },
-  vittore: { pieces: ['body', 'mask', 'goggles', 'scarf', 'helmet', 'harness', 'pads'] as Piece[], jacket: '#6c7466', pack: '#a8763e', head: '#8d9a8c' },
-  dottore: { pieces: ['body', 'mask', 'scarf', 'hood', 'harness'] as Piece[], jacket: '#d9d6c8', pack: '#4f8f86', head: '#cfe0dc' }
+  shani: { pieces: ['body', 'goggles', 'scarf', 'hood'], worn: { vest: 'harness' }, jacket: '#b5563c', pack: '#6d7a68', head: '#e6d3ad' },
+  vittore: { pieces: ['body', 'mask', 'goggles', 'scarf'], worn: { helmet: 'helmet', vest: 'pads' }, jacket: '#6c7466', pack: '#a8763e', head: '#8d9a8c' },
+  dottore: { pieces: ['body', 'mask', 'scarf', 'hood'], worn: { vest: 'harness' }, jacket: '#d9d6c8', pack: '#4f8f86', head: '#cfe0dc' }
 };
 
 const v0 = new THREE.Vector3();
