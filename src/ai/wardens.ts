@@ -27,6 +27,9 @@ const SPECS: Record<MachineKind, FoeSpec> = {
   bulwark: { name: WARDEN.bulwark, hp: 4200, shield: 0, radius: 1.5, tall: 3, wide: 1.7, senses: { sight: 52, cone: 0.9, near: 8, quick: 0.8, ears: 1 } }
 };
 
+/** How wide the ways of this one have to be: metres. */
+export const roomFor = (kind: MachineKind): number => SPECS[kind].wide;
+
 /** Shared by all machines: the glow that tells its mood, breaking, falling over. */
 export abstract class Warden extends Foe {
   public readonly machine: Machine;
@@ -35,6 +38,8 @@ export abstract class Warden extends Foe {
   protected actTime = 0;
   protected cool = rnd(0.6, 1.6);
   protected charge = 0;
+  /** Lies folded up, with a light that breathes, until something wakes it. */
+  private asleep = false;
 
   constructor(
     public readonly kind: MachineKind,
@@ -67,8 +72,24 @@ export abstract class Warden extends Foe {
     return this.machine.solids();
   }
 
+  /** Puts it to sleep where it stands. Those who tiptoe past have a chance. */
+  public nap(): void {
+    this.asleep = true;
+    this.senses.keen = 0.35;
+    this.machine.crouch = 2;
+  }
+
+  private wake(): void {
+    this.asleep = false;
+    this.senses.keen = 1;
+    this.machine.crouch = 0;
+    this.machine.glow = 1;
+    this.stunned = Math.max(this.stunned, rnd(0.35, 0.8));
+  }
+
   protected onMode(to: Mode, from: Mode): void {
     const A = this.arena;
+    if (this.asleep) this.wake();
     this.machine.mood(to === 'fight' ? ANGRY : to === 'patrol' ? CALM : ALERT);
     if (to === 'fight' && from !== 'search') this.shout();
     else if (to === 'look') A.sound.play('notice', this.pos, 0.6, this.voice());
@@ -115,12 +136,13 @@ export abstract class Warden extends Foe {
   }
 
   protected patrol(dt: number): void {
+    if (this.asleep) return;
     if (Number.isNaN(this.goal.x) && !this.path.length) {
       this.timer -= dt;
       this.yaw += Math.sin(this.modeTime * 0.7 + this.id) * 0.6 * dt;
       if (this.timer <= 0) {
         this.timer = rnd(1.5, 4.5);
-        this.spot = this.arena.nav.somewhere(this.home, 4, this.roam, this.spec.wide);
+        this.spot = this.stroll(this.home, 4, this.roam);
       }
     }
     if (this.spot && this.walkTo(dt, this.spot, this.pace() * 0.42)) this.spot = null;
@@ -173,9 +195,14 @@ export abstract class Warden extends Foe {
       }
       m.velocity.multiplyScalar(Math.exp(-6 * dt));
     } else m.velocity.copy(this.vel);
+    if (this.asleep) m.glow = 0.3 + 0.24 * Math.sin(this.arena.time * 1.5 + this.id);
     m.root.position.copy(this.pos);
     m.root.rotation.y = this.yaw;
     m.update(dt);
+  }
+
+  public get body(): THREE.Object3D {
+    return this.machine.root;
   }
 
   public dispose(): void {
@@ -301,7 +328,12 @@ export class Skitter extends Warden {
   }
 }
 
-/** Shared by the two that fly. */
+/** A ceiling this close over the floor makes a room of it: metres. */
+const ROOM = 6;
+/** Doors let through what flies this high over the floor. */
+const LOW = 1.5;
+
+/** Shared by the two that fly. Outside they go straight and over things; in houses low, through doors and up the stairs. */
 abstract class Flyer extends Warden {
   protected hover = 4;
   protected height = 4;
@@ -309,9 +341,18 @@ abstract class Flyer extends Warden {
   protected way = Math.random() < 0.5 ? -1 : 1;
   protected ring = 15;
   protected wobble = 0;
+  /** Follows its prey into houses. The others wait at the windows. */
+  protected bold = false;
+  /** What it is after has a ceiling over its head. */
+  protected housed = false;
   private hum = Math.random() * 3;
   /** What is left of it lies on the ground. */
   private down = false;
+  /** Heights of the floor below it and of the ceiling above. */
+  private under = 0;
+  private roof = Infinity;
+  private probe = Math.random() * 0.15;
+  private goalAt = new THREE.Vector3();
 
   constructor(kind: MachineKind, arena: Arena) {
     super(kind, arena);
@@ -320,30 +361,75 @@ abstract class Flyer extends Warden {
 
   public place(p: THREE.Vector3, yaw = this.yaw): this {
     super.place(p, yaw);
-    this.pos.y = this.arena.solids.height(p.x, p.z, p.y) + this.hover;
+    this.under = this.arena.solids.height(p.x, p.z, p.y);
+    this.pos.y = this.under + LOW;
+    this.roof = this.ceiling(this.pos);
+    this.machine.fold = this.inside ? 1 : 0;
+    this.pos.y = this.under + (this.inside ? this.level() : this.hover);
     return this;
+  }
+
+  private ceiling(p: THREE.Vector3): number {
+    const hit = this.arena.solids.ray(p.x, p.y, p.z, 0, 1, 0, 9, undefined, false);
+    return hit ? p.y + hit.dist : Infinity;
+  }
+
+  private get inside(): boolean {
+    return this.roof - this.under < ROOM;
+  }
+
+  /** It has to look for a way instead of flying straight. */
+  private get through(): boolean {
+    return this.inside || (this.bold && this.housed);
+  }
+
+  /** How high it flies in a room. */
+  private level(): number {
+    const room = this.roof - this.under;
+    return room < 3.6 ? LOW : Math.min(this.height, room - this.spec.radius - 0.4);
   }
 
   public center(out: THREE.Vector3): THREE.Vector3 {
     return out.copy(this.pos);
   }
 
-  /** Flies straight; walls are met by going round or over. */
-  protected flyTo(dt: number, x: number, z: number, speed: number): boolean {
+  public update(dt: number): void {
+    this.probe -= dt;
+    if (this.alive && this.probe <= 0) {
+      this.probe += 0.15;
+      this.roof = this.ceiling(this.pos);
+      this.machine.fold = this.inside ? 1 : 0;
+      const t = this.track;
+      this.housed = !!t && this.ceiling(v1.copy(t.last).setY(t.last.y + 1.2)) < t.last.y + ROOM;
+    }
+    super.update(dt);
+  }
+
+  /** The search for ways starts at its feet, if it had any. */
+  protected walkTo(dt: number, to: THREE.Vector3, speed: number, face = false): boolean {
+    const y = this.pos.y;
+    this.pos.y = this.under;
+    const there = super.walkTo(dt, to, speed, face);
+    this.pos.y = y;
+    return there;
+  }
+
+  /** Flies straight; walls are met by going round or over. In a house it takes the doors. */
+  protected flyTo(dt: number, x: number, y: number, z: number, speed: number): boolean {
+    if (this.through) return this.walkTo(dt, this.goalAt.set(x, y, z), speed);
     v0.set(x - this.pos.x, 0, z - this.pos.z);
     const d = v0.length();
     if (d < 0.8) return true;
     this.want.copy(v0).multiplyScalar((speed * T.foeSpeed.v * Math.min(1, d / 2.5)) / d);
-    void dt;
     return false;
   }
 
   protected patrol(dt: number): void {
-    if (!this.spot || this.flyTo(dt, this.spot.x, this.spot.z, this.pace() * 0.45)) {
+    if (!this.spot || this.flyTo(dt, this.spot.x, this.spot.y, this.spot.z, this.pace() * 0.45)) {
       this.timer -= dt;
       if (this.timer <= 0 || !this.spot) {
         this.timer = rnd(1, 3);
-        this.spot = this.arena.nav.somewhere(this.home, 5, this.roam, 0.6);
+        this.spot = this.stroll(this.home, 5, this.roam);
       }
     }
     if (this.want.lengthSq() > 0.2) this.yaw = turnTo(this.yaw, Math.atan2(this.want.x, this.want.z), 1.8 * dt);
@@ -351,29 +437,50 @@ abstract class Flyer extends Warden {
   }
 
   protected search(dt: number, t: Track, hurry = 0.7): void {
-    if (this.flyTo(dt, t.last.x + Math.sin(this.modeTime) * 5, t.last.z + Math.cos(this.modeTime) * 5, this.pace() * hurry)) return;
+    if (this.through) {
+      super.search(dt, t, hurry);
+      if (this.want.lengthSq() > 0.2) this.yaw = turnTo(this.yaw, Math.atan2(this.want.x, this.want.z), 3 * dt);
+      return;
+    }
+    if (this.flyTo(dt, t.last.x + Math.sin(this.modeTime) * 5, t.last.y, t.last.z + Math.cos(this.modeTime) * 5, this.pace() * hurry)) return;
     this.yaw = turnTo(this.yaw, this.yaw + Math.sin(this.modeTime * 0.9) * 2, 1.6 * dt);
   }
 
   protected accel(): number {
-    return 3.2;
+    return this.inside ? 5.5 : 3.2;
   }
 
   protected move(dt: number): void {
     const A = this.arena;
     super.move(dt);
-    const r = this.spec.radius;
+    const inside = this.inside;
+    const r = inside ? Math.min(0.42, this.spec.radius) : this.spec.radius;
     v1.copy(this.pos).setY(this.pos.y - r);
     if (A.solids.push(v1, r, r * 2, 0)) {
       this.pos.x = v1.x;
       this.pos.z = v1.z;
-      this.way = -this.way;
-      this.wobble = 1.2;
+      if (!inside) {
+        this.way = -this.way;
+        this.wobble = 1.2;
+      }
     }
     this.wobble = Math.max(0, this.wobble - dt);
-    const ahead = A.solids.height(this.pos.x + this.vel.x * 0.5, this.pos.z + this.vel.z * 0.5, this.pos.y);
-    const y = Math.max(A.solids.height(this.pos.x, this.pos.z, this.pos.y), ahead) + this.height + (this.wobble > 0 ? 2.4 : 0) + Math.sin(A.time * 1.7 + this.id) * 0.25;
-    this.vel.y = (y - this.pos.y) * 1.9;
+    this.under = A.solids.height(this.pos.x, this.pos.z, this.pos.y);
+    if (inside) {
+      const y = this.under + this.level() + Math.sin(A.time * 1.7 + this.id) * 0.07;
+      this.vel.y = (y - this.pos.y) * 5;
+    } else {
+      let floor = Math.max(this.under, A.solids.height(this.pos.x + this.vel.x * 0.5, this.pos.z + this.vel.z * 0.5, this.pos.y));
+      let over = this.height;
+      // It rises to the storey of its prey and looks in through the windows, or keeps to the roof it lives on.
+      const t = this.mode === 'fight' || this.mode === 'search' ? this.track : null;
+      const post = t ? t.last.y : this.home.y;
+      if (post > floor + 2.4) {
+        floor = post;
+        if (t && this.housed) over = 1.6;
+      }
+      this.vel.y = (floor + over + (this.wobble > 0 ? 2.4 : 0) + Math.sin(A.time * 1.7 + this.id) * 0.25 - this.pos.y) * 1.9;
+    }
     this.pos.y += Math.max(-5, Math.min(5, this.vel.y)) * dt;
     this.hum -= dt;
     if (this.hum <= 0) {
@@ -382,11 +489,23 @@ abstract class Flyer extends Warden {
     }
   }
 
-  /** Keeps moving around its target. */
+  /** Keeps moving around its target. In rooms there is no going round: it comes close, sways, and backs off again. */
   protected circle(dt: number, t: Track, speed: number): void {
-    const now = Math.atan2(this.pos.x - t.last.x, this.pos.z - t.last.z);
-    const a = now + this.way * 0.45;
-    this.flyTo(dt, t.last.x + Math.sin(a) * this.ring, t.last.z + Math.cos(a) * this.ring, speed);
+    const x = this.pos.x - t.last.x;
+    const z = this.pos.z - t.last.z;
+    if (this.through) {
+      const d = Math.hypot(x, z) || 1;
+      const near = Math.min(5.5, this.ring * 0.6);
+      if (!t.visible || d > near) this.walkTo(dt, t.last, speed);
+      else {
+        const away = d < near * 0.6 ? 0.6 : 0;
+        const side = 0.4 * Math.sin(this.modeTime * 1.1) * this.way;
+        this.want.set((x * away + z * side) / d, 0, (z * away - x * side) / d).multiplyScalar(speed * T.foeSpeed.v);
+      }
+    } else {
+      const a = Math.atan2(x, z) + this.way * 0.45;
+      this.flyTo(dt, t.last.x + Math.sin(a) * this.ring, t.last.y, t.last.z + Math.cos(a) * this.ring, speed);
+    }
     this.face(t.last, 4, dt);
   }
 
@@ -496,9 +615,9 @@ export class Shrike extends Flyer {
       return;
     }
     this.circle(dt, t, this.pace());
-    if (!t.visible && t.unseen > 0.8) {
+    if (!t.visible && t.unseen > 0.8 && !this.housed) {
       // Comes closer to get a view.
-      this.flyTo(dt, t.last.x, t.last.z, this.pace());
+      this.flyTo(dt, t.last.x, t.last.y, t.last.z, this.pace());
       this.height = this.hover + 1.5;
     }
     if (this.cool <= 0 && t.visible && t.watched > 0.35 && flat < 34 && this.token(t, 'ranged', 2.4)) {
@@ -551,6 +670,7 @@ export class Cinder extends Flyer {
     super('cinder', arena);
     this.hover = this.height = 3.7;
     this.ring = 8;
+    this.bold = true;
   }
 
   protected pace(): number {
@@ -607,7 +727,7 @@ export class Cinder extends Flyer {
       return;
     }
     if (t.visible || t.unseen < 1.2) this.circle(dt, t, this.pace());
-    else this.flyTo(dt, t.last.x, t.last.z, this.pace());
+    else this.flyTo(dt, t.last.x, t.last.y, t.last.z, this.pace());
     if (this.cool <= 0 && t.visible && flat < 10.5 && this.token(t, 'ranged', 3.2)) {
       this.setAct('wind');
       A.sound.play('hiss', this.pos, 0.9);

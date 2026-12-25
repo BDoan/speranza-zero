@@ -5,7 +5,7 @@ import { callName, nextNames } from '../config/names';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
 import { GunRack } from '../entities/guns';
 import { lookOf } from '../entities/look';
-import { Outfit, Person, under } from '../entities/people';
+import { Habit, Outfit, Person, under } from '../entities/people';
 import { Shape } from '../entities/robots';
 import { cutAhead } from '../entities/wardrobe';
 import { ComputedWeaponStats, WeaponBuild, WeaponPlatformId } from '../types/game';
@@ -57,9 +57,16 @@ function planOf(name: string): Outfit {
   return o;
 }
 
+/** People who come by name, not when it is their turn. */
+const called = new Set<string>();
+/** Somebody in particular will be needed: they are dressed first. */
+export const expect = (name: string): void => void called.add(name);
+/** Can this one, or else the next on the list, walk in without holding up the picture? */
+export const dressed = (name = nextNames(1)[0]): boolean => !!waiting.get(name)?.ready;
+
 /** Works on the next rivals for a moment in every picture, so that a squad can turn up in the middle of a fight without a stutter. */
 export function dressAhead(): void {
-  const name = nextNames(3).find((n) => !waiting.get(n)?.ready);
+  const name = [...called, ...nextNames(3)].find((n) => !waiting.get(n)?.ready);
   if (!name) return;
   const w = waiting.get(name);
   if (w) w.ready = w.person.fit();
@@ -73,6 +80,7 @@ function comes(name: string, team: Team): Person {
   while (w && !p.fit());
   waiting.delete(name);
   plans.delete(name);
+  called.delete(name);
   p.mark(markOf(team));
   return p;
 }
@@ -90,13 +98,27 @@ function randomGun(unusual: WeaponPlatformId[]): WeaponBuild {
   };
 }
 
+/** Somebody in particular, who is not one of the lifters that come and go. */
+export interface Somebody {
+  /** Clothes, voice and face are found by it. */
+  name: string;
+  hp: number;
+  shield: number;
+  /** What they like to shoot with: the first of these that is around in this raid. */
+  guns: WeaponPlatformId[];
+  /** Things that are certainly in their pack. */
+  carries: string[];
+}
+
 type Act = 'none' | 'cover' | 'hide' | 'peek' | 'flank' | 'push' | 'retreat' | 'heal' | 'throw';
 
 /** Another lifter with a gun, a pack and a plan. */
 export class Rival extends Foe {
   public readonly person: Person;
   public readonly reach = 1.25;
-  public readonly call = callName();
+  public readonly call: string;
+  /** Sits or stands where it was put, until something disturbs it. */
+  public settled = false;
   private stats: ComputedWeaponStats;
   private act: Act = 'none';
   private actTime = 0;
@@ -118,20 +140,26 @@ export class Rival extends Foe {
   private spoke = -9;
   private goalSpot: THREE.Vector3 | null = null;
   private skill = rnd(0.9, 1.25);
+  /** Getting up: seconds left, and the free place next to the chair. */
+  private rising = 0;
+  private free = new THREE.Vector3();
 
   constructor(
     arena: Arena,
     rack: GunRack,
-    public readonly squad: Squad
+    public readonly squad: Squad,
+    public readonly who?: Somebody
   ) {
     super(
-      { name: 'Lifter', hp: 170, shield: 90, radius: 0.36, tall: 1.75, wide: 0.6, senses: { sight: 48, cone: 1.0, near: 3.5, quick: 0.5, ears: 1 } },
+      { name: who?.name ?? 'Lifter', hp: who?.hp ?? 170, shield: who?.shield ?? 90, radius: 0.36, tall: 1.75, wide: 0.6, senses: { sight: 48, cone: 1.0, near: 3.5, quick: 0.5, ears: 1 } },
       squad.team,
       arena
     );
     squad.members.push(this);
+    this.call = who?.name ?? callName();
     this.person = comes(this.call, squad.team);
     const build = randomGun(rack.ready());
+    if (who) build.platform = who.guns.find((g) => rack.has(g)) ?? 'carbine74';
     this.stats = computeWeaponStats(build);
     this.mag = this.stats.magCapacity;
     this.person.hold(rack.assemble(build, this.person.light));
@@ -171,6 +199,34 @@ export class Rival extends Foe {
     return 11;
   }
 
+  /** Puts it on a chair, or anywhere else, with something to do. */
+  public settle(at: THREE.Vector3, yaw: number, habit: Habit): void {
+    this.place(at, yaw);
+    this.settled = true;
+    this.person.stowed = true;
+    this.person.habit(habit);
+  }
+
+  private rise(): void {
+    this.settled = false;
+    this.person.stowed = false;
+    this.person.habit(null);
+    this.arena.nav.snap(this.free.copy(this.pos), this.spec.wide);
+    this.rising = 0.4;
+    this.stunned = Math.max(this.stunned, this.rising);
+  }
+
+  protected move(dt: number): void {
+    if (this.settled) return;
+    if (this.rising > 0) {
+      this.pos.lerp(this.free, Math.min(1, dt / this.rising));
+      this.rising -= dt;
+      this.vel.set(0, 0, 0);
+      return;
+    }
+    super.move(dt);
+  }
+
   private setAct(a: Act): void {
     this.act = a;
     this.actTime = 0;
@@ -185,6 +241,7 @@ export class Rival extends Foe {
 
   protected onMode(to: Mode, from: Mode): void {
     this.setAct('none');
+    if (this.settled) this.rise();
     this.aim = to === 'fight';
     if (to === 'fight' && from !== 'search') {
       const warden = this.track?.target.team === 'wardens';
@@ -201,6 +258,7 @@ export class Rival extends Foe {
   /** Walks from place to place, looks into cases, waits for the others. */
   protected patrol(dt: number): void {
     this.aim = false;
+    if (this.settled) return;
     const lead = this.squad.alive()[0];
     if (lead && lead !== this) {
       const side = this.id % 2 ? 1 : -1;
@@ -213,7 +271,7 @@ export class Rival extends Foe {
         this.timer -= dt;
         this.yaw += Math.sin(this.modeTime * 0.8 + this.id) * 0.7 * dt;
         if (this.timer <= 0) {
-          this.goalSpot = this.arena.nav.somewhere(this.pos, 14, this.roam, 0.8);
+          this.goalSpot = this.stroll(this.pos, 14, this.roam, this.post ? 0.6 : 0.8);
           this.timer = rnd(2, 6);
         }
       } else if (this.walkTo(dt, this.goalSpot, 2.3)) this.goalSpot = null;
@@ -510,7 +568,7 @@ export class Rival extends Foe {
     const A = this.arena;
     this.person.act_('death', undefined, true);
     A.sound.play('fallen', this.pos, 0.8);
-    A.bagAt(this.pos.clone(), this.call, this.person.gun!.build, this.person.outfit.worn);
+    A.bagAt(this.pos.clone(), this.call, this.person.gun!.build, this.person.outfit.worn, this.who?.carries);
     const mate = this.squad.alive()[0];
     if (mate) mate.say(pick([`${this.call} is down!`, `They got ${this.call}!`]), true);
     void by;
@@ -553,6 +611,10 @@ export class Rival extends Foe {
         this.arena.noise(this.pos, loud, this, 'steps');
       }
     }
+  }
+
+  public get body(): THREE.Object3D {
+    return this.person.root;
   }
 
   public dispose(): void {

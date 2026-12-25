@@ -68,9 +68,8 @@ export interface Arena {
   mayPath(): boolean;
   killed(who: Target, by: Target | null): void;
   salvage(p: THREE.Vector3, n: number, kind: string): void;
-  /** Leaves someone's pack on the ground: some of what they carried and wore is in it. */
-  bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn?: Worn): void;
-  /** The light that falls on someone at p. */
+  /** Leaves someone's pack on the ground: some of what they carried and wore is in it, and all of `also`. */
+  bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn?: Worn, also?: string[]): void;
   /** Puts something into the light of the place it is at. Returns how bright it is there: 1 like open ground. */
   light(p: THREE.Vector3, out: EntityLight): number;
 }

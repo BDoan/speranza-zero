@@ -141,6 +141,12 @@ const TOWN: Record<string, string> = {
   'Dr. Seva': 'f 43 afr+asi slim 1.0 coat slim boots bun glasses satchel calm ivory black free'
 };
 
+/** Those who still run the grand hotel. */
+const STAFF: Record<string, string> = {
+  'The Concierge': 'm 58 cau slim 1.1 coat slim boots shafts quiff moustache gloves crimson black tucked free',
+  Bellhop: 'm 21 cau thin .97 jacket slim boots cap crop gloves signal ginger free'
+};
+
 /** The player's own lifter. */
 const YOU = 'm 38 cau fit 1.03 jacket cargo boots goggles up scarf mop beard lifter brown';
 
@@ -344,7 +350,7 @@ export function stranger(seed: string): string {
 
 /** What the one with this name looks like. `mark`: light on the arm. */
 export function lookOf(name: string, armor = 2, mark = ''): Outfit {
-  return read(TOWN[name] ?? CAST[name] ?? stranger(name), name, armor, mark);
+  return read(TOWN[name] ?? STAFF[name] ?? CAST[name] ?? stranger(name), name, armor, mark);
 }
 
 /** The player's own lifter, in the gear of this armor class. */

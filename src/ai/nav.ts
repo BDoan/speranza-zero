@@ -34,6 +34,15 @@ interface Cover {
 /** What the search needs to know about a place: any vector will do. */
 type Spot = { x: number; y: number; z: number };
 
+/** A rectangle on one storey: least and greatest x and z, and the height of its floor. */
+export interface Area {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  y: number;
+}
+
 /**
  * Where feet can go: one place per square metre, and in buildings one more for every storey, with
  * the distance to the nearest wall. Finds ways round things, up and down stairs, and places to hide
@@ -618,6 +627,18 @@ export class Nav {
       }
     });
     return best;
+  }
+
+  /** A random place to walk to inside a rectangle, on its own storey. */
+  public within(r: Area, wide: number): THREE.Vector3 {
+    const p = new THREE.Vector3();
+    const land = this.land(wide);
+    for (let i = 0; i < 24; i++) {
+      p.set(r.x0 + Math.random() * (r.x1 - r.x0), r.y, r.z0 + Math.random() * (r.z1 - r.z0));
+      const k = this.at(p);
+      if (land[k] && Math.abs(this.high[k] - r.y) < STOREY) return this.place(k, p);
+    }
+    return this.snap(p.set((r.x0 + r.x1) / 2, r.y, (r.z0 + r.z1) / 2), wide);
   }
 
   /** A random place to walk to: in buildings now and then on another storey. */

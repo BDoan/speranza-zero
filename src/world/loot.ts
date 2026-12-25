@@ -37,7 +37,7 @@ const TABLES: Record<BoxKind, Table> = {
     gear: 0,
     least: 2,
     more: 2,
-    only: ['silver_set', 'survey_map', 'gold_bar', 'gold_chronograph', 'gate_plans', 'ledger', 'line_drawings', 'orbital_blackbox']
+    only: ['silver_set', 'survey_map', 'gold_bar', 'gold_chronograph', 'gate_plans', 'line_drawings', 'orbital_blackbox']
   },
   wardrobe: { odds: { common: 0.56, rare: 0.34, epic: 0.1, mythic: 0 }, gear: 0.3, least: 1, more: 2, only: ['bathrobe', 'guest_soap', 'polymer_plates', 'silver_set', 'gold_chronograph'] },
   fridge: { odds: { common: 0.5, rare: 0.38, epic: 0.12, mythic: 0 }, gear: 0, least: 1, more: 3, only: ['seed_tin', 'field_dressing', 'antibiotics', 'champagne', 'isotope_vial'] },
@@ -51,9 +51,9 @@ const TABLES: Record<BoxKind, Table> = {
 };
 
 /** Only lie in the hotel. */
-const HOTEL = ['guest_soap', 'room_key', 'bathrobe', 'hotel_bell', 'guest_book', 'champagne', 'gold_bar', 'ledger'];
-/** Machine hearts only come out of machines. */
-const NOT_IN_BOXES = ['leaper_gyro_core', 'bastion_reactor', 'firefly_fuel_cell', 'warden_eye'];
+const HOTEL = ['guest_soap', 'room_key', 'bathrobe', 'hotel_bell', 'guest_book', 'champagne', 'gold_bar'];
+/** Machine hearts only come out of machines, and the ledger never leaves the Concierge. */
+const NOT_IN_BOXES = ['leaper_gyro_core', 'bastion_reactor', 'firefly_fuel_cell', 'warden_eye', 'ledger'];
 
 function draw(kind: BoxKind, indoors: boolean): LootItem {
   const table = TABLES[kind];

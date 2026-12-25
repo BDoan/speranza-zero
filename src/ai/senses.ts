@@ -35,6 +35,9 @@ const UNMASKED = 3.2;
 const eye = new THREE.Vector3();
 const c = new THREE.Vector3();
 
+/** Metres between two places as ears count them: a floor in between swallows as much as ten metres of air. */
+export const apart = (a: THREE.Vector3, b: THREE.Vector3): number => Math.hypot(a.x - b.x, a.z - b.z, Math.max(0, Math.abs(a.y - b.y) - 1.5) * 5);
+
 /** What one enemy sees, hears and remembers. */
 export class Senses {
   public readonly tracks = new Map<number, Track>();
@@ -91,7 +94,7 @@ export class Senses {
         if (known) this.lose(known, step);
         continue;
       }
-      const near = d < this.spec.near * (fighting ? 1.4 : hide);
+      const near = d < this.spec.near * (fighting ? 1.4 : hide * Math.min(1, this.keen * 2));
       const ahead = d < 0.01 ? 1 : (dx * fx + dz * fz) / d;
       let sees = near || ahead > cone;
       if (sees) {
@@ -134,7 +137,7 @@ export class Senses {
   public hears(p: THREE.Vector3, loud: number, from: Target | null): boolean {
     const o = this.owner;
     if (!from || from === o || !from.alive || !enemies(o.team, from.team) || this.fooled(from)) return false;
-    return o.pos.distanceTo(p) < loud * this.spec.ears * this.keen;
+    return apart(o.pos, p) < loud * this.spec.ears * this.keen;
   }
 
   /**
@@ -143,7 +146,7 @@ export class Senses {
    */
   public hear(p: THREE.Vector3, loud: number, from: Target | null, curious = true): boolean {
     if (!from || !this.hears(p, loud, from)) return false;
-    const d = this.owner.pos.distanceTo(p);
+    const d = apart(this.owner.pos, p);
     const r = this.track(from);
     const clear = 1 - d / (loud * this.spec.ears);
     if (r.level < 1) r.level = Math.max(r.level, curious ? Math.min(0.92, 0.42 + clear * 0.5) : 0.4);

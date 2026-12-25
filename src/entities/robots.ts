@@ -185,6 +185,8 @@ export class Machine {
   public air = 0;
   /** Opens the wrecker's shell. */
   public open = 0;
+  /** Flyers tuck in their fans to fit through doors: 0..1. */
+  public fold = 0;
   public spin = 0;
   /** 0..1 how much the glow has woken up; colour is set with mood(). */
   public glow = 1;
@@ -202,6 +204,9 @@ export class Machine {
   private shove = new THREE.Vector3();
   private shoveSpeed = new THREE.Vector3();
   private blades = 0;
+  private folded = 0;
+  /** Where the fans sit when they are spread. */
+  private fans: THREE.Vector3[] = [];
   private roll = new THREE.Quaternion();
   private side = 0;
   private time = Math.random() * 10;
@@ -230,6 +235,7 @@ export class Machine {
       o.name = b.name;
       o.position.copy(b.at);
       this.bones.set(b.name, o);
+      if (b.name.startsWith('rotor')) this.fans.push(b.at);
       return o;
     });
     const inner = new THREE.Group();
@@ -321,11 +327,14 @@ export class Machine {
     b.quaternion.setFromEuler(e0);
     b.position.y = Math.sin(this.time * 2.1) * 0.05 * alive;
     this.blades += dt * 46 * alive * (0.4 + 0.6 * this.glow);
+    this.folded = damp(this.folded, this.fold, 6, dt);
     for (let i = 0; i < 4; i++) {
       const r = this.bones.get(`rotor${i}`);
       if (!r) break;
+      const at = this.fans[i];
+      r.position.set(at.x * (1 - 0.36 * this.folded), at.y + 0.06 * this.folded, at.z);
       if (!this.broken.has(`rotor${i}`)) {
-        e0.set(this.tilt.x * 0.9, 0, this.tilt.z * 0.9);
+        e0.set(this.tilt.x * 0.9, 0, this.tilt.z * 0.9 + Math.sign(at.x) * 1.05 * this.folded);
         r.quaternion.setFromEuler(e0);
       }
       this.bones.get(`blade${i}`)!.rotation.y = this.blades * (i % 2 ? -1 : 1) + i;

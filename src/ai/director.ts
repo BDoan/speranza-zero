@@ -4,13 +4,17 @@ import { MachineKind } from '../entities/robots';
 import { Lift } from '../world/lift';
 import { Arena } from './arena';
 import { Foe, rnd } from './foe';
-import { Rival, Squad } from './rival';
+import { Rival, Somebody, Squad } from './rival';
+import { apart } from './senses';
+import { Tenants } from './tenants';
 
 /** What the director may do to a raid. */
 export interface Stagehand extends Arena {
   readonly foes: Foe[];
   addWarden(kind: MachineKind, at: THREE.Vector3): Foe | null;
   addSquad(team: 'hostile' | 'neutral', n: number, at: THREE.Vector3): Rival[];
+  squad(team: 'hostile' | 'neutral'): Squad;
+  addRival(squad: Squad, at: THREE.Vector3, who?: Somebody): Rival;
   notify(text: string): void;
 }
 
@@ -41,11 +45,15 @@ export class Director {
   private hot = 0;
   private wait = 45;
   private waves: { at: number; lift: Lift; n: number }[] = [];
+  private tenants: Tenants;
 
   constructor(
     public readonly stage: Stagehand,
+    house: THREE.Box3,
     private rank: number
-  ) {}
+  ) {
+    this.tenants = new Tenants(stage, house, rank);
+  }
 
   public warden(kind: MachineKind, at: THREE.Vector3): Foe | null {
     v0.set(at.x + rnd(-2.6, 2.6), at.y, at.z + rnd(-2.6, 2.6));
@@ -113,11 +121,12 @@ export class Director {
     const S = this.stage;
     const pl = S.player;
     if (!pl.alive) return;
+    this.tenants.update(dt);
     let close = 0;
     let fighting = false;
     for (const f of S.foes) {
       if (!f.alive) continue;
-      const d = f.pos.distanceTo(pl.pos);
+      const d = apart(f.pos, pl.pos);
       if (d < 55) close++;
       if (f.mode === 'fight' && f.track?.target === pl && d < 60) fighting = true;
     }
@@ -137,7 +146,7 @@ export class Director {
     this.wait -= dt;
     if (this.wait > 0) return;
     this.wait = 6;
-    const alive = S.foes.filter((f) => f.alive).length;
+    const alive = S.foes.filter((f) => f.alive && !f.post).length;
     if (alive >= 17 || this.calm < 22 || close > 3) return;
     // Quiet for a while: something comes this way.
     const budget = 2 + Math.min(3, S.time / 170) + Math.min(3, (this.rank - 1) * 0.5);

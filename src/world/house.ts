@@ -56,6 +56,8 @@ interface Swap {
 /** A house full of furniture: walls with their own light pictures, rooms that are only drawn when somebody is near. */
 export class House {
   public readonly group = new THREE.Group();
+  /** From the hall to the air over the roof garden. */
+  public readonly bounds = new THREE.Box3();
   /** Walls for the shadow picture of the sun. */
   public readonly shades: THREE.BufferGeometry[] = [];
   private cells: Cell[] = [];
@@ -64,6 +66,7 @@ export class House {
 
   private constructor(public readonly data: HouseData, private people: { sky: Float32Array; lamp: Float32Array }) {
     this.group.name = 'house';
+    for (const [x0, z0, x1, z1, y] of data.places) this.bounds.union(new THREE.Box3(new THREE.Vector3(x0, y - 1, z0), new THREE.Vector3(x1, y + 4, z1)));
   }
 
   public static async load(path: string, stack: SurfaceStack, aniso: number): Promise<House> {

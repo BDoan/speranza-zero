@@ -3,7 +3,8 @@ import { Arena, NoiseKind, Tokens } from '../ai/arena';
 import { Director } from '../ai/director';
 import { Foe, rnd } from '../ai/foe';
 import { Nav } from '../ai/nav';
-import { dressAhead, Rival, Squad } from '../ai/rival';
+import { dressAhead, Rival, Somebody, Squad } from '../ai/rival';
+import { apart } from '../ai/senses';
 import { makeWarden, Warden } from '../ai/wardens';
 import { Loop, Sound } from '../audio/sound';
 import { Arsenal } from '../combat/arsenal';
@@ -21,7 +22,7 @@ import { gear, gearItem, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
 import { LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
 import { Lift, LIFT_RIDE, LIFT_SHUT, LIFT_STAY } from '../world/lift';
-import { heartOf, LootBox, Scrap, searchable } from '../world/loot';
+import { heartOf, LootBox, makeItem, Scrap, searchable } from '../world/loot';
 import { EntityLight } from '../world/materials';
 import { Mark, Solids, Surface } from '../world/solids';
 import { Valley } from '../world/valley';
@@ -195,7 +196,7 @@ export class Raid implements Arena {
     this.crackle = [sound.loop('fire'), sound.loop('fire')];
     sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
 
-    this.director = new Director(this, setup.rank);
+    this.director = new Director(this, valley.house.bounds, setup.rank);
     this.director.begin();
     this.startRide();
   }
@@ -304,13 +305,13 @@ export class Raid implements Arena {
     const who = this.foes.filter((f) => f.alive && f !== from && f.pos.distanceToSquared(this.player.pos) < 76 * 76 && f.senses.hears(p, loud, from));
     if (!who.length) return;
     // Only the closest few come and look, the rest listen.
-    who.sort((a, b) => a.pos.distanceToSquared(p) - b.pos.distanceToSquared(p));
+    who.sort((a, b) => apart(a.pos, p) - apart(b.pos, p));
     let busy = 0;
     for (const f of who) if (f.mode === 'fight' || f.mode === 'search') busy++;
     who.forEach((f, i) => {
       const curious = f.mode === 'fight' || f.mode === 'search' || i + busy < 4;
       f.senses.hear(p, loud, from, curious);
-      if (kind === 'shot' && from && curious && f.pos.distanceTo(p) < 15) f.senses.know(from, p);
+      if (kind === 'shot' && from && curious && apart(f.pos, p) < 15) f.senses.know(from, p);
     });
   }
 
@@ -354,7 +355,7 @@ export class Raid implements Arena {
     for (const f of this.foes) {
       if (!f.alive || f === from || f.team !== from.team) continue;
       if (from instanceof Rival && !(f instanceof Rival && f.squad === from.squad)) continue;
-      const d = f.pos.distanceTo(from.pos);
+      const d = apart(f.pos, from.pos);
       if (d > radius) continue;
       const place = at.clone();
       this.later(0.25 + d * 0.02 + Math.random() * 0.4, () => f.alive && f.senses.know(about, place));
@@ -386,7 +387,7 @@ export class Raid implements Arena {
       if (mine) {
         this.kills.rival++;
         this.metrics.rivalKills++;
-        this.earn(180, `${who.name} is down`);
+        this.earn(who.who ? 180 + Math.round(who.maxHp / 2) : 180, who.who ? `${who.name} has checked out` : `${who.name} is down`);
         if (this.player.stats.suppressed) this.metrics.suppressedKills++;
       }
     }
@@ -423,20 +424,14 @@ export class Raid implements Arena {
     const box = new LootBox('bag', 'MACHINE CORE', this.nav.snap(p.clone(), 0.5), Math.random() * 6, this, 1);
     box.items = [item];
     this.boxes.push(box);
-    // A light stands over it until somebody has taken it.
-    const shine = (): void => {
-      if (!box.items.length) return;
-      this.fx.pillar(v0.copy(box.pos), GLEAM[item.rarity] ?? '#8fd0ff', 26, 5, 1);
-      this.later(4.2, shine);
-    };
-    this.later(2.2, shine);
+    this.shine(box);
   }
 
   public salvage(p: THREE.Vector3, n: number, kind: string): void {
     this.dropped.drop(p, n, kind);
   }
 
-  public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn: Worn = {}): void {
+  public bagAt(p: THREE.Vector3, owner: string, gun: WeaponBuild, worn: Worn = {}, also: string[] = []): void {
     const box = new LootBox('bag', `${owner.toUpperCase()}'S PACK`, p, Math.random() * 6, this, 1);
     // What they carried is there to be taken: the gun, or a part of it.
     const on = (['optic', 'muzzle', 'barrel', 'mag'] as const).filter((k) => fits(gun.platform, k)).map((k) => `${k}:${gun[k]}`);
@@ -446,8 +441,21 @@ export class Raid implements Arena {
     // Now and then something they wore as well.
     const clothes = Object.values(worn).map(keyOf).filter((k) => gear(k)?.price);
     if (clothes.length && Math.random() < 0.3) box.items.unshift(gearItem(clothes[Math.floor(Math.random() * clothes.length)]));
+    box.items.unshift(...also.map(makeItem));
     this.boxes.push(box);
     this.fx.scatter(v0.copy(p).setY(p.y + 1));
+    if (also.length) this.shine(box);
+  }
+
+  /** A light stands over it until somebody has taken what is in it. */
+  private shine(box: LootBox): void {
+    const best = finest(box.items);
+    const again = (): void => {
+      if (!box.items.length) return;
+      this.fx.pillar(v0.copy(box.pos), GLEAM[best] ?? '#8fd0ff', 26, 5, 1);
+      this.later(4.2, again);
+    };
+    this.later(2.2, again);
   }
 
   // ------------------------------------------------------------------ who is here
@@ -460,14 +468,22 @@ export class Raid implements Arena {
   }
 
   public addSquad(team: 'hostile' | 'neutral', n: number, at: THREE.Vector3): Rival[] {
+    const sq = this.squad(team);
+    for (let i = 0; i < n; i++) this.addRival(sq, v0.set(at.x + rnd(-1.6, 1.6), at.y, at.z + rnd(-1.6, 1.6)));
+    return sq.members;
+  }
+
+  public squad(team: 'hostile' | 'neutral'): Squad {
     const sq = new Squad(this.setup.mode === 'ceasefire' ? 'neutral' : team);
     this.squads.push(sq);
-    for (let i = 0; i < n; i++) {
-      const r = new Rival(this, this.rack, sq);
-      r.place(this.nav.snap(v0.set(at.x + rnd(-1.6, 1.6), at.y, at.z + rnd(-1.6, 1.6)).clone(), 0.7));
-      this.foes.push(r);
-    }
-    return sq.members;
+    return sq;
+  }
+
+  public addRival(squad: Squad, at: THREE.Vector3, who?: Somebody): Rival {
+    const r = new Rival(this, this.rack, squad, who);
+    r.place(this.nav.snap(at.clone(), 0.7));
+    this.foes.push(r);
+    return r;
   }
 
   public notify(text: string): void {
@@ -697,7 +713,7 @@ export class Raid implements Arena {
   }
 
   private talker(): Rival | null {
-    for (const f of this.foes) if (f instanceof Rival && f.alive && !f.squad.truce && !f.squad.betrayed && f.pos.distanceTo(this.player.pos) < 26) return f;
+    for (const f of this.foes) if (f instanceof Rival && f.alive && !f.squad.truce && !f.squad.betrayed && apart(f.pos, this.player.pos) < 26) return f;
     return null;
   }
 
@@ -801,6 +817,18 @@ export class Raid implements Arena {
     this.sound.quips.say('giant', 1.6);
   }
 
+  /** On another floor of the hotel, with nothing of it in sight: need not be drawn. */
+  private behind(f: Foe): boolean {
+    const e = this.fx.eye;
+    if (Math.abs(f.pos.y + 1 - e.y) < 2.7 || !this.valley.house.bounds.containsPoint(f.pos)) return false;
+    if ((this.frame + f.id) % 8 === 0) {
+      f.center(v0);
+      const sees = (y: number) => this.solids.clear(e.x, e.y, e.z, v0.x, y, v0.z);
+      if (sees(v0.y) || sees(f.pos.y + 0.25) || sees(v0.y + 0.55)) f.glimpsed = this.time;
+    }
+    return this.time - f.glimpsed > 0.6;
+  }
+
   private enemies(dt: number): void {
     const p = this.player.pos;
     let bodies = 0;
@@ -819,6 +847,9 @@ export class Raid implements Arena {
         f.draw(0);
         continue;
       }
+      const behind = this.behind(f);
+      f.body.visible = !behind;
+      if (behind && f.alive && f.post && f.mode === 'patrol' && apart(f.pos, p) > 24) continue;
       // Far ones think half as often.
       if (d > 48) {
         if ((this.frame + f.id) % 2) f.update(dt * 2);
