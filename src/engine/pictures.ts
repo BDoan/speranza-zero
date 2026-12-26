@@ -5,7 +5,8 @@ import { yourLook } from '../entities/look';
 import { Person } from '../entities/people';
 import { WORN, WornId, wornOf } from '../entities/worn';
 import { freeKit, put } from '../systems/armory';
-import { GadgetId, WeaponBuild, WeaponPlatformId } from '../types/game';
+import { AmmoId, GadgetId, WeaponBuild, WeaponPlatformId } from '../types/game';
+import { cartridges } from '../ui/cartridges';
 import { newEntityLight } from '../world/materials';
 import { isShade } from './detail';
 import { FILM, Stage } from './stage';
@@ -96,6 +97,7 @@ export class Pictures {
   public gear(key: string, gun: WeaponPlatformId): string | Promise<string> {
     const [kind, id] = key.split(':');
     if (kind === 'optic' || kind === 'muzzle' || kind === 'barrel' || kind === 'mag') return this.part(kind, id, gun);
+    if (kind === 'ammo') return cartridges(id as AmmoId);
     if (kind === 'gadget') return this.loose(key, FROM.gadget!, ['gadgets'], () => this.rack.gadget(id as GadgetId, this.light));
     if (kind !== 'helmet' && kind !== 'armor' && kind !== 'pack') return '';
     const l = freeKit();

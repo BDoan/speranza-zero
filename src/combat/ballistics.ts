@@ -172,7 +172,11 @@ export const AMMO_SPECS: Record<AmmoId, { short: string; damage: number; penPowe
   hp_flesh: { short: 'SOFT', damage: 1.32, penPower: 16, shield: 0.85, shell: 0.65, color: 0xffc864 },
   fmj: { short: 'BALL', damage: 1, penPower: 29, shield: 1, shell: 1, color: 0xffe49c },
   ap_m: { short: 'HARD', damage: 0.88, penPower: 52, shield: 1.05, shell: 1.35, color: 0xf97316 },
-  emp_ion: { short: 'SPARK', damage: 0.76, penPower: 34, shield: 1.88, shell: 1.55, color: 0x38bdf8 }
+  emp_ion: { short: 'SPARK', damage: 0.76, penPower: 34, shield: 1.88, shell: 1.55, color: 0x38bdf8 },
+  hot: { short: 'HOT', damage: 0.86, penPower: 26, shield: 0.9, shell: 1, color: 0xff6a1a },
+  rubber: { short: 'RUBBER', damage: 0.86, penPower: 22, shield: 1, shell: 0.8, color: 0xff5a7e },
+  honey: { short: 'HONEY', damage: 0.8, penPower: 24, shield: 1, shell: 0.95, color: 0xffb21e },
+  popcorn: { short: 'POPCORN', damage: 0.62, penPower: 26, shield: 1, shell: 0.95, color: 0xfff0c0 }
 };
 
 /** What the rounds make of a canister: how wide it bursts, how hard, how long it stuns machines, what it looks like. */
@@ -180,7 +184,11 @@ export const CANISTERS: Record<AmmoId, { radius: number; damage: number; stun: n
   hp_flesh: { radius: 6.2, damage: 0.72, stun: 0, color: '#ffb04a' },
   fmj: { radius: 4.4, damage: 1, stun: 0, color: '#ff8a3a' },
   ap_m: { radius: 2.8, damage: 1.55, stun: 0, color: '#ff5a2a' },
-  emp_ion: { radius: 5, damage: 0.45, stun: 2.4, color: '#5fd0ff' }
+  emp_ion: { radius: 5, damage: 0.45, stun: 2.4, color: '#5fd0ff' },
+  hot: { radius: 5, damage: 0.7, stun: 0, color: '#ff5a1a' },
+  rubber: { radius: 5, damage: 0.85, stun: 0, color: '#ff6f8e' },
+  honey: { radius: 5.4, damage: 0.65, stun: 0, color: '#ffb21e' },
+  popcorn: { radius: 5, damage: 0.55, stun: 0, color: '#ffe9b0' }
 };
 
 const OPTICS: Record<OpticId, { zoom: number; handling: number; spread: number }> = {

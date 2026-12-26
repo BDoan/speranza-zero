@@ -142,7 +142,7 @@ beside it.
   more shelves (48, 64, 80, 96 places), the workbench makes stranger things, the sick bay fills up medicine for half and then for nothing, a dog
   with a kennel digs something up during every raid, Grandma's kitchen has more on the menu, and Odile's radio brings lifts sooner and
   hears shut cases, then steps, through walls (14 m). All of it: `src/config/works.ts`.
-- **The workbench** has 71 recipes (`src/config/recipes.ts`): guns, parts, things to wear, rounds and things to throw, and Dr. Seva makes medicine.
+- **The workbench** has 75 recipes (`src/config/recipes.ts`): guns, parts, things to wear, rounds and things to throw, and Dr. Seva makes medicine.
   What is made costs about two thirds of what the shop takes, counting what its parts would have sold for.
 - **Meals**: one dish before a raid, it lasts for that raid. Famous Beans turn rolls into leaps. Everybody hears why. Eight dishes in `src/config/meals.ts`.
 - **Stars**: up to four plans can be starred. What they still need carries a star in every case, on the ground and on the shelf, and SELL ALL leaves it alone.
@@ -330,6 +330,15 @@ makes each of them from its first level on, out of one to three finds. They take
 | Farmhand .30 | 1,300 | 350, a copper coil and a cable clamp | 168 damage, across the valley | Slow fire, eight in the magazine |
 | Postman | 1,700 | 400, a gun part and a cable clamp | Straight and calm at a distance | Small bullets |
 | Porter | 2,400 | 700, a gun part and two lunch boxes | Ninety rounds in one go | Slow to raise, slow to walk with while firing, 4.6 seconds to load |
+
+**Rounds.** Four kinds only trade one strength for another: ball (free), soft 600, hard 1,600, spark 1,900. Four more do something of their own, in every gun that takes rounds:
+
+| Rounds | Shop | Workbench | What they do |
+| :--- | ---: | ---: | :--- |
+| Rubber | 900 | 240, a shoe and a bar of soap | Bounce off up to four walls, turn a little towards whoever is there, and hit 30 % harder after each |
+| Honey | 1,300 | 350, two seed tins and a lunch box | Each hit makes slower, down to 38 %. Whoever is covered is stuck for 1.5 seconds; then bees come for 5 seconds and fly on to the next one |
+| Popcorn | 1,500 | 450 and three popcorns | Six tenths of the damage wait inside and pop together 0.75 seconds after the last hit, 2.8 m wide |
+| Hot | 2,100 | 600 and two lamp oils (bench 2) | Burn for 3 seconds, past any shield, and set fire to whoever stands within 2.3 m |
 
 **Unusual guns** change what a fight is about instead of being a better carbine. Each one takes only some parts; the others
 stay at home and are not lost with it. Rivals carry them too, three kinds in each raid, and drop them. Bram sells them, the

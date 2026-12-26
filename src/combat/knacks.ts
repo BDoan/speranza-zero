@@ -16,9 +16,10 @@ import { Snaps } from '../fx/snaps';
 import { ui } from '../ui/scale';
 import type { EntityLight } from '../world/materials';
 import type { Gauge } from './arsenal';
-import { GUNS } from './ballistics';
+import { fits, GUNS } from './ballistics';
 import type { Ground, Sign } from './kit';
 import type { Knack, Make, Strike } from './knack';
+import { LOADS } from './loads';
 import { BILLS } from './own/bills';
 import { BODIES } from './own/bodies';
 import { FREIGHT } from './own/freight';
@@ -77,6 +78,8 @@ export class Knacks {
   private all = new Map<string, Knack>();
   private id = '';
   private now: Knack | null = null;
+  /** What the rounds do that are in the gun, besides hurting. */
+  private load: Knack | null = null;
   /** What the shot that is just leaving the gun has done so far. */
   private struck = new Map<Target, Strike>();
   private met = false;
@@ -105,6 +108,7 @@ export class Knacks {
 
   /** Another gun is in the player's hands. */
   public refit(): void {
+    this.reload();
     const id = this.me.loadout.weapon.own ?? '';
     if (id === this.id) return;
     this.now?.rest?.();
@@ -118,6 +122,19 @@ export class Knacks {
     if (PROPPED.has(id)) this.lent.fetch();
     if (!this.told.has(id)) this.lent.tell(OWN_GUNS[id].line);
     this.told.add(id);
+  }
+
+  /** Other rounds may be in it as well. */
+  private reload(): void {
+    const { weapon } = this.me.loadout;
+    const make = fits(weapon.platform, 'ammo') ? LOADS[weapon.ammo] : undefined;
+    const id = `load:${weapon.ammo}`;
+    if (make && !this.all.has(id)) this.all.set(id, make(this));
+    const next = make ? this.all.get(id)! : null;
+    if (next === this.load) return;
+    this.struck.clear();
+    this.load = next;
+    this.comic.learn(next?.cuts ?? []);
   }
 
   /** The trick of another gun, for one that cannot make up its mind. It has to see to the words itself. */
@@ -135,11 +152,12 @@ export class Knacks {
   /** The gun is about to hurt somebody. */
   public aim(d: Damage, t: Target): void {
     this.now?.aim?.(d, t);
+    this.load?.aim?.(d, t);
   }
 
   /** It has. */
   public hit(d: Damage, t: Target, r: HitResult): void {
-    if (!this.now) return;
+    if (!this.now && !this.load) return;
     this.met = true;
     this.end.copy(d.point);
     const s = this.struck.get(t);
@@ -159,10 +177,17 @@ export class Knacks {
     if (!this.met) this.end.copy(at);
   }
 
+  /** A bullet has met a wall, flying along `dir`. */
+  public wall(at: THREE.Vector3, dir: THREE.Vector3, normal: THREE.Vector3): void {
+    this.now?.wall?.(at, dir, normal);
+    this.load?.wall?.(at, dir, normal);
+  }
+
   /** Everything of one shot has left the gun. */
   public fired(): void {
     this.report();
     this.now?.fired?.(this.met, this.end);
+    this.load?.fired?.(this.met, this.end);
     this.met = false;
   }
 
@@ -170,7 +195,10 @@ export class Knacks {
     if (!this.struck.size) return;
     const all = [...this.struck.values()];
     this.struck.clear();
-    for (const s of all) this.now?.hit?.(s);
+    for (const s of all) {
+      this.now?.hit?.(s);
+      this.load?.hit?.(s);
+    }
   }
 
   public killed(t: Target): void {
@@ -405,7 +433,7 @@ export class Knacks {
     const p = this.me;
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].left -= dt) <= 0) this.timers.splice(i, 1)[0].fn();
     this.props.begin();
-    for (const k of this.all.values()) k.update?.(dt, k === this.now && p.alive && !p.car);
+    for (const k of this.all.values()) k.update?.(dt, (k === this.now || k === this.load) && p.alive && !p.car);
     this.props.end(dt);
     this.makeWay();
     this.bits.update(dt, p.yaw, p.pitch);

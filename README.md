@@ -60,6 +60,8 @@ gone, but a free kit always waits at the station.
   own: a double barrel that throws people, a rifle that rings, bouncing saw blades, canisters, lightning, turning barrels, a coat hanger
   that sends people off under a cocktail umbrella, a stapler with an alarm clock, a barbecue with a marshmallow on it, a lighthouse.
   What you pick is what you see in your hands.
+- **Eight kinds of rounds**, four of them odd: rubber ones that bounce off walls, honey that brings bees, popcorn that pops a moment
+  later, and hot ones that set fire to whoever stands too close.
 - **Thirteen odd attachments**: a rooster that points at enemies, opera glasses that put people behind walls on a stage, a
   trombone that plays higher and hits harder with every hit, a goldfish that forgets to count your shots, a jack-in-the-box
   whose tune ends with a bang.
@@ -69,7 +71,7 @@ gone, but a free kit always waits at the station.
 - **Three kinds of weather**: clear, frost and storm. The worse it is, the more there is to find.
 - **A base of your own**: the old top station of the cableway, high above the valley. Walk about, talk to everybody, look at the whole valley through a telescope, and bring your dog up well: six breeds,
   five tricks, one ball.
-- **A use for everything you carry home**: build up your stash, workbench, sick bay, kennel, kitchen and radio, make guns and gear from 71 recipes, or
+- **A use for everything you carry home**: build up your stash, workbench, sick bay, kennel, kitchen and radio, make guns and gear from 75 recipes, or
   let Grandma cook something before the raid. Star what you want, and what it needs is marked down in the valley.
 - **People who want things**: 42 odd requests by your neighbors and the dog, with odd rewards.
 - Three traders with jobs, a doctor and a second cable line the whole town is saving for.

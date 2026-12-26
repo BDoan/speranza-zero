@@ -612,3 +612,10 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Decision:** Six plain guns for 350 to 2,400 tokens. All are about as strong as the carbine over a whole magazine, and each has one thing it does better than anything else at its price, with a weakness to match.
   They share one file, one picture and the recordings of the four old guns, played higher or deeper.
 - **Consequences:** Losing one costs what one good find brings. 2.1 MB more to download, after the title. The dear plain guns keep their numbers. Real recordings for the six can come later without a change of the code's shape.
+
+## ADR-062: Rounds are tricks, like those of the guns there is only one of
+- **Status:** Accepted (26 December 2026; the owner asked for "different ammo types").
+- **Context:** The four kinds there were differ by numbers that nobody sees in a fight. The guns that belong to somebody already have a small interface for tricks (`Knack`): hit, wall, killed, every picture.
+- **Decision:** A kind of rounds is such a trick as well, and `Knacks` lets the gun's and the rounds' work side by side. Each new kind has to be understood without reading: fire, bounce, bees, popcorn. They hit weaker by themselves
+  and make up for it with what comes after. Only the player's rounds do this, as with the tricks of the guns.
+- **Consequences:** Every gun that takes rounds times 8 kinds, and all one-of-a-kind guns, mix without a line of code for any pair. A new kind is a numbers line, a recipe, a drawing and one function in `src/combat/loads.ts`.

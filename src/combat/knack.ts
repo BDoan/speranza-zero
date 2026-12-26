@@ -20,7 +20,7 @@ export interface Strike {
 }
 
 /**
- * What only one gun in the valley can do: the trick of a gun that belongs to somebody. In the player's hands only. It is made
+ * What only one gun in the valley can do: the trick of a gun that belongs to somebody. Some kinds of rounds have one as well. In the player's hands only. It is made
  * when the gun first comes into them, and lives as long as the raid, so that it remembers things while another gun is out.
  */
 export interface Knack {
@@ -35,6 +35,8 @@ export interface Knack {
   hit?(s: Strike): void;
   /** Everything of one shot has left the gun, and its hits have been told. `met`: somebody. `end`: where it has ended. */
   fired?(met: boolean, end: THREE.Vector3): void;
+  /** A bullet has met a wall there, flying along `dir`. Comes before `fired`. */
+  wall?(at: THREE.Vector3, dir: THREE.Vector3, normal: THREE.Vector3): void;
   /** The player has beaten somebody while this gun was in the hands. Comes before `hit`. */
   killed?(t: Target): void;
   /** True when this shot costs nothing. */

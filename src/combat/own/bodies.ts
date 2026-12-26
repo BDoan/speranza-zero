@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { Foe, rnd } from '../../ai/foe';
 import { Rival } from '../../ai/rival';
 import { isGiant, Warden } from '../../ai/wardens';
-import { isShade } from '../../engine/detail';
 import { faceOf } from '../../entities/brush';
 import { Cut, INK } from '../../fx/comic';
 import { dizzy } from '../../fx/gadgets';
@@ -12,6 +11,7 @@ import { chilled, deflated, powdered, shrunk, wool, wound } from '../../fx/trick
 import type { Make } from '../knack';
 import type { Knacks } from '../knacks';
 import type { Target } from '../targets';
+import { dye, Tint } from '../tint';
 import { personOf } from '../trick';
 
 /** Guns after which somebody is not quite the same: larger, smaller, colder, prettier, tied to a friend, or on the wrong way. */
@@ -41,10 +41,8 @@ const v = new THREE.Vector3();
 const w = new THREE.Vector3();
 const eye = new THREE.Vector3();
 const look = new THREE.Vector3();
-const tone = new THREE.Color();
-/** What a colour does to somebody: what it makes of their own colours, and what lies on top of those. */
-const ROSE = { paint: new THREE.Color(1.5, 0.42, 1), shine: new THREE.Color(0.95, 0.08, 0.44) };
-const FROST = { paint: new THREE.Color(0.75, 1.25, 1.9), shine: new THREE.Color(0.08, 0.14, 0.2) };
+const ROSE: Tint = { paint: new THREE.Color(1.5, 0.42, 1), shine: new THREE.Color(0.95, 0.08, 0.44) };
+const FROST: Tint = { paint: new THREE.Color(0.75, 1.25, 1.9), shine: new THREE.Color(0.08, 0.14, 0.2) };
 
 /** Everybody who has seen the light: in front of the gun with nothing in between, or right in the beam. */
 function dazzled(K: Knacks, beam: Set<Target>): Foe[] {
@@ -57,22 +55,6 @@ function dazzled(K: Knacks, beam: Set<Target>): Foe[] {
   });
   beam.clear();
   return all;
-}
-
-/** What somebody was painted with before. */
-const before = new WeakMap<THREE.Material, THREE.Color>();
-
-/** Paints over somebody, gun and all: `k` 0..1 of a colour. */
-function dye(f: Foe, { paint, shine }: typeof ROSE, k: number): void {
-  f.body.traverse((o) => {
-    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-    if (!m?.isMeshStandardMaterial || isShade(o)) return;
-    let was = before.get(m);
-    if (!was) before.set(m, (was = m.color.clone()));
-    m.color.copy(was).lerp(tone.copy(was).multiply(paint), k);
-  });
-  const light = personOf(f)?.light ?? (f instanceof Warden ? f.machine.light : null);
-  light?.uFlash.value.copy(shine).multiplyScalar(k);
 }
 
 /** A hand-painted sign that points at whoever stands below it. */
