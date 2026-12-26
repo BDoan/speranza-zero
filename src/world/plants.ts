@@ -6,8 +6,8 @@ import { Solids, Stretch } from './solids';
 
 export interface Plants {
   group: THREE.Group;
-  /** Grass and stones near the eye, detailed trees near the player. */
-  update(focus: THREE.Vector3, camera: THREE.Camera): void;
+  /** Grass and stones near the eye, detailed trees near the player. `paved`: whoever looks is among houses, where neither can be seen. */
+  update(focus: THREE.Vector3, camera: THREE.Camera, paved: boolean): void;
   /** 0 = no grass, 1 = everything. */
   setDetail(amount: number): void;
 }
@@ -220,7 +220,7 @@ export async function buildPlants(data: LevelData, solids: Solids, ground: Groun
       grass.visible = lush && !last.high;
       (grass.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(GRASS_COUNT * Math.min(1, amount));
     },
-    update(focus, camera) {
+    update(focus, camera, paved) {
       camera.getWorldDirection(dir);
       const l = Math.hypot(dir.x, dir.z) || 1;
       const dx = dir.x / l;
@@ -228,8 +228,8 @@ export async function buildPlants(data: LevelData, solids: Solids, ground: Groun
       near.uEye.value.set(camera.position.x + dx * GRASS_BOX * 0.36, camera.position.z + dz * GRASS_BOX * 0.36);
       // From the rope and from the base nobody sees a blade of grass or a stone, and all trees are far away.
       const high = camera.position.y > HIGH;
-      grass.visible = lush && !high;
-      for (const s of stones) s.visible = !high;
+      grass.visible = lush && !high && !paved;
+      for (const s of stones) s.visible = !high && !paved;
       if (high === last.high && Math.hypot(focus.x - last.x, focus.z - last.z) < 1.5 && dx * last.dx + dz * last.dz > 0.985) return;
       last.x = focus.x;
       last.z = focus.z;

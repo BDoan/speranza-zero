@@ -14,8 +14,8 @@ export function makeItem(templateId: string): LootItem {
   return { ...t, id: `raid_${Date.now().toString(36)}_${serial++}` };
 }
 
-/** What holds things. The last five are furniture that belongs to a house. */
-export type BoxKind = 'case' | 'pod' | 'bag' | 'safe' | 'wardrobe' | 'fridge' | 'locker' | 'light_bulb';
+/** What holds things. The last six are furniture that belongs to a house. */
+export type BoxKind = 'case' | 'pod' | 'bag' | 'safe' | 'wardrobe' | 'fridge' | 'locker' | 'light_bulb' | 'microwave';
 
 interface Table {
   odds: Record<LootRarity, number>;
@@ -48,7 +48,8 @@ const TABLES: Record<BoxKind, Table> = {
     more: 2.4,
     only: ['cable_clamp', 'radio_valve', 'polymer_plates', 'suppressor_baffle', 'ion_battery', 'optic_prism', 'lunch_box', 'safety_memo', 'foreman_whistle', 'crew_photo']
   },
-  light_bulb: { odds: { common: 0, rare: 0, epic: 0, mythic: 1 }, gear: 0, least: 1, more: 0, only: ['last_bulb'] }
+  light_bulb: { odds: { common: 0, rare: 0, epic: 0, mythic: 1 }, gear: 0, least: 1, more: 0, only: ['last_bulb'] },
+  microwave: { odds: { common: 0, rare: 0, epic: 0, mythic: 1 }, gear: 0, least: 1, more: 0, only: ['microwave'] }
 };
 
 /** Things that lie in these houses and nowhere else, by the folder of the house. */
@@ -56,14 +57,14 @@ const AT_HOME: Record<string, string[]> = {
   hotel: ['guest_soap', 'room_key', 'bathrobe', 'hotel_bell', 'guest_book', 'champagne', 'gold_bar'],
   power: ['lunch_box', 'safety_memo', 'foreman_whistle', 'crew_photo', 'copper_bar', 'gold_bar', 'last_bulb'],
   cinema: ['popcorn', 'film_reel', 'perfume', 'odd_shoe'],
-  town: ['popcorn', 'odd_shoe', 'mannequin_hand', 'fondue_fork', 'perfume', 'police_badge', 'film_reel', 'cuckoo_clock', 'tin_robot', 'station_watch', 'cow_bell', 'festival_cheese', 'train_ticket', 'rolling_trophy', 'microwave']
+  town: ['popcorn', 'odd_shoe', 'mannequin_hand', 'fondue_fork', 'perfume', 'police_badge', 'film_reel', 'cuckoo_clock', 'tin_robot', 'station_watch', 'cow_bell', 'festival_cheese', 'train_ticket', 'rolling_trophy'],
+  store: ['odd_shoe', 'mannequin_hand', 'perfume', 'fondue_fork', 'tin_robot', 'bathrobe', 'guest_soap', 'cuckoo_clock', 'microwave']
 };
 /** What is certain to lie in a box with this name, or how likely it is. */
 const SURE: Record<string, [string, number]> = {
   'FILM CANS': ['film_reel', 1],
   'UNSOLD SWEETS': ['popcorn', 1],
   'LOST PROPERTY': ['odd_shoe', 0.8],
-  DOORBUSTER: ['microwave', 1],
   'FIRST PRIZE': ['rolling_trophy', 1],
   'LOST LUGGAGE': ['station_watch', 0.4],
   'SLEEPER LUGGAGE': ['train_ticket', 0.7],
@@ -77,7 +78,13 @@ const SURE: Record<string, [string, number]> = {
   FRAGILE: ['festival_cheese', 0.6],
   SHOPPING: ['mannequin_hand', 0.5],
   "TOURIST'S CASE": ['perfume', 0.5],
-  SNACKS: ['popcorn', 1]
+  SNACKS: ['popcorn', 1],
+  'ODD SHOES': ['odd_shoe', 1],
+  TESTERS: ['perfume', 1],
+  "HUSBAND'S SECRET": ['perfume', 0.6],
+  'BATTERIES NOT INCLUDED': ['tin_robot', 1],
+  'WEDDING LIST': ['fondue_fork', 1],
+  'RETURNED GOODS': ['mannequin_hand', 0.8]
 };
 /** Machine hearts only come out of machines, the ledger never leaves the Concierge, the last bulb is in its socket, and some things there are only once: see SURE. */
 const NOT_IN_BOXES = ['leaper_gyro_core', 'bastion_reactor', 'firefly_fuel_cell', 'warden_eye', 'ledger', 'last_bulb', 'microwave', 'rolling_trophy', 'train_ticket'];
@@ -213,16 +220,17 @@ export class LootBox {
   }
 }
 
-const NAMES: Partial<Record<BoxKind, string>> = { safe: 'SAFE', wardrobe: 'WARDROBE', fridge: 'FRIDGE', locker: 'LOCKERS', light_bulb: 'THE LAST BULB' };
+const NAMES: Partial<Record<BoxKind, string>> = { safe: 'SAFE', wardrobe: 'WARDROBE', fridge: 'FRIDGE', locker: 'LOCKERS', light_bulb: 'THE LAST BULB', microwave: 'THE MICROWAVE' };
 /** What the loose cases of a house are. */
 const CASES: Record<string, string[]> = {
   hotel: ['SUITCASE', 'HAT BOX', 'TRAVEL CASE', "PORTER'S CASE"],
   power: ['TOOL BOX', 'SPARE PARTS', 'FIRST AID BOX', "PLUMBER'S CASE"],
   cinema: ['LOST UMBRELLAS', 'COATS', 'HANDBAG', 'BOX OFFICE'],
+  store: ['PARCEL', 'SHOPPING BAG', 'SPECIAL OFFER', 'GIFT WRAPPED'],
   town: ['LOST LUGGAGE', 'PICNIC BASKET', "TOURIST'S CASE", 'SHOPPING']
 };
 /** The harder it is to get to a floor, the more is left there: in the hotel from the lobby to the roof garden, in the dam from the cellar to the gallery. */
-const RICHER: Record<string, number[]> = { hotel: [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2], power: [1.5, 1.15, 1.3], cinema: [1.2, 1.3, 1.5], town: [1.1] };
+const RICHER: Record<string, number[]> = { hotel: [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2], power: [1.5, 1.15, 1.3], cinema: [1.2, 1.3, 1.5], store: [1.15, 1.15, 1.25, 1.25, 1.4], town: [1.1] };
 
 /** Everything in a house that can be searched. Somebody has been at some of it before. */
 export function searchable(house: House, arena: Arena, rich: number): LootBox[] {

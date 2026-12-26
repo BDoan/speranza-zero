@@ -25,6 +25,9 @@ TOP = S * 6
 def pic(w, name, a, b, c, d, part=(0, 0, 1, 1), mat='decal', tint=None, lit=None):
     """A part of a picture from the sign atlas on four corners: lower left, lower right, upper right,
     upper left. part: u0, v0, u1, v1 from the picture's lower left corner."""
+    if w.pictures is not None:
+        w.pictures.append((name, *(w.space @ Vector(p) for p in (a, b, c, d)), part, mat, tint, lit))
+        return
     x0, y0, pw, ph = w.atlas[name]
     u = [(x0 + pw * t) / ATLAS[0] for t in (part[0], part[2])]
     v = [1 - (y0 + ph * (1 - t)) / ATLAS[1] for t in (part[1], part[3])]

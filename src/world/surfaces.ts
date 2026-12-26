@@ -159,6 +159,8 @@ export interface Baked {
   main?: THREE.Texture;
   /** What a screen throws back into the hall. */
   film?: THREE.Texture;
+  /** `main` goes on floor by floor. */
+  sale?: boolean;
 }
 
 const FRAGMENT_HEAD = /* glsl */ `
@@ -172,6 +174,10 @@ vec3 surfaceData, bakedSky, bakedLamp, bakedMain;
   uniform vec3 uFilm;
   float bakedFilm;
   #define MAINS_ON uHall
+#elif defined( SALE )
+  uniform vec2 uSale;
+  float saleAt( float y ) { return smoothstep( - .6, .6, y - uSale.x ) * uSale.y; }
+  #define MAINS_ON saleAt( vWPos.y )
 #else
   #define MAINS_ON mainsAt( vWPos.x )
 #endif
@@ -305,13 +311,14 @@ irradiance += lampLight * PI;
 #endif
 `;
 
-function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sheet?: THREE.Texture, mains = !!baked?.main, film = !!baked?.film): THREE.MeshStandardMaterial {
+function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sheet?: THREE.Texture, mains = !!baked?.main, film = !!baked?.film, sale = !!baked?.sale): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ name, vertexColors: true, lightMap: baked?.light ?? null });
   const defines: Record<string, string> = {};
   if (!baked) defines.PIECES = '';
   if (baked?.lamp) defines.LAMPS = '';
   if (mains) defines.MAINS = '';
   if (film) defines.FILM = '';
+  if (sale) defines.SALE = '';
   if (sheet) defines.SHEET = '';
   if (name === 'iron') defines.CUT = '';
   m.defines = { ...m.defines, ...defines };
@@ -374,7 +381,7 @@ function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sh
 export const buildingMaterial = (stack: SurfaceStack, baked: Baked): THREE.MeshStandardMaterial => build('building', stack, baked);
 
 /** Furniture. It carries its light at its corners (`sky`, `glow`, `mains` with that of a film in its fourth part) instead of in a picture. */
-export const pieceMaterial = (stack: SurfaceStack, mains = false, film = false): THREE.MeshStandardMaterial => build('piece', stack, null, undefined, mains, film);
+export const pieceMaterial = (stack: SurfaceStack, { main, film, sale }: { main?: boolean; film?: boolean; sale?: boolean }): THREE.MeshStandardMaterial => build('piece', stack, null, undefined, !!main, !!film, !!sale);
 
 /** Signs, paint marks and stains that lie on other surfaces. */
 export function decalMaterial(sheet: THREE.Texture, baked: Baked): THREE.MeshStandardMaterial {

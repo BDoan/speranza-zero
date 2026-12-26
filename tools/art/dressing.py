@@ -9,6 +9,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 from build import WOOD, World, merge
+from hotel_inside import pic
 from kit import xf
 
 MAIN = (1.0, 0.0, 1.0)      # corners with this colour take the colour of the copy
@@ -46,6 +47,7 @@ class Dressing:
         self.swaps = {}          # names of rows that take turns with a second one, such as a door shut and open
         self.kit, self.boxes, self.default, self.size = {}, {}, {}, {}
         self.rounds = {}         # solids of large round pieces; those of small ones are boxes
+        self.pictures = {}       # signs on pieces. Only what belongs to the building itself can carry them
         self.make = {}
         info = json.load(open(f'{tex}/furniture.json'))
         old = set(bpy.data.objects)
@@ -97,8 +99,9 @@ class Dressing:
         if name in self.kit:
             return
         k = World(self.w.atlas, 3)
-        k.trim, k.fonts = None, self.w.fonts
+        k.trim, k.fonts, k.pictures = None, self.w.fonts, []
         self.make[name](k)
+        self.pictures[name] = k.pictures
         k.flush()
         ob = merge(k.parts, self.mats)
         ob.data.name, ob.data.use_fake_user = 'kit_' + name, True
@@ -121,6 +124,10 @@ class Dressing:
         if scale != 1:
             m = m @ Matrix.Scale(scale, 4)
         self.rows.append((name, m, w.zone, hexa(tint) or self.default[name], shade))
+        old, w.space = w.space, m
+        for sign in self.pictures.get(name, ()):
+            pic(w, *sign)
+        w.space = old
         if solid is False:
             return
         with w.at(x, y, z, yaw):

@@ -189,7 +189,7 @@ export class Cards {
     }
     if (this.step.e.dataset.step !== h.lead) {
       this.step.e.dataset.step = h.lead;
-      replay(this.step.e, 'new');
+      replay(this.step.e, 'next');
     }
   }
 

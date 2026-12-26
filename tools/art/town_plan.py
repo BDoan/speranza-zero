@@ -89,4 +89,4 @@ TREES = [('cypress', 28.3, -150.0, .85), ('cypress', 28.4, -133.9, .8), ('cypres
 ROOFS = [('LOAF & ORDER', (20.2, -98, 26.7, -91.3)), ('SOLE SURVIVOR', (10.3, -108.6, 17.4, -102.3)), ('POLICE', (-54.6, -171.4, -47.3, -163.3)), ('CAFÉ AU REVOIR', (-16.7, -177.4, -10.3, -166.3)),
          ('TOY SHOP', (61.3, -118.8, 68.4, -112.3)), ('GOODS SHED', (10, -229, 38, -215)), ('SIGNAL BOX', (-67, -217.5, -61, -212.5))]
 # What stands there for all to see, without a way in: x and y of its middle, and its name on the map.
-LANDMARKS = [(-24, -106, 'GALERIE'), (35, -142, 'CHURCH'), (26, -181, 'CHEESE WORKS'), (-37, -191, 'STATION'), (66, -85.5, 'MILL'), (0, -142, 'FONDUE')]
+LANDMARKS = [(35, -142, 'CHURCH'), (26, -181, 'CHEESE WORKS'), (-37, -191, 'STATION'), (66, -85.5, 'MILL'), (0, -142, 'FONDUE')]

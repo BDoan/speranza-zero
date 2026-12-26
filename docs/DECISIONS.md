@@ -634,3 +634,10 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Context:** A cinema needs films. Videos would cost megabytes, and a phone has only a few decoders. The joke with one's own shadow on the screen needs the real beam.
 - **Decision:** Three films are drawn with a few shapes on a small canvas. The hall's light is baked three times, and the game adds up daylight, lamps and film. Shadows on the screen are drawn from where people stand between lens and screen.
 - **Consequences:** 1.6 MB for a whole building, no video, no moving light to work out. A new film is one function in `src/world/reels.ts`.
+
+## ADR-065: Black Friday is a fight one has to order
+- **Status:** Accepted (26 December 2026).
+- **Context:** The queue before the department store has been waiting for its sale since the town was built. A building of three floors full of awake machines would be one more place to shoot one's way through.
+- **Decision:** At first the store is dark and nearly peaceful: its machines sleep in the beds that are for sale. Whoever pulls the switch in the office on the top floor gets the lamps, the moving stairs, the great door, and everybody at once, but they all want
+  the same microwave and care for nothing else. One can stand among them. Whoever takes it has all of them for enemies. It is worth 4,600 tokens, and it is always there.
+- **Consequences:** The player picks the moment, the way out, and whether it happens at all. The queue outside takes part, so it is gone afterwards. The microwave is no longer found anywhere else in the town.

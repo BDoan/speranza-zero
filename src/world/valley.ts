@@ -3,7 +3,7 @@ import { assets } from '../assets/loader';
 import { detailReady, rough, shade, showShades } from '../engine/detail';
 import { WeatherCondition } from '../types/game';
 import { Base } from './base';
-import { House, standing } from './house';
+import { bounds, House, standing } from './house';
 import { OPEN_AIR } from './sight';
 import { SolidData, Solids, Surface } from './solids';
 import { backdropMaterial, EntityLight, groundMaterial, installHaze, LIGHT_TOP, SUN_DIR, weatherUniforms } from './materials';
@@ -40,13 +40,15 @@ export interface LevelData extends SolidData {
 const LAKE = 20.3;
 /** Zones of the machine hall (tools/art/powerhouse.py) that no ray of the sun gets into: the hall, its cellar, the strong room. */
 const SUNLESS = [1, 2, 5];
-/** So far one can make out anything through the open doors of the cinema: metres. */
+/** So far one can make out anything through the open doors of cinema and store: metres. */
 const LOBBY_SHOWS = 60;
+/** From further inside of either, no tree of the valley shows between the houses across the street: metres to the nearest door. */
+const DOORSTEP = 9;
 
 /** The valley: ground, buildings, mountains, sky, plants, and the light on them. */
 export class Valley {
   public readonly group = new THREE.Group();
-  /** All that lies under the open sky. Deep inside the dam it is not drawn. */
+  /** All that lies under the open sky but the sky itself. Deep inside the dam it is not drawn. */
   private readonly outdoors = new THREE.Group();
   public readonly solids: Solids;
   public readonly data: LevelData;
@@ -59,7 +61,9 @@ export class Valley {
   public town!: House;
   /** The cinema of the town, from the inside. */
   public cinema!: House;
-  /** All four: whatever has furniture. */
+  /** Its department store, from the inside. */
+  public store!: House;
+  /** All five: whatever has furniture. */
   public houses: House[] = [];
   /** The old station high above, where the player is at home. It comes later, and shows only when somebody is in it. */
   public base: Base | null = null;
@@ -87,7 +91,7 @@ export class Valley {
     this.group.name = 'valley';
     this.sky = makeSky(parts.sky);
     this.group.add(this.outdoors);
-    this.outdoors.add(this.sky);
+    this.group.add(this.sky);
     this.setupSun();
     this.probe = readProbe(parts.probe);
   }
@@ -98,7 +102,7 @@ export class Valley {
     const L = 'level/';
     const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const stack = new SurfaceStack(renderer, aniso);
-    const [heights, data, far, probe, env, skyTex, levelLight, levelSun, groundLight, groundSun, splat, splatPixels, model, decals, house, town, works, cinema] = await Promise.all([
+    const [heights, data, far, probe, env, skyTex, levelLight, levelSun, groundLight, groundSun, splat, splatPixels, model, decals, house, town, works, cinema, store] = await Promise.all([
       assets.binary(`${L}ground.bin`),
       assets.json<LevelData>(`${L}level.json`),
       assets.binary(`${L}far.bin`),
@@ -117,6 +121,7 @@ export class Valley {
       House.load('town').then((h) => h.build(stack, aniso)),
       House.load('power'),
       House.load('cinema'),
+      House.load('store'),
       stack.load(OUTDOORS)
     ]);
     const h16 = new Int16Array(heights);
@@ -129,21 +134,23 @@ export class Valley {
     v.works = works;
     v.town = town;
     v.cinema = cinema;
-    // The cinema lies within the town, so it is asked first.
-    v.houses = [house, works, cinema, town];
+    v.store = store;
+    // Cinema and store lie within the town, so they are asked first.
+    v.houses = [house, works, cinema, store, town];
     v.rest = async () => {
       await stack.load(INDOORS);
       if (!v.base) {
         v.base = await Base.load(stack, aniso);
         v.group.add(v.base.group);
       }
-      await Promise.all([house.dress(stack), works.build(stack, aniso), cinema.build(stack, aniso)]);
+      await Promise.all([house.dress(stack), works.build(stack, aniso), cinema.build(stack, aniso), store.build(stack, aniso)]);
     };
-    for (const [name, [x, y, z, hx, hy, hz, yaw, kind, block]] of Object.entries(works.data.shut ?? {})) v.gates[name] = v.solids.addBox(x, y, z, hx, hy, hz, yaw, kind, block);
-    // The strong room will be open one day, so the ways lead there.
+    for (const [name, [x, y, z, hx, hy, hz, yaw, kind, block]] of Object.entries({ ...works.data.shut, ...store.data.shut })) v.gates[name] = v.solids.addBox(x, y, z, hx, hy, hz, yaw, kind, block);
+    // Strong room and store will be open one day, so the ways lead there.
     v.solids.setBox(v.gates.vault, 0);
+    v.solids.setBox(v.gates.galerie, 0);
     v.outdoors.add(house.group, town.group);
-    v.group.add(works.group, cinema.group);
+    v.group.add(works.group, cinema.group, store.group);
     v.addGround(groundMaterial(stack, (['soil', 'grass', 'gravel', 'asphalt', 'cliff', 'cobble'] as const).map(layerOf), splat, { light: groundLight, sun: groundSun }));
     v.addBackdrop(far, backdropMaterial(stack, layerOf('grass'), layerOf('cliff')));
     v.addWater(stack);
@@ -188,12 +195,12 @@ export class Valley {
 
   /** Is everything there that comes after the title? */
   public get complete(): boolean {
-    return this.house.built && this.works.built && this.cinema.built;
+    return this.house.built && this.works.built && this.cinema.built && this.store.built;
   }
 
   /** Shows the inside of the houses at once for as long as `render` takes, so that the graphics chip knows it before somebody walks in. */
   public display(render: () => void): void {
-    this.house.display(() => this.works.display(() => this.cinema.display(render)));
+    this.house.display(() => this.works.display(() => this.cinema.display(() => this.store.display(render))));
   }
 
   /** Call after every rendered frame. */
@@ -363,7 +370,7 @@ export class Valley {
 
   /** Puts somebody into the light of the place they stand in. Returns how bright it is there: 1 like open ground. */
   public lightOn(at: { x: number; y: number; z: number }, light: EntityLight): number {
-    light.uSunHere.value = SUNLESS.includes(this.works.sight!.part(at)) || this.cinema.sight!.part(at) ? 0 : 1;
+    light.uSunHere.value = SUNLESS.includes(this.works.sight!.part(at)) || this.cinema.sight!.part(at) || this.store.sight!.part(at) ? 0 : 1;
     return this.lightAt(at, light.uAmb.value, light.uGlow.value).g + light.uGlow.value.g / this.probe.open;
   }
 
@@ -444,19 +451,32 @@ export class Valley {
     weatherUniforms.uWind.value.set((0.05 + 0.07 * gust) * (1 + wind * 3), (0.03 + 0.04 * gust) * (1 + wind * 3));
     this.works.update(camera);
     this.cinema.update(camera);
+    this.store.update(camera);
     const { sight } = this.works;
-    // Whoever is deep inside of one of the two sees nothing of the other.
-    this.works.group.visible = this.cinema.sight!.shows(OPEN_AIR);
-    this.cinema.group.visible = sight!.shows(OPEN_AIR) && this.cinema.bounds.distanceToPoint(camera.position) < LOBBY_SHOWS;
-    this.outdoors.visible = this.works.group.visible && sight!.shows(OPEN_AIR);
+    // Whoever is deep inside of one of the three sees nothing of the others.
+    const inner = [this.works, this.cinema, this.store];
+    const near = (h: House): boolean => h === this.works || h.bounds.distanceToPoint(camera.position) < LOBBY_SHOWS;
+    for (const h of inner) h.group.visible = near(h) && inner.every((o) => o === h || o.sight!.shows(OPEN_AIR));
+    this.outdoors.visible = inner.every((h) => h.sight!.shows(OPEN_AIR));
+    // It also shows through the glass dome of the store.
+    this.sky.visible = this.outdoors.visible || this.store.group.visible;
     // Where the sun does not come in, its shadows stay as they are.
-    const sunny = this.outdoors.visible || (this.works.group.visible && this.works.data.parts!.some(([k]) => !SUNLESS.includes(k) && sight!.shows(k)));
+    const sunny = this.outdoors.visible || (this.works.group.visible && this.works.data.parts!.some(([k]) => !SUNLESS.includes(k) && sight!.shows(k))) || this.store.sight!.part(camera.position) > 0;
     if (sunny && !s.shadow.autoUpdate) s.shadow.needsUpdate = true;
     s.shadow.autoUpdate = sunny;
     if (!this.outdoors.visible) return;
-    this.plants?.update(focus, camera);
-    this.house.update(camera);
-    this.town.update(camera);
+    // From inside one sees only as much of the world as doors and windows let through.
+    const eye = Valley.f.setFromMatrixPosition(camera.matrixWorld);
+    const home = inner.find((h) => h.sight!.part(eye) !== OPEN_AIR);
+    const through = home?.sight ?? null;
+    if (this.plants) {
+      const paved = home === this.cinema || home === this.store;
+      this.plants.group.visible = !paved || through!.off(eye) < DOORSTEP;
+      if (this.plants.group.visible) this.plants.update(focus, camera, paved);
+    }
+    for (const m of this.outdoors.children) if (m instanceof THREE.Mesh) m.visible = !through || through.holds(OPEN_AIR, bounds(m));
+    this.house.update(camera, through);
+    this.town.update(camera, through);
   }
 
   private static sky = new THREE.Color();

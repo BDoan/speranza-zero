@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { assets } from '../assets/loader';
 import { detailReady, draw, refine } from '../engine/detail';
-import { LIGHT_TOP, mainsAt, weatherUniforms } from './materials';
+import { LIGHT_TOP, mainsAt, saleAt, weatherUniforms } from './materials';
 import { OPEN_AIR, Part, Sight, Way } from './sight';
 import type { SolidData } from './solids';
 import { Baked, buildingMaterial, decalMaterial, ironMaterial, lakeMaterial, pieceMaterial, SurfaceStack } from './surfaces';
@@ -36,6 +36,8 @@ export interface HouseData {
   main: boolean;
   /** It is a cinema: `main` burns as long as no film runs. */
   film?: boolean;
+  /** It is a department store: `main` goes on floor by floor, once the sale begins. */
+  sale?: boolean;
   /** Pieces that move, by name: their rows. */
   loose?: Record<string, number>;
   /** Pieces that take turns, by name: the row that stands there at first, and the other. */
@@ -165,7 +167,7 @@ export class House {
       data.film ? assets.texture(`${name}/film.webp`, { srgb: true, channel: 1 }) : undefined,
       assets.texture(`${name}/signs.webp`, { srgb: true, aniso })
     ]);
-    const baked: Baked = { light, sun, lamp, main, film };
+    const baked: Baked = { light, sun, lamp, main, film, sale: data.sale };
     const wall = buildingMaterial(stack, baked);
     const looks: Record<string, THREE.Material> = { decal: decalMaterial(signs, baked), iron: ironMaterial(signs, baked), water: lakeMaterial() };
     for (const m of standing(shell.scene)) {
@@ -182,7 +184,7 @@ export class House {
   /** What stands in it. */
   public async dress(stack: SurfaceStack): Promise<this> {
     const [kit, pieces] = await Promise.all([assets.model(`${this.name}/kit.glb`), assets.pixels(`${this.name}/pieces.png`)]);
-    await this.furnish(readKit(kit.scene), pieces, pieceMaterial(stack, this.data.main, this.data.film));
+    await this.furnish(readKit(kit.scene), pieces, pieceMaterial(stack, this.data));
     return this;
   }
 
@@ -250,7 +252,7 @@ export class House {
       return [`${large ? 'large' : 'small'}|${Math.floor(x / TOWN.piece)}|${Math.floor(z / TOWN.piece)}`, { front: far, inside: far }];
     }
     const room = rooms.findIndex(([a, b, c, d]) => x > a && x < c && z > b && z < d);
-    if (this.sight) return [zone === CREW || this.data.film ? `${room}|${room >= 0 ? 0 : Math.floor(x / PIECE)}` : `-1|${Math.floor(x / PIECE)}`, PARTED];
+    if (this.sight) return [zone === CREW || this.data.film || this.data.sale ? `${room}|${room >= 0 ? 0 : Math.floor(x / PIECE)}` : `-1|${Math.floor(x / PIECE)}`, PARTED];
     const [x0, z0, nx, nz, , y0, step] = people[0];
     const floor = Math.round((y - y0 - 0.6) / step);
     const inRoom = zone > HALL && zone !== TORN && room >= 0;
@@ -502,17 +504,18 @@ export class House {
     return null;
   }
 
-  /** Hides the rooms nobody can look into. */
-  public update(camera: THREE.Camera): void {
+  /** Hides the rooms nobody can look into. `through`: whoever looks is in another house, and sees this one through its doors and windows. */
+  public update(camera: THREE.Camera, through: Sight | null = null): void {
     const eye = P.setFromMatrixPosition(camera.matrixWorld);
     const { sight } = this;
     sight?.look(camera);
     const inside = sight ? sight.part(eye) !== OPEN_AIR : this.bounds.containsPoint(eye);
     if (sight) for (const w of this.walls) w.mesh.visible = w.zone > OPEN_AIR ? sight.shows(w.zone) : this.data.parts!.some(([k]) => sight.shows(k));
+    else for (const { mesh } of this.walls) mesh.visible = !through || through.holds(OPEN_AIR, bounds(mesh));
     for (const c of this.cells) {
       const [far, rise] = inside ? c.inside : c.front;
       const off = c.box.distanceToPoint(eye);
-      c.mesh.visible = Math.max(c.box.min.y - eye.y, eye.y - c.box.max.y) < rise && off < far && (!sight || sight.holds(c.zone, c.box));
+      c.mesh.visible = Math.max(c.box.min.y - eye.y, eye.y - c.box.max.y) < rise && off < far && (!sight || sight.holds(c.zone, c.box)) && (!through || through.holds(OPEN_AIR, c.box));
       if (c.mesh.visible) draw(c.mesh, SIMPLE.filter((d) => off > d).length);
     }
   }
@@ -546,12 +549,12 @@ export class House {
       sky.setRGB(get(l.sky, 0), get(l.sky, 1), get(l.sky, 2));
       lamp.setRGB(get(l.lamp, 0), get(l.lamp, 1), get(l.lamp, 2));
       const { uHall, uFilm } = weatherUniforms;
-      const on = l.film ? uHall.value : l.main ? mainsAt(at.x) : 0;
+      const on = l.film ? uHall.value : !l.main ? 0 : this.data.sale ? saleAt(at.y) : mainsAt(at.x);
       if (on) for (const [o, c] of RGB.entries()) lamp[c] += get(l.main!, o) * on;
       if (l.film) for (const c of RGB) lamp[c] += get(l.film, 1) * uFilm.value[c];
       if (!this.sight?.part(at)) return Math.max(0, Math.min(1, edge));
       // Under a thick roof no daylight mixes in, except behind the doors.
-      if (l.film) return Math.min(1, this.sight.off(at));
+      if (l.film || this.data.sale) return Math.min(1, this.sight.off(at));
       const [, z1, , n, , , , w1] = this.light[0].grid;
       return Math.max(0, Math.min(1, z1 + n * w1 - at.z));
     }
@@ -614,6 +617,11 @@ function readPeople(im: ImageData, { people, main, film }: HouseData): Lamplight
     from += n;
     return out;
   });
+}
+
+/** The box round something that never moves. */
+export function bounds(mesh: THREE.Mesh): THREE.Box3 {
+  return (mesh.userData.box ??= new THREE.Box3().setFromObject(mesh));
 }
 
 /** The meshes of a file with their places worked out, named after their nodes. */

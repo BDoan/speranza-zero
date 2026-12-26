@@ -101,6 +101,8 @@ export class Nav {
   private readonly hot: Uint8Array;
   /** Places behind a door that is shut. */
   private readonly away: Uint8Array;
+  /** Places nobody gets through at the moment. */
+  private readonly barred: Uint8Array;
 
   constructor(private solids: Solids) {
     const L = solids.limit;
@@ -145,6 +147,7 @@ export class Nav {
     this.key = new Float32Array(n);
     this.hot = new Uint8Array(n);
     this.away = new Uint8Array(n);
+    this.barred = new Uint8Array(n);
     this.build();
   }
 
@@ -160,11 +163,20 @@ export class Nav {
 
   /** The door to a room is shut (or open again): until then nobody makes up their mind to go there. */
   public close(r: Area, shut: boolean): void {
+    this.mark(this.away, r, shut);
+  }
+
+  /** A gate that other ways lead round is shut (or open again): until then no way leads through it. */
+  public bar(r: Area, shut: boolean): void {
+    this.mark(this.barred, r, shut);
+  }
+
+  private mark(what: Uint8Array, r: Area, on: boolean): void {
     const p = Nav.p;
     for (let k = 0; k < this.count; k++) {
       if (Math.abs(this.high[k] - r.y) >= STOREY) continue;
       this.place(k, p);
-      if (p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1) this.away[k] = shut ? 1 : 0;
+      if (p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1) what[k] = on ? 1 : 0;
     }
   }
 
@@ -660,7 +672,7 @@ export class Nav {
       }
       for (let d = 0; d < 8; d++) {
         const o = this.next[k * 8 + d];
-        if (o < 0 || this.done[o] === run) continue;
+        if (o < 0 || this.done[o] === run || this.barred[o]) continue;
         const room = this.room[o];
         if (room < wide) continue;
         // No cutting across corners.
@@ -724,7 +736,7 @@ export class Nav {
       const d = WAY[(nz - z + 1) * 3 + nx - x + 1];
       if (d === 8) continue;
       k = this.next[k * 8 + d];
-      if (k < 0 || this.room[k] < wide || (this.hot[k] && !this.hot[a] && !this.hot[b])) return false;
+      if (k < 0 || this.room[k] < wide || this.barred[k] || (this.hot[k] && !this.hot[a] && !this.hot[b])) return false;
       x = nx;
       z = nz;
     }

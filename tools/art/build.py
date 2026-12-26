@@ -55,6 +55,7 @@ class World(Kit):
         self.room = 1.0      # how much of the light map a part gets, per metre
         self.tile = 1.0      # makes the surface pictures larger on huge things
         self.zone = 0        # which part of a building this belongs to, for hiding what cannot be seen
+        self.pictures = None    # a piece of furniture only lists its signs here: they are stuck on where it stands
         self.flats = {}
 
     # ------------------------------------------------------------ frames and solids

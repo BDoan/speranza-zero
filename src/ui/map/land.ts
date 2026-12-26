@@ -277,8 +277,8 @@ export class Land {
 
   /** Sorts everything solid by what it is to somebody who stands beside it. */
   private build(): void {
-    const { solids, data, house, works, cinema } = this.valley;
-    this.houses.push(this.house(GAME.hotel, house.data), this.house(GAME.hall, works.data, 'BG1D'), this.house('LUX', cinema.data, 'SB'));
+    const { solids, data, house, works, cinema, store } = this.valley;
+    this.houses.push(this.house(GAME.hotel, house.data), this.house(GAME.hall, works.data, 'BG1D'), this.house('LUX', cinema.data, 'SB'), this.house('GALERIE', store.data));
     const inside = (x: number, z: number): House | undefined => this.houses.find((h) => x > h.x0 - 0.8 && x < h.x1 + 0.8 && z > h.z0 - 0.8 && z < h.z1 + 0.8);
     const drowned = (x: number, z: number, high: number): boolean => this.surface.some(([x0, z0, x1, z1, y]) => x > x0 && x < x1 && z > z0 && z < z1 && high < y);
     /** `wide`: half of its smaller side. */
