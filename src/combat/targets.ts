@@ -50,6 +50,8 @@ export interface Target {
   readonly reach: number;
   /** Machines take it for one of theirs. */
   readonly masked?: boolean;
+  /** Has only just arrived: nobody has noticed yet. */
+  readonly unnoticed?: boolean;
   center(out: THREE.Vector3): THREE.Vector3;
   /** Where to aim: chest, or a weak spot that is in view. */
   aimAt(out: THREE.Vector3): THREE.Vector3;

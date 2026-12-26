@@ -164,6 +164,8 @@ export class Player implements Target {
   /** Makes it harder to see: smaller is better hidden. */
   public cover = 1;
   public hidden = false;
+  /** Has only just arrived: nobody sees or hears it yet. */
+  public unnoticed = false;
   /** Seconds since the last hit, the last shot. */
   public calm = 99;
   public quiet = 99;

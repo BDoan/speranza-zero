@@ -212,7 +212,7 @@ const ALSO: Record<string, IconName> = {
 const known = (name: string): string => ALSO[name] ?? name;
 
 /** What is within reach of a hand. All others are cases. */
-const REACH: Record<string, IconName> = { lift: 'lift', bag: 'pack', power: 'bolt', hat: 'helmet' };
+const REACH: Record<string, IconName> = { lift: 'lift', bag: 'pack', power: 'bolt', hat: 'helmet', reel: 'reel' };
 export const reachIcon = (kind: string): IconName => REACH[kind] ?? 'case';
 
 /** An icon as SVG text. */

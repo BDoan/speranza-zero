@@ -12,6 +12,7 @@ from shapely import affinity
 from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
+import cinema_plan
 import furnish as f_
 import ground
 import town_plan as plan
@@ -695,8 +696,16 @@ def cinema(w, d):
     # Sides and back: brick, with the way out.
     for k in 'NSW':
         f = side[k]
+        way = {'N': 22.5, 'S': 3.0}.get(k)          # the doors that stand open
+        hole = box(way - .75, CURB, way + .75, CURB + 2.3) if way else Polygon()
         w.room = .55
-        f.sheet(w, box(0, -.35, f.len, body), 0, 'brick', BRICK)
+        f.sheet(w, box(0, -.35, f.len, body).difference(hole), 0, 'brick', BRICK)
+        if way:
+            reveal(w, f, hole, -.35, 0, 'plain', WINE, sill=False)
+            a, b = f.p(way - .75, 0, -.4), f.p(way + .75, 0, .1)
+            floors(w, box(min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y)), CURB, 'concrete', (.9, .88, .84))
+            for s in (way - .81, way + .81):
+                f.box(w, 'plate', (.12, .08, 2.42), s, CURB + 1.21, .0, WINE)
         w.room = .4
         band(w, f, body - .5, [(0, 0), (.12, .08), (.12, .2), (.2, .3), (.2, .5), (0, .5)], 'plaster', TRIM, turn=(True, True))
         f.box(w, 'stone', (f.len + .1, .12, .9), f.len / 2, .10, .0, PLINTH)
@@ -705,8 +714,9 @@ def cinema(w, d):
             if k != 'S' or i not in (2, 3, 4):
                 f.box(w, 'brick', (.6, .36, body - .6), s, (body - .6) / 2, .0, BRICK)
         for s in ((7.5, 22.5) if k != 'S' else (3.0, 27.0)):
-            f.box(w, 'plate', (1.5, .12, 2.3), s, CURB + 1.15, .0, WINE)
-            f.box(w, 'plain', (.9, .05, .05), s, 1.15, .10, STEEL)
+            if s != way:
+                f.box(w, 'plate', (1.5, .12, 2.3), s, CURB + 1.15, .0, WINE)
+                f.box(w, 'plain', (.9, .05, .05), s, 1.15, .10, STEEL)
             f.box(w, 'concrete', (2.0, .7, .12), s, 2.62, .30, (.9, .88, .84))
             f.box(w, 'concrete', (1.9, .8, CURB), s, CURB / 2, .4, (.9, .88, .84))
     # What one sees from the lift.
@@ -732,7 +742,13 @@ def cinema(w, d):
         band(w, st[k], 14.9, [(0, 0), (.12, .06), (.12, .3), (0, .36)], 'plaster', TRIM, turn=(True, True))
     sheet(w, box(-56.6, -152.5, -47, -131.5), (0, 0, 15.2), (1, 0, 0), (0, 1, 0), Z, 'concrete', (.72, .72, .74))
     w.solid((9.6, 21, 15.2 - body), (-51.8, -142, (15.2 + body) / 2), 0, STONE)
-    blocks(w, box(*r).difference(box(x1 - 2.9, y0 + 9.6, x1 + 1, y0 + 20.4)), -.4, body + .2)
+    # Solid is what lies round the rooms: the walls between them come with the inside (cinema.py).
+    ring = box(*r).difference(unary_union([box(x1 - 2.9, y0 + 9.6, x1 + 1, y0 + 20.4), *(box(*q) for q in cinema_plan.HOLLOW)]))
+    doors, low = unary_union([box(*q) for q, _ in cinema_plan.OUTSIDE]), CURB + min(h for _, h in cinema_plan.OUTSIDE)
+    blocks(w, ring.difference(doors), -.4, low)
+    blocks(w, ring, low, body + .2)
+    for q, top in cinema_plan.DOORS:
+        blocks(w, box(*q), top, body + .2)
     w.solid((2.9, 10.8, body - 3.4), (x1 - 1.45, y0 + 15, (body + 3.5) / 2), 0, STONE)
     w.solid((.5, 19, 5), (x1 - .25, y0 + 15, body + 2.4), 0, STONE)
 
@@ -772,7 +788,8 @@ def foyer(w, d, f, mouth):
     low = box(mouth.bounds[0], CURB, mouth.bounds[2], mouth.bounds[3])
     w.room = .8
     reveal(w, f, low, -deep, 0, 'plain', TEAL, sill=False)
-    f.sheet(w, low, -deep, 'plain', IVORY)
+    inner = (12.65, 17.35)         # these two of the four doors stand open: their leaves belong to the lobby
+    f.sheet(w, low.difference(unary_union([box(s - .85, CURB, s + .85, CURB + 2.5) for s in inner])), -deep, 'plain', IVORY)
     v = [f.p(9.6, 3.58, -deep), f.p(20.4, 3.58, -deep), f.p(20.4, 3.58, 0), f.p(9.6, 3.58, 0)]
     quad(w, *(v if (v[1] - v[0]).cross(v[2] - v[1]).z < 0 else v[::-1]), 'plain', IVORY)
     for i in range(12):
@@ -783,9 +800,12 @@ def foyer(w, d, f, mouth):
     a, b = f.p(9.6, 0, -deep - .1), f.p(20.4, 0, .2)
     m = (a + b) / 2
     w.floor((abs(a.x - b.x), abs(a.y - b.y)), (m.x, m.y), CURB, kind=STONE)
-    for s in (10.75, 12.65, 17.35, 19.25):
+    for s in (10.75, 19.25):
         with f.at(w, s, CURB, -deep + .04):
             d.put('cinema_doors', 0, 0, 0, 0, solid=False)
+    for s in inner:
+        for q in (s - .90, s + .90):
+            f.box(w, 'plain', (.10, .06, 2.6), q, CURB + 1.3, -deep + .0, GOLD)
     f.box(w, 'plain', (10.8, .08, .10), 15, 2.72, -deep + .04, GOLD)
     bulbs(w, f.p(10, 3.05, -deep), f.p(20, 3.05, -deep), f.out, .5, .13, seed=6)
     for s, n, name in ((9.6, 1, 'film2'), (20.4, -1, 'film1')):

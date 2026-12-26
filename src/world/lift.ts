@@ -57,6 +57,8 @@ export class Lift implements Ride {
   /** Seconds until this lift can be called again. */
   public rest = 0;
   public passenger = false;
+  /** It has brought the player. It does not come back. */
+  public arrived = false;
   /** The power is off. */
   public dead = false;
   /** 0 shut, 1 open. */
@@ -178,7 +180,7 @@ export class Lift implements Ride {
   }
 
   public canCall(): boolean {
-    return this.data.exit && !this.dead && this.state === 'away' && this.rest <= 0;
+    return !this.dead && this.state === 'away' && this.rest <= 0;
   }
 
   /** `share`: how much of the usual wait it takes. */
@@ -201,7 +203,7 @@ export class Lift implements Ride {
   public arrive(seconds: number): void {
     this.go('coming');
     this.time = LIFT_WAIT - seconds;
-    this.passenger = true;
+    this.passenger = this.arrived = true;
     this.s = this.place(seconds);
     this.move(0);
   }
@@ -278,7 +280,7 @@ export class Lift implements Ride {
       this.hum = null;
     }
     // The orange lamp on the roof turns while the lift is on its way or waits.
-    if (this.data.exit && this.state !== 'away' && this.state !== 'gone') {
+    if (!this.arrived && this.state !== 'away' && this.state !== 'gone') {
       this.blink -= dt;
       if (this.blink <= 0) {
         this.blink = 0.62;

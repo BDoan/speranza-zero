@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Arena, NoiseKind, Tokens } from '../ai/arena';
 import { Chatter, Talker, talks } from '../ai/chatter';
-import { Director } from '../ai/director';
+import { Director, type Landing } from '../ai/director';
 import { Foe, rnd } from '../ai/foe';
 import { Nav } from '../ai/nav';
 import { dressAhead, Rival, Somebody, Squad } from '../ai/rival';
@@ -48,6 +48,15 @@ import { Stage } from './stage';
 export const RAID_SECONDS = 720;
 /** Seconds of the ride down at the start. */
 const RIDE_IN = 8.2;
+/** Seconds nobody notices the player after the doors have opened, as long as the player stays this close to the station: metres. */
+const UNNOTICED = 25;
+const DOORSTEP = 15;
+/** Seconds until those who live next to the station come home. */
+const BACK_TO_NORMAL = 100;
+/** Metres: whoever is this close does not wait for the others. */
+const TOO_CLOSE = 9;
+/** Metres: this close somebody who is lost in a film still hears a friend call. */
+const BESIDE = 4;
 /** Metres above the sea: the floor of the valley. */
 export const VALLEY = 1480;
 
@@ -68,6 +77,8 @@ export interface RaidSetup {
   known?: readonly string[];
   /** Has never come home before, and is shown the way. */
   first?: boolean;
+  /** The sign of the lift that brings the player, if it is not to be left to chance. */
+  from?: string;
 }
 
 export interface RaidEvents {
@@ -131,6 +142,12 @@ export class Raid implements Arena {
   public fade = 0;
   public xp = 0;
   private entry!: Lift;
+  /** With which lift the last raid began. */
+  private static before = '';
+  /** How hard hits are at this rank. */
+  private danger = 1;
+  /** Seconds since the doors have opened, or -1. */
+  private landed = -1;
   private shots = new Shots(this, (gun, light) => this.rack.thrown(gun, light));
   public readonly arsenal: Arsenal;
   public readonly kit: Kit;
@@ -236,7 +253,7 @@ export class Raid implements Arena {
     this.pouch = setup.pouch.map((i) => ({ ...i }));
     this.skill = Math.min(1.45, 1 + 0.06 * (setup.rank - 1));
     this.player = new Player(this, rack, setup.loadout, setup.outfit, setup.boons);
-    this.player.threat = Math.min(1.6, 0.92 + 0.09 * (setup.rank - 1));
+    this.danger = Math.min(1.6, 0.92 + 0.09 * (setup.rank - 1));
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
     this.arsenal = new Arsenal(this, {
       seen: (d, t, r) => this.seenHit(d, t, r),
@@ -285,11 +302,12 @@ export class Raid implements Arena {
     this.shots.onHit = (d, t, r) => this.seenHit(d, t, r);
     this.dropped.onTake = (kind, p) => this.takeScrap(kind, p);
 
+    const from = setup.from ?? this.draw();
     valley.data.stations.forEach((s) => {
       const path = valley.data.lifts.find((l) => l.sign === s.sign)!.path;
       const l = new Lift(s, path, this);
-      if (s.exit) this.lifts.push(l);
-      else this.entry = l;
+      if (s.sign === from) this.entry = l;
+      else this.lifts.push(l);
     });
     const rich = setup.weather === 'cold_snap' ? 1.35 : setup.weather === 'hurricane' ? 1.5 : 1;
     valley.data.crates.forEach((c, i) => {
@@ -309,10 +327,49 @@ export class Raid implements Arena {
     sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
 
     this.works = new Works(this, valley, this.lifts.find((l) => l.dock.y > 10)!, setup.rank);
-    this.town = new Town(this, valley.town, setup.rank);
+    this.town = new Town(this, valley, setup.rank);
     this.director = new Director(this, valley.house.bounds, setup.rank);
     this.director.begin();
     this.startRide();
+  }
+
+  /** Which lift brings the player: any that has power, but not the same one twice in a row. The first ever is always the same. */
+  private draw(): string {
+    const { stations } = this.valley.data;
+    if (this.setup.first) return stations.find((s) => !s.exit)!.sign;
+    const all = stations.filter((s) => s.dock[1] < 10 && s.sign !== Raid.before).map((s) => s.sign);
+    return (Raid.before = all[Math.floor(Math.random() * all.length)]);
+  }
+
+  /** The lift that has brought the player has done enough for today. */
+  private spent(): void {
+    this.sound.play('deny', null, 0.6);
+    this.tell('It has done one trip today and wants a lie-down. Take any other lift.', 'info');
+  }
+
+  /** Beside this lift nobody waits for the first while. */
+  public get landing(): Landing {
+    return { at: this.entry.center, quiet: this.landed < BACK_TO_NORMAL };
+  }
+
+  /** At first only a few dare to come. The longer it takes, the more they are, and all the more when somebody calls a lift. */
+  public crowded(by: Target, grudge: number): boolean {
+    const p = this.player;
+    if (grudge > 1 || by.pos.distanceTo(p.pos) < TOO_CLOSE) return false;
+    const most = 3 + Math.floor(this.setup.rank / 3) + Math.min(3, Math.floor(Math.max(0, this.landed) / 80)) + (this.lifts.some((l) => l.state !== 'away') ? 2 : 0);
+    let n = 0;
+    for (const f of this.foes) if (f.alive && f !== by && f.mode === 'fight' && f.track?.target === p) n++;
+    return n >= most;
+  }
+
+  /** Nobody expects somebody new, until that somebody walks off, shoots, or stands about for too long. */
+  private arriving(dt: number): void {
+    const p = this.player;
+    if (this.landed >= 0) this.landed += dt;
+    p.unnoticed = this.landed < UNNOTICED && (this.landed < 0 || (p.quiet > this.landed && p.pos.distanceTo(this.entry.center) < DOORSTEP));
+    if (!p.unnoticed && this.landed < UNNOTICED) this.landed = UNNOTICED;
+    // The first hits hurt less.
+    p.threat = this.danger * (0.5 + 0.5 * Math.min(1, Math.max(0, this.landed) / BACK_TO_NORMAL));
   }
 
   private weather(root: THREE.Scene): void {
@@ -344,7 +401,7 @@ export class Raid implements Arena {
     // Looking out over the valley, the way the cabin goes.
     p.place(l.car.position, l.car.rotation.y + Math.PI);
     p.pitch = -0.16;
-    this.hud.title = { name: GAME.map, sub: { clear: 'A CLEAR MORNING', cold_snap: 'HARD FROST · STAY WARM', hurricane: 'STORM · THUNDER HIDES YOUR STEPS' }[this.setup.weather], age: 0 };
+    this.hud.title = { name: GAME.map, sub: `LIFT ${l.name.slice(1)} · ${{ clear: 'A CLEAR MORNING', cold_snap: 'HARD FROST · STAY WARM', hurricane: 'STORM · THUNDER HIDES YOUR STEPS' }[this.setup.weather]}`, age: 0 };
   }
 
   private endRideIn(): void {
@@ -360,11 +417,16 @@ export class Raid implements Arena {
     p.pitch = pitch;
     this.ride = null;
     this.began = true;
-    if (!this.setup.first) this.events.onFeed('Take what you can. Call a lift to get home.', 'info');
+    this.landed = 0;
+    if (!this.setup.first) this.events.onFeed('Take what you can. Any other lift takes you home.', 'info');
     const robbed = this.foes.find((x) => x instanceof Rival && this.owes(x.call));
     if (robbed) this.events.onFeed(`${robbed.name} is down here, and wants ${ownGun(robbed.name)!.name.toUpperCase()} back.`, 'bad');
     // The cabin goes back up without you.
-    this.later(26, () => l.state === 'open' && !l.inside(p.pos) && l.leave(false));
+    const up = (): void => {
+      if (l.inside(p.pos)) this.later(3, up);
+      else if (l.state === 'open') l.leave(false);
+    };
+    this.later(26, up);
   }
 
   public later(seconds: number, fn: () => void): void {
@@ -480,7 +542,7 @@ export class Raid implements Arena {
       if (!f.alive || f === from || f.team !== from.team) continue;
       if (from instanceof Rival && !(f instanceof Rival && f.squad === from.squad)) continue;
       const d = apart(f.pos, from.pos);
-      if (d > radius) continue;
+      if (d > (f instanceof Warden && f.rapt ? BESIDE : radius)) continue;
       const place = at.clone();
       this.later(0.25 + d * 0.02 + Math.random() * 0.4, () => f.alive && f.senses.know(about, place));
     }
@@ -954,6 +1016,8 @@ export class Raid implements Arena {
     if (this.began && p.alive && !this.ride) this.interact(dt, c);
     if (c.talk && p.alive) this.talk();
 
+    this.arriving(dt);
+
     // Who is awake.
     this.targets = [p];
     for (const f of this.foes) if (f.alive && f.pos.distanceToSquared(p.pos) < 74 * 74) this.targets.push(f);
@@ -1105,7 +1169,7 @@ export class Raid implements Arena {
         continue;
       }
       const lost = this.show(f);
-      if (lost && f.alive && f.post && f.mode === 'patrol' && apart(f.pos, p) > 24) continue;
+      if (lost && f.alive && f.post && f.mode === 'patrol' && !f.sent && !(f instanceof Warden && f.late) && apart(f.pos, p) > 24) continue;
       // Far ones think half as often.
       if (d > 48) {
         if ((this.frame + f.id) % 2) f.update(dt * 2);
@@ -1220,6 +1284,7 @@ export class Raid implements Arena {
       offer(b.pos, 2.1, b.kind === 'bag' ? 'bag' : 'case', b.opened ? 'LOOK INSIDE' : b.kind === 'safe' ? 'CRACK IT' : b.kind === 'light_bulb' ? 'UNSCREW IT' : 'OPEN', () => this.open(b), b.sign);
     }
     for (const l of this.lifts) if (l.canCall()) offer(l.lever, 2.2, 'lift', 'CALL THE LIFT', () => this.callLift(l));
+    if (this.began && !this.entry.passenger && this.entry.state === 'away') offer(this.entry.lever, 2.2, 'lift', 'OUT OF ORDER', () => this.spent());
     this.works.offers(offer);
     this.town.offers(offer);
     const pick = best as { label: string; kind: string; sign: THREE.Vector3; act: () => void } | null;
@@ -1346,7 +1411,7 @@ export class Raid implements Arena {
       if (!this.last && this.left < 75) {
         this.last = true;
         const lifts = this.lifts.filter((l) => !l.dead);
-        this.events.onFeed(`LAST CALL: ${lifts.length > 2 ? 'all three' : 'both'} lifts come down one more time`, 'bad');
+        this.events.onFeed(`LAST CALL: ${{ 2: 'both', 3: 'all three' }[lifts.length] ?? 'all four'} lifts come down one more time`, 'bad');
         for (const l of lifts) {
           if (l.state === 'away' || l.state === 'leaving') {
             l.state = 'away';

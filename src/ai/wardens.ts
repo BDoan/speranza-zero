@@ -27,6 +27,8 @@ const SPECS: Record<MachineKind, FoeSpec> = {
   bulwark: { name: WARDEN.bulwark, hp: 4200, shield: 0, radius: 1.5, tall: 3, wide: 1.7, senses: { sight: 52, cone: 0.9, near: 8, quick: 0.8, ears: 1 } }
 };
 
+/** Whoever cares less than this for the rest of the world does not even hear the others call. */
+const RAPT = 0.15;
 /** How wide the ways of this one have to be: metres. */
 export const roomFor = (kind: MachineKind): number => SPECS[kind].wide;
 
@@ -92,21 +94,41 @@ export abstract class Warden extends Foe {
     return this.asleep && !this.senses.keen;
   }
 
+  public get dozes(): boolean {
+    return this.asleep;
+  }
+
   /** Now it has power: it gets up. */
   public rouse(): void {
     if (this.asleep) this.wake();
   }
 
-  /** From now on it stands here and looks at something. It cares little for the rest of the world: `keen`, 1 = wide awake. */
-  public watch(at: THREE.Vector3, keen = 0.4): void {
-    this.vigil = { place: this.pos.clone(), at, keen };
-    this.senses.keen = keen;
-    this.yaw = Math.atan2(at.x - this.pos.x, at.z - this.pos.z);
+  /** From now on it stands here, or at `place`, and looks at something. It cares little for the rest of the world: `keen`, 1 = wide awake. */
+  public watch(at: THREE.Vector3, keen = 0.4, place = this.pos.clone()): void {
+    this.vigil = { place, at, keen };
+    if (this.mode === 'patrol') this.senses.keen = keen;
+    if (this.pos.distanceTo(place) < 1) this.yaw = Math.atan2(at.x - this.pos.x, at.z - this.pos.z);
+  }
+
+  /** There is nothing to look at any more. */
+  public leave(): void {
+    this.vigil = null;
+    this.senses.keen = 1;
   }
 
   /** It is where it wants to be, and nobody has disturbed it. */
   public get waiting(): boolean {
-    return !!this.vigil && this.alive && this.mode === 'patrol' && this.pos.distanceTo(this.vigil.place) < 1.2;
+    return !!this.vigil && this.alive && this.mode === 'patrol' && this.pos.distanceTo(this.vigil.place) < 1.6;
+  }
+
+  /** It has a place to be at, and is not there yet. */
+  public get late(): boolean {
+    return !!this.vigil && !this.asleep && !this.waiting;
+  }
+
+  /** What it looks at is so good that it hears nobody call. */
+  public get rapt(): boolean {
+    return this.waiting && this.vigil!.keen < RAPT;
   }
 
   private wake(): void {

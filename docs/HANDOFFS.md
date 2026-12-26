@@ -5,6 +5,33 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #056: A fair arrival with any lift, and the cinema from the inside
+- **Date:** 26 December 2026
+- **What it is:** two things. Whoever steps off the lift has time to look round now, and arrives with another lift each raid (ADR-063). And the cinema LUX in the town can be walked into: lobby, stalls, balcony, projection room, three films and an
+  audience of machines (ADR-064).
+- **What comes next:** see the roadmap: the department store, or goals that change each raid.
+
+### Where things are: the arrival
+- `src/engine/raid.ts`: `draw()` picks the lift (1, 2, 3 or 5; never the same twice running; always lift 3 for somebody's first raid; `setup.from` for tests). `landing`, `crowded()` and `arriving()` keep it fair. All numbers stand at the top: `UNNOTICED`,
+  `DOORSTEP`, `BACK_TO_NORMAL`, `TOO_CLOSE`.
+- `CLEARING` and `ELSEWHERE` in `src/ai/director.ts`: groups whose place is too near the station get another one. `tooSoon` in `src/ai/company.ts`: the regulars of hotel, hall and town who live beside the station come home later.
+- `Station.exit` in `level.json` now only tells which station is that of the very first raid and of the title. Whether a lift takes somebody home is up to the raid (`raid.lifts`), and so is the color of its rope on the map.
+
+### Where things are: the cinema
+- `src/world/cinema.ts`: what one can do in there. `src/world/film.ts`: the screen, the beam and the shadows in it. `src/world/reels.ts`: the three films, drawn while they run, so they cost no download. `src/ai/moviegoers.ts`: the audience.
+- `tools/art/cinema*.py` build it, `world.sh` bakes its light three times: daylight, lamps, and the light of the screen, which the game mixes.
+- `Warden.rapt`: somebody who watches the film notices next to nothing. `Warden.late`: somebody on the way out or back in, who has to be moved along even if nobody sees them.
+
+### Checked
+- **Arrival, by script:** before, three machines stood 6 to 12 m from the doors, and somebody who did nothing was dead after 7 to 42 seconds, 16 times out of 16. Now, from four lifts and at levels 1, 4 and 7, 33 of 36 were still alive after a minute, and
+  the other three died after 45 seconds or later. That was before the first hits were made weaker. The test bot at level 2 took its first hit after 3 to 15 seconds before and after 13 to 267 now, and came home from 8 of 18 raids instead of 2 of 8.
+- **All 12 pairs** of a lift to arrive with and a lift to go home with.
+- **Cinema, by script:** 18 raids without an error, 10 of them begun in the cinema; 40 to 180 draw calls and 0.15 to 0.8 million triangles in there.
+- **In the browser:** all four arrivals with their map, and every room of the cinema, at 728 × 656.
+- **Not checked:** by ear, and on a real phone.
+
+---
+
 ## Handoff #055: Rubber, honey, popcorn and hot rounds
 - **Date:** 26 December 2026
 - **What it is:** four kinds of rounds that do something besides hurting (ADR-062), in the shop, on the bench and in the valley. With this everything the owner asked for around the base is there.

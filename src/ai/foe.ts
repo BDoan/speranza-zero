@@ -208,6 +208,11 @@ export abstract class Foe implements Target {
       if (this.spec.wide > 1 && this.lockedOut(dt, t)) return;
       if (this.mode !== 'fight') {
         if (this.mistakes(t)) return;
+        if (t.target === this.arena.player && this.arena.crowded(this, t.grudge)) {
+          if (this.mode !== 'look') this.setMode('look');
+          this.yaw = turnTo(this.yaw, Math.atan2(t.last.x - this.pos.x, t.last.z - this.pos.z), 2.6 * dt);
+          return;
+        }
         this.setMode('fight');
         this.arena.alarm(this, t.target, t.last, 24);
       }

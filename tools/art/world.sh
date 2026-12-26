@@ -26,8 +26,8 @@ shift 3
 [ $# -gt 0 ] || set -- shapes rough put
 
 # Every place with the script that builds it. The valley comes first: light on the houses comes from there.
-places=(level hotel power town base)
-declare -A script=([level]=level.py [hotel]=hotel.py [power]=powerhouse.py [town]=town.py [base]=base.py)
+places=(level hotel power town base cinema)
+declare -A script=([level]=level.py [hotel]=hotel.py [power]=powerhouse.py [town]=town.py [base]=base.py [cinema]=cinema.py)
 
 py() { "${PYTHON:-python3}" -I -W ignore "$here/$1" "${@:2}" | { grep -v '^Fra:\|^ *$\|blend  \| INFO: \|^Warning: No mesh' || true; }; }
 
@@ -51,9 +51,9 @@ light() {
   done
 }
 
-# What burns inside a house: its lamps, and where there is a main switch also what that turns on. The town lies in the
+# What burns inside a house: its lamps, and where there is a main switch also what that turns on, and the film on a screen. The town lies in the
 # open air: its lamps shine into the picture of the sky's light, and people there take the light near the ground.
-burns() { case $1 in power) echo lamp main ;; town) ;; *) echo lamp ;; esac; }
+burns() { case $1 in power) echo lamp main ;; cinema) echo lamp main film ;; town) ;; *) echo lamp ;; esac; }
 
 # baked <place> <samples for: walls, sun on them, furniture and people, sun on furniture>
 baked() {

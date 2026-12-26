@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MachineKind } from '../entities/robots';
-import type { Stagehand } from './director';
+import { CLEARING, type Stagehand } from './director';
 import { Area } from './nav';
 import { dressed, expect, Somebody, Squad } from './rival';
 import { roomFor, Warden } from './wardens';
@@ -78,7 +78,8 @@ export abstract class Company {
 
   /** Lets some of them in at once. */
   protected admit(which: (g: Guest) => boolean): void {
-    const [early, late] = [this.due.filter(which), this.due.filter((g) => !which(g))];
+    const now = (g: Guest): boolean => which(g) && !this.tooSoon(g.home);
+    const [early, late] = [this.due.filter(now), this.due.filter((g) => !now(g))];
     this.due = late;
     for (const g of early) g.enter(g.where());
   }
@@ -88,6 +89,12 @@ export abstract class Company {
     const p = this.stage.player.pos;
     const way = this.house.distanceToPoint(p);
     return way > DRESS ? 0 : way > ENTER || Math.abs(home.y - p.y) > FLOORS ? 1 : 2;
+  }
+
+  /** Whoever lives beside the lift that the player has come with turns up later. */
+  private tooSoon(home: THREE.Vector3): boolean {
+    const { at, quiet } = this.stage.landing;
+    return quiet && home.distanceTo(at) < CLEARING;
   }
 
   /** Nobody may see anybody turn up out of nothing. */
@@ -105,6 +112,7 @@ export abstract class Company {
     for (const { g } of near) if (g.name) expect(g.name);
     for (const { g, call } of near) {
       if (call < 2 || (g.name !== undefined && !dressed(g.name || undefined))) continue;
+      if (this.tooSoon(g.home)) continue;
       const at = g.where();
       if (!this.unseen(at)) continue;
       this.due.splice(this.due.indexOf(g), 1);
