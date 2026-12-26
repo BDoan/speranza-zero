@@ -84,7 +84,7 @@ hang over the streets, the market stands where it stood, and on the square is th
 
 - **Ways down**: the stairs beside the station, the old ramp in the west, and the bridge in the east. Ways home: lift 3, lift 5 at the far end, behind the railway, and the night train.
 - **To walk into**: the bakery LOAF & ORDER, the shoe shop SOLE SURVIVOR, the police station, whose only prisoner is a cow, the CAFÉ AU REVOIR, a toy shop, half a house, the
-  signal box, a goods shed, and a courtyard with stairs up to a flat roof. The big buildings have their shutters down, all but one: the cinema LUX.
+  signal box, a goods shed, and a courtyard with stairs up to a flat roof. The big buildings have their shutters down, all but two: the cinema LUX and the department store.
 
 | Toy | What it does |
 | :--- | :--- |
@@ -110,6 +110,17 @@ hang over the streets, the market stands where it stood, and on the square is th
 | Stands in the light | One's shadow is on the screen. DOWN IN FRONT! After 6.5 seconds they get up |
 | Puts on the film about the giant magnet | Runs out, and comes back when it is over |
 | Puts on THE MAYOR'S HOLIDAY, in slides | Falls asleep |
+
+**The department store GALERIE STILLWATER** has three floors round a hall with a glass dome: fashion and perfume, home and toys, beds. It is dark, and its machines sleep in the beds that are for sale. One gets in through a broken window or the goods gate.
+
+| What one does | What happens |
+| :--- | :--- |
+| Pulls the switch BLACK FRIDAY in the manager's office on the top floor | Lamps, music, moving stairs, and the great door opens. The queue storms in, the beds empty, and everybody gathers round the last microwave under the dome. They care for nothing else |
+| Grabs the microwave | It is worth 4,600 tokens. They all saw who took it |
+| Jumps from an upper floor onto the heap of mattresses | BOING! No harm done |
+| Turns the back on a mannequin | It comes closer. HELLO |
+| Shoots at Lisl, the balloon cow under the dome | She flies round the hall until the air is out |
+| Wakes up the Mauler in the emperor's bed | The springs throw it out |
 | Stops the film | Wants to know who that was |
 | Switches the popcorn machine off | It does not like that, and goes through the roof |
 

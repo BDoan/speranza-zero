@@ -208,6 +208,8 @@ export class Player implements Target {
   public onArm: (() => void) | null = null;
   /** The shield has gone out. */
   public onBroke: (() => void) | null = null;
+  /** Came down at this many metres per second. True when it was something soft: that does not hurt. */
+  public onLanded: ((speed: number) => boolean) | null = null;
   /** This would be the end. True when something has kept it from happening. */
   public onDoom: (() => boolean) | null = null;
 
@@ -1035,6 +1037,7 @@ export class Player implements Target {
     this.kickSpeed.y -= 3.2 * k;
     this.crouch = Math.max(this.crouch, 0.75 * k);
     this.vel.multiplyScalar(1 - 0.45 * k);
+    if (this.onLanded?.(speed)) return;
     // Rolling off takes half of it.
     const harm = (speed - HARD) * 9.5 * (this.roll > 0 ? 0.5 : 1) * this.perks.fall;
     if (harm <= 0) return;

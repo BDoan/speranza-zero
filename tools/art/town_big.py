@@ -15,6 +15,7 @@ from shapely.ops import unary_union
 import cinema_plan
 import furnish as f_
 import ground
+import store_plan
 import town_plan as plan
 from build import METAL, STONE, WOOD, rgb
 from furnish import R, T, bx, piece
@@ -120,6 +121,9 @@ def display(w, look=''):
     glass = shape
     if look == 'broken':
         glass = shape.difference(star(.35, 1.10, 1.25, r, 19))
+    if look == 'open':
+        # What was in the way of a stone, and of all who came after it.
+        glass = unary_union([shape.difference(box(-1.25, -1, 1.25, 2.6)).difference(star(.0, 1.2, 1.9, r, 23)), box(-W / 2, 2.32, W / 2, H).intersection(shape)])
     for y, n in ((.06, -1), (.065, 1)):
         sheet(w, glass, (0, y, 0), (1, 0, 0), Z, (0, n, 0), 'glass')
     if look == 'broken':
@@ -142,6 +146,21 @@ def grand_doors(w):
     for i in range(7):
         w.ball(.045, 5, 4, m=T(-.24 + i * .08, -.10, 1.18 - .05 * (3 - abs(i - 3))), mat='plain', tint=STEEL)
     bx(w, 'plain', (.13, .06, .15), (0, -.12, .98), GOLD, .01)
+
+
+def grand_doors_open(w):
+    """The great door of the store with all four leaves folded against the sides."""
+    for s in (-1, 1):
+        for k in range(2):
+            m = T(s * (2.44 - .07 * k), -.02, 0) @ R(s * (84 + 6 * k), 'Z') @ T(-s * .57, 0, 0)
+            bx(w, 'plain', (1.12, .05, 2.5), (0, 0, 1.27), GREEN, 0, m=m)
+            for side_ in (-1, 1):
+                bx(w, 'glass', (.88, .01, 1.96), (0, side_ * .028, 1.40), None, 0, m=m)
+                bx(w, 'plain', (1.02, .015, .28), (0, side_ * .03, .20), GOLD, 0, m=m)
+    bx(w, 'plain', (5.2, .08, .16), (0, 0, 2.60), GREEN, 0)
+    for i in range(8):
+        bx(w, 'glass', (.56, .02, .74), (-2.17 + i * .62, 0, 3.05), None, 0)
+        bx(w, 'plain', (.06, .06, .86), (-2.48 + i * .62, 0, 3.05), GREEN, 0)
 
 
 def mannequin(w, pose=0):
@@ -436,7 +455,9 @@ def define(d):
         d.define('display' + k, lambda w, a=q: display(w, a), (4.3, 0, 3.0))
         d.define('arch_window' + k, lambda w, a=q: arch_window(w, a), (1.5, 0, 3.6))
         d.define('works_window' + k, lambda w, a=q: works_window(w, a), (2.6, 0, 4.2))
+    d.define('display_open', lambda w: display(w, 'open'), (4.3, 0, 3.0))
     d.define('grand_doors', grand_doors, (5.2, 0, 3.7))
+    d.define('grand_doors_open', grand_doors_open, (5.2, 0, 3.7))
     d.define('cinema_doors', cinema_doors, (1.7, 0, 2.5))
     for i in range(3):
         d.define('mannequin_' + 'abc'[i], lambda w, k=i: mannequin(w, k))
@@ -470,6 +491,8 @@ def store(w, d):
                 d.put('store_bay_broken' if rnd.random() < .35 else 'store_bay', 0, 0, 0, 0, solid=False)
             if door:
                 entrance(w, d, f, s)
+            elif k == 'S' and abs(f.p(s, 0).x - store_plan.WINDOW[0]) < .1:
+                broken_window(w, d, f, s)
             else:
                 window_box(w, d, f, s, rnd)
         f.sheet(w, box(0, -.35, f.len, top).difference(unary_union(shop + high)), 0, 'concrete', SAND)
@@ -496,10 +519,18 @@ def store(w, d):
     f = side['W']
     w.room = .45
     gate = segment(15, 3.6, -.4, 3.5, .4)
+    at, wide, high = store_plan.GATE
+    a, b = r[3] - at - wide / 2, r[3] - at + wide / 2
+    way = box(a, -.4, b, CURB + high)              # half of the gate is gone
     dark = tuple(c * .85 for c in SAND)
     f.sheet(w, box(0, -.35, f.len, top).difference(gate), 0, 'plaster', dark)
     reveal(w, f, gate, -.3, 0, 'plaster', dark)
-    f.sheet(w, gate, -.3, 'planks', WOODY, turn=True)
+    f.sheet(w, gate.difference(way), -.3, 'planks', WOODY, turn=True)
+    for s, long_, lean in ((a - .25, 2.7, 9), (b + .25, 1.7, -4), (b + .9, 2.4, -14)):
+        with f.at(w, s, 0, .16):
+            w.b('planks', (.24, .05, long_), (0, 0, long_ / 2), rot=(-6, lean, 0), tint=WOODY, bevel=0, solid=False)
+    p, q = f.p(a, 0, -.45), f.p(b, 0, .75)
+    floors(w, box(p.x, q.y, q.x, p.y) if p.x < q.x else box(q.x, q.y, p.x, p.y), CURB, 'concrete', (.9, .88, .84))
     for s in (4, 9.5, 21, 26):
         for z in (5.6, 9.8, 13.8):
             with f.at(w, s, z, .16):
@@ -513,12 +544,20 @@ def store(w, d):
         f.box(w, 'concrete', (f.len - .1, .3, .85), f.len / 2, top + .42, -.2, SAND)
     x0, y0, x1, y1 = r
     w.room = .35
-    sheet(w, box(*r), (0, 0, top), (1, 0, 0), (0, 1, 0), Z, 'concrete', (.72, .72, .74))
+    sheet(w, box(*r).difference(Point((x0 + x1) / 2, (y0 + y1) / 2).buffer(6.6, 12)), (0, 0, top), (1, 0, 0), (0, 1, 0), Z, 'concrete', (.72, .72, .74))
     dome(w, (x0 + x1) / 2, (y0 + y1) / 2, top)
     w.room = .5
     for y in (y0 + 2.5, y1 - 2.5):
         turret(w, x1 - 2.5, y, top)
-    blocks(w, box(*r).difference(box(x1 - 1.7, -108.6, x1 + 1, -103.4)), -.4, top)
+    # Solid are the outer walls and the roof: what stands between them comes with the inside (store.py).
+    ring = box(*r).difference(unary_union([box(x1 - 1.7, -108.6, x1 + 1, -103.4), box(*store_plan.HOUSE)]))
+    zs = sorted({CURB, top, *(z for _, z in store_plan.OUTSIDE)})
+    blocks(w, ring, -.4, CURB)
+    for z0, z1 in zip(zs, zs[1:]):
+        blocks(w, ring.difference(unary_union([box(*q) for q, z in store_plan.OUTSIDE if z0 < z])), z0, z1)
+    x, wide, sill, _ = store_plan.WINDOW
+    w.solid((wide, 1.4, sill - CURB), (x, y0 + .65, (sill + CURB) / 2), 0, STONE)
+    blocks(w, box(*store_plan.HOUSE).difference(box(-30, -112, -18, -100)), top - .5, top)
     w.solid((1.7, 5.2, top - 3.4), (x1 - .85, -106, (top + 3.4) / 2), 0, STONE)
     for k in 'NESW':
         f = side[k]
@@ -550,6 +589,30 @@ def window_box(w, d, f, s, rnd):
             d.lamp(0, .30, 2.45, '#ffcf90', 9, 6)
 
 
+def broken_window(w, d, f, s):
+    """The one window of the store that somebody could not walk past. Boards lead up to it, and on to the inside."""
+    x, wide, sill, _ = store_plan.WINDOW
+    hole = segment(s, DISPLAY[0], .62, .62 + DISPLAY[1], .35)
+    way = box(s - wide / 2, sill, s + wide / 2, sill + store_plan.WINDOW[3])
+    colour, deep = tuple(c * .9 for c in WINE), .94
+    old, w.room = w.room, .7
+    reveal(w, f, hole, -deep, 0, 'plain', colour)
+    f.sheet(w, hole.difference(way), -deep, 'plain', WINE)
+    w.room = old
+    with f.at(w, s, .62, -.12):
+        d.put('display_open', 0, 0, 0, 0, solid=False)
+        d.put('mannequin_c', -1.72, .5, .02, 24, CLOTHES[4], solid=False)
+        d.put('mannequin_a', 1.55, .46, .16, 78, CLOTHES[2], tilt=(-86, 0), solid=False)
+    with f.at(w, s, 0, 0):
+        for i in range(5):
+            q = -.86 + i * .43
+            w.beam('planks', (q, -2.0, .03), (q + .05, .06, sill + .02), .38, .05, tint=WOODY)
+        w.floor((2.0, 2.2), (0, -.95), 0, sill, 90)
+        w.floor((wide, 1.1), (0, .5), sill)
+    with f.at(w, s, .74, -.62):
+        w.b('stone', (.34, .34, .30), (1.5, 0, 0), rot=(14, 30, 8), tint=PLINTH, solid=False)
+
+
 CLOTHES = ('#c8443c', '#3f7274', '#d9a441', '#4a6c86', '#8a5a86', '#ece3cd', '#4f6f56', '#e07b4a', '#2f3a4a')
 
 
@@ -564,10 +627,7 @@ def entrance(w, d, f, s):
     sheet(w, box(c.x - 1.45, c.y - 1.2, c.x + 1.45, c.y + 1.2), (0, 0, CURB + .018), (1, 0, 0), (0, 1, 0), Z, 'plain', rgb('#a8332f'))
     with f.at(w, s, CURB, -1.66):
         d.put('grand_doors', 0, 0, 0, 0, solid=False)
-        for x in (-1.8, 1.8):
-            w.decal('sale', .8, (x, -.03, 1.45), (0, -1, 0))
-        # What everybody is waiting for.
-        d.case(1.75, -.55, 0, 4, name='DOORBUSTER')
+        d.swaps['galerie'] = d.swap(len(d.rows) - 1, 'grand_doors_open')
     # The canopy: iron, glass and lamps.
     old, w.room = w.room, .5
     out, half, z = 2.7, 5.2, 3.98

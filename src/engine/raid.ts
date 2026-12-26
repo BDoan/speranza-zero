@@ -1281,7 +1281,7 @@ export class Raid implements Arena {
     };
     for (const b of this.boxes) {
       if (b.empty) continue;
-      offer(b.pos, 2.1, b.kind === 'bag' ? 'bag' : 'case', b.opened ? 'LOOK INSIDE' : b.kind === 'safe' ? 'CRACK IT' : b.kind === 'light_bulb' ? 'UNSCREW IT' : 'OPEN', () => this.open(b), b.sign);
+      offer(b.pos, 2.1, b.kind === 'bag' ? 'bag' : 'case', b.opened ? 'LOOK INSIDE' : b.kind === 'safe' ? 'CRACK IT' : b.kind === 'light_bulb' ? 'UNSCREW IT' : b.kind === 'microwave' ? 'GRAB IT' : 'OPEN', () => this.open(b), b.sign);
     }
     for (const l of this.lifts) if (l.canCall()) offer(l.lever, 2.2, 'lift', 'CALL THE LIFT', () => this.callLift(l));
     if (this.began && !this.entry.passenger && this.entry.state === 'away') offer(this.entry.lever, 2.2, 'lift', 'OUT OF ORDER', () => this.spent());

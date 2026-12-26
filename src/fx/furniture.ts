@@ -17,7 +17,7 @@ import { Yard } from './yard';
 type Answer =
   | 'soft' | 'bottles' | 'crystal' | 'bulb' | 'china' | 'mirror' | 'toilet' | 'basin' | 'bath' | 'steam' | 'letters' | 'books' | 'clothes' | 'counter'
   | 'piano' | 'billiards' | 'radio' | 'pans' | 'fridge' | 'safe' | 'brass' | 'keys' | 'leaves' | 'canvas' | 'embers' | 'fuel' | 'ammo' | 'wire' | 'wood' | 'iron'
-  | 'tins' | 'foam' | 'powder' | 'sand' | 'shower' | 'shell' | 'sun';
+  | 'tins' | 'foam' | 'powder' | 'sand' | 'shower' | 'shell' | 'sun' | 'telly' | 'ducks' | 'corn' | 'cash';
 
 /** Which part of the piece it is: from one height to another above its foot, and how deep from the wall. Nothing: all of it. */
 type Part = [Answer, number?, number?, number?];
@@ -82,7 +82,41 @@ const PARTS = new Map<string, Part[]>([
   ...each('solar', ['sun', 0.5]),
   ...each('crate_big', ['wood']),
   ...each('lamp_post', ['iron']),
-  ...each('brazier', ['embers', 0.5])
+  ...each('brazier', ['embers', 0.5]),
+  // The department store.
+  ...each('bed_low emperor', ['soft', 0.15, 0.8]),
+  ...each('mattresses teddy curtain', ['soft']),
+  ...each('rail0 rail1 rail2 carousel0 carousel1 folded0 folded1 mannequin_a mannequin_b mannequin_c waiting0 waiting1 cabin shoe_rack0 shoe_rack1 shoe_rack2', ['clothes']),
+  ...each('scents0 scents1', ['bottles', 0.5]),
+  ...each('crockery0 crockery1 tower', ['china']),
+  ...each('telly0 telly1 telly2 tellies', ['telly']),
+  ...each('ball_pit', ['billiards']),
+  ...each('duck', ['ducks']),
+  ...each('mirror', ['mirror']),
+  ...each('till checkout', ['cash']),
+  ...each('desk_lamp night_light lustre', ['bulb']),
+  ...each('shredder', ['letters']),
+  ...each('toy_rack0 toy_rack1 toy_rack2 cubes rocking_cow parcels0 parcels1', ['wood']),
+  ...each('trolley_cart', ['iron']),
+  ...each('big_robot', ['wire']),
+  // The cinema.
+  ...each('seats3 seats3_down seats4 seats4_left seats4_right seat_heap0', ['soft', 0.3]),
+  ...each('popcorn corn_heap tubs0 tubs1 tubs2 bucket', ['corn']),
+  ...each('showcase0 showcase1 showcase2', ['bottles']),
+  ...each('poster_tin poster_magnet poster_rust poster_toast poster_plug poster_screws', ['canvas']),
+  ...each('sconce sconce_house', ['bulb']),
+  ...each('costumes lost', ['clothes']),
+  ...each('cans cans_low cans_tall ashtray weights', ['iron']),
+  ...each('projector_dead', ['wire']),
+  // The town.
+  ...each('tub', ['leaves']),
+  ...each('bicycle bin lamp_post_dead', ['iron']),
+  ...each('lantern', ['bulb']),
+  ...each('phone_box', ['mirror', 0.8]),
+  ...each('post_box', ['letters']),
+  ...each('feast_a feast_b feast_c', ['china', 0.7], ['wood', 0, 0.7]),
+  ...each('stall_cheese stall_bread stall_fruit stall_junk stall_empty stall_cheese_torn stall_bread_torn stall_fruit_torn cheese_pallet bread_rack', ['wood']),
+  ...each('small_car small_car_front small_car_rear', ['shell'])
 ]);
 
 /** Each answer has a sound of its own: how loud, and how many seconds until it may be heard again. */
@@ -93,7 +127,7 @@ const HEARD: Partial<Record<Answer, [string, number, number]>> = {
   safe: ['on-safe', 0.8, 0.12], brass: ['on-brass', 0.7, 0.08], keys: ['on-keys', 0.8, 0.14], leaves: ['on-leaves', 0.7, 0.1], canvas: ['on-canvas', 0.7, 0.1], ammo: ['on-ammo', 0.9, 0.5],
   fuel: ['flame', 0.7, 0.9], wire: ['zap', 0.35, 0.12], wood: ['on-wood', 0.5, 0.05], iron: ['on-metal', 0.5, 0.05],
   tins: ['on-pots', 0.45, 0.1], foam: ['on-water', 0.7, 0.3], powder: ['on-pipes', 0.9, 0.3], sand: ['on-sand', 0.6, 0.12], shower: ['on-water', 0.9, 0.8],
-  shell: ['motor-hit', 0.8, 0.06], sun: ['on-glass', 0.8, 0.09]
+  shell: ['motor-hit', 0.8, 0.06], sun: ['on-glass', 0.8, 0.09], telly: ['on-bulb', 1, 0.09], ducks: ['on-duck', 1, 0.12], corn: ['on-paper', 0.6, 0.1], cash: ['on-bell', 0.9, 0.12]
 };
 
 /** Seconds a piece needs between two answers. */
@@ -577,6 +611,32 @@ export class Furniture {
     this.burst(h, 'book', (first ? 3 : 1.4) * h.hard, 3, 1.2, 2.2, COVERS);
     this.burst(h, 'sheet', (first ? 6 : 3) * h.hard, 2.6, 1.6, 2.6, ['#f6efdc', '#fbf6e6'], 0.8);
     this.puff(h, h.at, h.out, 1, 0.35, '#b8a98c', 0.4);
+  }
+
+  /** A programme with a bang at the end. */
+  private telly(h: Hit): void {
+    const first = h.part.hits === 0;
+    this.fx.blink(h.at, '#a8dcff', 8, 0.16);
+    this.burst(h, 'shard', (first ? 14 : 5) * h.hard, 3, 1.6, 1.6, ['#2c3a40', '#cfe2ea', '#8fb4c0'], 1.3);
+    this.fx.sparks(h.at, h.out, Math.ceil((first ? 16 : 6) * h.n), 2, 8, 1.1, '#a8e4ff', 10, 0.02, 0.6);
+    if (!first) return;
+    this.fx.arc(h.at, h.at.clone().addScaledVector(h.out, 0.7), '#9fd8ff', 0.1, 0.2);
+    this.puff(h, h.at, h.out, 2, 0.35, '#5a5c5e', 0.5);
+  }
+
+  /** The large one is full of small ones. */
+  private ducks(h: Hit): void {
+    this.burst(h, 'duck', (h.part.hits === 0 ? 7 : 1.6) * h.hard, 3, 1.5, 4, ['#ffffff'], 1.1);
+  }
+
+  private corn(h: Hit): void {
+    this.burst(h, 'box', (h.part.hits === 0 ? 26 : 12) * h.hard, 2.6, 1.8, 3.6, ['#fff6d8', '#ffe9a6', '#f7d774'], new THREE.Vector3(0.035, 0.03, 0.035));
+  }
+
+  /** Nobody has ever got change here. */
+  private cash(h: Hit): void {
+    this.burst(h, 'sheet', (h.part.hits === 0 ? 10 : 3) * h.hard, 2.2, 1.5, 3.6, ['#b9d6b0', '#d6c7a2', '#c9b7d2'], 0.6);
+    this.fx.sparks(h.at, h.out, Math.ceil(5 * h.n), 2, 7, 0.9, '#ffd890', 8, 0.016, 0.4);
   }
 
   /** Whoever left in a hurry left these. */

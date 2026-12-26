@@ -26,6 +26,16 @@ export interface Home {
   data: Pick<HouseData, 'pieces' | 'boxes' | 'rows' | 'cases' | 'loose' | 'swaps'>;
   /** Hands out the corners of a piece for whoever moves them one by one. */
   take(row: number): { shape: THREE.BufferGeometry; first: number; count: number; home: Float32Array } | null;
+  /** The pictures that are stuck on a piece. */
+  stuck?(row: number): Sheet[];
+}
+
+/** A picture on a wall or on a piece of furniture: its corners in a mesh in the axes of the world, and where they belong. */
+export interface Sheet {
+  shape: THREE.BufferGeometry;
+  corners: number[];
+  home: Float32Array;
+  faces: Float32Array;
 }
 
 /** One part of a kind of furniture, in the axes of the piece. */
@@ -87,6 +97,8 @@ export interface Wreck {
   at: THREE.Vector3;
   turn: THREE.Quaternion;
   size: number;
+  /** The pictures on it, and the part each of them is stuck on. */
+  signs: { sheet: Sheet; part: Part }[];
   /** What still stands there in one piece. */
   rest: Body;
   touched: boolean;
@@ -139,7 +151,8 @@ export class Wrecks {
     let parts = kinds.get(kind);
     if (!parts) kinds.set(kind, (parts = takeApart(t, at, turn, size)));
     const normals = t.shape.getAttribute('normal').array as Int8Array;
-    const wreck: Wreck = { ...t, faces: normals.slice(t.first * 4, (t.first + t.count) * 4), at, turn, size, rest: null!, touched: false };
+    const wreck: Wreck = { ...t, faces: normals.slice(t.first * 4, (t.first + t.count) * 4), at, turn, size, signs: [], rest: null!, touched: false };
+    for (const sheet of house.stuck?.(row) ?? []) wreck.signs.push({ sheet, part: bearer(sheet, parts, wreck) });
     wreck.rest = this.body(wreck, parts);
     if (!this.all.has(house)) this.all.set(house, new Map());
     this.all.get(house)!.set(row, wreck);
@@ -257,6 +270,7 @@ export class Wrecks {
     const { first, shape } = b.wreck;
     const at = shape.getAttribute('position').array as Float32Array;
     for (const { corners } of b.parts) for (const k of corners) b.home.toArray(at, (first + k) * 3);
+    for (const { sheet, part } of b.wreck.signs) if (b.parts.includes(part)) hide(sheet);
     b.parts = [];
     this.touch(b.wreck);
   }
@@ -471,6 +485,7 @@ export class Wrecks {
         normal[u + 2] = e[2] * nx + e[6] * ny + e[10] * nz;
       }
     }
+    for (const { sheet, part } of wreck.signs) if (b.parts.includes(part)) carry(sheet, m0, px, py, pz);
     // What has left its room is still drawn with it.
     const r = b.half.length();
     const ball = shape.boundingSphere!;
@@ -502,6 +517,7 @@ export class Wrecks {
         (w.shape.getAttribute('position').array as Float32Array).set(w.home, w.first * 3);
         (w.shape.getAttribute('normal').array as Int8Array).set(w.faces, w.first * 4);
         this.send(w);
+        for (const { sheet } of w.signs) carry(sheet, m0.identity(), 0, 0, 0);
       }
       list.clear();
     }
@@ -573,6 +589,45 @@ function reach(p: Part, out: THREE.Vector3): THREE.Vector3 {
     Math.abs(e[1]) * x + Math.abs(e[5]) * y + Math.abs(e[9]) * z,
     Math.abs(e[2]) * x + Math.abs(e[6]) * y + Math.abs(e[10]) * z
   );
+}
+
+// ---------------------------------------------------------------- the pictures on it
+
+/** The part a picture is stuck on: the nearest one. */
+function bearer(sheet: Sheet, parts: Part[], { at, turn, size }: Wreck): Part {
+  const mid = new THREE.Vector3();
+  const n = sheet.home.length;
+  for (let i = 0; i < n; i += 3) mid.add(v0.fromArray(sheet.home, i));
+  mid.multiplyScalar(3 / n).sub(at).applyQuaternion(turn.clone().invert()).divideScalar(size);
+  let best = parts[0];
+  let near = Infinity;
+  for (const p of parts) {
+    const d = v0.subVectors(mid, p.mid).applyQuaternion(q0.copy(p.turn).invert());
+    const gap = Math.hypot(Math.max(0, Math.abs(d.x) - p.half.x), Math.max(0, Math.abs(d.y) - p.half.y), Math.max(0, Math.abs(d.z) - p.half.z));
+    if (gap >= near) continue;
+    near = gap;
+    best = p;
+  }
+  return best;
+}
+
+/** A picture goes where its part went: turned by `turn`, then moved. */
+function carry({ shape, corners, home, faces }: Sheet, turn: THREE.Matrix4, x: number, y: number, z: number): void {
+  const at = shape.getAttribute('position');
+  const normal = shape.getAttribute('normal');
+  corners.forEach((k, i) => {
+    v0.fromArray(home, i * 3).applyMatrix4(turn);
+    at.setXYZ(k, v0.x + x, v0.y + y, v0.z + z);
+    v0.fromArray(faces, i * 3).applyMatrix4(turn);
+    normal.setXYZ(k, v0.x, v0.y, v0.z);
+  });
+  at.needsUpdate = normal.needsUpdate = true;
+}
+
+function hide({ shape, corners, home }: Sheet): void {
+  const at = shape.getAttribute('position');
+  for (const k of corners) at.setXYZ(k, home[0], home[1], home[2]);
+  at.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------- what a piece is made of

@@ -94,6 +94,11 @@
   background: #7a3324;
 }
 
+.home .envelope.store .post {
+  background: #1f5a45;
+  color: #e9c25a;
+}
+
 .home .page .stack > .envelope.fresh {
   animation: mail-comes 0.5s var(--late) cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
 }
@@ -430,6 +435,10 @@
 
 .letter .town {
   --name: #7a3324;
+}
+
+.letter .store {
+  --name: #1f5a45;
 }
 
 /* ---------------------------------------------------------------- held upright: the way out lies beside the button */

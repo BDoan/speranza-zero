@@ -98,6 +98,9 @@ export abstract class Warden extends Foe {
     return this.asleep;
   }
 
+  /** What happens the moment it wakes up. */
+  public onWake: (() => void) | null = null;
+
   /** Now it has power: it gets up. */
   public rouse(): void {
     if (this.asleep) this.wake();
@@ -133,6 +136,7 @@ export abstract class Warden extends Foe {
 
   private wake(): void {
     this.asleep = false;
+    this.onWake?.();
     this.senses.keen = 1;
     this.machine.crouch = 0;
     this.machine.glow = 1;

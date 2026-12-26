@@ -51,7 +51,8 @@ gone, but a free kit always waits at the station.
 - **The machine hall**: inside the dam, under the lake, dark until somebody pulls the switch that says DO NOT PULL. Then the lamps go on, the
   strong room opens, a fourth lift runs, and everything in there wakes up. The Foreman is a giant, and peaceful as long as you wear a hat.
 - **The town of Stillwater**: below the station, in the middle of its 87th cheese festival. Robots queue for a shop that has not opened since, a cow plays the drums, a
-  one-ton cheese waits at the top of a ramp for somebody to kick its wedge away, and a train runs through all of it in its sleep. In the cinema an audience of robots watches a love story with a toaster, and hates it when somebody stands in the light.
+  one-ton cheese waits at the top of a ramp for somebody to kick its wedge away, and a train runs through all of it in its sleep. In the cinema an audience of robots watches a love story with a toaster, and hates it when somebody stands in the light. In the department
+  store one can switch BLACK FRIDAY on: every robot in town storms in for the last microwave, and whoever grabs it had better run.
 - **Another arrival each raid**: one of four lifts brings you down, all the others take you home.
 - **Six Wardens** that see, hear, warn and then attack, each in its own way: Skitter, Shrike, Cinder, Wrecker, Mauler
   and Bulwark. Rotors, legs, pods and tanks can be shot off.

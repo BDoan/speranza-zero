@@ -24,14 +24,15 @@ const DEEP = 6;
 export class Sight {
   /** Names of openings that are shut. */
   public readonly shut = new Set<string>();
-  /** For every part the piece of the screen it may show on. */
-  private panes: (Pane | null)[] = [];
+  /** For every part the pieces of the screen it may show on. */
+  private panes: Pane[][];
   private readonly m = new THREE.Matrix4();
   private readonly eye = new THREE.Vector3();
   private readonly n: number;
 
   constructor(private readonly parts: Part[], private readonly ways: Way[]) {
     this.n = 1 + Math.max(0, ...parts.map((p) => p[0]));
+    this.panes = this.none();
   }
 
   /** The part a place belongs to: the first box that holds it. */
@@ -48,23 +49,27 @@ export class Sight {
     return best;
   }
 
+  private none(): Pane[][] {
+    return Array.from({ length: this.n }, () => []);
+  }
+
   public look(camera: THREE.Camera): void {
     this.eye.setFromMatrixPosition(camera.matrixWorld);
     this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    this.panes = new Array<Pane | null>(this.n).fill(null);
+    this.panes = this.none();
     this.visit(this.part(this.eye), WHOLE, []);
   }
 
   /** Can anything of this part be on the screen? */
   public shows(part: number): boolean {
-    return !!this.panes[part];
+    return this.panes[part].length > 0;
   }
 
   /** Can a box in this part be on the screen? */
   public holds(part: number, b: THREE.Box3): boolean {
-    const pane = this.panes[part];
-    if (!pane) return false;
-    if (pane[0] <= -1 && pane[1] <= -1 && pane[2] >= 1 && pane[3] >= 1) return true;
+    const panes = this.panes[part];
+    if (!panes.length) return false;
+    if (panes.some((p) => within(WHOLE, p))) return true;
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < 8; i++) {
       const v = V.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z, 1).applyMatrix4(this.m);
@@ -74,13 +79,13 @@ export class Sight {
       x1 = Math.max(x1, v.x / v.w);
       y1 = Math.max(y1, v.y / v.w);
     }
-    return x0 < pane[2] && x1 > pane[0] && y0 < pane[3] && y1 > pane[1];
+    return panes.some((p) => x0 < p[2] && x1 > p[0] && y0 < p[3] && y1 > p[1]);
   }
 
   private visit(part: number, pane: Pane, from: number[]): void {
     const old = this.panes[part];
-    if (old && old[0] <= pane[0] && old[1] <= pane[1] && old[2] >= pane[2] && old[3] >= pane[3]) return;
-    this.panes[part] = old ? [Math.min(old[0], pane[0]), Math.min(old[1], pane[1]), Math.max(old[2], pane[2]), Math.max(old[3], pane[3])] : pane;
+    if (old.some((p) => within(pane, p))) return;
+    this.panes[part] = [...old.filter((p) => !within(p, pane)), pane];
     if (from.length >= DEEP) return;
     for (const w of this.ways) {
       if ((w[0] !== part && w[1] !== part) || (w[8] && this.shut.has(w[8]))) continue;
@@ -115,6 +120,11 @@ export class Sight {
     }
     return out;
   }
+}
+
+/** Is the first pane a part of the second? */
+function within(a: Pane, b: Pane): boolean {
+  return a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
 }
 
 const V = new THREE.Vector4();

@@ -25,23 +25,25 @@ import bl
 import cinema_plan
 import ground
 import powerhouse_plan
+import store_plan
 import terrain
+from mathutils import Vector
 
 TOP = 2.2          # brightest light the pictures hold
-SIZES = {'level': 2048, 'ground': (1024, 2048), 'probe': (160, 320), 'hotel': 2048, 'power': 2048, 'town': 2048, 'base': 1536, 'cinema': 1536}
+SIZES = {'level': 2048, 'ground': (1024, 2048), 'probe': (160, 320), 'hotel': 2048, 'power': 2048, 'town': 2048, 'base': 1536, 'cinema': 1536, 'store': 2048}
 UNLIT = ('lamp', 'glass', 'mains', 'water')
 # The big buildings, and where light is measured in them for people: least x and y, squares along x and y, floors,
 # height of the lowest, from floor to floor, how wide the squares are. The town lies in the open air: there the light
 # near the ground (`probe`) counts, and its lamps shine into the picture of the sky's light.
 HOUSES = {'hotel': [dict(x0=-72, y0=10, nx=23, ny=39, z0=.45, step=3.4, levels=7, wide=1)], 'power': powerhouse_plan.PEOPLE, 'town': [],
-          'base': [dict(x0=-134, y0=-44, nx=26, ny=30, z0=68, step=3, levels=2, wide=1)], 'cinema': cinema_plan.PEOPLE}
+          'base': [dict(x0=-134, y0=-44, nx=26, ny=30, z0=68, step=3, levels=2, wide=1)], 'cinema': cinema_plan.PEOPLE, 'store': store_plan.PEOPLE}
 OPEN = ('town',)
 # These stand apart from the valley, high above it: nobody comes there in a raid, and their solids are their own.
 APART = ('base',)
 LIGHTS = ('sky', 'bounce', 'lamp', 'main', 'film')
 LISTS = ('trees', 'stations', 'shelters', 'lifts', 'landmarks')      # these go into the lists of the valley
 # What stands round a place while its light is worked out. One sees nothing of the others from there.
-ROUND = {'hotel': ('level', 'power'), 'power': ('level',), 'town': ('level',), 'base': (), 'cinema': ('town',)}
+ROUND = {'hotel': ('level', 'power'), 'power': ('level',), 'town': ('level',), 'base': (), 'cinema': ('town',), 'store': ('town',)}
 
 
 def log(*a):
@@ -198,6 +200,27 @@ def film(k=1.0):
         bpy.context.scene.collection.objects.link(o)
 
 
+def papered():
+    """Daylight that comes through the paper over the windows of the department store."""
+    for z, top in ((store_plan.FIRST, store_plan.SECOND - store_plan.SLAB), (store_plan.SECOND, store_plan.LID)):
+        for (x, y), _, (u, v), lo, hi in store_plan.panes(z, top):
+            o = bpy.data.objects.new('pane', bpy.data.lights.new('pane', 'AREA'))
+            o.data.shape, o.data.size, o.data.size_y, o.data.energy, o.data.color = 'RECTANGLE', store_plan.PANE, hi - lo, 180, (1, .93, .80)
+            o.location = (x + u * .12, y + v * .12, store_plan.STREET + (lo + hi) / 2)
+            o.rotation_euler = Vector((-u, -v, 0)).to_track_quat('Z', 'Y').to_euler()
+            bpy.context.scene.collection.objects.link(o)
+
+
+def clear():
+    """Glass that lets everything through. One hall has a roof of it."""
+    for m in bpy.data.materials:
+        if m.name.split('.')[0] == 'glass':
+            p = m.node_tree.nodes['Principled BSDF']
+            for ln in list(p.inputs['Alpha'].links):
+                m.node_tree.links.remove(ln)
+            p.inputs['Alpha'].default_value = 0
+
+
 def scene(work, part):
     """A house with its furniture and what stands round it. From the valley one sees the furniture of the hotel, and
     only the bare walls of the others."""
@@ -214,6 +237,8 @@ def bake(tex, work, part, what, samples=0):
     house, _, of = part.partition('_')
     scene(work, part)
     shine(what)
+    if house == 'store':
+        clear()
     bpy.ops.preferences.addon_enable(module='cycles')
     s = bpy.context.scene
     s.render.engine, s.cycles.device = 'CYCLES', 'CPU'
@@ -233,6 +258,8 @@ def bake(tex, work, part, what, samples=0):
         lamps(f'{work}/{house}.json', 'mains', 24)
     if what == 'film':
         film()
+    if sky and house == 'store':
+        papered()
     s.cycles.samples = samples or {'sun': 24}.get(what, 144)
     s.cycles.use_adaptive_sampling = False
     s.cycles.max_bounces, s.cycles.diffuse_bounces = 5, 5
@@ -552,7 +579,7 @@ def dressed(work, house, out, white):
     out_ = {k: d[k] for k in ('pieces', 'rows', 'lamps', 'fires', 'cases', 'places', 'tops', 'rooms', 'loose', 'swaps', 'shut', 'parts', 'ways') if k in d}
     if house in APART:
         out_.update({k: d[k] for k in ('stages', 'spots')}, alone={k: d[k] for k in ('floor', 'area', 'limit', 'boxes', 'cyls', 'floors')})
-    json.dump({**out_, **({'open': True} if house in OPEN else {}), **({'film': True} if screen else {}), 'boxes': d['boxes_of'], 'main': main, 'people': [[g['x0'], -g['y0'] - g['ny'] * g['wide'], g['nx'], g['ny'], g['levels'], g['z0'], g['step'], g['wide']] for g in HOUSES[house]]},
+    json.dump({**out_, **({'open': True} if house in OPEN else {}), **({'film': True} if screen else {}), **({'sale': True} if house == 'store' else {}), 'boxes': d['boxes_of'], 'main': main, 'people': [[g['x0'], -g['y0'] - g['ny'] * g['wide'], g['nx'], g['ny'], g['levels'], g['z0'], g['step'], g['wide']] for g in HOUSES[house]]},
               open(f'{out}/house.json', 'w'), separators=(',', ':'))
     log('furniture', house, n, 'dark points', int(dark.sum()))
 

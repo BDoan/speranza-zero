@@ -67,7 +67,47 @@ const PRICES: Item[] = [
   ['lamp_post', 'Street lamp', 900, 'Lights out'],
   ['car', 'Small car, one careful owner', 2400, 'No parking'],
   ['truck', 'Lorry and everybody’s parcels', 19000, 'Delivery attempted'],
-  ['bus', 'Bus, line 42', 64000, 'All change, please']
+  ['bus', 'Bus, line 42', 64000, 'All change, please'],
+  // The department store.
+  ['bed_low', 'Display bed, slept in', 640, 'Rude awakening'],
+  ['rail0 rail1 rail2 carousel0 carousel1', 'Clothes rail and last year’s fashion', 780, 'Fashion victims'],
+  ['folded0 folded1', 'Jumpers, folded by hand', 230, 'Who is going to fold that?'],
+  ['mannequin_a mannequin_b mannequin_c', 'Mannequin, employee of the month', 360, 'He did not see that coming'],
+  ['waiting0 waiting1', 'Husband, waiting', 0, 'The wait is over'],
+  ['shoe_rack0 shoe_rack1 shoe_rack2', 'Shoes, left ones only', 420, 'If the shoe fits'],
+  ['toy_rack0 toy_rack1 toy_rack2 cubes rocking_cow', 'Toys, never played with', 310, 'Playtime is over'],
+  ['scents0 scents1', 'Perfume, a counterful', 5200, 'Smells like trouble'],
+  ['crockery0 crockery1', 'Porcelain, hand painted', 6100, 'You break it, you do not buy it'],
+  ['tower', 'Tower of cups, 1 of 4', 2600, 'It stood there for forty years'],
+  ['telly0 telly1 telly2', 'Television', 450, 'Nothing good on anyway'],
+  ['tellies', 'Televisions, a whole wall', 5400, 'And now the weather'],
+  ['mirror', 'Mirror', 190, 'It was not very flattering'],
+  ['till checkout', 'Till with nothing in it', 880, 'No change given'],
+  ['shredder', 'Complaints department', 70, 'Your complaint has been processed'],
+  ['desk_lamp', 'Reading lamp', 35, 'Good night'],
+  ['trolley_cart', 'Shopping trolley, squeaky wheel', 95, 'Clean-up in aisle four'],
+  ['parcels0 parcels1', 'Click and collect', 150, 'Collected'],
+  ['duck', 'Giant rubber duck', 1700, 'What the duck'],
+  ['big_robot', 'Tin robot, life-size', 2100, 'He was not even the bad one'],
+  // The cinema.
+  ['seats3 seats3_down seats4 seats4_left seats4_right', 'Row of seats', 540, 'Best seat in the house, once'],
+  ['poster_tin poster_magnet poster_rust poster_toast poster_plug poster_screws', 'Film poster', 55, 'Two thumbs down'],
+  ['showcase0 showcase1 showcase2', 'Sweets counter', 720, 'Sugar rush'],
+  ['popcorn', 'Popcorn machine', 1350, 'Pop'],
+  ['tubs0 tubs1 tubs2 bucket', 'Popcorn, large', 9, 'Salty or sweet?'],
+  ['cans cans_low cans_tall', 'Film reels, the only copies', 3900, 'Director’s cut'],
+  ['ashtray', 'Ashtray, full since 1983', 15, 'Quit smoking'],
+  ['weights', 'Film star’s weights', 90, 'Lifted'],
+  ['costumes', 'Costumes', 380, 'Wardrobe malfunction'],
+  // The town.
+  ['tub', 'Municipal tree in a tub', 160, 'Tree hugger'],
+  ['bicycle', 'Bicycle, locked', 240, 'Still locked'],
+  ['bin', 'Litter bin', 65, 'Littering'],
+  ['feast_a feast_b feast_c', 'Festival table, laid', 350, 'Food fight'],
+  ['cheese_pallet', 'Cheese, 40 wheels', 4400, 'Grated'],
+  ['bread_rack', 'Bread rack', 170, 'Let’s get this bread'],
+  ['stall_cheese stall_bread stall_fruit stall_junk stall_empty stall_cheese_torn stall_bread_torn stall_fruit_torn', 'Market stall', 610, 'The market has crashed'],
+  ['lamp_post_dead', 'Street lamp, dead', 300, 'It was dead when I got here']
 ];
 const ITEMS = new Map(PRICES.flatMap((item) => item[0].split(' ').map((kind) => [kind, item] as const)));
 

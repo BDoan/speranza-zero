@@ -98,14 +98,44 @@ const ENDS = new Map<string, End>([
   ...each('lamp_post', 'timber', 5),
   ...each('car', 'motor', 14),
   ...each('truck', 'motor', 20),
-  ...each('bus', 'motor', 28)
+  ...each('bus', 'motor', 28),
+  // The department store.
+  ...each('bed_low', 'apart', 11, { hops: 0.01 }),
+  ...each('rail0 rail1 rail2', 'apart', 6, { loose: 0.9, air: 1.4, hops: 0.02 }),
+  ...each('carousel0 carousel1', 'apart', 8, { loose: 0.9, air: 1.4 }),
+  ...each('folded0 folded1', 'apart', 7, { loose: 0.5, air: 1 }),
+  ...each('mannequin_a mannequin_b mannequin_c waiting0 waiting1', 'apart', 3, { loose: 0.4, hops: 0.03 }),
+  ...each('shoe_rack0 shoe_rack1 shoe_rack2 toy_rack0 toy_rack1 toy_rack2', 'apart', 16, { loose: 0.45 }),
+  ...each('scents0 scents1', 'apart', 9, { loose: 0.3 }),
+  ...each('crockery0 crockery1', 'apart', 16, { loose: 0.4 }),
+  ...each('tower', 'apart', 2),
+  ...each('telly0 telly1 telly2', 'apart', 3, { hops: 0.03 }),
+  ...each('tellies', 'apart', 14),
+  ...each('mirror', 'apart', 3, { loose: 0.8 }),
+  ...each('till shredder desk_lamp', 'apart', 3, { hops: 0.03 }),
+  ...each('checkout trolley_cart cubes rocking_cow parcels0 parcels1', 'apart', 7, { hops: 0.02, loose: 0.4 }),
+  ...each('duck', 'apart', 12, { hops: 0.08 }),
+  ...each('big_robot', 'apart', 14, { loose: 0.5, hops: 0.02 }),
+  // The cinema.
+  ...each('seats3 seats3_down seats4 seats4_left seats4_right', 'apart', 12, { loose: 0.5 }),
+  ...each('poster_tin poster_magnet poster_rust poster_toast poster_plug poster_screws', 'nail', 2),
+  ...each('showcase0 showcase1 showcase2 popcorn', 'apart', 12, { loose: 0.35 }),
+  ...each('tubs0 tubs1 tubs2 bucket cans cans_low cans_tall ashtray weights', 'apart', 3, { loose: 0.4 }),
+  ...each('costumes', 'apart', 7, { loose: 1.3, air: 1.6 }),
+  // The town.
+  ...each('tub', 'apart', 6, { loose: 0.3, air: 1.6 }),
+  ...each('bicycle bin', 'apart', 4, { hops: 0.04 }),
+  ...each('feast_a feast_b feast_c', 'apart', 8, { loose: 0.35, hops: 0.02 }),
+  ...each('cheese_pallet bread_rack', 'apart', 9, { loose: 0.5 }),
+  ...each('stall_cheese stall_bread stall_fruit stall_junk stall_empty stall_cheese_torn stall_bread_torn stall_fruit_torn', 'apart', 12, { loose: 0.4 }),
+  ...each('lamp_post_dead', 'timber', 5)
 ]);
 
 /** What burns in a lamp or a chandelier goes out with a crash of its own, the rest sounds like what it is made of. */
 type Stuffing = 'wood' | 'metal' | 'soft' | 'glass' | 'paper';
 const SOUNDS_LIKE: Partial<Record<string, Stuffing>> = {
   soft: 'soft', clothes: 'soft', canvas: 'wood', leaves: 'paper', letters: 'paper', books: 'paper', keys: 'metal', iron: 'metal', brass: 'metal', ammo: 'metal', fuel: 'metal', radio: 'metal',
-  crystal: 'glass', bottles: 'glass', china: 'glass', toilet: 'glass', basin: 'glass', mirror: 'glass', bulb: 'glass', pans: 'metal', tins: 'metal', wire: 'metal', powder: 'metal', foam: 'metal', sun: 'glass'
+  crystal: 'glass', bottles: 'glass', china: 'glass', toilet: 'glass', basin: 'glass', mirror: 'glass', bulb: 'glass', pans: 'metal', tins: 'metal', wire: 'metal', powder: 'metal', foam: 'metal', sun: 'glass', telly: 'glass', ducks: 'soft', corn: 'paper', cash: 'metal'
 };
 
 /** What the ruins need from the furniture they are made of. */

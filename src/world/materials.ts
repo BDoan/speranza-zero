@@ -24,6 +24,8 @@ export const weatherUniforms = {
   /** The cinema: how bright the lamps of its hall burn, and the light of the film, which the screen throws back. */
   uHall: { value: 1 },
   uFilm: { value: new THREE.Color(0, 0, 0) },
+  /** The department store: its lamps burn from this height upwards, and how bright. */
+  uSale: { value: new THREE.Vector2(99, 0) },
   /** The lamp on the player's strap: a cone that lights dark rooms. */
   uLampAt: { value: new THREE.Vector3() },
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
@@ -40,6 +42,12 @@ const TOWN_FROM = 78;
 export function mainsAt(x: number): number {
   const m = weatherUniforms.uMains.value;
   return THREE.MathUtils.smoothstep(m.x - Math.abs(x - m.y), -2.5, 2.5) * m.z;
+}
+
+/** Do the lamps of the department store burn at this height? 0 to 1. The same as `saleAt` in surfaces.ts. */
+export function saleAt(y: number): number {
+  const s = weatherUniforms.uSale.value;
+  return THREE.MathUtils.smoothstep(y, s.x - 0.6, s.x + 0.6) * s.y;
 }
 
 /** The inside of the dam: its face at the ground, how far that leans back per metre, its roof, and least and greatest x. The haze of the valley ends there. */

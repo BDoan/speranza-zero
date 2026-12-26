@@ -77,8 +77,8 @@ export class Townsfolk extends Company {
     TAIL.slice(0, n).forEach(([x, z], i) => {
       const kind: MachineKind = i === 3 ? 'wrecker' : 'skitter';
       this.machine(kind, area(-8, 109, -3, 126), at(x, z), undefined, undefined, (f) => {
-        f.watch(DOOR, PATIENT);
         this.queue.push(f);
+        if (!this.jumped) f.watch(DOOR, PATIENT);
       });
     });
   }
@@ -157,6 +157,12 @@ export class Townsfolk extends Company {
     if (this.look > 0 || this.jumped) return;
     this.look = 0.2;
     this.mind();
+  }
+
+  /** The doors open: there is no queue any more. Returns everybody who has been standing in it. */
+  public scatter(): Warden[] {
+    this.jumped = true;
+    return this.queue.filter((f) => f.alive);
   }
 
   /** The queue keeps the peace as long as everybody else does. */

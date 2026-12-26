@@ -645,7 +645,7 @@
   display: grid;
 }
 
-.raid .step.new {
+.raid .step.next {
   animation: enter-step 0.5s var(--ease);
 }
 
@@ -1320,6 +1320,17 @@
 .raid .hintline.show {
   opacity: 1;
   transform: none;
+}
+
+/* Beside the card that leads through the very first raid, not over it. */
+.raid:not([data-shape='tall']):has(.step.show) .hintline {
+  left: 286px;
+  translate: none;
+  max-width: calc(100% - 298px);
+}
+
+.raid[data-shape='tall']:has(.step.show) .hintline {
+  top: 282px;
 }
 
 /* ---------------------------------------------------------------- the phone folded and held wide */
