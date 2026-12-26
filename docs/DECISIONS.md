@@ -641,3 +641,11 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Decision:** At first the store is dark and nearly peaceful: its machines sleep in the beds that are for sale. Whoever pulls the switch in the office on the top floor gets the lamps, the moving stairs, the great door, and everybody at once, but they all want
   the same microwave and care for nothing else. One can stand among them. Whoever takes it has all of them for enemies. It is worth 4,600 tokens, and it is always there.
 - **Consequences:** The player picks the moment, the way out, and whether it happens at all. The queue outside takes part, so it is gone afterwards. The microwave is no longer found anywhere else in the town.
+
+## ADR-066: Nobody stands there with an empty gun
+- **Status:** Accepted (26 December 2026).
+- **Context:** The owner: running out of ammo feels bad. Spare rounds only came out of machines, and whoever had none left could neither fight nor get any.
+- **Decision:** Three things together. Something to hit with that never runs out, on a button of its own, and on FIRE as soon as there is nothing left to shoot, so that the thumb does not have to learn anything in the
+  worst moment. A leap at the target, because on a phone nobody can walk the last metre and aim at once. And crates that fill up every gun, in other places each raid, with a sign when one runs low.
+- **Consequences:** Rounds are no longer what ends a raid; health and time are. A blow is worth about two shots of the carbine and needs somebody to stand next to a machine, so guns stay the better choice as long as there are rounds. The places of the
+  crates are a list in `src/world/ammo.ts` and need a look when walls move.

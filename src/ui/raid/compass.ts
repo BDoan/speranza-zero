@@ -8,8 +8,8 @@ const TALL = 48;
 const VIEW = 64;
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
-export const markColor = (m: Marker): string => (m.kind === 'mark' ? CREAM : m.kind === 'pod' ? AMBER : m.kind === 'liftopen' ? GREEN : m.kind === 'liftcoming' ? ORANGE : m.kind === 'liftgone' ? DIM : TEAL);
-export const markIcon = (m: Marker): IconName => (m.kind === 'mark' ? 'pin' : m.kind === 'pod' ? 'case' : 'lift');
+export const markColor = (m: Marker): string => (m.kind === 'mark' ? CREAM : m.kind === 'pod' ? AMBER : m.kind === 'ammo' ? GREEN : m.kind === 'liftopen' ? GREEN : m.kind === 'liftcoming' ? ORANGE : m.kind === 'liftgone' ? DIM : TEAL);
+export const markIcon = (m: Marker): IconName => (m.kind === 'mark' ? 'pin' : m.kind === 'pod' ? 'case' : m.kind === 'ammo' ? 'round' : 'lift');
 
 /**
  * The strip at the top of the screen: which way the player looks, where the lifts are and how far. The ticks and

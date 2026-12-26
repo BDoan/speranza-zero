@@ -2,9 +2,9 @@ import { fitted, PartKind, suits } from '../combat/ballistics';
 import { GUN_NAMES } from '../config/names';
 import { OWN_GUNS, OwnGun } from '../config/ownguns';
 import { WORN, WornId } from '../entities/worn';
-import { GadgetId, HelmetId, LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, PackId, VestId, WeaponPlatformId } from '../types/game';
+import { GadgetId, HelmetId, LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, MeleeId, PackId, VestId, WeaponPlatformId } from '../types/game';
 
-export type GearKind = 'gun' | 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo' | 'helmet' | 'armor' | 'pack' | 'shield' | 'gadget';
+export type GearKind = 'gun' | 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo' | 'helmet' | 'armor' | 'pack' | 'shield' | 'gadget' | 'melee';
 
 /** One piece that can be bought, found, worn and lost. Its key is "kind:id", as in "optic:holo". */
 export interface Gear {
@@ -24,7 +24,7 @@ export interface Gear {
 
 const g = (kind: GearKind, id: string, name: string, price: number, line: string, quip: string): Gear => ({ key: `${kind}:${id}`, kind, id, name, price, line, quip });
 
-/** What a piece does in a raid: guns in `combat/ballistics.ts`, everything worn in `combat/perks.ts`, what is thrown in `combat/gadgets.ts`. */
+/** What a piece does in a raid: guns in `combat/ballistics.ts`, everything worn in `combat/perks.ts`, what is thrown in `combat/gadgets.ts`, what one hits with in `combat/melee.ts`. */
 export const GEAR: Gear[] = [
   g('gun', 'carbine74', GUN_NAMES.carbine74, 0, 'Steady at every distance.', 'Nobody ever wrote a song about it. It has written one about you.'),
   g('gun', 'clerk9', GUN_NAMES.clerk9, 350, 'Small and light. You run faster with it.', 'Stamps two copies of everything. You get the second one.'),
@@ -107,7 +107,13 @@ export const GEAR: Gear[] = [
   g('gadget', 'banana', 'Top Banana', 0, 'Whoever steps on it goes flying, you included. Three a raid.', 'Loses every fight with gravity. So will they.'),
   g('gadget', 'duck', 'Duck and Cover', 1800, 'Quacks, bursts, and five ducklings run after whoever is left. Three a raid.', 'Tell them to duck. They will look for it.'),
   g('gadget', 'globe', 'Snow Day', 3200, 'Whoever it snows on is a snowman until something hits them. Two a raid.', 'School is cancelled. So are they.'),
-  g('gadget', 'disco', 'Last Dance', 4600, 'Whoever sees it has to dance for five seconds. Two a raid.', 'They said they would rather die than dance. Why not both?')
+  g('gadget', 'disco', 'Last Dance', 4600, 'Whoever sees it has to dance for five seconds. Two a raid.', 'They said they would rather die than dance. Why not both?'),
+  g('melee', 'pan', 'Family Pan', 0, 'Leaves them seeing stars. Never needs a round.', 'Four generations of eggs. And one of foreheads.'),
+  g('melee', 'bread', 'Daily Bread', 900, 'Long and quick. Every kill is a bite to eat.', 'Baked on Tuesday. Nobody remembers which one.'),
+  g('melee', 'trout', 'Slap of the Day', 1700, 'Whoever is slapped goes down as if on a peel.', 'Fresh. Not the fish. The way it talks to people.'),
+  g('melee', 'plunger', 'Pump Action', 2900, 'Every hit pumps a few spare rounds out of them.', 'It has seen things. Then it pulled them back up.'),
+  g('melee', 'bell', 'Herd Mentality', 3700, 'Every hit rings, and all who stand close hold their ears.', 'The cow is glad to be rid of it.'),
+  g('melee', 'gnome', 'Lawn Order', 5300, 'Slow, and whoever it meets leaves the ground.', 'He was told to keep people off the lawn.')
 ];
 
 const worthOf = (gun: WeaponPlatformId): number => 4000 + Math.round(GEAR.find((x) => x.key === `gun:${gun}`)!.price * 0.006) * 100;
@@ -150,7 +156,8 @@ export function worn(l: LifterLoadout): Record<GearKind, string> {
     armor: `armor:${l.vest ?? l.armorClass}`,
     pack: `pack:${l.pack ?? 'ruck'}`,
     shield: `shield:${l.shieldTier}`,
-    gadget: `gadget:${l.gadget ?? 'banana'}`
+    gadget: `gadget:${l.gadget ?? 'banana'}`,
+    melee: `melee:${l.melee ?? 'pan'}`
   };
 }
 
@@ -164,6 +171,7 @@ export function put(l: LifterLoadout, key: string): void {
   } else if (kind === 'helmet') l.helmet = id as HelmetId;
   else if (kind === 'pack') l.pack = id as PackId;
   else if (kind === 'gadget') l.gadget = id as GadgetId;
+  else if (kind === 'melee') l.melee = id as MeleeId;
   else if (kind === 'shield') l.shieldTier = Number(id) as LifterLoadout['shieldTier'];
   else if (kind === 'gun') {
     const its = OWN_GUNS[id];
@@ -310,7 +318,7 @@ export function checkWorn(p: LifterProfile): void {
 
 // ------------------------------------------------------------------ gear that lies in the valley
 
-const SIZE: Record<GearKind, [number, number]> = { gun: [3, 1], optic: [1, 1], muzzle: [1, 1], barrel: [2, 1], mag: [1, 1], ammo: [1, 1], helmet: [2, 2], armor: [2, 2], pack: [2, 2], shield: [1, 2], gadget: [1, 1] };
+const SIZE: Record<GearKind, [number, number]> = { gun: [3, 1], optic: [1, 1], muzzle: [1, 1], barrel: [2, 1], mag: [1, 1], ammo: [1, 1], helmet: [2, 2], armor: [2, 2], pack: [2, 2], shield: [1, 2], gadget: [1, 1], melee: [1, 2] };
 let serial = 0;
 
 /** A piece of gear as a thing in a bag. Carried home it goes to the armory. */
@@ -375,6 +383,11 @@ const FINDS: [string, number][] = [
   ['gadget:duck', 1.5],
   ['gadget:globe', 0.9],
   ['gadget:disco', 0.6],
+  ['melee:bread', 2.5],
+  ['melee:trout', 1.6],
+  ['melee:plunger', 1],
+  ['melee:bell', 0.8],
+  ['melee:gnome', 0.5],
   ['gun:clerk9', 6],
   ['gun:biscuit45', 5],
   ['gun:gatecrash12', 4],

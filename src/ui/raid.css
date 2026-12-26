@@ -278,12 +278,19 @@
 }
 
 /* What can be thrown shows itself on the button. */
-.raid .pad.toss img {
+.raid .pad.toss img,
+.raid .pad.hit img {
   width: calc(var(--d) * 0.82);
   height: calc(var(--d) * 0.72);
   object-fit: contain;
   opacity: calc(0.45 + var(--solid) * 0.55);
   filter: brightness(1.25) drop-shadow(0 1px 1.5px rgba(5, 9, 10, 0.8));
+}
+
+/* All that is left when the gun is empty. */
+.raid .pad.hit.dry:not(.off) {
+  background: rgba(196, 72, 20, calc(0.3 + var(--solid) * 0.6));
+  box-shadow: inset 0 0 0 2px rgba(255, 196, 120, 0.95);
 }
 
 /* None is left. */

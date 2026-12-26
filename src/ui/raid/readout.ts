@@ -16,6 +16,7 @@ const LESSON: [Act[], string][] = [
   [['aim'], 'Aim'],
   [['fire'], 'Fire'],
   [['reload'], 'Reload'],
+  [['hit'], 'Hit: needs no rounds'],
   [['toss'], 'Throw: hold to aim'],
   [['use'], 'Open a case, call a lift'],
   [['heal'], 'Medicine'],
@@ -44,6 +45,8 @@ export class Readout {
   private toss = new Live(el('span.slot.toss'));
   /** The picture of what can be thrown, or a sign for it. */
   private thing = icon('toss');
+  private hit = new Live(el('span.slot.hit'));
+  private club = icon('hit');
   /** There is something to throw in this raid. */
   private armed = false;
   private bag = new Live(el('span.slot.pack'));
@@ -52,7 +55,7 @@ export class Readout {
   private lesson = el('div.lesson', { hidden: true });
 
   constructor() {
-    this.arms.e.append(this.gun, el('div.count', {}, this.n.e, this.rest.e), el('div.bar', {}, this.left.e), el('div.slots', {}, this.reload.e, this.swap.e, this.heal.e, this.toss.e, this.bag.e));
+    this.arms.e.append(this.gun, el('div.count', {}, this.n.e, this.rest.e), el('div.bar', {}, this.left.e), el('div.slots', {}, this.reload.e, this.swap.e, this.hit.e, this.heal.e, this.toss.e, this.bag.e));
     this.root.append(this.arms.e, this.use.e, this.wave.e, this.lesson);
   }
 
@@ -65,6 +68,11 @@ export class Readout {
   /** Shows what can be thrown. */
   public carry(url: string): void {
     this.thing = url ? `<img src="${url}" alt="">` : icon('toss');
+  }
+
+  /** Shows what one hits with. */
+  public wield(url: string): void {
+    this.club = url ? `<img src="${url}" alt="">` : icon('hit');
   }
 
   /** Something went into the bag. */
@@ -99,6 +107,9 @@ export class Readout {
       this.armed = !!g;
       this.teach(!this.lesson.hidden);
     }
+    this.hit.cls('on', true);
+    this.hit.cls('dry', h.melee.dry);
+    this.hit.html(capFor('hit') + this.club);
     this.toss.cls('on', !!g);
     if (g) this.toss.html(`${capFor('toss')}${this.thing}<b>${g.n}</b>`);
     this.toss.cls('none', !g?.n);

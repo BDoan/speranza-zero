@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { fitted, PartKind } from '../combat/ballistics';
+import { club } from '../entities/clubs';
 import { filesOf, GunFile, GunRack } from '../entities/guns';
 import { yourLook } from '../entities/look';
 import { Person } from '../entities/people';
 import { WORN, WornId, wornOf } from '../entities/worn';
 import { freeKit, put } from '../systems/armory';
-import { AmmoId, GadgetId, WeaponBuild, WeaponPlatformId } from '../types/game';
+import { AmmoId, GadgetId, MeleeId, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { cartridges } from '../ui/cartridges';
 import { newEntityLight } from '../world/materials';
 import { isShade } from './detail';
@@ -20,7 +21,7 @@ const SMALL = { w: 208, h: 168 };
 /** Only what is on this layer gets into the picture. */
 const LAYER = 5;
 /** Where the camera stands for a piece: sights, muzzles and magazines from the front and the side, barrels more from the side. */
-const FROM: Partial<Record<PartKind | 'helmet' | 'vest' | 'pack' | 'gadget', [number, number, number]>> = {
+const FROM: Partial<Record<PartKind | 'helmet' | 'vest' | 'pack' | 'gadget' | 'melee', [number, number, number]>> = {
   optic: [2, 0.8, -1.7],
   muzzle: [2, 0.7, -1.7],
   barrel: [3, 0.9, -1.2],
@@ -28,7 +29,8 @@ const FROM: Partial<Record<PartKind | 'helmet' | 'vest' | 'pack' | 'gadget', [nu
   helmet: [0.9, 0.35, 2],
   vest: [0.75, 0.3, 2.2],
   pack: [-1, 0.5, -2],
-  gadget: [1.1, 0.75, 2]
+  gadget: [1.1, 0.75, 2],
+  melee: [0.9, 0.35, 2]
 };
 
 const at = new THREE.Vector3();
@@ -99,6 +101,7 @@ export class Pictures {
     if (kind === 'optic' || kind === 'muzzle' || kind === 'barrel' || kind === 'mag') return this.part(kind, id, gun);
     if (kind === 'ammo') return cartridges(id as AmmoId);
     if (kind === 'gadget') return this.loose(key, FROM.gadget!, ['gadgets'], () => this.rack.gadget(id as GadgetId, this.light));
+    if (kind === 'melee') return this.loose(key, FROM.melee!, [], () => club(id as MeleeId, this.light));
     if (kind !== 'helmet' && kind !== 'armor' && kind !== 'pack') return '';
     const l = freeKit();
     put(l, key);

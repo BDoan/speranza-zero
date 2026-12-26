@@ -239,6 +239,7 @@
   animation: beat 0.9s infinite;
 }
 
+.readout .slot.hit img,
 .readout .slot.toss img {
   width: 35px;
   height: 28px;
@@ -256,6 +257,7 @@
   opacity: 0.5;
 }
 
+.readout .slot.hit.dry,
 .readout .slot.toss.held {
   background: var(--paper);
   color: var(--ink);

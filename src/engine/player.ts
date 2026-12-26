@@ -51,6 +51,8 @@ export interface Controls {
    * Null puts it away again: the bag is open, or the game has lost the player.
    */
   toss: boolean | null;
+  /** Hits with what hangs at the belt, again and again while it is held. */
+  hit: boolean;
   /** A mouse looks about: it needs less help than thumbs. */
   mouse: boolean;
 }
@@ -73,6 +75,7 @@ export const noControls = (): Controls => ({
   use: false,
   talk: false,
   swap: false,
+  hit: false,
   toss: false,
   mouse: false
 });
@@ -851,6 +854,11 @@ export class Player implements Target {
       const v = (T.rollDist.v / ROLL) * 1.6 * (1 - 0.75 * t);
       this.vel.set(this.rollDir.x * v, 0, this.rollDir.z * v);
       if (this.roll <= 0 && this.gun.rolls) this.load();
+    } else if (this.leaps.left > 0) {
+      const { way, turn } = this.leaps;
+      this.leaps.left -= dt;
+      this.vel.set(way.x, 0, way.z);
+      if (turn) this.yaw = turnTo(this.yaw, Math.atan2(-way.x, -way.z), 5 * dt);
     } else {
       const want = top * share;
       // In the air there is not much to push against.
@@ -1051,6 +1059,20 @@ export class Player implements Target {
     A.sound.quips.say('fell', 0.4);
   }
   private readonly feet = new Feet();
+
+  /** A quick step that way, so many metres per second for so many seconds. `turn`: the picture turns along. */
+  public leapTo(dir: THREE.Vector3, speed: number, seconds: number, turn: boolean): void {
+    this.leaps.way.copy(dir).multiplyScalar(speed);
+    this.leaps.left = seconds;
+    this.leaps.turn = turn;
+  }
+  private leaps = { way: new THREE.Vector3(), left: 0, turn: false };
+
+  /** The picture jumps a little. */
+  public jolt(strong: number): void {
+    this.kickSpeed.x += rnd(-1, 1) * strong * 2;
+    this.kickSpeed.y += strong * 1.4;
+  }
 
   /** Thrown into the air, as far as the ceiling allows. */
   public toss(up: number): void {

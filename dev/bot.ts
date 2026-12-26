@@ -73,7 +73,7 @@ export class Bot {
   public think(r: Raid, c: Controls, dt: number): void {
     const p = r.player;
     c.moveX = c.moveY = 0;
-    c.fire = c.aim = c.sprint = c.toss = false;
+    c.fire = c.aim = c.sprint = c.toss = c.hit = false;
     if (!p.alive || r.hud.phase !== 'raid') return;
     const hp = p.hp + p.shield;
     if (hp < this.lastHp - 0.5) this.stats.taken += this.lastHp - hp;
@@ -154,6 +154,8 @@ export class Bot {
       const near = g.fires === 'beam' && p.spun < 0.9 ? 0.4 : 0.05;
       c.fire = !p.assist.held && (p.assist.on || (Math.abs(dy) < near && Math.abs(dp) < near)) && d < g.auto * 1.15;
       if (c.fire) this.stats.shots += dt;
+      // Whoever is close gets the pan, and so does everybody once there is nothing left to shoot with.
+      c.hit = d < 2.4 || (r.melee.dry && d < 4.2);
       this.bored -= dt;
       if (this.bored < 0 && r.gadgets.left && !p.busy && !p.isReloading && d > 5 && d < 17 && Math.abs(dy) < 0.15) {
         this.holds = 0.5;
@@ -179,7 +181,7 @@ export class Bot {
       }
       c.moveX = this.side * 0.8;
       // As far away as its gun likes to be.
-      const like = g.foe.like;
+      const like = r.melee.dry ? 1.6 : g.foe.like;
       c.moveY = d > like + Math.min(8, like * 0.5) ? 1 : d < like * 0.56 ? -0.8 : 0;
       this.vain = !c.fire && p.pos.distanceTo(this.last) < 0.03 ? this.vain + dt : 0;
       this.last.copy(p.pos);
@@ -193,6 +195,16 @@ export class Bot {
       return;
     }
     if (p.mag < p.stats.magCapacity * 0.5 && !p.isReloading && p.reserve > 0) c.reload = true;
+
+    // Nearly out of rounds: to the next crate.
+    const crate = p.arms.low && this.goal === 'loot' ? r.ammo.closest(p.pos) : null;
+    if (crate) {
+      if (crate.pos.distanceTo(p.pos) < 1.9) {
+        if (r.hud.prompt) c.use = true;
+        else this.turn(c, p.yaw, this.turnTo(p.yaw, p.pos, crate.pos), dt);
+      } else this.walk(r, c, crate.pos, dt);
+      return;
+    }
 
     // Walk and look inside things.
     if (r.time > this.leaveAt || cells(r.bag) > 17) this.goal = 'lift';

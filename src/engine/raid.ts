@@ -13,6 +13,7 @@ import { Loop, Sound } from '../audio/sound';
 import { Arsenal } from '../combat/arsenal';
 import { GUNS, suits } from '../combat/ballistics';
 import { Gadgets } from '../combat/gadgets';
+import { Melee } from '../combat/melee';
 import { Kit } from '../combat/kit';
 import { Knacks } from '../combat/knacks';
 import { Oddities } from '../combat/oddities';
@@ -33,6 +34,7 @@ import { Yard } from '../fx/yard';
 import { gear, gearItem, gearKey, isGear, isGun, keyOf } from '../systems/armory';
 import { cells, pack } from '../systems/stashGrid';
 import { GadgetId, LootItem, LootRarity, LifterLoadout, RaidEventMetrics, RaidMode, RaidResultSummary, WeaponBuild, WeatherCondition } from '../types/game';
+import { AmmoCrates } from '../world/ammo';
 import { Lift, LIFT_SHUT, LIFT_STAY, Ride, Station } from '../world/lift';
 import { heartOf, LootBox, makeItem, Scrap, searchable } from '../world/loot';
 import { EntityLight } from '../world/materials';
@@ -153,11 +155,14 @@ export class Raid implements Arena {
   public readonly kit: Kit;
   public readonly oddities: Oddities;
   public readonly gadgets: Gadgets;
+  public readonly melee: Melee;
   public readonly knacks: Knacks;
   private dropped = new Scrap(this);
   private director: Director;
   /** The machine hall in the dam, and its main switch. */
   public readonly works: Works;
+  /** Crates with rounds. */
+  public readonly ammo: AmmoCrates;
   /** What runs through the town. */
   public readonly town: Town;
   private squads: Squad[] = [];
@@ -282,6 +287,7 @@ export class Raid implements Arena {
       sun: () => v0.subVectors(valley.sun.position, valley.sun.target.position).normalize(),
       helper: (kind, at) => this.addWarden(kind, at)
     });
+    this.melee = new Melee(this.knacks);
     this.chatter = new Chatter(sound, this.hud, this.solids, this.player.pos, {
       known: new Set(setup.known),
       onMeet: (name) => events.onMeet(name),
@@ -326,6 +332,7 @@ export class Raid implements Arena {
     this.crackle = [sound.loop('fire'), sound.loop('fire')];
     sound.blocked = (p) => !this.solids.clear(this.player.pos.x, this.player.pos.y + 1.6, this.player.pos.z, p.x, p.y + 0.8, p.z);
 
+    this.ammo = new AmmoCrates(this, this.lifts.map((l) => l.center));
     this.works = new Works(this, valley, this.lifts.find((l) => l.dock.y > 10)!, setup.rank);
     this.town = new Town(this, valley, setup.rank);
     this.director = new Director(this, valley.house.bounds, setup.rank);
@@ -735,7 +742,7 @@ export class Raid implements Arena {
     };
     p.onEmpty = () => {
       if (p.arms.backLeft && p.arms.swap()) return;
-      this.events.onFeed('No ammunition left. Scrap from machines has some.', 'bad');
+      this.events.onFeed('No rounds left. FIRE hits people now. AMMO crates have more: follow the sign.', 'bad');
       this.sound.quips.say('dry', 0.2);
     };
   }
@@ -1013,6 +1020,7 @@ export class Raid implements Arena {
     this.rideOn(dt, c, camera);
     // The hands decide first: a throw is called off by whatever else they are asked for.
     this.gadgets.hands(dt, c);
+    this.melee.hands(dt, c);
     if (this.began && p.alive && !this.ride) this.interact(dt, c);
     if (c.talk && p.alive) this.talk();
 
@@ -1029,6 +1037,7 @@ export class Raid implements Arena {
     this.town.update(dt);
     p.car?.updateMatrixWorld();
     p.update(dt, c, camera);
+    this.melee.update();
     camera.updateMatrixWorld();
     if (p.brink && this.atEdge < 0.5 && (this.atEdge += dt) >= 0.5) this.events.onFeed('That is a long way down. Run or roll to jump.', 'info');
     this.enemies(dt);
@@ -1041,6 +1050,7 @@ export class Raid implements Arena {
     this.knacks.update(dt);
     this.dropped.update(dt, p.pos, p.alive);
     for (const b of this.boxes) b.update(dt, p.pos);
+    this.ammo.update(dt, p.pos);
     if (this.began && p.alive) this.director.update(dt);
     dressAhead(this.rack);
     this.sky(dt, camera);
@@ -1285,6 +1295,7 @@ export class Raid implements Arena {
     }
     for (const l of this.lifts) if (l.canCall()) offer(l.lever, 2.2, 'lift', 'CALL THE LIFT', () => this.callLift(l));
     if (this.began && !this.entry.passenger && this.entry.state === 'away') offer(this.entry.lever, 2.2, 'lift', 'OUT OF ORDER', () => this.spent());
+    this.ammo.offers(offer);
     this.works.offers(offer);
     this.town.offers(offer);
     const pick = best as { label: string; kind: string; sign: THREE.Vector3; act: () => void } | null;
@@ -1530,6 +1541,8 @@ export class Raid implements Arena {
     h.med = med ? { id: med, label: MED_INFO[med].label, n: p.meds[med], urgent: p.bleed > 0 || p.hp < 45 } : null;
     h.task = p.task ? { label: p.task.label, share: 1 - p.task.left / p.task.long } : this.closing > 0 ? { label: 'DOORS CLOSING', share: 1 - this.closing / LIFT_SHUT } : null;
     h.gadget = this.gadgets.button;
+    h.melee.key = this.melee.key;
+    h.melee.dry = this.melee.dry;
     h.bag = { n: cells(this.bag), cap: this.bagSize[0] * this.bagSize[1], worth: this.worth() };
     h.talk = this.began && p.alive && !!this.talker();
     h.frost = this.frost;
@@ -1572,6 +1585,9 @@ export class Raid implements Arena {
       h.markers.push({ kind: 'pod', name: 'POD', text: '', dist: pod.pos.distanceTo(p.pos), angle: this.toward(pod.pos), up: pod.pos.y - p.pos.y, at: v2.copy(pod.pos).setY(pod.pos.y + 1.3).clone() });
       this.found.add(pod);
     }
+    // Somebody who runs dry is told where the next rounds are.
+    const crate = p.arms.low && !this.ride ? this.ammo.closest(p.pos) : null;
+    if (crate && crate.pos.distanceTo(p.pos) > 3) h.markers.push({ kind: 'ammo', name: 'AMMO', text: '', dist: crate.pos.distanceTo(p.pos), angle: this.toward(crate.pos), up: crate.pos.y - p.pos.y, at: v2.copy(crate.sign).setY(crate.sign.y + 0.6).clone() });
     // Cases in the same room or just ahead that are still shut.
     h.things.length = 0;
     for (const b of this.boxes) {
@@ -1648,6 +1664,7 @@ export class Raid implements Arena {
     this.boxes.forEach((b) => b.dispose());
     this.lifts.forEach((l) => l.dispose());
     this.entry.dispose();
+    this.ammo.dispose();
     this.works.dispose();
     this.town.dispose();
     this.dropped.dispose();
@@ -1656,6 +1673,7 @@ export class Raid implements Arena {
     this.kit.dispose();
     this.oddities.dispose();
     this.gadgets.dispose();
+    this.melee.dispose();
     this.knacks.dispose();
     this.player.dispose();
     this.chatter.dispose();

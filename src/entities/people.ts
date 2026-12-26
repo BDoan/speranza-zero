@@ -26,7 +26,7 @@ export interface Outfit {
 export const under = (o: Outfit): Dress => beneath(o.dress, covered(o.worn), !!o.worn.helmet, !!o.worn.vest, wornNodes(o.worn).includes('pads'));
 
 export type FullBody = 'roll' | 'death' | 'knockback' | 'kneel' | 'getup';
-export type UpperBody = 'heal' | 'use' | 'throw';
+export type UpperBody = 'heal' | 'use' | 'throw' | 'slap' | 'back' | 'smash';
 /** What people do who are not in a fight, over and over. */
 export type Habit = 'idle' | 'arms' | 'talk' | 'no' | 'rail' | 'call' | 'sit' | 'sit_talk' | 'dance' | 'lantern' | 'water' | 'phone' | 'carry' | 'kneel' | 'fall';
 
@@ -334,7 +334,7 @@ export class Person {
     this.hipsAt.copy(pelvis.position);
     this.clipped = POSED.map((n) => this.bones[this.i(n)]).map((bone) => ({ bone, q: bone.quaternion.clone() }));
     this.mixer = new THREE.AnimationMixer(body);
-    for (const n of ['idle', 'walk', 'jog', 'sprint', 'crouch_idle', 'crouch_walk', 'roll', 'death', 'knockback', 'kneel', 'getup', 'heal', 'use', 'throw']) {
+    for (const n of ['idle', 'walk', 'jog', 'sprint', 'crouch_idle', 'crouch_walk', 'roll', 'death', 'knockback', 'kneel', 'getup', 'heal', 'use', 'throw', 'slap', 'back', 'smash']) {
       const a = this.mixer.clipAction(s.clips.get(n)!);
       a.play();
       a.paused = true;
@@ -518,7 +518,8 @@ export class Person {
   /** Something the arms do while the legs go on. `till`, 0..1: there they wait until somebody says `carryOn()`. */
   public gesture(name: UpperBody, seconds: number, till = 1): void {
     const d = shared!.clips.get(name)!.duration;
-    this.upper = { name, time: 0, rate: d / seconds, stop: till < 1 ? till * d : Infinity, w: 0 };
+    // Blow after blow the arms stay up.
+    this.upper = { name, time: 0, rate: d / seconds, stop: till < 1 ? till * d : Infinity, w: this.upper?.w ?? 0 };
   }
 
   public carryOn(): void {

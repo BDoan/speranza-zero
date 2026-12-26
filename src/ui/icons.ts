@@ -120,6 +120,7 @@ const own = <K extends string>(x: Record<K, Own>): Record<K, Own> => x;
 const OWN = own({
   round: { f: 'M187.400 26.600c-27.300 3.300-53.100 18.500-69.300 34.700l-11 11 50.600 50.600 11-11c16.200-16.200 31.400-42 34.700-69.300a14.500 14.500 0 0 0-16-16z M98.600 80.800l50.600 50.600-54.400 54.400-50.600-50.600z M37.200 142.200l50.600 50.600-8.500 8.500a12 12 0 0 1-17 0l-33.600-33.600a12 12 0 0 1 0-17z' },
   gun: { f: 'M10 110l50-14v40l-20 3-24 16a6 6 0 0 1-9-5z M68 92h92v42H68z M168 96h38v32h-38z M206 105h42v12h-42z M226 86h10v19h-10z M82 142h32l-13 46a8 8 0 0 1-8 6H74a6 6 0 0 1-6-8z M126 142h28c0 20 6 37 15 51l-29 14c-10-19-14-40-14-65z M92 72h44v14H92z' },
+  hit: { f: 'M92 26a68 68 0 1 0 0 136 68 68 0 0 0 0-136z M92 46a48 48 0 1 1 0 96 48 48 0 0 1 0-96z M134 153l19-19 80 80a13 13 0 0 1-19 19z M176 18l13 9-24 38-13-9z M218 62l6 15-43 17-6-15z' },
   optic: { f: 'M18 84a8 8 0 0 1 8-8h34l26 26v52l-26 26H26a8 8 0 0 1-8-8z M94 104h76v48H94z M178 92h48a8 8 0 0 1 8 8v56a8 8 0 0 1-8 8h-48z M116 72h32v24h-32z M98 160h20v28H98z M146 160h20v28h-20z' },
   muzzle: { f: 'M20 110h58v36H20z M86 82h18v92H86z M112 82h20v50h-20z M112 150h20v24h-20z M140 82h20v50h-20z M140 150h20v24h-20z M168 82h20v50h-20z M168 150h20v24h-20z M196 82h30a8 8 0 0 1 8 8v76a8 8 0 0 1-8 8h-30z M112 132h84v18h-84z' },
   barrel: { f: 'M12 116h118v24H12z M138 104h34v48h-34z M180 92h56a8 8 0 0 1 8 8v56a8 8 0 0 1-8 8h-56z' },
@@ -192,6 +193,7 @@ const ALSO: Record<string, IconName> = {
   head: 'helmet',
   back: 'pack',
   gadget: 'bomb',
+  melee: 'hit',
   medkit: 'heal',
   odd_shoe: 'sneaker',
   mannequin_hand: 'palm',
@@ -212,7 +214,7 @@ const ALSO: Record<string, IconName> = {
 const known = (name: string): string => ALSO[name] ?? name;
 
 /** What is within reach of a hand. All others are cases. */
-const REACH: Record<string, IconName> = { lift: 'lift', bag: 'pack', power: 'bolt', hat: 'helmet', reel: 'reel' };
+const REACH: Record<string, IconName> = { lift: 'lift', bag: 'pack', ammo: 'round', power: 'bolt', hat: 'helmet', reel: 'reel' };
 export const reachIcon = (kind: string): IconName => REACH[kind] ?? 'case';
 
 /** An icon as SVG text. */

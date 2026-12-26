@@ -42,6 +42,8 @@ export type VestId = 'doctor' | 'band' | 'coils' | 'blast';
 export type PackId = 'ruck' | 'trip' | 'party' | 'sink' | 'rainy' | 'kettle';
 /** Silly things to throw. */
 export type GadgetId = 'banana' | 'duck' | 'globe' | 'disco';
+/** What one hits with when shooting is no use. */
+export type MeleeId = 'pan' | 'bread' | 'trout' | 'plunger' | 'bell' | 'gnome';
 
 export type RaidMode = 'pvpve' | 'ceasefire';
 export type WeatherCondition = 'clear' | 'cold_snap' | 'hurricane';
@@ -114,11 +116,12 @@ export interface LifterLoadout {
   shieldTier: 1 | 2 | 3;
   meds: MedPouch;
   insured?: boolean;
-  /** Left out: a bare head, the vest of the armor class, the rucksack, bananas. */
+  /** Left out: a bare head, the vest of the armor class, the rucksack, bananas, the frying pan. */
   helmet?: HelmetId;
   vest?: VestId;
   pack?: PackId;
   gadget?: GadgetId;
+  melee?: MeleeId;
 }
 
 export interface ContractProgress {

@@ -578,7 +578,7 @@ export class Game {
     if (!this.paused && !away) {
       const c = this.input.poll(dt);
       if (this.sheets.isOpen) {
-        c.fire = c.aim = c.heal = c.use = false;
+        c.fire = c.aim = c.hit = c.heal = c.use = false;
         c.toss = null;
       }
       r.update(dt, c, this.camera);

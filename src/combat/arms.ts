@@ -65,6 +65,19 @@ export class Arms {
     return this.other ? this.other.mag + this.other.reserve : 0;
   }
 
+  /** No gun has room for another spare round. */
+  public get full(): boolean {
+    const { p, other } = this;
+    return p.reserve >= p.stats.spare && (!other || other.reserve >= p.weigh(other.gun.build).spare);
+  }
+
+  /** Every gun has less than a fifth of what it came with. */
+  public get low(): boolean {
+    const { p, other } = this;
+    const few = (n: number, st: { magCapacity: number; spare: number }): boolean => n < (st.magCapacity + st.spare) * 0.2;
+    return few(p.mag + p.reserve, p.stats) && (!other || few(this.backLeft, p.weigh(other.gun.build)));
+  }
+
   /** The gun that comes home with the player as something new. */
   public get loot(): LootItem | null {
     return this.found?.item ?? null;

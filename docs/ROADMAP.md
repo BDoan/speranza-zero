@@ -13,10 +13,12 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 ## Now: a base of one's own
 The owner wants a base with people, storage that grows and workbenches, a use for what one brings home, plain cheap guns and kinds of ammunition, and loves dogs.
 1. **A house to walk about in**: done. People, the known pages in their own corners, six dogs, a telescope.
-2. **Things to build and make**: done. Six parts of the house grow with finds, 75 recipes, eight dishes, stars on what is still needed.
+2. **Things to build and make**: done. Six parts of the house grow with finds, 80 recipes, eight dishes, stars on what is still needed.
 3. **Tasks**: done. 42 requests by the people of the base and the dog, on a board, with a present for every fifth.
 4. **Plain guns**: done. Six for 350 to 2,400 tokens, common in the valley, with a recipe each from the first workbench on.
 5. **Kinds of ammunition**: done. Rubber, honey, popcorn and hot rounds beside the four that were there.
+6. **Never helpless without a round** (the owner: running out of ammo feels bad): something to hit with and ammo crates are done; next a place for a
+   sidearm and one for a second gun.
 
 ## After that: a valley full of big buildings
 The owner wants a full game: huge buildings, more of everything, and a lot of fun. Maps get packed with big buildings before they
@@ -37,7 +39,7 @@ get wide (ADR-031).
 2. Gear: ten unusual guns, helmets, vests and backpacks to pick one by one, 13 attachments with a trick each and four things to throw are
    in the game, and so are fifty guns that belong to somebody, can be taken away from them, and have a trick each. Next comes number 51, a
    present from Grandma for a full album. After that more to throw (a whoopee cushion, a garden gnome whom everybody shoots at, a vacuum
-   cleaner), something to slap people with, and odd rounds: rubber that bounces, popcorn, honey.
+   cleaner).
 3. Menus, title and raid screen are new, on the phone and on a computer, somebody new is led through the first raid, there is a map with
    every floor, an album of everything one has ever carried home, the fifteen things of the town below the station included, and post from
    everybody who had something broken. Next come photographs of what one wears, and a look back at the way one took.
