@@ -340,59 +340,60 @@ SHOWN = dict(clerk9=('mag20', 'standard'), biscuit45=('mag30', 'standard'), farm
              postman5=('mag30', 'standard'), gatecrash12=('mag30', 'standard'), porter60=('mag30', 'standard'))
 
 
-def places(out):
+def places(path, names):
     gl = lambda v: [round(v[0], 4), round(v[2], 4), round(-v[1], 4)]
-    js = {n: {a: (gl(b) if isinstance(b, list) else b) for a, b in SOCKETS[n].items()} for n in GUNS}
-    json.dump(js, open(f'{out}/plain.json', 'w'))
+    js = {n: {a: (gl(b) if isinstance(b, list) else b) for a, b in SOCKETS[n].items()} for n in names}
+    json.dump(js, open(path, 'w'))
 
 
-def main():
+def build(file, makers, shown, surfaces, size=2048, lens=50):
+    """Makes all guns of one file. sidearms.py uses this too."""
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
     sc = bl.reset()
-    s = guns.surfaces()
+    s = surfaces()
     k = Kit()
-    for f in GUNS.values():
+    for f in makers.values():
         f(k, s)
-    places(out)
+    places(f'{out}/{file}.json', makers)
     if os.environ.get('SOCKETS'):
         return
     if os.environ.get('RAW'):
-        picture(sc, k, s, f'{out}/raw.jpg')
+        picture(sc, k, s, f'{out}/raw.jpg', shown, lens)
         return
     # Spread the parts out while baking so they don't shade one another.
     names = list(dict.fromkeys(ob['node'] for ob in k.parts))
     shift = {n: Vector(((i % 7) * 1.5, 0, (i // 7) * 1.5)) for i, n in enumerate(names)}
     for ob in k.parts:
         ob.data.transform(Matrix.Translation(shift[ob['node']]))
-    ob, nodes = join(k.parts, 'plain')
+    ob, nodes = join(k.parts, file)
     unwrap(ob, .0014, 60)
-    maps = pack_maps(bake(ob, int(os.environ.get('SIZE', 2048)), 6, ao_dist=.06, ao_samples=24, margin=5), .5)
+    maps = pack_maps(bake(ob, int(os.environ.get('SIZE', size)), 6, ao_dist=.06, ao_samples=24, margin=5), .5)
     g = Out()
-    mat = g.material('plain', maps, quality=(82, 84, 76))
+    mat = g.material(file, maps, quality=(82, 84, 76))
     total = 0
     for p, a in geometry(ob).items():
         d = shift[nodes[p]]
         a['position'] = a['position'] - np.array([d.x, d.z, -d.y], np.float32)
         total += len(a['index']) // 3
         g.node(nodes[p], None, mesh=g.mesh(nodes[p], [g.prim(a, mat)]))
-    g.save(f'{out}/plain.raw.glb')
-    print('triangles', total, 'bytes', os.path.getsize(f'{out}/plain.raw.glb'))
+    g.save(f'{out}/{file}.raw.glb')
+    print('triangles', total, 'bytes', os.path.getsize(f'{out}/{file}.raw.glb'))
 
 
-def picture(sc, k, s, path):
+def picture(sc, k, s, path, shown, lens):
     """All of them side by side, with sight and muzzle."""
     guns.extras(k, s)
-    for i, (g, (mag, bar)) in enumerate(SHOWN.items()):
+    for i, (g, (mag, bar)) in enumerate(shown.items()):
         so = SOCKETS[g]
         at = T(0, -.42 if i % 2 else .52, 1.42 - (i // 2) * .34)
         for ob in list(k.parts):
             n = ob['node']
             if n in (f'{g}_body', f'{g}_bolt', f'{g}_{mag}', f'{g}_barrel_{bar}'):
                 m = at
-            elif n == 'optic_iron':
+            elif n == 'optic_iron' and so.get('rail', True):
                 m = at @ T(*so['optic']) @ T(0, so.get('iron', 0), 0)
-            elif n == 'muzzle_flash':
+            elif n == 'muzzle_flash' and so.get('rail', True):
                 m = at @ T(*(Vector(so['barrel']) + Vector((0, so['lengths'][bar], 0))))
             else:
                 continue
@@ -403,9 +404,9 @@ def picture(sc, k, s, path):
         ob.hide_render = True
     bl.studio(sc, ground=False)
     sc.objects['sun'].rotation_euler = (math.radians(50), 0, math.radians(60))
-    bl.camera(sc, (3.2, -.30, 1.45), (0, .14, 1.07), 50)
+    bl.camera(sc, (3.2, -.30, 1.45), (0, .14, 1.07 if lens == 50 else 1.27), lens)
     bl.render(sc, path, 1700, 1000, 20)
 
 
 if __name__ == '__main__':
-    main()
+    build('plain', GUNS, SHOWN, guns.surfaces)

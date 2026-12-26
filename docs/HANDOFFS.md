@@ -5,6 +5,26 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #059: A sidearm and a second gun
+- **Date:** 26 December 2026
+- **What it is:** the second half of the owner's wish never to be helpless without ammo (ADR-067): two more places for guns, and four small new ones.
+- **What comes next:** see the roadmap: the cheese works, or goals that change each raid.
+
+### Where things are
+- `LifterLoadout.second` and `.side` beside `.weapon`. `src/systems/armory.ts` calls these places `GunPlace`; `equip`, `buy`, `put` and `worn` take one. `placed` counts what has to be at home: a part for each gun it sits on, rounds once.
+- `src/combat/arms.ts`: all guns of a raid in one list. `other` is the next one with rounds, `better` goes back to a real gun after a crate, `all` is what buttons and lists show.
+- `src/entities/stow.ts` hangs guns on the back and into the holster, for the lobby and the raid.
+- The four guns: numbers in `GUNS` (`small`, `loads`, `soft`, `tint` are new there), tricks in `src/combat/arsenal.ts` (`LAST`, `CONFETTI`, `kindle`), models from `tools/art/sidearms.py`. They borrow the sounds of other guns at another speed.
+- A gun without an end has `spare: Infinity`. `roundsLeft` in `src/ui/dom.ts` writes it as a sign. It never goes into a save.
+- `src/ui/pages/gear.ts`: the tabs MAIN, SECOND and SIDEARM decide which gun the page is about.
+
+### Checked
+- **By script:** buying, moving a gun from one place to another, losing, buying back, old and broken saves. Fifteen raids of the test bot at rank 3 without an error: 7 of 10 came home that began with an empty main gun, 4 of 5 with two full ones.
+- **In pictures:** all four small guns in play, armory, raid screen and bag at 728 × 656, 384 × 780 and 840 × 330; armory at 1000 × 562.
+- **Not checked:** by ear, on a real phone, and with a real gamepad.
+
+---
+
 ## Handoff #058: Something to hit with, and ammo crates
 - **Date:** 26 December 2026
 - **What it is:** the first half of the owner's wish never to be helpless without ammo (ADR-066): a button HIT with six things to hit with, and crates with rounds in the valley.

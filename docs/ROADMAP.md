@@ -13,12 +13,11 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 ## Now: a base of one's own
 The owner wants a base with people, storage that grows and workbenches, a use for what one brings home, plain cheap guns and kinds of ammunition, and loves dogs.
 1. **A house to walk about in**: done. People, the known pages in their own corners, six dogs, a telescope.
-2. **Things to build and make**: done. Six parts of the house grow with finds, 80 recipes, eight dishes, stars on what is still needed.
+2. **Things to build and make**: done. Six parts of the house grow with finds, 83 recipes, eight dishes, stars on what is still needed.
 3. **Tasks**: done. 42 requests by the people of the base and the dog, on a board, with a present for every fifth.
 4. **Plain guns**: done. Six for 350 to 2,400 tokens, common in the valley, with a recipe each from the first workbench on.
 5. **Kinds of ammunition**: done. Rubber, honey, popcorn and hot rounds beside the four that were there.
-6. **Never helpless without a round** (the owner: running out of ammo feels bad): something to hit with and ammo crates are done; next a place for a
-   sidearm and one for a second gun.
+6. **Never helpless without a round** (the owner: running out of ammo feels bad): done. Something to hit with, ammo crates, a sidearm and a second gun.
 
 ## After that: a valley full of big buildings
 The owner wants a full game: huge buildings, more of everything, and a lot of fun. Maps get packed with big buildings before they

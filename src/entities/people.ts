@@ -143,6 +143,8 @@ interface HandFrame {
 }
 
 const tq = Q();
+/** A gun in a holster: its muzzle points down, its grip backwards. */
+const HOLSTERED = new THREE.Quaternion(0, Math.SQRT1_2, Math.SQRT1_2, 0);
 const tq2 = Q();
 const tv = V();
 const tv2 = V();
@@ -218,6 +220,8 @@ export class Person {
   public frozen: number | null = null;
   /** A place on the belt, at the left side. What hangs there goes along. */
   public readonly hip = new THREE.Object3D();
+  /** The same at the right thigh, muzzle down: for a small gun. */
+  public readonly holster = new THREE.Object3D();
   /** The same on the back, behind whatever is worn there: for a second gun, with its right side to those who follow. */
   public readonly strap = new THREE.Object3D();
   /** How far the head turns to the left and up, on top of everything else. */
@@ -327,6 +331,10 @@ export class Person {
     this.hip.position.set(0.24, 0.875 * this.legs, 0.05).sub(this.wp[this.i('pelvis')]).applyQuaternion(back);
     this.hip.quaternion.copy(back);
     pelvis.add(this.hip);
+    const thigh = this.i('thigh_r');
+    this.holster.position.set(-0.205, 0.83 * this.legs, 0.02).sub(this.wp[thigh]).applyQuaternion(tq.copy(this.rest[thigh]).invert());
+    this.holster.quaternion.copy(tq).multiply(HOLSTERED);
+    this.bones[thigh].add(this.holster);
     // Up to the left: the player looks over the right shoulder.
     this.strap.quaternion.set(0.5, 0.5, -0.5, 0.5).premultiply(tq.setFromAxisAngle(Z, -0.62));
     this.bones[this.i('spine_03')].add(this.strap);

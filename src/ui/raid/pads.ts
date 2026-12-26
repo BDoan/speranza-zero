@@ -1,6 +1,6 @@
 import { buzz, options } from '../../config/tuning';
 import { HudState } from '../../engine/hud';
-import { el, Live, money } from '../dom';
+import { el, Live, money, roundsLeft } from '../dom';
 import { icon, reachIcon } from '../icons';
 import { forgetPads, halfOf, loadPads, PADS, PadId, Pads, PAD_NAME, Preset, savePads, Shape, SIZE, standard } from '../layout';
 import { replay } from '../motion';
@@ -265,7 +265,7 @@ export class PadLayer {
     // Ammunition lives on the reload button.
     const busy = h.reload > 0;
     this.ammo.n.text(busy ? '' : String(h.mag));
-    this.ammo.r.text(busy ? 'RELOAD' : String(h.reserve));
+    this.ammo.r.text(busy ? 'RELOAD' : roundsLeft(h.reserve));
     this.ammo.ring.style('stroke-dasharray', `${((busy ? h.reload : h.magCap ? h.mag / h.magCap : 0) * 100).toFixed(1)} 100`);
     P.reload.cls('low', !busy && h.mag <= h.magCap * 0.25);
     P.reload.cls('busy', busy);

@@ -891,6 +891,20 @@
   color: var(--dim);
 }
 
+.home .gun-card.empty {
+  align-content: center;
+  justify-items: center;
+  min-height: 128px;
+  text-align: center;
+}
+
+.home .gun-card.empty > .ic:first-child {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 8px;
+  color: var(--orange);
+}
+
 .home .slots {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -2212,7 +2226,7 @@
     display: none;
   }
 
-  .home .gun-card {
+  .home .gun-card:not(.empty) {
     grid-template-columns: 56% 1fr;
     grid-template-rows: 1fr auto auto 1fr;
     column-gap: 14px;
@@ -2230,6 +2244,10 @@
 
   .home .gun-card span {
     grid-row: 3;
+  }
+
+  .home .gun-card.empty {
+    min-height: 96px;
   }
 
   .home .stats {

@@ -1,7 +1,7 @@
 import type { Act } from '../../controls/keys';
 import { HudState } from '../../engine/hud';
 import { capFor } from '../caps';
-import { el, Live, money } from '../dom';
+import { el, Live, money, roundsLeft } from '../dom';
 import { icon } from '../icons';
 import { replay } from '../motion';
 import { ui } from '../scale';
@@ -91,7 +91,7 @@ export class Readout {
     const busy = h.reload > 0;
     const low = !busy && h.mag <= h.magCap * 0.25;
     this.n.text(String(h.mag));
-    this.rest.text(String(h.reserve));
+    this.rest.text(roundsLeft(h.reserve));
     this.left.style('transform', `scaleX(${(busy ? h.reload : h.magCap ? h.mag / h.magCap : 0).toFixed(3)})`);
     this.arms.cls('low', low);
     this.arms.cls('busy', busy);

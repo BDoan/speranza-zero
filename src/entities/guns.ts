@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assets } from '../assets/loader';
-import { fits, fitted, isOdd, oddOn, PartKind, plainly } from '../combat/ballistics';
+import { fits, fitted, isOdd, oddOn, PartKind, plainly, SIDE_GUNS } from '../combat/ballistics';
 import { ownGun, PROPPED } from '../config/ownguns';
 import { refine, rough, shade } from '../engine/detail';
 import { GadgetId, OddId, PlainGun, WeaponBuild, WeaponPlatformId } from '../types/game';
@@ -56,12 +56,12 @@ export const UNUSUAL: readonly WeaponPlatformId[] = ['twiceshy', 'bellringer', '
 /** The plain guns lie in one file together, because somebody has one in every raid. */
 export const PLAIN_GUNS: readonly WeaponPlatformId[] = ['clerk9', 'biscuit45', 'farmhand30', 'gatecrash12', 'postman5', 'porter60'] satisfies PlainGun[];
 /** The file with the shapes of a gun, if they are not in the common one. */
-const fileOf = (g: WeaponPlatformId): GunFile | null => (PLAIN_GUNS.includes(g) ? 'plain' : UNUSUAL.includes(g) ? g : null);
+const fileOf = (g: WeaponPlatformId): GunFile | null => (PLAIN_GUNS.includes(g) ? 'plain' : SIDE_GUNS.includes(g) ? 'sidearms' : UNUSUAL.includes(g) ? g : null);
 /** What is shown when that file could not be loaded. */
-const STAND_IN: Partial<Record<WeaponPlatformId, WeaponPlatformId>> = { twiceshy: 'kestrel12', bellringer: 'ferro308', biscuit45: 'vesper9', farmhand30: 'ferro308', gatecrash12: 'kestrel12' };
+const STAND_IN: Partial<Record<WeaponPlatformId, WeaponPlatformId>> = { twiceshy: 'kestrel12', bellringer: 'ferro308', biscuit45: 'vesper9', farmhand30: 'ferro308', gatecrash12: 'kestrel12', peashooter: 'vesper9', lastword: 'vesper9', partypopper: 'kestrel12', cryforhelp: 'kestrel12' };
 /** What is not always there: an unusual gun, all the odd parts together, everything that is thrown, what paints the guns that belong to somebody, or what comes along with their tricks. */
-export type GunFile = WeaponPlatformId | 'plain' | 'oddities' | 'gadgets' | 'paint' | 'tricks';
-const SHARED: readonly GunFile[] = ['plain', 'oddities', 'gadgets', 'paint', 'tricks'];
+export type GunFile = WeaponPlatformId | 'plain' | 'sidearms' | 'oddities' | 'gadgets' | 'paint' | 'tricks';
+const SHARED: readonly GunFile[] = ['plain', 'sidearms', 'oddities', 'gadgets', 'paint', 'tricks'];
 /** So many painted guns are kept at the same time. */
 const STRIPS = 18;
 /** The unusual guns among these files. */
@@ -332,13 +332,14 @@ export class GunRack {
   ) {}
 
   public static async load(): Promise<GunRack> {
-    const [gltf, sockets, own, plain] = await Promise.all([
+    const [gltf, sockets, own, plain, side] = await Promise.all([
       assets.model('guns/guns.glb'),
       assets.json<Record<string, SocketData>>('guns/sockets.json'),
       assets.json<Record<string, SocketData>>('guns/arsenal.json'),
-      assets.json<Record<string, SocketData>>('guns/plain.json')
+      assets.json<Record<string, SocketData>>('guns/plain.json'),
+      assets.json<Record<string, SocketData>>('guns/sidearms.json')
     ]);
-    return new GunRack(shelf(gltf.scene), { ...sockets, ...own, ...plain });
+    return new GunRack(shelf(gltf.scene), { ...sockets, ...own, ...plain, ...side });
   }
 
   /** Fetches these files. Never fails: what does not come is shown as something plainer. */

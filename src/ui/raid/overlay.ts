@@ -166,7 +166,7 @@ export class Overlay {
     const dry = h.reserve === 0;
     if (dry && !none) return;
     this.g.globalAlpha = none ? 0.72 + 0.28 * Math.sin(this.time * 9) : 0.85;
-    write(this.g, dry ? 'OUT OF ROUNDS: FIRE HITS' : 'RELOAD', x, y, 13, none ? RED : AMBER, { wide: true });
+    write(this.g, dry ? (h.other ? 'EMPTY: FIRE CHANGES GUNS' : 'OUT OF ROUNDS: FIRE HITS') : 'RELOAD', x, y, 13, none ? RED : AMBER, { wide: true });
     this.g.globalAlpha = 1;
   }
 

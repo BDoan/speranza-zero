@@ -1,10 +1,14 @@
-import { fitted, PartKind, suits } from '../combat/ballistics';
+import { fitted, GUNS, PartKind, SIDE_GUNS, suits } from '../combat/ballistics';
 import { GUN_NAMES } from '../config/names';
 import { OWN_GUNS, OwnGun } from '../config/ownguns';
 import { WORN, WornId } from '../entities/worn';
-import { GadgetId, HelmetId, LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, MeleeId, PackId, VestId, WeaponPlatformId } from '../types/game';
+import { GadgetId, HelmetId, LootItem, LootRarity, MedPouch, LifterLoadout, LifterProfile, MeleeId, PackId, VestId, WeaponBuild, WeaponPlatformId } from '../types/game';
 
 export type GearKind = 'gun' | 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo' | 'helmet' | 'armor' | 'pack' | 'shield' | 'gadget' | 'melee';
+
+/** The places for guns: the one in the hands, the one on the back, the small one at the hip. */
+export type GunPlace = 'weapon' | 'second' | 'side';
+export const GUN_PLACES: readonly GunPlace[] = ['weapon', 'second', 'side'];
 
 /** One piece that can be bought, found, worn and lost. Its key is "kind:id", as in "optic:holo". */
 export interface Gear {
@@ -36,6 +40,10 @@ export const GEAR: Gear[] = [
   g('gun', 'vesper9', GUN_NAMES.vesper9, 3200, 'Fast fire and quick hands, best up close.', 'Goes through rounds like Bram goes through excuses.'),
   g('gun', 'kestrel12', GUN_NAMES.kestrel12, 4200, 'One shell ends most talks across a room.', 'Knock, knock. Nobody ever asks who is there.'),
   g('gun', 'ferro308', GUN_NAMES.ferro308, 7500, 'Slow, loud and deadly far away.', 'For people you would rather not meet.'),
+  g('gun', 'peashooter', GUN_NAMES.peashooter, 0, 'Weak, but it never runs dry.', 'Eat your greens. Or be shot with them.'),
+  g('gun', 'partypopper', GUN_NAMES.partypopper, 900, 'One pop at arm\'s length, and everybody flies. Confetti included.', 'They did not want a party. They got one.'),
+  g('gun', 'lastword', GUN_NAMES.lastword, 1600, 'Six heavy rounds. The sixth hits three times as hard.', 'And another thing.'),
+  g('gun', 'cryforhelp', GUN_NAMES.cryforhelp, 2300, 'Lobs one flare. Where it lands, everything burns.', 'Help is on its way. It is on fire.'),
   g('gun', 'twiceshy', GUN_NAMES.twiceshy, 1900, 'Both barrels at once, and they fly. A roll or a kill loads it.', 'It is not recoil. It is public transport.'),
   g('gun', 'bellringer', GUN_NAMES.bellringer, 4800, 'Weak spots ring. The third ring in a row floors them.', 'Dinner is served. You are it.'),
   g('gun', 'sawtooth', GUN_NAMES.sawtooth, 6200, 'Blades go through everybody and bounce off walls.', 'No returns. The blades do as they please.'),
@@ -142,9 +150,21 @@ export const freeKit = (): LifterLoadout => ({
   insured: false
 });
 
-/** The key that sits in each place of a kit. */
-export function worn(l: LifterLoadout): Record<GearKind, string> {
-  const w = l.weapon;
+/** What lies at the hip until something else is put there. */
+const SIDE: WeaponBuild = { ...freeKit().weapon, platform: 'peashooter' };
+
+/** The gun in this place, or none. There is always one at the hip. */
+export const gunIn = (l: LifterLoadout, at: GunPlace): WeaponBuild | null => (at === 'side' ? (l.side ?? SIDE) : (l[at] ?? null));
+/** All the guns of a kit, the one in the hands first. */
+export const gunsOf = (l: LifterLoadout): WeaponBuild[] => GUN_PLACES.map((at) => gunIn(l, at)).filter((w) => w !== null);
+/** Only small guns hang at the hip, and the smallest hang nowhere else. */
+export const hangs = (gun: WeaponPlatformId, at: GunPlace): boolean => (at === 'side' ? !!GUNS[gun].small : !SIDE_GUNS.includes(gun));
+/** A kit of its own, so that nothing that happens to its guns or its medicine changes this one. */
+export const copyKit = (l: LifterLoadout): LifterLoadout => ({ ...l, weapon: { ...l.weapon }, ...(l.second && { second: { ...l.second } }), ...(l.side && { side: { ...l.side } }), meds: { ...l.meds } });
+
+/** The key that sits in each place of a kit. `at`: whose gun and parts it tells; there may be no second one. */
+export function worn(l: LifterLoadout, at: GunPlace = 'weapon'): Record<GearKind, string> {
+  const w = gunIn(l, at) ?? l.weapon;
   return {
     gun: `gun:${fitted(w).own ?? w.platform}`,
     optic: `optic:${w.optic}`,
@@ -161,8 +181,8 @@ export function worn(l: LifterLoadout): Record<GearKind, string> {
   };
 }
 
-/** Puts a piece in its place, without asking who owns it. */
-export function put(l: LifterLoadout, key: string): void {
+/** Puts a piece in its place, without asking who owns it. `at`: the gun it is, or the gun it goes on. */
+export function put(l: LifterLoadout, key: string, at: GunPlace = 'weapon'): void {
   const [kind, id] = key.split(':') as [GearKind, string];
   if (kind === 'armor') {
     // A vest with a trick counts as the plainest one wherever only the armor class is asked for.
@@ -173,13 +193,23 @@ export function put(l: LifterLoadout, key: string): void {
   else if (kind === 'gadget') l.gadget = id as GadgetId;
   else if (kind === 'melee') l.melee = id as MeleeId;
   else if (kind === 'shield') l.shieldTier = Number(id) as LifterLoadout['shieldTier'];
-  else if (kind === 'gun') {
-    const its = OWN_GUNS[id];
-    l.weapon.platform = its?.gun ?? (id as WeaponPlatformId);
-    if (its) l.weapon.own = id;
-    else delete l.weapon.own;
+  else {
+    // The first gun in a place comes with the plainest parts.
+    const w = at === 'weapon' ? l.weapon : (l[at] ??= { ...(at === 'side' ? SIDE : freeKit().weapon) });
+    if (kind !== 'gun') (w as unknown as Record<string, string>)[kind] = id;
+    else {
+      const its = OWN_GUNS[id];
+      w.platform = its?.gun ?? (id as WeaponPlatformId);
+      if (its) w.own = id;
+      else delete w.own;
+    }
   }
-  else (l.weapon as unknown as Record<string, string>)[kind] = id;
+}
+
+/** Nothing in this place: the back stays empty, and the pea shooter comes back to the hip. */
+export function clear(l: LifterLoadout, at: 'second' | 'side'): void {
+  if (at === 'second') l.second = null;
+  else delete l.side;
 }
 
 const FREE_KEY: Record<GearKind, string> = worn(freeKit());
@@ -207,31 +237,67 @@ export function add(p: LifterProfile, key: string, n = 1): void {
 export const trophies = (p: LifterProfile): string[] => OWN_GEAR.filter((x) => owned(p, x.key)).map((x) => x.id);
 
 /** Buys a piece and puts it on. */
-export function buy(p: LifterProfile, key: string): boolean {
+export function buy(p: LifterProfile, key: string, at: GunPlace = 'weapon'): boolean {
   const it = gear(key);
   if (!it || it.own || p.credits < it.price) return false;
   p.credits -= it.price;
   add(p, key);
-  put(p.loadout, key);
+  put(p.loadout, key, at);
   return true;
 }
 
-export function equip(p: LifterProfile, key: string): boolean {
+/** The other guns of the kit that need this piece as well, and more of them than there are at home. Rounds come in boxes: one is enough for all. */
+const without = (p: LifterProfile, key: string, at: GunPlace): GunPlace[] => {
+  const kind = gear(key)!.kind;
+  if (kind === 'ammo' || (kind !== 'gun' && !PARTS.includes(kind))) return [];
+  const others = GUN_PLACES.filter((x) => x !== at && gunIn(p.loadout, x) && !idle(gunIn(p.loadout, x)!, kind, key.slice(kind.length + 1)) && worn(p.loadout, x)[kind] === key);
+  return others.slice(0, Math.max(0, others.length + 1 - owned(p, key)));
+};
+
+/** Puts something on that is at home. When another gun has the only one, the two change places. */
+export function equip(p: LifterProfile, key: string, at: GunPlace = 'weapon'): boolean {
   if (!owned(p, key)) return false;
-  put(p.loadout, key);
+  const { kind } = gear(key)!;
+  const had = gunIn(p.loadout, at) && worn(p.loadout, at)[kind];
+  for (const x of without(p, key, at)) {
+    const gun = kind === 'gun' && had && hangs(gunIn(p.loadout, at)!.platform, x) ? had : null;
+    if (kind !== 'gun') put(p.loadout, FREE_KEY[kind], x);
+    else if (gun) put(p.loadout, gun, x);
+    else if (x === 'weapon') put(p.loadout, FREE_KEY.gun);
+    else clear(p.loadout, x);
+  }
+  put(p.loadout, key, at);
   return true;
 }
 
 const PARTS: GearKind[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'] satisfies PartKind[];
 /** True for a part that is chosen but does not go on the gun in hand. It stays at home. */
-const idle = (l: LifterLoadout, kind: GearKind, id: string): boolean => PARTS.includes(kind) && !suits(l.weapon.platform, kind as PartKind, id);
+const idle = (w: WeaponBuild, kind: GearKind, id: string): boolean => PARTS.includes(kind) && !suits(w.platform, kind as PartKind, id);
 
-/** Pieces of a kit that cost something. */
-export const pieces = (l: LifterLoadout): Gear[] =>
-  (Object.entries(worn(l)) as [GearKind, string][])
-    .filter(([kind, key]) => !idle(l, kind, key.slice(kind.length + 1)))
-    .map(([, key]) => gear(key)!)
-    .filter((x) => x && x.price > 0);
+/** Pieces of a kit that cost something, and where they sit. The same part on two guns counts twice, a box of rounds once. */
+function placed(l: LifterLoadout): { x: Gear; at: GunPlace }[] {
+  const out: { x: Gear; at: GunPlace }[] = [];
+  for (const at of GUN_PLACES) {
+    const w = gunIn(l, at);
+    if (!w) continue;
+    for (const [kind, key] of Object.entries(worn(l, at)) as [GearKind, string][]) {
+      const x = gear(key);
+      if (!x?.price || idle(w, kind, x.id) || (at !== 'weapon' && kind !== 'gun' && !PARTS.includes(kind))) continue;
+      if (kind !== 'ammo' || !out.some((o) => o.x === x)) out.push({ x, at });
+    }
+  }
+  return out;
+}
+export const pieces = (l: LifterLoadout): Gear[] => placed(l).map((o) => o.x);
+/** What of a kit is not at home. */
+function missing(p: LifterProfile, l: LifterLoadout): Gear[] {
+  const left = new Map<string, number>();
+  return pieces(l).filter((x) => {
+    const n = left.get(x.key) ?? owned(p, x.key);
+    left.set(x.key, n - 1);
+    return n <= 0;
+  });
+}
 
 export const medsWorth = (m: MedPouch): number => (Object.keys(MED_PRICE) as (keyof MedPouch)[]).reduce((a, k) => a + m[k] * MED_PRICE[k], 0);
 export const kitWorth = (l: LifterLoadout): number => pieces(l).reduce((a, x) => a + x.price, 0) + medsWorth(l.meds);
@@ -254,18 +320,17 @@ export function fillMissing(p: LifterProfile): boolean {
  * replaced by the next one at home, or by the free piece. Returns the lost pieces.
  */
 export function loseKit(p: LifterProfile): Gear[] {
-  const gone = p.loadout.insured ? [] : pieces(p.loadout);
-  const plain = gone.find((x) => x.own)?.own?.gun;
+  const gone = p.loadout.insured ? [] : placed(p.loadout);
   // Somebody's own gun is with them again. The next best thing is one of its kind.
-  p.hideout.lastKit = JSON.stringify(plain ? { ...p.loadout, weapon: { ...p.loadout.weapon, own: undefined } } : p.loadout);
-  for (const x of gone) {
-    add(p, x.key, -1);
-    if (owned(p, x.key)) continue;
-    put(p.loadout, x.own && owned(p, `gun:${plain}`) ? `gun:${plain}` : FREE_KEY[x.kind]);
-  }
+  const kit = copyKit(p.loadout);
+  if (gone.length) for (const at of GUN_PLACES) if (kit[at]) delete kit[at]!.own;
+  p.hideout.lastKit = JSON.stringify(kit);
+  for (const { x } of gone) add(p, x.key, -1);
+  for (const { x, at } of gone) if (x.own && owned(p, `gun:${x.own.gun}`)) put(p.loadout, `gun:${x.own.gun}`, at);
+  checkWorn(p);
   p.loadout.meds = { shieldCell: 0, bandage: 0, tourniquet: 0, splint: 0, medkit: 0 };
   p.loadout.insured = false;
-  return gone;
+  return gone.map((o) => o.x);
 }
 
 function last(p: LifterProfile): LifterLoadout | null {
@@ -280,9 +345,8 @@ function last(p: LifterProfile): LifterLoadout | null {
 export function rebuyPrice(p: LifterProfile): number {
   const l = last(p);
   if (!l) return 0;
-  const missing = pieces(l).filter((x) => !owned(p, x.key));
   const meds = (Object.keys(MED_PRICE) as (keyof MedPouch)[]).reduce((a, k) => a + Math.max(0, l.meds[k] - p.loadout.meds[k]) * MED_PRICE[k], 0);
-  return missing.reduce((a, x) => a + x.price, 0) + meds;
+  return missing(p, l).reduce((a, x) => a + x.price, 0) + meds;
 }
 
 export function rebuy(p: LifterProfile): boolean {
@@ -290,10 +354,10 @@ export function rebuy(p: LifterProfile): boolean {
   const cost = rebuyPrice(p);
   if (!l || p.credits < cost) return false;
   p.credits -= cost;
-  for (const x of pieces(l)) if (!owned(p, x.key)) add(p, x.key);
+  for (const x of missing(p, l)) add(p, x.key);
   const meds = { ...p.loadout.meds };
   for (const k of Object.keys(meds) as (keyof MedPouch)[]) meds[k] = Math.max(meds[k], l.meds[k]);
-  p.loadout = { ...l, weapon: { ...l.weapon }, meds, insured: false };
+  p.loadout = { ...copyKit(l), meds, insured: false };
   delete p.hideout.lastKit;
   return true;
 }
@@ -311,9 +375,21 @@ export function giveWorn(p: LifterProfile): void {
   if (p.loadout.armorClass >= 4) p.loadout.helmet = 'crag';
 }
 
-/** Every piece worn has to be at home; a save that was changed elsewhere may say otherwise. */
+/** Every piece worn has to be at home, as many times as it is worn; a save that was changed elsewhere may say otherwise. */
 export function checkWorn(p: LifterProfile): void {
-  for (const [kind, key] of Object.entries(worn(p.loadout))) if (!gear(key) || !owned(p, key)) put(p.loadout, FREE_KEY[kind as GearKind]);
+  const l = p.loadout;
+  for (const at of ['second', 'side'] as const) if (l[at] && !(l[at].platform in GUNS && hangs(l[at].platform, at))) clear(l, at);
+  if (!(l.weapon.platform in GUNS) || !hangs(l.weapon.platform, 'weapon')) put(l, FREE_KEY.gun);
+  for (const kind of Object.keys(FREE_KEY) as GearKind[]) if (!gear(worn(l)[kind])) put(l, FREE_KEY[kind]);
+  const left = new Map<string, number>();
+  for (const { x, at } of placed(l)) {
+    const n = left.get(x.key) ?? owned(p, x.key);
+    left.set(x.key, n - 1);
+    if (n > 0) continue;
+    if (x.kind === 'gun' && at !== 'weapon') clear(l, at);
+    // Rounds are the same box for every gun.
+    else for (const y of x.kind === 'ammo' ? GUN_PLACES.filter((y) => l[y] && worn(l, y).ammo === x.key) : [at]) if (y === 'weapon' || l[y]) put(l, FREE_KEY[x.kind], y);
+  }
 }
 
 // ------------------------------------------------------------------ gear that lies in the valley
@@ -389,6 +465,9 @@ const FINDS: [string, number][] = [
   ['melee:bell', 0.8],
   ['melee:gnome', 0.5],
   ['gun:clerk9', 6],
+  ['gun:partypopper', 3],
+  ['gun:lastword', 2.5],
+  ['gun:cryforhelp', 1.5],
   ['gun:biscuit45', 5],
   ['gun:gatecrash12', 4],
   ['gun:farmhand30', 4],

@@ -1,4 +1,4 @@
-import { Gear, gear, equip, freeKit, OWN_GEAR, owned, trophies } from '../../systems/armory';
+import { Gear, gear, equip, freeKit, GunPlace, OWN_GEAR, owned, trophies } from '../../systems/armory';
 import { WeaponBuild } from '../../types/game';
 import { el, esc } from '../dom';
 import { icon } from '../icons';
@@ -49,7 +49,9 @@ export class Album {
   constructor(
     private d: Desk,
     /** Puts one into the hands of the figure, only to look at it. */
-    private hold: (key: string | null) => void
+    private hold: (key: string | null) => void,
+    /** Which gun of the kit it is about. */
+    private place: () => GunPlace
   ) {}
 
   public enter(): void {
@@ -83,7 +85,7 @@ export class Album {
       const p = a.profile();
       this.at = x.key;
       if (s === 'mine') {
-        equip(p, x.key);
+        equip(p, x.key, this.place());
         this.hold(null);
         a.click('equip');
         a.changed();

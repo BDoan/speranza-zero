@@ -1,8 +1,8 @@
 import { computeWeaponStats, fits, fitted, PartKind, suits } from '../../combat/ballistics';
 import { LobbyView } from '../../engine/lobby';
-import { buy, equip, fillPrice, Gear, GEAR, gear, GearKind, gearOf, kitWorth, MED_FULL, MED_NAME, MED_PRICE, medsWorth, owned, put, worn } from '../../systems/armory';
+import { buy, clear, copyKit, equip, fillPrice, freeKit, Gear, GEAR, gear, GearKind, gearOf, GunPlace, gunIn, hangs, kitWorth, MED_FULL, MED_NAME, MED_PRICE, medsWorth, owned, put, worn } from '../../systems/armory';
 import { refill, refillPrice } from '../../systems/works';
-import { LifterLoadout, MedPouch, WeaponPlatformId } from '../../types/game';
+import { LifterLoadout, MedPouch, WeaponBuild, WeaponPlatformId } from '../../types/game';
 import { press } from '../caps';
 import { el, esc, money } from '../dom';
 import { find } from '../finds';
@@ -31,8 +31,13 @@ const PLACES: Record<string, [string, string]> = {
 const PARTS: string[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'] satisfies PartKind[];
 /** These have a picture of their own in the lists; the others show their sign. */
 const PICTURED: string[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo', 'helmet', 'armor', 'pack', 'gadget', 'melee'] satisfies GearKind[];
-/** What is really on: a part that does not go on the gun in hand stays at home. */
-const wearing = (l: LifterLoadout): Record<GearKind, string> => worn({ ...l, weapon: fitted(l.weapon) });
+/** What is really on: a part that does not go on this gun stays at home. */
+const wearing = (l: LifterLoadout, at: GunPlace): Record<GearKind, string> => worn({ ...l, weapon: fitted(gunIn(l, at) ?? l.weapon) });
+const ARMS: { id: GunPlace; label: string }[] = [
+  { id: 'weapon', label: 'MAIN' },
+  { id: 'second', label: 'SECOND' },
+  { id: 'side', label: 'SIDEARM' }
+];
 const label = (kind: string): [string, string] => PLACES[kind] ?? [kind.toUpperCase(), 'part'];
 
 const MEDS: Record<keyof MedPouch, [string, string]> = {
@@ -49,6 +54,8 @@ const MOST = 8;
 export class GearPage implements Page {
   /** The place that is open, or nothing. */
   private slot: GearKind | 'meds' | 'clothes' | null = null;
+  /** Which of the guns the page is about. */
+  private arm: GunPlace = 'weapon';
   /** A piece that is only looked at. */
   private trial: string | null = null;
   /** Which guns lie there: what the shop has, or those there is only one of. */
@@ -62,7 +69,7 @@ export class GearPage implements Page {
   private asked: GearPage['slot'] = null;
 
   constructor(private d: Desk) {
-    this.album = new Album(d, (key) => (this.trial = key));
+    this.album = new Album(d, (key) => (this.trial = key), () => this.arm);
     this.closet = new Closet(d);
   }
 
@@ -74,6 +81,7 @@ export class GearPage implements Page {
   public enter(): void {
     this.slot = this.asked;
     this.asked = null;
+    this.arm = 'weapon';
     this.trial = null;
     this.at = 0;
     this.low = false;
@@ -89,8 +97,11 @@ export class GearPage implements Page {
 
   public kit(): LifterLoadout {
     const p = this.d.a.profile();
-    const l = { ...p.loadout, weapon: { ...p.loadout.weapon } };
-    if (this.trial) put(l, this.trial);
+    const l = copyKit(p.loadout);
+    if (this.trial) put(l, this.trial, this.arm);
+    // The gun that the page is about lies on the case and in the hands. The main gun makes room for it.
+    const it = gunIn(l, this.arm);
+    if (it && this.arm !== 'weapon') [l.weapon, l[this.arm]] = [it, l.weapon];
     return l;
   }
 
@@ -103,7 +114,8 @@ export class GearPage implements Page {
     this.slot = slot;
     this.trial = null;
     if (slot === 'gun') {
-      this.side = gear(wearing(this.d.a.profile().loadout).gun)?.own ? 'own' : 'shop';
+      const { loadout } = this.d.a.profile();
+      this.side = this.arm !== 'side' && gunIn(loadout, this.arm) && gear(wearing(loadout, this.arm).gun)?.own ? 'own' : 'shop';
       this.album.enter();
     }
     this.d.step(slot ? 1 : -1);
@@ -112,7 +124,8 @@ export class GearPage implements Page {
   private all(): HTMLElement {
     const { a } = this.d;
     const l = a.profile().loadout;
-    const w = wearing(l) as Record<string, string>;
+    const w = wearing(l, this.arm) as Record<string, string>;
+    const build = gunIn(l, this.arm);
     const gun = gear(w.gun)!;
     const kinds = [...new Set(GEAR.map((g) => g.kind as string))].filter((k) => k !== 'gun' && w[k]);
     const cell = (kind: string): HTMLElement => {
@@ -123,8 +136,19 @@ export class GearPage implements Page {
       return b;
     };
     const card = el('button.gun-card', { 'data-slot': 'gun', click: () => this.open('gun') });
-    card.innerHTML = `<b>${esc(gun.name)}</b><span>${esc(gun.line)}</span>${icon('right', 'go-on')}`;
-    card.prepend(gunPicture(a, l.weapon, true));
+    if (build) {
+      card.innerHTML = `<b>${esc(gun.name)}</b><span>${esc(gun.line)}</span>${icon('right', 'go-on')}`;
+      card.prepend(gunPicture(a, build, true));
+    } else {
+      card.classList.add('empty');
+      card.innerHTML = `${icon('plus')}<b>NOTHING ON YOUR BACK</b><span>Room for a second gun, for when the first one runs dry.</span>${icon('right', 'go-on')}`;
+    }
+    const arms = choice<GunPlace>(ARMS, () => this.arm, (v) => {
+      this.arm = v;
+      a.click();
+      a.view(this.view());
+      this.d.draw();
+    }, '.tabs.arms-of');
     const meds = el('button.meds', { 'data-slot': 'meds', click: () => this.open('meds') });
     meds.innerHTML = MED_KEYS.map((k) => `<span class="${l.meds[k] ? '' : 'none'}">${find(k, MEDS[k][0])}<b>${l.meds[k]}</b></span>`).join('');
     const clothes = el('h3', {}, 'ON YOU');
@@ -133,9 +157,10 @@ export class GearPage implements Page {
     const list = el(
       'div.scroll.stack',
       {},
+      arms,
       card,
-      el('div.slots.parts', {}, ...kinds.filter((k) => PARTS.includes(k) && fits(l.weapon.platform, k as PartKind)).map(cell)),
-      this.stats(l, null),
+      build ? el('div.slots.parts', {}, ...kinds.filter((k) => PARTS.includes(k) && fits(build.platform, k as PartKind)).map(cell)) : null,
+      build ? this.stats(build, null) : null,
       clothes,
       el('div.slots', {}, garb, ...kinds.filter((k) => !PARTS.includes(k)).map(cell)),
       el('h3', {}, 'MEDICINE'),
@@ -153,9 +178,9 @@ export class GearPage implements Page {
     return el('section.page.side.gear', {}, head('MY GEAR', el('span.worth', {}, money(kitWorth(l)))), list);
   }
 
-  private stats(l: LifterLoadout, next: LifterLoadout | null): HTMLElement {
-    const now = computeWeaponStats(l.weapon);
-    const then = next ? computeWeaponStats(next.weapon) : now;
+  private stats(gun: WeaponBuild, next: WeaponBuild | null): HTMLElement {
+    const now = computeWeaponStats(gun);
+    const then = next ? computeWeaponStats(next) : now;
     const rows: [string, (s: typeof now) => number][] = [
       // Roots, so that the guns between the weakest and the wildest still differ.
       ['Damage', (s) => Math.sqrt((s.fleshDamage * s.pellets) / 480)],
@@ -206,12 +231,16 @@ export class GearPage implements Page {
   private place(kind: GearKind): HTMLElement {
     const { a } = this.d;
     const p = a.profile();
-    const now = wearing(p.loadout)[kind];
+    const { arm } = this;
+    const build = gunIn(p.loadout, arm);
+    // Nothing on the back yet: no gun in the list is on.
+    const now = kind === 'gun' && !build ? '' : wearing(p.loadout, arm)[kind];
     const shown = this.trial ?? now;
-    const g = gear(shown)!;
-    const [name, ico] = label(kind);
+    const g = gear(shown);
+    const [kindName, ico] = label(kind);
+    const name = kind === 'gun' ? { weapon: 'MAIN GUN', second: 'SECOND GUN', side: 'SIDEARM' }[arm] : kindName;
     const isPart = PARTS.includes(kind);
-    const gun = p.loadout.weapon.platform;
+    const gun = (build ?? p.loadout.weapon).platform;
     if (kind === 'gun' && this.side === 'own')
       return el(
         'section.page.side.gear',
@@ -221,15 +250,17 @@ export class GearPage implements Page {
         el('div.scroll.stack', {}, ...this.album.list(now)),
         el('footer', { 'data-in': '' }, this.album.tale(now))
       );
-    const held = gear(wearing(p.loadout).gun)!;
-    const rows = gearOf(kind).map((x: Gear) => {
+    const held = gear(wearing(p.loadout, arm).gun)!;
+    const list = kind === 'gun' ? gearOf(kind).filter((x) => hangs(x.id as WeaponPlatformId, arm)) : gearOf(kind);
+    if (arm === 'side' && kind === 'gun') list.sort((a, b) => a.price - b.price);
+    const rows = list.map((x: Gear) => {
       const n = owned(p, x.key);
       const off = isPart && !suits(gun, kind as PartKind, x.id);
       const b = el(`button.piece${x.key === shown ? '.on' : ''}${kind === 'gun' ? '.big' : ''}${off ? '.off' : ''}`, { 'data-key': x.key, click: () => {
         if (off) return a.click('deny');
         // A tap shows it; what is at home goes on at once.
         if (n) {
-          equip(p, x.key);
+          equip(p, x.key, arm);
           this.trial = null;
           a.click('equip');
           a.changed();
@@ -242,7 +273,7 @@ export class GearPage implements Page {
       const line = off ? `Does not go on ${held.own ? '' : 'the '}${held.name}.` : x.line;
       const state = x.key === now ? `<em class="is">${icon('check')}ON</em>` : n === Infinity ? '<em>FREE</em>' : n ? `<em>${n} AT HOME</em>` : coins(x.price);
       b.innerHTML = `${kind === 'gun' ? '' : `<i>${icon(ico)}</i>`}<span>${esc(x.name)}<small>${esc(line)}</small>${x.key === shown ? `<q>${esc(x.quip)}</q>` : ''}</span>${off && !n ? '' : state}`;
-      if (kind === 'gun') b.prepend(gunPicture(a, { ...p.loadout.weapon, platform: x.id as WeaponPlatformId }, x.key === shown));
+      if (kind === 'gun') b.prepend(gunPicture(a, { ...(build ?? freeKit().weapon), own: undefined, platform: x.id as WeaponPlatformId }, x.key === shown));
       else if (PICTURED.includes(kind) && x.id !== 'none') {
         const cell = b.firstElementChild!;
         cell.classList.add('pic');
@@ -250,23 +281,25 @@ export class GearPage implements Page {
       }
       return b;
     });
-    const trial = { ...p.loadout, weapon: { ...p.loadout.weapon } };
-    put(trial, shown);
+    if (kind === 'gun' && arm === 'second') rows.unshift(this.bare(!build && !this.trial));
+    const trial = copyKit(p.loadout);
+    if (shown) put(trial, shown, arm);
+    const after = gunIn(trial, arm);
     return el(
       'section.page.side.gear',
       {},
       el('header.head', {}, this.back(), el('h2', {}, el('span', {}, name))),
-      kind === 'gun' ? this.sides() : null,
+      kind === 'gun' && arm !== 'side' ? this.sides() : null,
       el('div.scroll.stack', {}, ...rows),
       el(
         'footer',
         { 'data-in': '' },
-        isPart || kind === 'gun' ? this.stats(p.loadout, trial) : null,
-        owned(p, shown)
+        after && (isPart || kind === 'gun') ? this.stats(build ?? after, after) : null,
+        !g || owned(p, shown)
           ? null
           : button(`BUY FOR ${money(g.price)}`, () => {
               if (p.credits < g.price) return poor(this.d, g.price);
-              buy(p, g.key);
+              buy(p, g.key, arm);
               this.trial = null;
               a.click('equip');
               a.changed();
@@ -274,6 +307,20 @@ export class GearPage implements Page {
             }, '.go.big', 'token')
       )
     );
+  }
+
+  /** The line for an empty back. */
+  private bare(on: boolean): HTMLElement {
+    const { a } = this.d;
+    const b = el(`button.piece${on ? '.on' : ''}`, { 'data-key': 'none', click: () => {
+      clear(a.profile().loadout, 'second');
+      this.trial = null;
+      a.click('equip');
+      a.changed();
+      this.d.draw();
+    } });
+    b.innerHTML = `<i>${icon('x')}</i><span>No second gun<small>What stays at home cannot be lost.</small></span>${on ? `<em class="is">${icon('check')}ON</em>` : ''}`;
+    return b;
   }
 
   private wardrobe(): HTMLElement {

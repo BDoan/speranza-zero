@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Beat } from '../audio/score';
+import { gunsOf } from '../systems/armory';
+import { stow } from '../entities/stow';
 import { GADGETS, gadgetOf } from '../combat/gadgets';
 import { TOWNSFOLK } from '../config/lines';
 import { lookOf, yourLook } from '../entities/look';
@@ -250,13 +252,14 @@ export class Lobby {
     this.kit = l;
     this.clothes = clothes;
     if (this.lent) return;
-    if (this.rack.complete(l.weapon)) this.put(l);
-    else void this.rack.need(filesOf(l.weapon)).then(() => this.kit === l && this.put(l));
+    const guns = gunsOf(l);
+    if (guns.every((g) => this.rack.complete(g))) this.put(l);
+    else void this.rack.need(guns.flatMap(filesOf)).then(() => this.kit === l && this.put(l));
   }
 
   private put(l: LifterLoadout): void {
     const { clothes } = this;
-    const key = JSON.stringify([l.weapon, l.armorClass, l.helmet, l.vest, l.pack, l.gadget, clothes]);
+    const key = JSON.stringify([l.weapon, l.armorClass, l.helmet, l.vest, l.pack, l.gadget, clothes, l.second, l.side]);
     if (key === this.worn) return;
     const gunKey = JSON.stringify(l.weapon);
     if (this.worn && !this.worn.startsWith(`[${gunKey}`)) this.drop = 1;
@@ -267,6 +270,7 @@ export class Lobby {
     this.worn = key;
     this.person = this.clad(this.person, { ...yourLook(l.armorClass, clothes), worn: wornOf(l) });
     this.person.hold(this.rack.assemble(l.weapon, this.person.light, true));
+    stow(this.person, gunsOf(l).slice(1).map((g) => this.rack.assemble(g, this.person.light)));
     this.belt(this.person, l);
     this.gun?.group.removeFromParent();
     this.gun = this.rack.assemble(l.weapon, this.gunLight, true);
@@ -409,6 +413,7 @@ export class Lobby {
     if (this.kit) you.wear({ ...yourLook(this.kit.armorClass, this.clothes), worn: { ...wornOf(this.kit), pack: undefined } });
     you.hold(null);
     you.hip.clear();
+    stow(you, []);
     return { you, folk };
   }
 

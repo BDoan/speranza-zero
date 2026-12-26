@@ -21,9 +21,12 @@ export type WeaponPlatformId =
   | 'riveter'
   | 'stoker'
   | 'breakwater'
-  | PlainGun;
+  | PlainGun
+  | SideGun;
 /** Nothing about them is special, and they cost accordingly. */
 export type PlainGun = 'clerk9' | 'biscuit45' | 'farmhand30' | 'gatecrash12' | 'postman5' | 'porter60';
+/** Small enough for the hip, and good for nothing else. The first one is free and never runs dry. */
+export type SideGun = 'peashooter' | 'lastword' | 'partypopper' | 'cryforhelp';
 /** The last ones in each line are the odd parts: they do something no other part does (`combat/oddities.ts`). */
 export type OpticId = 'iron' | 'holo' | 'scope4x' | OddOptic;
 export type MuzzleId = 'flash' | 'comp' | 'suppressor' | OddMuzzle;
@@ -76,7 +79,7 @@ export interface ComputedWeaponStats {
   recoilKick: number;
   ergonomics: number;
   magCapacity: number;
-  /** Shots carried besides the ones in the gun. */
+  /** Shots carried besides the ones in the gun. Infinity: it never runs dry. */
   spare: number;
   reloadSec: number;
   noiseRadius: number;
@@ -112,6 +115,10 @@ export interface MedPouch {
 
 export interface LifterLoadout {
   weapon: WeaponBuild;
+  /** Another gun for the back. Nothing, or left out: none. */
+  second?: WeaponBuild | null;
+  /** The small one at the hip. Left out: the pea shooter. */
+  side?: WeaponBuild;
   armorClass: 2 | 3 | 4 | 5;
   shieldTier: 1 | 2 | 3;
   meds: MedPouch;

@@ -210,6 +210,7 @@ export class AmmoCrates {
     p.start('GRABBING AMMO', TAKES, () => {
       c.empty();
       p.arms.refill(1);
+      p.arms.better();
       yard.sound.play('lid', c.pos, 0.9, 1.1);
       yard.knacks.play('on-ammo', 0.9);
       yard.knacks.gun('FULL UP!', 0.042, 1.1);

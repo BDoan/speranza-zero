@@ -164,7 +164,7 @@ beside it.
   more shelves (48, 64, 80, 96 places), the workbench makes stranger things, the sick bay fills up medicine for half and then for nothing, a dog
   with a kennel digs something up during every raid, Grandma's kitchen has more on the menu, and Odile's radio brings lifts sooner and
   hears shut cases, then steps, through walls (14 m). All of it: `src/config/works.ts`.
-- **The workbench** has 80 recipes (`src/config/recipes.ts`): guns, parts, things to wear, rounds and things to throw, and Dr. Seva makes medicine.
+- **The workbench** has 83 recipes (`src/config/recipes.ts`): guns, parts, things to wear, rounds and things to throw, and Dr. Seva makes medicine.
   What is made costs about two thirds of what the shop takes, counting what its parts would have sold for.
 - **Meals**: one dish before a raid, it lasts for that raid. Famous Beans turn rolls into leaps. Everybody hears why. Eight dishes in `src/config/meals.ts`.
 - **Stars**: up to four plans can be starred. What they still need carries a star in every case, on the ground and on the shelf, and SELL ALL leaves it alone.
@@ -471,6 +471,18 @@ Furniture breaks. It never runs out, and no rival is safe from being killed with
 | Pump Action | 2,900 | 60 | Every hit pumps a few spare rounds out of them |
 | Herd Mentality | 3,700 | 64 | Every hit rings, and all who stand close hold their ears |
 | Lawn Order | 5,300 | 88 | Slow, and whoever meets the gnome leaves the ground |
+
+**Up to four guns** go through a raid: the main one, a second one of one's own, a small one at the hip, and one that somebody else has lost. The button beside the
+rounds changes to the next one that has something in it, FIRE does so too when the gun in hand is empty, and the bag page has all of them to choose from. Parts belong to
+each gun; a box of rounds feeds them all. What hangs on the back and at the hip can be lost and insured like the rest.
+
+| At the hip | Price | Rounds | What it does |
+| :--- | ---: | ---: | :--- |
+| Pea Shooter | free | 16, for ever | Weak and quiet. Nobody is ever without a gun |
+| Clerk 9 | 350 | 20 | The plain little one, which can also be a main gun |
+| Party Popper | 900 | 1 + 16 | One pop at arm's length, and everybody flies. Confetti included |
+| Last Word | 1,600 | 6 + 30 | Heavy. The sixth round hits three times as hard |
+| Cry for Help | 2,300 | 1 + 9 | A flare. Where it lands, the ground burns |
 
 **Ammo crates** stand in 18 of 42 places, others each raid, one of them within 45 m of every lift. A crate fills the spare rounds of every gun and is full
 again after two and a half minutes; until then a duck lives in it. The map shows them all. Whoever has less than a fifth of their rounds left sees a green sign to the nearest.

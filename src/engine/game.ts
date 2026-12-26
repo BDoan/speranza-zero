@@ -10,7 +10,7 @@ import { loadPeople } from '../entities/people';
 import { loadMachines, MachineKind } from '../entities/robots';
 import { crumb } from '../entities/things';
 import { loadFire } from '../fx/sheet';
-import { freeKit, insurePrice, put, trophies, worn } from '../systems/armory';
+import { copyKit, freeKit, gunsOf, insurePrice, put, trophies, worn } from '../systems/armory';
 import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { pinUp } from '../systems/scrapbook';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
@@ -115,9 +115,8 @@ export class Game {
   private opened = false;
   private faces: Record<string, string> | null = null;
   private pictures!: Pictures;
-  /** The gun that is carried in this raid. */
-  private gunPicture = '';
-  private otherPicture = '';
+  /** Pictures of all the guns that are carried in this raid, in the order of `Arms.all`. */
+  private armPictures: string[] = [];
   private paused = false;
   private fade = 0;
   private fadeTo = 0;
@@ -177,7 +176,7 @@ export class Game {
       pause: (on) => this.pause(on),
       arrow: (on) => (on ? this.input.mouse.free() : this.fighting && this.input.grab()),
       giveUp: () => this.raid?.abort(),
-      guns: () => [this.gunPicture, this.otherPicture],
+      guns: () => this.armPictures,
       land: () => this.survey()
     });
     this.home = new Home(layer, {
@@ -307,7 +306,7 @@ export class Game {
       show();
     });
     const guns = GunRack.load().then(async (r) => {
-      await r.need([...filesOf(this.profile.loadout.weapon), 'gadgets', 'paint']);
+      await r.need([...gunsOf(this.profile.loadout).flatMap(filesOf), 'sidearms', 'gadgets', 'paint']);
       return r;
     });
     const parts = Promise.all([Valley.load(this.stage.renderer), guns, loadPeople(), loadMachines(), loadProps(), loadFire()]);
@@ -340,7 +339,7 @@ export class Game {
     this.lobby.prepare();
     this.faces = this.lobby.portraits();
     // Down there the guns of the others are seen as well.
-    this.pictures = new Pictures(this.stage, this.scene, rack, () => ['gadgets', ...filesOf(this.profile.loadout.weapon), ...(this.mode === 'raid' ? [...rack.around, ...propsOf(this.raid!.player.loadout.weapon)] : [])]);
+    this.pictures = new Pictures(this.stage, this.scene, rack, () => ['gadgets', 'sidearms', ...gunsOf(this.profile.loadout).flatMap(filesOf), ...(this.mode === 'raid' ? [...rack.around, ...this.raid!.player.arms.all.flatMap((g) => propsOf(g.build))] : [])]);
     this.hud.pictureOf = (key) => this.pictures.gear(key, this.profile.loadout.weapon.platform);
     // Who has never come home finds only new things, and has enough to look at.
     collector((id) => !this.profile.raidsCompleted || has(this.profile, id));
@@ -643,7 +642,7 @@ export class Game {
       this.sound,
       this.stage,
       this.scene,
-      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, outfit: p.hideout.outfit, boons: boons(p), known: p.hideout.met, first: !p.raidsCompleted },
+      { loadout: own ? copyKit(p.loadout) : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, outfit: p.hideout.outfit, boons: boons(p), known: p.hideout.met, first: !p.raidsCompleted },
       {
         onOpen: (b) => this.sheets.loot(b),
         onFeed: (t, k) => rehearsal || this.hud.feed(t, k),
@@ -672,14 +671,12 @@ export class Game {
     );
   }
 
-  /** Pictures of the gun in the player's hands and of the one on the back. */
+  /** Pictures of the guns the player has. The screen shows the one in the hands and the one that comes next. */
   private showArms(): void {
-    const p = this.raid!.player;
-    const { back } = p.arms;
-    void Promise.all([this.pictures.gun(p.loadout.weapon), back ? this.pictures.gun(back) : '']).then(([hand, other]) => {
-      this.gunPicture = hand;
-      this.otherPicture = other;
-      this.hud.arm(hand, other);
+    const { all, back } = this.raid!.player.arms;
+    void Promise.all(all.map((g) => this.pictures.gun(g.build))).then((list) => {
+      this.armPictures = list;
+      this.hud.arm(list[all.findIndex((g) => g.held)], list[all.findIndex((g) => g.build === back)] ?? '');
     });
   }
 
@@ -697,7 +694,7 @@ export class Game {
     const { outfit } = p.hideout;
     if (outfit && Math.random() < 0.5) letPass(1, (name) => name === outfit);
     // Whoever has lost their gun to the player has heard who it was, and is on the next lift.
-    const owner = p.hideout.kit === 'own' && OWN_GUNS[p.loadout.weapon.own ?? '']?.who;
+    const owner = p.hideout.kit === 'own' && OWN_GUNS[gunsOf(p.loadout).find((w) => w.own)?.own ?? '']?.who;
     if (owner) letPass(1, (name) => name === owner);
     this.click('lever');
     this.gossip.hush();
@@ -708,8 +705,8 @@ export class Game {
     if (this.input.device !== 'touch') window.addEventListener('beforeunload', stay);
     void this.stayAwake();
     this.changed();
-    const { weapon } = p.loadout;
-    const files = [...this.rack.around, ...filesOf(weapon), ...propsOf(weapon)];
+    const mine = gunsOf(p.loadout);
+    const files = [...this.rack.around, 'sidearms' as const, ...mine.flatMap(filesOf), ...mine.flatMap(propsOf)];
     const guns = this.rack.need(files).then(() => this.unpack(files));
     // A raid without a map is better than none.
     const need = Promise.all([guns, this.fetchRest(), this.survey().catch(() => null)]);
@@ -731,7 +728,7 @@ export class Game {
       this.paused = false;
       this.meter.begin();
       this.hud.show(true);
-      this.gunPicture = this.otherPicture = '';
+      this.armPictures = [];
       this.showArms();
       this.hud.tips(this.profile);
       this.input.setActive(true);

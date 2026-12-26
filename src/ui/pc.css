@@ -518,7 +518,7 @@
   }
 
   /* Everything that is worn at a glance: the gun lies large on the crate beside it anyway. */
-  .desk .home .gun-card {
+  .desk .home .gun-card:not(.empty) {
     grid-template-columns: 54% 1fr;
     grid-template-rows: 1fr auto auto 1fr;
     column-gap: 16px;

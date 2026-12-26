@@ -1,3 +1,6 @@
+/** How many rounds are left. Some guns never run dry. */
+export const roundsLeft = (n: number): string => (n === Infinity ? '∞' : String(n));
+
 /** Makes an element from a tag like "div.card.big" with attributes and children. */
 export function el(tag: string, attrs: Record<string, string | boolean | number | ((e: Event) => void)> = {}, ...kids: (Node | string | null)[]): HTMLElement {
   const [name, ...cls] = tag.split('.');

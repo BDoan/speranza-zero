@@ -1,6 +1,6 @@
 import { GUN_NAMES } from '../config/names';
 import { OWN_FORCE, OWN_GUNS } from '../config/ownguns';
-import { AmmoId, BarrelId, ComputedWeaponStats, MagId, MuzzleId, OddId, OpticId, WeaponBuild, WeaponPlatformId } from '../types/game';
+import { AmmoId, BarrelId, ComputedWeaponStats, MagId, MuzzleId, OddId, OpticId, SideGun, WeaponBuild, WeaponPlatformId } from '../types/game';
 
 /** The places on a gun where parts can go. */
 export type PartKind = 'optic' | 'muzzle' | 'barrel' | 'mag' | 'ammo';
@@ -30,6 +30,14 @@ export interface GunSpec {
   holds?: number | (Partial<Record<MagId, number>> & { mag30: number });
   /** Full loads that are carried along. */
   spare?: number;
+  /** Small enough to hang at the hip. */
+  small?: boolean;
+  /** The rounds it always has, when it takes no others. */
+  loads?: AmmoId;
+  /** It is blown, not fired: no flash and no smoke. */
+  soft?: boolean;
+  /** The colour of what leaves it, when the rounds do not decide. */
+  tint?: number;
   /** Shots that leave together with one pull of the trigger. */
   volley?: number;
   /** Throws no empty cases. */
@@ -113,7 +121,7 @@ export const GUNS: Record<WeaponPlatformId, GunSpec> = {
   // The plain ones. Each does one thing as well as the dear ones, and pays for it somewhere else.
   clerk9: {
     rpm: 400, pellets: 1, damage: 50, spread: 0.022, recoil: 1.0, handling: 92, reload: 1.15, reach: 18, takes: ALL, odd: ODD, fires: 'bullet', auto: 42,
-    holds: { mag20: 14, mag30: 21, drum45: 36 }, spare: 7, light: 1.09, foe: { hit: 13, burst: [2, 3], rest: 1, like: 13 }
+    holds: { mag20: 14, mag30: 21, drum45: 36 }, spare: 7, small: true, light: 1.09, foe: { hit: 13, burst: [2, 3], rest: 1, like: 13 }
   },
   biscuit45: { rpm: 500, pellets: 1, damage: 53, spread: 0.034, recoil: 0.7, handling: 78, reload: 1.9, reach: 16, takes: ALL, odd: ODD, fires: 'bullet', auto: 44, foe: { hit: 13, burst: [3, 5], rest: 1, like: 13 } },
   farmhand30: {
@@ -128,8 +136,28 @@ export const GUNS: Record<WeaponPlatformId, GunSpec> = {
   porter60: {
     rpm: 540, pellets: 1, damage: 47, spread: 0.03, recoil: 0.95, handling: 34, reload: 4.6, reach: 42, takes: ALL, odd: ODD, fires: 'bullet', auto: 55,
     holds: { mag20: 60, mag30: 90, drum45: 130 }, spare: 2.5, walk: 0.7, noise: 90, foe: { hit: 11, burst: [7, 12], rest: 1.6, like: 18 }
+  },
+  // The ones for the hip. They take no parts.
+  peashooter: {
+    rpm: 340, pellets: 1, damage: 34, spread: 0.017, recoil: 0.35, handling: 94, reload: 1.3, reach: 22, takes: [], fires: 'bullet', auto: 40,
+    holds: 16, spare: Infinity, small: true, caseless: true, soft: true, tint: 0xa6ff4a, light: 1.05, noise: 30, foe: { hit: 7, burst: [2, 4], rest: 1, like: 12 }
+  },
+  lastword: {
+    rpm: 150, pellets: 1, damage: 106, spread: 0.012, recoil: 2.7, handling: 80, reload: 2.1, reach: 34, takes: [], fires: 'bullet', auto: 48,
+    holds: 6, spare: 5, small: true, caseless: true, noise: 88, pen: 40, foe: { hit: 26, burst: [1, 1], rest: 1.4, like: 15 }
+  },
+  partypopper: {
+    rpm: 120, pellets: 14, damage: 19, spread: 0.12, recoil: 2.2, handling: 86, reload: 0.85, reach: 6, takes: [], fires: 'bullet', auto: 9,
+    holds: 1, spare: 16, small: true, caseless: true, push: 13, noise: 74, foe: { hit: 4, burst: [1, 1], rest: 1.2, like: 5 }
+  },
+  cryforhelp: {
+    rpm: 90, pellets: 1, damage: 190, spread: 0.01, recoil: 1.8, handling: 74, reload: 1.5, reach: 60, takes: [], loads: 'hot', fires: 'canister', auto: 44,
+    holds: 1, spare: 9, small: true, speed: 38, noise: 70, foe: { hit: 26, burst: [1, 1], rest: 2.6, like: 20 }
   }
 };
+
+/** Nothing but sidearms. One of them is free, so the file with their shapes is always there. */
+export const SIDE_GUNS: readonly WeaponPlatformId[] = ['peashooter', 'lastword', 'partypopper', 'cryforhelp'] satisfies SideGun[];
 
 /** The parts with a trick of their own, by the place they go to. */
 export const ODDITIES = { optic: ['weathercock', 'seats', 'orb'], muzzle: ['loud', 'breath', 'cosy'], barrel: ['trombone', 'corkscrew', 'candles'], mag: ['bowl', 'pig', 'jack', 'lunch'], ammo: [] } as const satisfies Record<PartKind, readonly OddId[]>;
@@ -147,7 +175,7 @@ const FREE = { ...PLAIN, mag: 'mag20' } as const;
 
 /** The build as it really is: instead of a part that does not go on this gun it has the plainest one. */
 export function fitted(b: WeaponBuild): WeaponBuild {
-  const out: WeaponBuild = { ...PLAIN, platform: b.platform };
+  const out: WeaponBuild = { ...PLAIN, platform: b.platform, ammo: GUNS[b.platform].loads ?? PLAIN.ammo };
   for (const k of GUNS[b.platform].takes) Object.assign(out, { [k]: suits(b.platform, k, b[k]) ? b[k] : FREE[k] });
   // Whoever takes the paint off a gun has another gun.
   if (b.own && OWN_GUNS[b.own]?.gun === b.platform) out.own = b.own;
@@ -268,6 +296,6 @@ export function computeWeaponStats(build: WeaponBuild): ComputedWeaponStats {
     suppressed: m.quiet || !!p.quiet,
     adsZoom: o.zoom,
     velocity: p.speed ?? b.speed,
-    tracerColor: a.color
+    tracerColor: p.tint ?? a.color
   };
 }

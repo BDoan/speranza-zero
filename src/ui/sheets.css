@@ -299,16 +299,23 @@
 }
 
 .sheets .arms {
-  display: flex;
-  flex: 0 1 112px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  grid-auto-rows: minmax(44px, 1fr);
+  flex: none;
   gap: 6px;
-  min-height: 74px;
+  min-height: 112px;
   margin-bottom: 8px;
+}
+
+/* Three others have to share the height. */
+.sheets .arms.many {
+  grid-auto-rows: minmax(38px, 1fr);
+  gap: 4px;
 }
 
 .sheets .arm {
   position: relative;
-  flex: 1.6 1 0;
   min-width: 0;
   border-radius: 5px;
   background: radial-gradient(80% 90% at 50% 40%, #30414a, #151e22);
@@ -340,43 +347,57 @@
   font: 800 14px/1 var(--wide);
 }
 
-/* The one on the back. */
+/* The one in the hands is large, the others stand beside it one over the other. */
+.sheets div.arm {
+  grid-row: 1 / span 3;
+}
+
 .sheets .arm.back {
-  flex-grow: 1;
+  grid-column: 2;
   text-align: left;
 }
 
 .sheets .arm.back img {
-  height: calc(100% - 46px);
-  opacity: 0.82;
+  left: 7px;
+  top: calc(50% - 1px);
+  width: 46px;
+  height: calc(50% - 4px);
+  opacity: 0.86;
 }
 
 .sheets .arm.back b {
   left: 8px;
   right: 8px;
-  bottom: 24px;
+  bottom: calc(50% + 3px);
   overflow: hidden;
-  font-size: 14.5px;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .sheets .arm.back span {
-  left: 8px;
+  left: 59px;
   right: auto;
+  bottom: calc(25% - 5px);
   font-size: 12.5px;
   color: var(--dim);
 }
 
 .sheets .arm.back :is(.ic, .cap) {
   position: absolute;
-  right: 7px;
-  bottom: 5px;
+  right: 5px;
+  bottom: 4px;
+}
+
+.sheets .arm.back .cap {
+  min-width: 18px;
+  height: 18px;
+  font-size: 11px;
 }
 
 .sheets .arm.back .ic {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 
 .sheets .stat {
@@ -717,6 +738,18 @@
 
 .raid[data-shape='wide'] .arms {
   margin-bottom: 6px;
+}
+
+.raid[data-shape='wide'] .arms.many {
+  grid-auto-rows: minmax(34px, 1fr);
+}
+
+.raid[data-shape='wide'] .arm.back img {
+  width: 36px;
+}
+
+.raid[data-shape='wide'] .arm.back span {
+  left: 48px;
 }
 
 .raid[data-shape='wide'] .arm:not(.back) b,
