@@ -5,6 +5,30 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #053: People who want things
+- **Date:** 26 December 2026
+- **What it is:** tasks. Three or four of the people in the base, or the dog, want something out of the valley: 42 requests, each with a note and a thank-you. They pay more than the shop does, or add a piece of
+  gear, and every fifth favor everybody gives a present together. The plate BUILD is the BOARD now, with two sides: TASKS and BUILD.
+- **What comes next:** plain cheap guns, then kinds of ammunition.
+
+### Where things are
+- `src/config/errands.ts`: who asks for what, from which level on, and what there is on top. `src/systems/errands.ts`: `askAround` (new wishes after each raid), `give`, `refuse`, `pays` (tokens and
+  experience follow from what the things are worth), the present.
+- `src/ui/pages/favors.ts`: the notes on the board, and `wish()`, the way there from the page of a trader or the dog. The rows are those of `plans.ts`, with `pays` instead of a price.
+- `src/engine/camp.ts`: `VISITS` is whom the camera can look in the face: now Grandma, Lupe, Henk and Kit as well. HELP stands beside TALK for whoever wants something.
+
+### Good to know
+- Saved are only ids: `hideout.asks` (open), `asked` (the last 16, which do not come again soon) and `favors` (how many were done).
+- What somebody asks for counts like a starred plan, without using up a star: marked in the valley, kept out of SELL ALL (`wishes` in `src/systems/stars.ts`).
+- The one-time jobs of the traders (`CONTRACTS`) are something else and stay as they were.
+
+### Checked
+- **In the browser** at 728 × 656, 384 × 780 and 840 × 330 with touch: notes of everybody opened, things given, a wish sent away, the present, HELP beside Henk, and a raid with the way from its last page to the board.
+- **By script:** 300 raids in a row: all 42 come up, nobody has two wishes at once, each can be paid with exactly what it asks for, broken saves load.
+- **Not checked:** if the pay feels right to a real player.
+
+---
+
 ## Handoff #052: Building, making and cooking with what comes home
 - **Date:** 26 December 2026
 - **What it is:** the second step of the base. Things from raids are good for more than selling: six parts of the house are built up with them (stash, workbench, sick bay, kennel, kitchen, radio), the

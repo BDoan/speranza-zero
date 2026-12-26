@@ -135,6 +135,9 @@ beside it.
   the stash, the wardrobe, the album or the kitchen, look at the board with what can be built, look through the telescope, take a nap (which helps nobody). The door plates above lead to the same people and places with one tap.
 - **The dog** follows, sits down, scratches itself, falls asleep when nothing happens, and is beside itself when one comes home. It can be petted, brings back a ball, and knows SIT, DOWN, ROLL, BEG and
   SPEAK. St. Bernard, Bernese, Golden Retriever, Husky, Corgi or Dachshund, with any name. It can not be lost, bought or hurt.
+- **BOARD**: two sides, TASKS and BUILD. **TASKS**: three people at a time want something from the valley, four from level 4 on, and one of them can be the dog (Grandma translates). They pay about 1.6 times what the things
+  are worth, or half of it and a piece of gear, and experience. What they want is marked in the valley like something starred. NOT NOW costs nothing, and after the next raid somebody else has an idea. Every fifth favor brings a present
+  from everybody: a part or a gadget worth 2,600 to 6,500 tokens, one the player does not have if possible.
 - **BUILD**: six parts of the house grow with what comes home from the valley, and the furniture stands there afterwards. The stash gets
   more shelves (48, 64, 80, 96 places), the workbench makes stranger things, the sick bay fills up medicine for half and then for nothing, a dog
   with a kennel digs something up during every raid, Grandma's kitchen has more on the menu, and Odile's radio brings lifts sooner and

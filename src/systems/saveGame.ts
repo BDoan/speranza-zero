@@ -8,6 +8,8 @@ import { applyRaidSummaryToContracts, sell } from './hideoutData';
 import { Mail, owedOf, post } from './mail';
 import { goal, STARS } from './stars';
 import { findFreePlacement, normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS } from './stashGrid';
+import type { Errand } from '../config/errands';
+import { askAround, askedOf } from './errands';
 import { dig, floorOf, levelOf as built, mealOf, stashRows } from './works';
 
 const KEY = 'llo_save_v1';
@@ -55,6 +57,7 @@ export function repair(p: LifterProfile): LifterProfile {
   out.hideout.dog = pet && Object.hasOwn(DOGS, pet.breed) ? { breed: pet.breed, name: String(pet.name).trim().slice(0, DOG_NAME_LONG) || FIRST_DOG.name } : { ...FIRST_DOG };
   scrapbookOf(out);
   owedOf(out);
+  askedOf(out);
   return out;
 }
 
@@ -112,6 +115,8 @@ export interface Homecoming {
   back: Gear[];
   insured: boolean;
   jobs: string[];
+  /** Who has thought of something they want in the meantime. */
+  asks: Errand[];
   /** Things that were never carried home before, by their id. */
   fresh: string[];
   /** Who was met or caught for the first time: there is a new picture of them. */
@@ -193,7 +198,8 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary, people: string[
   const refilled = built(p, 'med') >= 3 && fillMissing(p);
   const back = [...lost, ...(s.slipped ?? []).map((key) => gear(key)!)].filter((g) => g?.own);
   const jobs = applyRaidSummaryToContracts(p, s);
+  const asks = askAround(p);
   checkWorn(p);
   p.updatedAt = new Date().toISOString();
-  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, fresh, people, dug, swept, refilled, mail: post(p, s.bill ?? [], won), xpBefore, xpAfter: p.xp };
+  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, asks, fresh, people, dug, swept, refilled, mail: post(p, s.bill ?? [], won), xpBefore, xpAfter: p.xp };
 }

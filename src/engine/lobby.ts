@@ -22,7 +22,12 @@ import type { Part } from '../world/base';
  * behind, the gun on its case, the people under the station roof, coming home, and whoever the album shows. The first three
  * are only in the base (`camp.ts`), which also has a place of its own for most of the others.
  */
-export type LobbyView = 'base' | 'dog' | 'scope' | 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'belt' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'plans' | Part | 'alive' | 'lost' | 'guest';
+/** Who has a picture besides the traders, for the notes on the board. */
+const SITTERS = ['Grandma', 'Lupe', 'Henk', 'Arvid', 'Kit'];
+/** People of the base besides the traders whom one can visit. */
+export type Neighbor = 'grandma' | 'lupe' | 'henk' | 'kit';
+
+export type LobbyView = 'base' | 'dog' | 'scope' | 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'belt' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'plans' | Part | Neighbor | 'alive' | 'lost' | 'guest';
 
 /** Where the camera sees somebody, in CSS pixels: the middle of the face, and how much there is of them from the hair to the feet. */
 export interface Figure {
@@ -726,23 +731,23 @@ export class Lobby {
     this.fresh = true;
   }
 
-  /** Small pictures of the people in town, taken with the game's own camera. */
-  public portraits(size = 200): Record<TraderId, string> {
+  /** Small pictures of the people in town, taken with the game's own camera: the traders by their id, everybody else by name. */
+  public portraits(size = 200): Record<string, string> {
     // The shorter side of the screen shows 46 cm, whatever its shape.
     const wide = window.innerWidth / window.innerHeight;
     const cam = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan((0.23 / 2.62) * Math.max(1, 1 / wide))), wide, 0.05, 900);
-    const out = {} as Record<TraderId, string>;
+    const out: Record<string, string> = {};
     this.group.visible = false;
     const g = document.createElement('canvas');
     g.width = g.height = size;
     const ctx = g.getContext('2d')!;
     const src = this.stage.renderer.domElement;
     let i = 0;
-    for (const id of Object.keys(FOLK) as TraderId[]) {
-      const who = new Person(lookOf(TOWNSFOLK[id]), true);
-      const at = v0.set(STAND.x + i * 0.4, this.ground, STAND.z).clone();
+    for (const [id, name] of [...Object.entries(TOWNSFOLK), ...SITTERS.map((n) => [n, n])]) {
+      const who = new Person(lookOf(name), true);
+      const at = v0.set(STAND.x + (i % 3) * 0.4, this.ground, STAND.z).clone();
       who.root.position.copy(at);
-      who.root.rotation.y = 0.45 - i * 0.32;
+      who.root.rotation.y = 0.45 - (i % 3) * 0.32;
       // More light than there is, so that a face can be read at the size of a thumbnail.
       this.valley.lightAt(at, who.light.uAmb.value).multiplyScalar(2.1);
       this.root.add(who.root);
