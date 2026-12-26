@@ -19,6 +19,7 @@ the first version, "Speranza Zero", oldest first.
 
 ### Checked
 - **By script:** ten raids of the test bot at rank 3, all without an error: 3 of 5 came home with a full gun, and 3 of 5 that began without a single round, with 16 blows and one crate each.
+- **Cinema:** its light was painted again, finer. Same measures, looked at from five places.
 - **In pictures:** all six things in play, all places of the crates (three were bad and are gone), the raid screen at 728 × 656, 384 × 780, 840 × 330 and 1366 × 768, armory and map.
 - **Not checked:** by ear, on a real phone, and with a real gamepad.
 
