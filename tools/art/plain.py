@@ -384,9 +384,10 @@ def build(file, makers, shown, surfaces, size=2048, lens=50):
 def picture(sc, k, s, path, shown, lens):
     """All of them side by side, with sight and muzzle."""
     guns.extras(k, s)
+    close = 50 / lens       # small guns stand closer together, and the camera looks closer
     for i, (g, (mag, bar)) in enumerate(shown.items()):
         so = SOCKETS[g]
-        at = T(0, -.42 if i % 2 else .52, 1.42 - (i // 2) * .34)
+        at = T(0, .05 + (-.47 if i % 2 else .47) * close ** 1.6, 1.42 - (i // 2) * .34 * close)
         for ob in list(k.parts):
             n = ob['node']
             if n in (f'{g}_body', f'{g}_bolt', f'{g}_{mag}', f'{g}_barrel_{bar}'):
@@ -404,7 +405,7 @@ def picture(sc, k, s, path, shown, lens):
         ob.hide_render = True
     bl.studio(sc, ground=False)
     sc.objects['sun'].rotation_euler = (math.radians(50), 0, math.radians(60))
-    bl.camera(sc, (3.2, -.30, 1.45), (0, .14, 1.07 if lens == 50 else 1.27), lens)
+    bl.camera(sc, (3.2, -.30, 1.45), (0, .14, 1.07) if lens == 50 else (0, .10, 1.32), lens)
     bl.render(sc, path, 1700, 1000, 20)
 
 
