@@ -4,7 +4,7 @@ import { T } from '../config/tuning';
 import { callName, nextNames } from '../config/names';
 import { OWN_GUNS, OwnGun, ownGun } from '../config/ownguns';
 import { Damage, HitResult, Target, Team } from '../combat/targets';
-import { GunRack, gunsAmong, UNUSUAL } from '../entities/guns';
+import { GunRack, gunsAmong, PLAIN_GUNS, UNUSUAL } from '../entities/guns';
 import { HOBBIES, Hobby, roomFor } from '../entities/hobby';
 import { lookOf } from '../entities/look';
 import { Habit, Outfit, Person, under } from '../entities/people';
@@ -103,10 +103,10 @@ function gunOf(name: string, rack: GunRack, likes: WeaponPlatformId[] = []): Wea
   const here = (g: WeaponPlatformId): boolean => !UNUSUAL.includes(g) || unusual.includes(g);
   const mine = ownGun(name);
   const own = mine && here(mine.gun) ? mine : null;
-  const platform = own?.gun ?? likes.find(here) ?? (unusual.length && Math.random() < 0.28 ? pick(unusual) : pick(['carbine74', 'carbine74', 'vesper9', 'vesper9', 'ferro308', 'kestrel12'] as const));
+  const platform = own?.gun ?? likes.find(here) ?? (unusual.length && Math.random() < 0.28 ? pick(unusual) : pick(special.includes('plain') && Math.random() < 0.6 ? PLAIN_GUNS : (['carbine74', 'vesper9', 'ferro308', 'kestrel12'] as const)));
   const gun: WeaponBuild = {
     platform,
-    optic: platform === 'ferro308' ? 'scope4x' : pick(['iron', 'holo', 'holo'] as const),
+    optic: platform === 'ferro308' || platform === 'farmhand30' ? 'scope4x' : pick(['iron', 'holo', 'holo'] as const),
     muzzle: pick(['flash', 'comp', 'suppressor'] as const),
     barrel: pick(['compact', 'standard', 'precision'] as const),
     mag: pick(['mag20', 'mag30', 'drum45'] as const),

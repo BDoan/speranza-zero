@@ -624,7 +624,7 @@ export class Game {
     const pool = new Set<WeaponPlatformId>(['bellringer']);
     for (const g of nextNames(LIFTERS.length).map(gun)) if (pool.size < 3 && may.includes(g)) pool.add(g);
     letPass(14, (name) => !UNUSUAL.includes(gun(name)) || pool.has(gun(name)));
-    this.rack.around = [...pool, 'oddities', 'gadgets', 'paint'];
+    this.rack.around = [...pool, 'plain', 'oddities', 'gadgets', 'paint'];
     // Nobody but the player brings a bus.
     void this.rack.need(this.rack.around).then(() => this.rack.need(['tricks']));
   }

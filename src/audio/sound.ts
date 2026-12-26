@@ -41,7 +41,11 @@ const VOICE_HALF = 28;
 
 const GUN_REACH: Record<WeaponBuild['platform'], number> = {
   carbine74: 130, vesper9: 105, ferro308: 190, kestrel12: 150, twiceshy: 180, bellringer: 180, sawtooth: 90, cloudburst: 100, livewire: 70, millrace: 150,
-  hush: 30, riveter: 100, stoker: 70, breakwater: 260
+  hush: 30, riveter: 100, stoker: 70, breakwater: 260, clerk9: 100, biscuit45: 100, farmhand30: 200, gatecrash12: 145, postman5: 130, porter60: 160
+};
+/** The plain guns sound like relatives of theirs, higher or deeper. */
+const SOUNDS_LIKE: Partial<Record<WeaponBuild['platform'], [gun: WeaponBuild['platform'], rate: number]>> = {
+  clerk9: ['vesper9', 1.22], biscuit45: ['vesper9', 0.74], farmhand30: ['ferro308', 1.12], gatecrash12: ['kestrel12', 1.2], postman5: ['carbine74', 1.18], porter60: ['carbine74', 0.8]
 };
 /** Written by tools/audio/mix.py: where each recorded sound begins in its file, and how long it is. Several places: several takes. */
 interface Places {
@@ -497,8 +501,9 @@ export class Sound {
   public shot(gun: WeaponBuild['platform'], quiet: boolean, p?: THREE.Vector3): void {
     const c = this.ctx;
     if (!c || c.state !== 'running') return;
-    const clip = quiet && this.bank.has(`quiet-${gun}`) ? `quiet-${gun}` : `gun-${gun}`;
-    const rate = 0.97 + Math.random() * 0.06;
+    const [name, pitch] = SOUNDS_LIKE[gun] ?? [gun, 1];
+    const clip = quiet && this.bank.has(`quiet-${name}`) ? `quiet-${name}` : `gun-${name}`;
+    const rate = pitch * (0.97 + Math.random() * 0.06);
     if (p) {
       this.start(clip, p, 1, rate, quiet ? 32 : GUN_REACH[gun]);
       return;

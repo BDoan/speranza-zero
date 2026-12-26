@@ -605,3 +605,10 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Decision:** 42 requests written by hand, picked at random, three or four at a time and one per person. Each wants one or two named finds, so that it is also a hint where to go. None has a deadline, and NOT NOW
   sends one away for free. They pay about 1.6 times what the things are worth, or half of that and a piece of gear.
 - **Consequences:** A find is worth keeping even when nobody asks for it today. After sixteen others a request can come back, so a new one is always welcome: a line in `src/config/errands.ts` is enough.
+
+## ADR-061: Cheap guns are different, not worse
+- **Status:** Accepted (26 December 2026; the owner asked for "more generic guns that are easier to find and cheaper to make and buy").
+- **Context:** Whoever lost a gun went back to the free carbine, because the next one cost 3,200 tokens. Weaker copies of the dear guns for less money would be thrown away the moment they are found.
+- **Decision:** Six plain guns for 350 to 2,400 tokens. All are about as strong as the carbine over a whole magazine, and each has one thing it does better than anything else at its price, with a weakness to match.
+  They share one file, one picture and the recordings of the four old guns, played higher or deeper.
+- **Consequences:** Losing one costs what one good find brings. 2.1 MB more to download, after the title. The dear plain guns keep their numbers. Real recordings for the six can come later without a change of the code's shape.

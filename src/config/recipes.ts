@@ -26,6 +26,12 @@ const cure = (id: keyof MedPouch, n: number, level: number, tokens: number, need
 
 /** Tokens and things together cost clearly less than the same piece in the shop. */
 export const RECIPES: Recipe[] = [
+  made('guns', 'gun:clerk9', 1, 100, [['cable_clamp', 1]]),
+  made('guns', 'gun:biscuit45', 1, 150, [['seed_tin', 2]]),
+  made('guns', 'gun:gatecrash12', 1, 350, [['cable_clamp', 1], ['popcorn', 2]]),
+  made('guns', 'gun:farmhand30', 1, 350, [['copper_coil', 1], ['cable_clamp', 1]]),
+  made('guns', 'gun:postman5', 1, 400, [['weapon_part', 1], ['cable_clamp', 1]]),
+  made('guns', 'gun:porter60', 1, 700, [['weapon_part', 1], ['lunch_box', 2]]),
   made('guns', 'gun:twiceshy', 1, 450, [['cable_clamp', 2]]),
   made('guns', 'gun:vesper9', 1, 1100, [['weapon_part', 2], ['copper_coil', 1]]),
   made('guns', 'gun:kestrel12', 1, 1500, [['weapon_part', 2], ['lamp_oil', 1]]),
