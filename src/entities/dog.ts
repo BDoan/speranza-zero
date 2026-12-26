@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import { assets } from '../assets/loader';
+import type { Breed } from '../config/dogs';
 import { rough, shade } from '../engine/detail';
 import { EntityLight, entityShading, newEntityLight } from '../world/materials';
 
-/** Six kinds, made by tools/art/dog.py. */
-export type Breed = 'bernard' | 'bernese' | 'golden' | 'husky' | 'corgi' | 'sausage';
-export const BREEDS: readonly Breed[] = ['bernard', 'bernese', 'golden', 'husky', 'corgi', 'sausage'];
 
 /** What it is doing. Walking and running come from how fast it is, on top of `stand`. */
 export type Doing = 'stand' | 'sit' | 'lie' | 'sleep' | 'beg' | 'bow' | 'scratch' | 'roll' | 'eat' | 'shake';
@@ -158,7 +156,7 @@ type Pose = typeof REST;
 
 const POSES: Record<Doing, Partial<Pose>> = {
   stand: {},
-  sit: { down: 0.52, lean: -0.60, bend: -0.14, breast: 0.20, ahead: 0.02, neck: 0.26, nod: 0.24, fz: -0.02, hz: 0.42, hx: 0.05, hock: 1.32, tail: 0.75 },
+  sit: { down: 0.52, lean: -0.60, bend: -0.14, breast: 0.20, ahead: 0.02, neck: 0.26, nod: 0.62, fz: -0.02, hz: 0.42, hx: 0.05, hock: 1.32, tail: 0.75 },
   lie: { down: 0.68, lean: -0.05, bend: 0.03, breast: 0.02, neck: -0.05, nod: 0.05, fz: 0.40, fx: 0.01, hz: 0.40, hx: 0.07, hock: 1.4, tail: 0.55, paw: 0 },
   sleep: { down: 0.72, lean: 0.02, bend: 0.06, neck: 1.02, nod: -0.80, fz: 0.44, fx: 0.03, hz: 0.40, hx: 0.08, hock: 1.42, tail: 0.6, lid: 1, wag: 0, ears: 0.1 },
   beg: { down: 0.55, lean: -1.14, bend: -0.10, breast: 0.12, ahead: 0.10, neck: 0.80, nod: 0.42, fz: 0.20, fy: 0.66, hz: 0.46, hx: 0.06, hock: 1.34, hang: 1.25, tail: 0.95, wag: 0.8 },

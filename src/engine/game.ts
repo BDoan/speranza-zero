@@ -15,6 +15,7 @@ import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { pinUp } from '../systems/scrapbook';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
 import { has } from '../systems/scrapbook';
+import { next } from '../systems/turns';
 import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
 import { GAME, letPass, LIFTERS, nextNames } from '../config/names';
 import { OWN_GUNS, ownGun } from '../config/ownguns';
@@ -23,6 +24,7 @@ import { el, money } from '../ui/dom';
 import { Doors } from '../ui/doors';
 import { collector, loadFinds, photographer } from '../ui/finds';
 import { CloudState, Home } from '../ui/home';
+import type { Walk } from '../ui/pages/desk';
 import { Shout } from '../ui/pages/shout';
 import { RaidHud } from '../ui/raidHud';
 import { RaidSheets } from '../ui/raidSheets';
@@ -31,9 +33,10 @@ import { fitLayer, playWith } from '../ui/scale';
 import { copyButton, SettingsActions } from '../ui/settings';
 import { loadProps } from '../world/props';
 import { Valley } from '../world/valley';
+import { Camp, Offer } from './camp';
 import { Gossip } from './gossip';
 import type { Known } from './guest';
-import { Lobby } from './lobby';
+import { Lobby, LobbyView } from './lobby';
 import { Raid, RAID_SECONDS, VALLEY } from './raid';
 import { chipName, Meter } from './meter';
 import { Pictures } from './pictures';
@@ -48,6 +51,18 @@ type Cloud = typeof import('../cloud/firebase');
 const TOWN = 2140;
 /** How long the film is lit, when the player likes the picture as it is meant. */
 const EXPOSURE = 1.55;
+
+/** How far a finger or the mouse turns the view in the base: radians for every pixel. */
+const DRAG = 0.0055;
+/** What a nap was good for. */
+const NAPS = [
+  'You slept for nine minutes. A new record.',
+  'You dreamed of a lift with leg room.',
+  'The dog has used your pillow. It is the dog\'s pillow now.',
+  'You counted sheep. Three of them were robots.',
+  'Your back feels a hundred years old. That is down from a hundred and ten.',
+  'You overslept the end of the world. Again.'
+];
 
 /** Asks before the page is closed in the middle of a raid. */
 const stay = (e: Event): void => e.preventDefault();
@@ -84,8 +99,12 @@ export class Game {
   private nav!: Nav;
   private rack!: GunRack;
   private lobby!: Lobby;
+  /** The base. It comes after the title; until then all pages play in the lobby. */
+  private camp: Camp | null = null;
+  /** What the open page wants to see. */
+  private view: LobbyView = 'title';
   private gossip = new Gossip(this.sound, (who, seconds, text) => {
-    this.lobby.talk(who, seconds);
+    (this.camp?.open ? this.camp : this.lobby).talk(who, seconds);
     this.shout.say(who, seconds, text);
   });
   /** The same for the eyes, and whoever is tapped. */
@@ -164,13 +183,12 @@ export class Game {
       profile: () => this.profile,
       changed: () => this.changed(),
       deploy: (w, m) => this.deploy(w, m),
-      view: (v) => {
-        if (this.lobby?.show(v)) this.gossip.hush();
-      },
+      view: (v) => this.look(v),
       weather: (w) => this.lobby?.weather(w),
       dress: (l) => this.lobby?.dress(l, this.profile.hideout.outfit),
       clothe: (name) => this.clothe(name),
-      drag: (dx) => this.lobby?.drag(dx),
+      drag: (dx, dy) => this.drag(dx, dy),
+      walk: () => this.camp && this.stroll,
       portraits: () => (this.faces ??= this.lobby.portraits()),
       talk: (who, line, polite) => this.talk(who, line, polite),
       guest: (name, known) => this.guest(name, known),
@@ -183,7 +201,9 @@ export class Game {
       fullscreen: () => this.fullscreen(true),
       wipe: () => this.wipe()
     });
-    this.shout = new Shout(this.home.touch, () => this.lobby, (who) => (this.lobby.guest.person?.[0] === who ? this.lobby.guest.poke() : this.gossip.poke(who)), (who) => this.gossip.news(who));
+    this.input.attach(this.home.touch);
+    this.stroll.stick = this.input.stick;
+    this.shout = new Shout(this.home.touch, () => (this.camp?.open ? this.camp : this.lobby), (who) => (this.lobby.guest.person?.[0] === who ? this.lobby.guest.poke() : this.gossip.poke(who)), (who) => this.gossip.news(who));
     this.doors = new Doors(layer, (kind, loud) => this.sound.play(kind, null, loud));
     layer.append(this.speed);
     this.faults(layer);
@@ -334,11 +354,19 @@ export class Game {
   }
 
   private fetchRest(): Promise<unknown> {
-    return (this.rest ??= this.valley.rest().catch((e: unknown) => {
+    return (this.rest ??= this.valley.rest().then(() => this.settle()).catch((e: unknown) => {
       // The next raid tries again.
       this.rest = null;
       fault(words(e));
     }));
+  }
+
+  /** The base is there: from now on everybody lives in it. */
+  private settle(): void {
+    const { base } = this.valley;
+    if (!base || this.camp) return;
+    this.camp = new Camp(this.valley, base, this.scene, this.sound);
+    this.camp.furnish(this.profile.hideout);
   }
 
   /** Draws one of everything behind the loading picture, so that the first fight does not stutter. */
@@ -447,7 +475,7 @@ export class Game {
       if (this.mode === 'raid' && this.raid) this.raidStep(dt);
       else if (this.mode === 'home') {
         this.atHome(Math.min(dt, 0.1));
-        this.stage.fade = Math.max(this.fade, this.lobby.dip);
+        this.stage.fade = this.camp?.open ? this.fade : Math.max(this.fade, this.lobby.dip);
       }
       this.doors.update(dt);
       this.sound.update(dt);
@@ -461,10 +489,78 @@ export class Game {
     this.valley.afterRender();
   }
 
+  /** What the player can do on a walk in the base. */
+  private stroll: Walk = {
+    offers: () => (this.camp?.open ? this.camp.offers() : []),
+    stick: { active: false, ox: 0, oy: 0, dx: 0, dy: 0 },
+    strolls: () => !!this.camp?.strolls,
+    act: (o) => this.act(o),
+    trick: (t) => this.camp?.trick(t)
+  };
+
+  private act(o: Offer): void {
+    const { camp } = this;
+    if (!camp?.walking) return;
+    if (o.act === 'pet') camp.stroke();
+    else if (o.act === 'ball') camp.throwBall();
+    else if (o.act === 'talk') this.gossip.poke(o.who!);
+    else if (o.act === 'bed') {
+      this.click('back');
+      this.through(() => this.home.toast(NAPS[next('nap', NAPS.length)]), new Promise((ok) => setTimeout(ok, 900)));
+    }
+  }
+
+  /** Shows what the open page is about: in the base, or in the lobby in front of the station. Between the two it gets dark for a moment. */
+  private look(v: LobbyView): void {
+    this.view = v;
+    const { camp, lobby } = this;
+    if (!lobby) return;
+    const there = !!camp?.shows(v);
+    if (there === !!camp?.open) {
+      if ((there ? camp! : lobby).show(v)) this.gossip.hush();
+      return;
+    }
+    this.gossip.hush();
+    this.through(() => this.move());
+  }
+
+  /** Everybody goes to where the open page plays. */
+  private move(): void {
+    const camp = this.camp!;
+    const there = this.mode === 'home' && camp.shows(this.view);
+    camp.furnish(this.profile.hideout);
+    if (there && !camp.open) camp.enter(this.lobby.lend(camp.group), this.view);
+    else if (!there && camp.open) {
+      camp.leave();
+      this.lobby.gather();
+      this.lobby.show(this.view);
+      this.lobby.settle();
+    }
+  }
+
+  private drag(dx: number, dy: number): void {
+    if (!this.camp?.open) this.lobby?.drag(dx);
+    // On a walk the thumbs have the stick, and look about by themselves.
+    else if (!this.camp.walking || this.input.device === 'mouse') this.camp.look(dx * DRAG, dy * -DRAG);
+  }
+
   /** The lobby, and the people in it who talk. */
   private atHome(dt: number): void {
     const { beat } = this.sound.score;
-    const { lobby, shout, gossip } = this;
+    const { lobby, camp, shout, gossip } = this;
+    const walks = !!camp?.walking && this.home.walking && !this.fadeTo;
+    if (walks !== this.input.active) this.input.setActive(walks, true);
+    this.home.tick();
+    if (camp?.open) {
+      const c = this.input.poll(dt);
+      if (c.use) this.home.press(0);
+      else if (c.talk) this.home.press(1);
+      camp.update(dt, this.camera, walks ? c : null, this.home.stage(), beat);
+      this.input.done();
+      shout.update(dt, this.home.free(), camp.walking && !gossip.talking && !this.sound.quips.talking, gossip.thinks);
+      gossip.update(dt, { where: camp.where, ready: false, watched: false, beat, sees: (who) => shout.sees(who) });
+      return;
+    }
     lobby.update(dt, this.camera, this.home.stage(), beat);
     shout.update(dt, this.home.free(), lobby.ready && !gossip.talking && !this.sound.quips.talking, gossip.thinks);
     gossip.update(dt, { where: lobby.where, ready: lobby.ready, watched: lobby.caught, beat, sees: (who) => shout.sees(who) });
@@ -616,6 +712,11 @@ export class Game {
     const trip = { way: 'GOING DOWN', place: GAME.map.toUpperCase(), from: TOWN, to: VALLEY };
     this.doors.shut(trip, () => {
       this.home.hide();
+      this.input.setActive(false);
+      if (this.camp?.open) {
+        this.camp.leave();
+        this.lobby.gather();
+      }
       this.lobby.leave(this.camera);
       this.pictured.clear();
       this.raid = this.makeRaid(weather, mode);
@@ -684,6 +785,7 @@ export class Game {
     void this.logRaid(s);
     this.rumors();
     this.lobby.enter('clear');
+    this.camp?.arrive();
     this.home.after(h);
     if (this.arrived) {
       const p = this.arrived;
@@ -808,6 +910,7 @@ export class Game {
     this.profile.updatedAt = new Date().toISOString();
     this.saveWait = 0.4;
     if (this.cloudState.name) this.cloudWait = 4;
+    this.camp?.furnish(this.profile.hideout);
   }
 
   private save(): void {

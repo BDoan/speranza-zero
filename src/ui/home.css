@@ -2042,7 +2042,7 @@
   .home .doorplates {
     position: static;
     order: -1;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(var(--plates, 5), 1fr);
     gap: 6px;
   }
 

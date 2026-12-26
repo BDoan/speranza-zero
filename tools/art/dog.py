@@ -349,10 +349,10 @@ def coat(kind, b, p, n, w, names, info):
         lay('#f6f0e6', np.maximum(muzzle * (1 - ramp(.034, .05, ax)), blaze))
         lay('#a65a26', ear * .4)
     else:
-        lay('#7a3818', 1)
-        lay('#94491f', ramp(.3, .8, grain) * .6)
-        lay('#5a2610', ear * .8 + ramp(.6, 1, n[:, 1]) * .35)
-        lay('#a9653a', np.clip(under + front * .4 + low(.2, .4) * (arms + legs) * .6, 0, 1))
+        lay('#a85a2a', 1)
+        lay('#c07038', ramp(.3, .8, grain) * .6)
+        lay('#6e3114', ear * .8 + ramp(.6, 1, n[:, 1]) * .35)
+        lay('#dba56c', np.clip(under + front * .4 + low(.2, .4) * (arms + legs) * .6, 0, 1))
     # Round the eyes and along the lips the skin shows, dark.
     lay('#120d0b', np.clip(np.exp(-(((ax - .046) / .0135) ** 2 + ((q[:, 1] - .036) / .011) ** 2) ** 1.5) * head * ramp(.10, .125, q[:, 2]) * 1.5, 0, 1))
     lips = head * ramp(.55, .9, down) * ramp(.08, .11, q[:, 2])

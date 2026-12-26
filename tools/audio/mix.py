@@ -1676,8 +1676,21 @@ def letters():
     sound('rip', -14, *[stack((even(free('paper-rip', 0.5, 0.1, k)), 1, 0), (even(free('paper-ball', 0.62, a, k)), 0.7, 0.02)) for k, a in ((1, 0.02), (1.12, 0.45), (1.06, 0.25))], out=0.08)
 
 
+def dogs():
+    """Whoever lives in the basket by the hearth. How large they are is up to the game: it plays all of this faster or slower."""
+    even = lambda x: x / 10 ** (loud(x) / 20)
+    of = lambda name, long=0.8, rate=1.0, start=None, out=0.06: even(free(name, long, start, rate, out))
+    sound('bark', -9.0, *[warm(of('dog-bark', 0.5, k)) for k in (1, 1.06, 0.94)], out=0.08)
+    sound('yap', -11.0, of('dog-small', 0.3, 1, 0), of('dog-small', 0.32, 1, 0.28), of('dog-small', 0.3, 1.1, 0), out=0.05)
+    sound('pant', -21.0, of('breath-pant', 2.6, 1, 0.0, 0.3), of('breath-pant', 2.5, 1.05, 2.9, 0.3), out=0.3)
+    sound('whimper', -18.0, of('puppy-whimper', 0.45, 1), of('puppy-whimper', 0.45, 0.88), out=0.12)
+    sound('howl', -13.0, echo(of('wolf-howl', 3.6, 1.12, None, 0.8), (0.31, 0.16)), out=0.8)
+    # The ball is one of those.
+    sound('squeaky', -15.0, of('toy-squeak', 0.3, 1.1, 0.12), of('toy-squeak', 0.35, 0.95), of('toy-squeak', 0.3, 1.25, 0.1), out=0.05)
+
+
 def main():
-    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco, leftovers, ruins, rotor, ownguns, found, traffic, town, balloons, cinema, letters):
+    for f in (guns, rewards, bangs, machines, lifts, defeat, household, everyday, hall, furniture, storm, lounge, gadgets, disco, leftovers, ruins, rotor, ownguns, found, traffic, town, balloons, cinema, letters, dogs):
         f()
     OUT.mkdir(parents=True, exist_ok=True)
     near = {k: vs for k, vs in S.items() if k not in ROUNDS}

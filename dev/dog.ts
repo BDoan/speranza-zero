@@ -1,6 +1,7 @@
 // The dogs on their own: npx vite, then /dev/dog.html. Nothing moves until dogs.shot() is called.
 import * as THREE from 'three';
-import { BREEDS, Breed, Doing, Dog } from '../src/entities/dog';
+import { Breed, BREEDS } from '../src/config/dogs';
+import { Doing, Dog } from '../src/entities/dog';
 import { Stage } from '../src/engine/stage';
 import { installHaze, SUN_DIR } from '../src/world/materials';
 import { makeEnvironment } from '../src/world/valley';

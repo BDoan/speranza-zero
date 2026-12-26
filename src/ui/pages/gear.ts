@@ -57,13 +57,21 @@ export class GearPage implements Page {
   private at = 0;
   private low = false;
 
+  private asked: GearPage['slot'] = null;
+
   constructor(private d: Desk) {
     this.album = new Album(d, (key) => (this.trial = key));
     this.closet = new Closet(d);
   }
 
+  /** The next time the page opens, it opens here. */
+  public wants(slot: GearPage['slot']): void {
+    this.asked = slot;
+  }
+
   public enter(): void {
-    this.slot = null;
+    this.slot = this.asked;
+    this.asked = null;
     this.trial = null;
     this.at = 0;
     this.low = false;

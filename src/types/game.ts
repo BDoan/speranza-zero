@@ -3,6 +3,8 @@
  * version of the game and stay as they are, so that old saves still load; the player never sees them. The names
  * on the screen are in `config/names.ts`, `systems/armory.ts` and in the item list below.
  */
+import type { Pet } from '../config/dogs';
+
 export type WeaponPlatformId =
   | 'carbine74'
   | 'vesper9'
@@ -143,6 +145,8 @@ export interface HideoutState {
   caught?: string[];
   /** Whose clothes the lifter wears: somebody who was caught. Own ones when there is nothing here. */
   outfit?: string;
+  /** Who waits at home: `config/dogs.ts`. */
+  dog?: Pet;
   scrapbook?: Scrapbook;
   /** What is open for broken furniture, by who wrote: how many letters came, and what they add up to. */
   owed?: Record<string, [letters: number, sum: number]>;
