@@ -26,7 +26,7 @@ get wide (ADR-031).
    can be shot off its crane, and a fourth lift on the dam. Ideas for it: lamps that swing, a secret drain that leads out.
 3. **A larger valley**: done from outside, 160 by 320 m. The town of Stillwater with its streets, a canal, a railway, 27 houses and four large toys: a rolling cheese, a
    church bell, a cow band and a night train.
-4. **The big buildings of the town, one after the other**: the cinema LUX, where machines watch a film; the department store, where Black Friday can be switched on; the cheese
+4. **The big buildings of the town, one after the other**: the cinema LUX, where machines watch a film, is done; next the department store, where Black Friday can be switched on; the cheese
    works; the railway station; the church.
 5. **Goals that change each raid**, so that there is always a reason to go somewhere else: bring back the power, rob the strong room, find
    somebody.

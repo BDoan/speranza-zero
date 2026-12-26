@@ -11,12 +11,25 @@ import { Tenants } from './tenants';
 /** What the director may do to a raid. */
 export interface Stagehand extends Arena {
   readonly foes: Foe[];
+  /** Where the player has arrived. Nobody waits there. */
+  readonly landing: Landing;
   addWarden(kind: MachineKind, at: THREE.Vector3): Foe | null;
   addSquad(team: 'hostile' | 'neutral', n: number, at: THREE.Vector3): Rival[];
   squad(team: 'hostile' | 'neutral'): Squad;
   addRival(squad: Squad, at: THREE.Vector3, who?: Somebody): Rival;
   notify(text: string): void;
 }
+
+/** The station of the first lift, and whether everybody still keeps away from it. */
+export interface Landing {
+  readonly at: THREE.Vector3;
+  readonly quiet: boolean;
+}
+
+/** Nobody is this close to the station when the player arrives: metres. */
+export const CLEARING = 44;
+/** Places in the valley where a group fits, for those whose own is too close to the station. */
+const ELSEWHERE: [number, number][] = [[4, 18], [-46, 20], [44, 10], [10, -20], [-26, 6], [26, -4], [-20, 26], [-34, -8]];
 
 type Group = { cost: number; from: number; make: (d: Director, at: THREE.Vector3) => Foe[] };
 
@@ -68,6 +81,12 @@ export class Director {
   }
 
   private near(x: number, z: number, off = 5): THREE.Vector3 {
+    const { at } = this.stage.landing;
+    const free = (a: number, b: number): boolean => Math.hypot(a - at.x, b - at.z) > CLEARING + off;
+    if (!free(x, z)) {
+      const all = ELSEWHERE.filter(([a, b]) => free(a, b));
+      [x, z] = all[Math.floor(Math.random() * all.length)] ?? [x, z];
+    }
     return this.floor(x + rnd(-off, off), z + rnd(-off, off));
   }
 
@@ -82,7 +101,7 @@ export class Director {
     const more = T.foeCount.v;
     const flip = Math.random() < 0.5 ? 1 : -1;
     // The first fight waits on the road, small and close.
-    GROUPS.duo.make(this, this.near(4, 27));
+    GROUPS.duo.make(this, this.near(4, 20, 3));
     GROUPS.pack.make(this, this.near(-10, 2));
     GROUPS.eye.make(this, this.near(44, 16));
     GROUPS.burner.make(this, this.near(10, -26));

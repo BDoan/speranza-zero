@@ -619,3 +619,18 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Decision:** A kind of rounds is such a trick as well, and `Knacks` lets the gun's and the rounds' work side by side. Each new kind has to be understood without reading: fire, bounce, bees, popcorn. They hit weaker by themselves
   and make up for it with what comes after. Only the player's rounds do this, as with the tricks of the guns.
 - **Consequences:** Every gun that takes rounds times 8 kinds, and all one-of-a-kind guns, mix without a line of code for any pair. A new kind is a numbers line, a recipe, a drawing and one function in `src/combat/loads.ts`.
+
+## ADR-063: Whoever steps off the lift gets time, and never knows where
+- **Status:** Accepted (26 December 2026; the owner: being swarmed at the first step off the lift "feels bad", and "could there be random insertion points?").
+- **Context:** When the town was built, its robots moved in right behind the station where every raid began. All raids began with the same 20 seconds, and many ended there.
+- **Decision:** Each raid begins at one of four lifts, drawn by lot, never the same twice running; all others take one home, so there is always a way to walk. Four things keep the arrival fair: nobody is placed within 44 m of the station; for 25 seconds
+  nobody notices the player, unless they walk 15 m away or shoot; only a few come at the same time, more with the level, with the minutes and when a lift is called; and hits begin at half their strength and grow to the full one in 100 seconds.
+  The very first raid keeps lift 3, because the guide and the title show the way from there.
+- **Consequences:** No new stations were needed: all of them had lever, siren and doors already. Places in the valley have to work from every side now. Lift 4 on the dam is left out, because it has no power at the start. Standing still by the lift is
+  safe for a while and earns nothing.
+
+## ADR-064: The films are drawn by the game, and the light in the cinema is mixed
+- **Status:** Accepted (26 December 2026).
+- **Context:** A cinema needs films. Videos would cost megabytes, and a phone has only a few decoders. The joke with one's own shadow on the screen needs the real beam.
+- **Decision:** Three films are drawn with a few shapes on a small canvas. The hall's light is baked three times, and the game adds up daylight, lamps and film. Shadows on the screen are drawn from where people stand between lens and screen.
+- **Consequences:** 1.6 MB for a whole building, no video, no moving light to work out. A new film is one function in `src/world/reels.ts`.

@@ -55,10 +55,14 @@ const TABLES: Record<BoxKind, Table> = {
 const AT_HOME: Record<string, string[]> = {
   hotel: ['guest_soap', 'room_key', 'bathrobe', 'hotel_bell', 'guest_book', 'champagne', 'gold_bar'],
   power: ['lunch_box', 'safety_memo', 'foreman_whistle', 'crew_photo', 'copper_bar', 'gold_bar', 'last_bulb'],
+  cinema: ['popcorn', 'film_reel', 'perfume', 'odd_shoe'],
   town: ['popcorn', 'odd_shoe', 'mannequin_hand', 'fondue_fork', 'perfume', 'police_badge', 'film_reel', 'cuckoo_clock', 'tin_robot', 'station_watch', 'cow_bell', 'festival_cheese', 'train_ticket', 'rolling_trophy', 'microwave']
 };
 /** What is certain to lie in a box with this name, or how likely it is. */
 const SURE: Record<string, [string, number]> = {
+  'FILM CANS': ['film_reel', 1],
+  'UNSOLD SWEETS': ['popcorn', 1],
+  'LOST PROPERTY': ['odd_shoe', 0.8],
   DOORBUSTER: ['microwave', 1],
   'FIRST PRIZE': ['rolling_trophy', 1],
   'LOST LUGGAGE': ['station_watch', 0.4],
@@ -214,10 +218,11 @@ const NAMES: Partial<Record<BoxKind, string>> = { safe: 'SAFE', wardrobe: 'WARDR
 const CASES: Record<string, string[]> = {
   hotel: ['SUITCASE', 'HAT BOX', 'TRAVEL CASE', "PORTER'S CASE"],
   power: ['TOOL BOX', 'SPARE PARTS', 'FIRST AID BOX', "PLUMBER'S CASE"],
+  cinema: ['LOST UMBRELLAS', 'COATS', 'HANDBAG', 'BOX OFFICE'],
   town: ['LOST LUGGAGE', 'PICNIC BASKET', "TOURIST'S CASE", 'SHOPPING']
 };
 /** The harder it is to get to a floor, the more is left there: in the hotel from the lobby to the roof garden, in the dam from the cellar to the gallery. */
-const RICHER: Record<string, number[]> = { hotel: [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2], power: [1.5, 1.15, 1.3], town: [1.1] };
+const RICHER: Record<string, number[]> = { hotel: [1, 1.1, 1.3, 1.4, 1.6, 2, 2.2], power: [1.5, 1.15, 1.3], cinema: [1.2, 1.3, 1.5], town: [1.1] };
 
 /** Everything in a house that can be searched. Somebody has been at some of it before. */
 export function searchable(house: House, arena: Arena, rich: number): LootBox[] {

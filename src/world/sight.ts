@@ -40,6 +40,14 @@ export class Sight {
     return OPEN_AIR;
   }
 
+  /** Metres to the nearest opening into the open air. */
+  public off(p: { x: number; y: number; z: number }): number {
+    let best = Infinity;
+    for (const [a, b, x0, y0, z0, x1, y1, z1] of this.ways)
+      if (a === OPEN_AIR || b === OPEN_AIR) best = Math.min(best, Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(y0 - p.y - 1, 0, p.y - y1), Math.max(z0 - p.z, 0, p.z - z1)));
+    return best;
+  }
+
   public look(camera: THREE.Camera): void {
     this.eye.setFromMatrixPosition(camera.matrixWorld);
     this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

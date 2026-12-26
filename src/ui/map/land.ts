@@ -72,6 +72,8 @@ export interface Tree {
   pine: boolean;
 }
 
+/** Rooms whose floors differ less than this are on one floor: metres. */
+const SAME = 1.25;
 /** In metres over the floor: a thing up to here is a kerb; from here on it hides a head; under what starts here one can walk. */
 const KERB = 0.28;
 const HEAD = 1.55;
@@ -131,6 +133,7 @@ export class Land {
   public readonly open = layer();
   public readonly trees: Tree[] = [];
   public readonly bushes = new Path2D();
+  /** `home`: it takes the player home. */
   public readonly ropes: { sign: string; home: boolean; points: [number, number][] }[];
   public readonly houses: House[] = [];
   public readonly names: Name[] = [];
@@ -274,8 +277,8 @@ export class Land {
 
   /** Sorts everything solid by what it is to somebody who stands beside it. */
   private build(): void {
-    const { solids, data, house, works } = this.valley;
-    this.houses.push(this.house(GAME.hotel, house.data), this.house(GAME.hall, works.data, 'BG1D'));
+    const { solids, data, house, works, cinema } = this.valley;
+    this.houses.push(this.house(GAME.hotel, house.data), this.house(GAME.hall, works.data, 'BG1D'), this.house('LUX', cinema.data, 'SB'));
     const inside = (x: number, z: number): House | undefined => this.houses.find((h) => x > h.x0 - 0.8 && x < h.x1 + 0.8 && z > h.z0 - 0.8 && z < h.z1 + 0.8);
     const drowned = (x: number, z: number, high: number): boolean => this.surface.some(([x0, z0, x1, z1, y]) => x > x0 && x < x1 && z > z0 && z < z1 && high < y);
     /** `wide`: half of its smaller side. */
@@ -327,7 +330,7 @@ export class Land {
       h.z0 = Math.min(h.z0, z0);
       h.x1 = Math.max(h.x1, x1);
       h.z1 = Math.max(h.z1, z1);
-      const s = h.storeys.find((q) => Math.abs(q.y - y) < 1);
+      const s = h.storeys.find((q) => Math.abs(q.y - y) < SAME);
       if (!s) {
         // It need not say the name of the house twice.
         h.storeys.push({ ...layer(), y, open: tops.includes(p), name: text === h.name ? 'GROUND FLOOR' : text, sign: /\d/.exec(text)?.[0] ?? (text.startsWith('ROOF') ? 'R' : text.split(' ').pop()![0]), rooms: [] });

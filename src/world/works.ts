@@ -5,6 +5,7 @@ import type { Foreman } from '../ai/foreman';
 import { NightShift } from '../ai/nightShift';
 import { Loop } from '../audio/sound';
 import type { Kit } from '../combat/kit';
+import type { Knacks } from '../combat/knacks';
 import type { HudState } from '../engine/hud';
 import type { Player } from '../engine/player';
 import { Hoist } from './hoist';
@@ -24,6 +25,7 @@ export interface Yard extends Stagehand {
   readonly player: Player;
   readonly boxes: LootBox[];
   readonly kit: Kit;
+  readonly knacks: Knacks;
   readonly hud: HudState;
   /** Somebody who is ready takes part from now on. */
   add(f: Foe): void;
@@ -199,7 +201,7 @@ export class Works {
         else if (end !== hoist.end) offer(at, 1.9, 'lift', 'CALL IT', () => this.send(end), at.clone().setY(y));
       }
     }
-    if (!this.on && this.lift.data.exit) offer(this.lift.lever, 2.2, 'lift', 'NO POWER', () => this.dead());
+    if (!this.on) offer(this.lift.lever, 2.2, 'lift', 'NO POWER', () => this.dead());
     // No hat, no entry.
     const bare = !p.loadout.helmet || p.loadout.helmet === 'none';
     if (bare)

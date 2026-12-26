@@ -155,8 +155,10 @@ export interface Baked {
   sun: THREE.Texture;
   /** The light of lamps, where a building has its own picture for it. */
   lamp?: THREE.Texture;
-  /** The light of what only burns with the mains on. */
+  /** The light of what only burns with the mains on, or as long as no film runs. */
   main?: THREE.Texture;
+  /** What a screen throws back into the hall. */
+  film?: THREE.Texture;
 }
 
 const FRAGMENT_HEAD = /* glsl */ `
@@ -165,6 +167,14 @@ const FRAGMENT_HEAD = /* glsl */ `
 uniform float uLamps;
 varying vec2 vTile;
 vec3 surfaceData, bakedSky, bakedLamp, bakedMain;
+#ifdef FILM
+  uniform float uHall;
+  uniform vec3 uFilm;
+  float bakedFilm;
+  #define MAINS_ON uHall
+#else
+  #define MAINS_ON mainsAt( vWPos.x )
+#endif
 float bakedSun;
 #ifdef SHEET
   uniform sampler2D uSheet;
@@ -186,7 +196,7 @@ float bakedSun;
   varying vec4 vSky;
   varying vec3 vGlow;
   #ifdef MAINS
-    varying vec3 vMain;
+    varying vec4 vMain;
   #endif
 #else
   uniform sampler2D uSunMask;
@@ -195,6 +205,9 @@ float bakedSun;
   #endif
   #ifdef MAINS
     uniform sampler2D uMainMap;
+  #endif
+  #ifdef FILM
+    uniform sampler2D uFilmMap;
   #endif
 #endif
 ${SHARED}`;
@@ -207,7 +220,10 @@ bakedMain = vec3( 0.0 );
   bakedLamp = vGlow;
   bakedSun = vSky.a;
   #ifdef MAINS
-    bakedMain = vMain;
+    bakedMain = vMain.rgb;
+  #endif
+  #ifdef FILM
+    bakedFilm = vMain.a;
   #endif
 #else
   bakedSky = texture2D( lightMap, vLightMapUv ).rgb;
@@ -219,6 +235,9 @@ bakedMain = vec3( 0.0 );
   #endif
   #ifdef MAINS
     bakedMain = texture2D( uMainMap, vLightMapUv ).rgb;
+  #endif
+  #ifdef FILM
+    bakedFilm = texture2D( uFilmMap, vLightMapUv ).g;
   #endif
 #endif
 #ifdef SHEET
@@ -244,8 +263,11 @@ bakedMain = vec3( 0.0 );
   #if defined( MAINS ) && ! defined( PIECES )
     // What has no place of its own in the light pictures lies in the corner that is always open sky. There is none in here.
     if ( kind.w > .5 ) { bakedSky = vec3( .02 ); bakedLamp = bakedMain = vec3( 0.0 ); bakedSun = 0.0; }
+    #ifdef FILM
+      if ( kind.w > .5 ) bakedFilm = 0.0;
+    #endif
   #endif
-  if ( kind.w > 2.5 ) { totalEmissiveRadiance += paint * 2.4 * mainsAt( vWPos.x ); diffuseColor.rgb = paint * .22 + .02; surfaceData = vec3( 0.0, .4, 0.0 ); }
+  if ( kind.w > 2.5 ) { totalEmissiveRadiance += paint * 2.4 * MAINS_ON; diffuseColor.rgb = paint * .22 + .02; surfaceData = vec3( 0.0, .4, 0.0 ); }
   else if ( kind.w > 1.5 ) { diffuseColor.rgb = vec3( .0116, .0185, .0222 ); surfaceData = vec3( 0.0, .12, .25 ); }
   else if ( kind.w > .5 ) totalEmissiveRadiance += paint * 3.2 * uLamps;
 #endif
@@ -265,7 +287,10 @@ vec3 skyLight = max( bakedSky * ${(Math.PI * LIGHT_TOP).toFixed(4)} * uBaked, ve
 irradiance += skyLight;
 vec3 lampLight = bakedLamp * ${LIGHT_TOP.toFixed(2)} * uLamps;
 #ifdef MAINS
-  lampLight += bakedMain * ${LIGHT_TOP.toFixed(2)} * mainsAt( vWPos.x );
+  lampLight += bakedMain * ${LIGHT_TOP.toFixed(2)} * MAINS_ON;
+#endif
+#ifdef FILM
+  lampLight += bakedFilm * ${LIGHT_TOP.toFixed(2)} * uFilm;
 #endif
 irradiance += lampLight * PI;
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
@@ -280,12 +305,13 @@ irradiance += lampLight * PI;
 #endif
 `;
 
-function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sheet?: THREE.Texture, mains = !!baked?.main): THREE.MeshStandardMaterial {
+function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sheet?: THREE.Texture, mains = !!baked?.main, film = !!baked?.film): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ name, vertexColors: true, lightMap: baked?.light ?? null });
   const defines: Record<string, string> = {};
   if (!baked) defines.PIECES = '';
   if (baked?.lamp) defines.LAMPS = '';
   if (mains) defines.MAINS = '';
+  if (film) defines.FILM = '';
   if (sheet) defines.SHEET = '';
   if (name === 'iron') defines.CUT = '';
   m.defines = { ...m.defines, ...defines };
@@ -295,6 +321,7 @@ function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sh
     if (baked) shader.uniforms.uSunMask = { value: baked.sun };
     if (baked?.lamp) shader.uniforms.uLampMap = { value: baked.lamp };
     if (baked?.main) shader.uniforms.uMainMap = { value: baked.main };
+    if (baked?.film) shader.uniforms.uFilmMap = { value: baked.film };
     const step = sheet ? SHEET_STEP.toString() : `( abs( color.a * 255.0 - ${(SHEET_FROM + 1).toFixed(1)} ) < 1.5 ? ${SHEET_STEP} : ${TILE_STEP} )`;
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -307,7 +334,7 @@ function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sh
            varying vec3 vGlow;
            #ifdef MAINS
              attribute vec4 mains;
-             varying vec3 vMain;
+             varying vec4 vMain;
            #endif
          #endif`
       )
@@ -318,7 +345,7 @@ function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sh
            vSky = vec4( pow( sky.rgb, vec3( 2.2 ) ), sky.a );
            vGlow = pow( glow.rgb, vec3( 2.2 ) );
            #ifdef MAINS
-             vMain = pow( mains.rgb, vec3( 2.2 ) );
+             vMain = pow( mains, vec4( 2.2 ) );
            #endif
          #endif`
       );
@@ -346,8 +373,8 @@ function build(name: string, stack: SurfaceStack | null, baked: Baked | null, sh
 /** Walls, roofs, stairs: everything a building is made of. */
 export const buildingMaterial = (stack: SurfaceStack, baked: Baked): THREE.MeshStandardMaterial => build('building', stack, baked);
 
-/** Furniture. It carries its light at its corners (`sky`, `glow`, `mains`) instead of in a picture. */
-export const pieceMaterial = (stack: SurfaceStack, mains = false): THREE.MeshStandardMaterial => build('piece', stack, null, undefined, mains);
+/** Furniture. It carries its light at its corners (`sky`, `glow`, `mains` with that of a film in its fourth part) instead of in a picture. */
+export const pieceMaterial = (stack: SurfaceStack, mains = false, film = false): THREE.MeshStandardMaterial => build('piece', stack, null, undefined, mains, film);
 
 /** Signs, paint marks and stains that lie on other surfaces. */
 export function decalMaterial(sheet: THREE.Texture, baked: Baked): THREE.MeshStandardMaterial {

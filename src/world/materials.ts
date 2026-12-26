@@ -21,6 +21,9 @@ export const weatherUniforms = {
   uLamps: { value: 1 },
   /** The mains of the machine hall: how many metres from the switch its lamps burn, where the switch is, and how bright they are. */
   uMains: { value: new THREE.Vector3(-99, 0, 1) },
+  /** The cinema: how bright the lamps of its hall burn, and the light of the film, which the screen throws back. */
+  uHall: { value: 1 },
+  uFilm: { value: new THREE.Color(0, 0, 0) },
   /** The lamp on the player's strap: a cone that lights dark rooms. */
   uLampAt: { value: new THREE.Vector3() },
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },

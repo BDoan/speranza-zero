@@ -3,14 +3,14 @@
     python -I light.py uv     <tex> <work> <object> [size]     unwrap for the light map -> <object>.uv.blend
     python -I light.py bake   <tex> <work> <part> <pass> [samples]
                               part: level | ground | probe | <house> | <house>_boxes | <house>_people
-                              pass: sky | bounce | sun | lamp | main
+                              pass: sky | bounce | sun | lamp | main | film
     python -I light.py finish <tex> <work> <game asset folder> [house]     (into <…>/level, <…>/hotel, <…>/power …)
                               house: only this one has changed since the last time
 
 Objects: `level` (level.py) and the houses `hotel` (hotel.py) and `power` (powerhouse.py), in the work folder as
 <object>.raw.blend. Passes: `sky` = light of the sky with every bounce, `bounce` = sunlight after its first hit,
 `sun` = where the sun itself reaches (the game multiplies its live sun with it), `lamp` = the lamps with every bounce,
-`main` = the lamps that burn only when the mains are on.
+`main` = the lamps that burn only when the mains are on, `film` = what the screen of the cinema throws back.
 """
 import json
 import math
@@ -22,24 +22,26 @@ import bpy
 import numpy as np
 
 import bl
+import cinema_plan
 import ground
 import powerhouse_plan
 import terrain
 
 TOP = 2.2          # brightest light the pictures hold
-SIZES = {'level': 2048, 'ground': (1024, 2048), 'probe': (160, 320), 'hotel': 2048, 'power': 2048, 'town': 2048, 'base': 1536}
+SIZES = {'level': 2048, 'ground': (1024, 2048), 'probe': (160, 320), 'hotel': 2048, 'power': 2048, 'town': 2048, 'base': 1536, 'cinema': 1536}
 UNLIT = ('lamp', 'glass', 'mains', 'water')
 # The big buildings, and where light is measured in them for people: least x and y, squares along x and y, floors,
 # height of the lowest, from floor to floor, how wide the squares are. The town lies in the open air: there the light
 # near the ground (`probe`) counts, and its lamps shine into the picture of the sky's light.
 HOUSES = {'hotel': [dict(x0=-72, y0=10, nx=23, ny=39, z0=.45, step=3.4, levels=7, wide=1)], 'power': powerhouse_plan.PEOPLE, 'town': [],
-          'base': [dict(x0=-134, y0=-44, nx=26, ny=30, z0=68, step=3, levels=2, wide=1)]}
+          'base': [dict(x0=-134, y0=-44, nx=26, ny=30, z0=68, step=3, levels=2, wide=1)], 'cinema': cinema_plan.PEOPLE}
 OPEN = ('town',)
 # These stand apart from the valley, high above it: nobody comes there in a raid, and their solids are their own.
 APART = ('base',)
+LIGHTS = ('sky', 'bounce', 'lamp', 'main', 'film')
 LISTS = ('trees', 'stations', 'shelters', 'lifts', 'landmarks')      # these go into the lists of the valley
 # What stands round a place while its light is worked out. One sees nothing of the others from there.
-ROUND = {'hotel': ('level', 'power'), 'power': ('level',), 'town': ('level',), 'base': ()}
+ROUND = {'hotel': ('level', 'power'), 'power': ('level',), 'town': ('level',), 'base': (), 'cinema': ('town',)}
 
 
 def log(*a):
@@ -185,6 +187,17 @@ def shine(what):
             bpy.context.scene.collection.objects.link(o)
 
 
+def film(k=1.0):
+    """What the screen of the cinema throws back into the hall while a film runs, and what comes through to the stage."""
+    y0, z0, y1, z1 = cinema_plan.SCREEN
+    for way, power in ((1, 1500), (-1, 220)):
+        o = bpy.data.objects.new('film', bpy.data.lights.new('film', 'AREA'))
+        o.data.shape, o.data.size, o.data.size_y, o.data.energy, o.data.color = 'RECTANGLE', y1 - y0 - .2, z1 - z0 - .2, power * k, (1, 1, 1)
+        o.location = (cinema_plan.SHEET + way * .06, (y0 + y1) / 2, cinema_plan.STREET + (z0 + z1) / 2)
+        o.rotation_euler = (math.pi / 2, 0, -way * math.pi / 2)
+        bpy.context.scene.collection.objects.link(o)
+
+
 def scene(work, part):
     """A house with its furniture and what stands round it. From the valley one sees the furniture of the hotel, and
     only the bare walls of the others."""
@@ -218,7 +231,9 @@ def bake(tex, work, part, what, samples=0):
         lamps(f'{work}/{house}.json')
     if what == 'main':
         lamps(f'{work}/{house}.json', 'mains', 24)
-    s.cycles.samples = samples or {'sky': 144, 'bounce': 144, 'sun': 24, 'lamp': 144, 'main': 144}[what]
+    if what == 'film':
+        film()
+    s.cycles.samples = samples or {'sun': 24}.get(what, 144)
     s.cycles.use_adaptive_sampling = False
     s.cycles.max_bounces, s.cycles.diffuse_bounces = 5, 5
     s.cycles.glossy_bounces, s.cycles.transparent_max_bounces = 0, 6
@@ -396,10 +411,10 @@ def denoise(a):
 
 
 def light(work, part):
-    b = {k: np.load(f'{work}/bake_{part}_{k}.npy').astype(np.float32) for k in ('sky', 'bounce', 'lamp', 'main', 'sun', 'normal') if os.path.exists(f'{work}/bake_{part}_{k}.npy')}
+    b = {k: np.load(f'{work}/bake_{part}_{k}.npy').astype(np.float32) for k in (*LIGHTS, 'sun', 'normal') if os.path.exists(f'{work}/bake_{part}_{k}.npy')}
     mask = b['sky'][..., 3] > .5
     out = {}
-    for k in ('sky', 'bounce', 'lamp', 'main'):
+    for k in LIGHTS:
         if k not in b:
             continue
         a, m = spread(b[k][..., :3], mask, 10)
@@ -501,6 +516,8 @@ def indoors(work, house, out, white):
         save_light(half(L['lamp']) if 'main' in L else L['lamp'], f'{out}/lamp.webp', 88)
     if 'main' in L:
         save_light(L['main'], f'{out}/main.webp', 88)
+    if 'film' in L:
+        save_light(half(L['film']), f'{out}/film.webp', 88)
     dressed(work, house, out, white)
 
 
@@ -512,11 +529,11 @@ def dressed(work, house, out, white):
     """The light on the furniture (four points on five sides of every piece) and round people on each floor."""
     d = json.load(open(f'{work}/{house}.json'))
     n = len(d['rows'])
-    main = 'mains' in d
+    main, screen = 'mains' in d, house == 'cinema'
     on = lambda k: felt(work, f'{house}_boxes', k, n * 20)
     sky, sun = on('sky') + on('bounce'), on('sun')
     lamp = np.zeros_like(sky) if house in OPEN else on('lamp')
-    kinds = [sky, lamp] + ([on('main')] if main else [])
+    kinds = [sky, lamp] + ([on('main')] if main else []) + ([on('film')] if screen else [])
     both = sum(kinds).mean(1).reshape(n, 20)
     # Points that ended up inside a wall or a neighbour feel nothing: they take half of what the others feel.
     dark = both < .04 * np.median(np.sort(both, 1)[:, 10:], 1)[:, None]
@@ -535,7 +552,7 @@ def dressed(work, house, out, white):
     out_ = {k: d[k] for k in ('pieces', 'rows', 'lamps', 'fires', 'cases', 'places', 'tops', 'rooms', 'loose', 'swaps', 'shut', 'parts', 'ways') if k in d}
     if house in APART:
         out_.update({k: d[k] for k in ('stages', 'spots')}, alone={k: d[k] for k in ('floor', 'area', 'limit', 'boxes', 'cyls', 'floors')})
-    json.dump({**out_, **({'open': True} if house in OPEN else {}), 'boxes': d['boxes_of'], 'main': main, 'people': [[g['x0'], -g['y0'] - g['ny'] * g['wide'], g['nx'], g['ny'], g['levels'], g['z0'], g['step'], g['wide']] for g in HOUSES[house]]},
+    json.dump({**out_, **({'open': True} if house in OPEN else {}), **({'film': True} if screen else {}), 'boxes': d['boxes_of'], 'main': main, 'people': [[g['x0'], -g['y0'] - g['ny'] * g['wide'], g['nx'], g['ny'], g['levels'], g['z0'], g['step'], g['wide']] for g in HOUSES[house]]},
               open(f'{out}/house.json', 'w'), separators=(',', ':'))
     log('furniture', house, n, 'dark points', int(dark.sum()))
 
@@ -555,7 +572,7 @@ def around(work, house, d, kinds, out):
             u, v = r[:, 0] * c - r[:, 1] * s, r[:, 0] * s + r[:, 1] * c
             inside |= (np.abs(u) < hx + .12) & (np.abs(v) < hz + .12) & (np.abs(r[:, 2]) < hy + .1)
         ok = ~inside.reshape(shape)
-        for k, part in enumerate((('sky', 'bounce'), ('lamp',), ('main',))[:kinds]):
+        for k, part in enumerate((('sky', 'bounce'), ('lamp',), ('main',), ('film',))[:kinds]):
             a = sum(felt(work, f'{house}_people', w, (start + len(q)) * 4) for w in part)[start * 4:].reshape(-1, 4, 3)
             a = (a[:, 0] * .5 + a[:, 1:].mean(1) * .5).reshape(*shape, 3)
             lit[k] += [spread(e, f, 30)[0].reshape(-1, 3) for e, f in zip(a, ok)]

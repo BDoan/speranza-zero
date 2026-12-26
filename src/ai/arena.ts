@@ -71,6 +71,8 @@ export interface Arena {
   noise(p: THREE.Vector3, radius: number, from: Target | null, kind: NoiseKind): void;
   shoot(s: ShotSpec): void;
   blast(p: THREE.Vector3, radius: number, damage: number, from: Target | null, push?: number, hop?: boolean, bare?: boolean): void;
+  /** So many are after the player already that this one keeps its distance. */
+  crowded(by: Target, grudge: number): boolean;
   /** Tells friends nearby where the enemy is. */
   alarm(from: Target, about: Target, at: THREE.Vector3, radius: number): void;
   /** Somebody has something to say. Whether they get a word in, `Chatter` decides. */

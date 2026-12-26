@@ -78,7 +78,9 @@ export class Chart {
     this.near = null;
     this.last = performance.now();
     this.fit();
-    const p = this.raid()!.player.pos;
+    const raid = this.raid()!;
+    const p = raid.player.pos;
+    for (const r of land.ropes) r.home = raid.lifts.some((l) => l.name === r.sign);
     const h = land.houses.find((q) => inside(q, p.x, p.z));
     // The floor at the height of the ground, where one comes in.
     for (const q of land.houses) this.shown.set(q, storeyAt(q, 0));

@@ -76,7 +76,7 @@ export class Senses {
     const fz = Math.cos(o.yaw);
     const cone = Math.cos(fighting ? Math.min(2.6, this.spec.cone * 1.7) : this.spec.cone);
     for (const t of this.arena.targets) {
-      if (t === o || !enemies(o.team, t.team)) continue;
+      if (t === o || t.unnoticed || !enemies(o.team, t.team)) continue;
       if (!t.alive) {
         this.tracks.delete(t.id);
         continue;
@@ -136,7 +136,7 @@ export class Senses {
   /** Could it hear this, and would it mind? */
   public hears(p: THREE.Vector3, loud: number, from: Target | null): boolean {
     const o = this.owner;
-    if (!from || from === o || !from.alive || !enemies(o.team, from.team) || this.fooled(from)) return false;
+    if (!from || from === o || from.unnoticed || !from.alive || !enemies(o.team, from.team) || this.fooled(from)) return false;
     return apart(o.pos, p) < loud * this.spec.ears * this.keen;
   }
 
@@ -160,7 +160,7 @@ export class Senses {
 
   /** A friend called, or a shot hit: now it knows. */
   public know(t: Target, at: THREE.Vector3, grudge = 0): void {
-    if (!t.alive || !enemies(this.owner.team, t.team) || (!this.keen && !grudge)) return;
+    if (!t.alive || t.unnoticed || !enemies(this.owner.team, t.team) || (!this.keen && !grudge)) return;
     const r = this.track(t);
     r.level = 1;
     r.grudge += grudge;

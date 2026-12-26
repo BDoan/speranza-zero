@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { assets } from '../assets/loader';
 import { detailReady, draw, refine } from '../engine/detail';
-import { LIGHT_TOP, mainsAt } from './materials';
+import { LIGHT_TOP, mainsAt, weatherUniforms } from './materials';
 import { OPEN_AIR, Part, Sight, Way } from './sight';
 import type { SolidData } from './solids';
 import { Baked, buildingMaterial, decalMaterial, ironMaterial, lakeMaterial, pieceMaterial, SurfaceStack } from './surfaces';
@@ -34,6 +34,8 @@ export interface HouseData {
   open?: boolean;
   /** It has lamps that only burn when the mains are on. */
   main: boolean;
+  /** It is a cinema: `main` burns as long as no film runs. */
+  film?: boolean;
   /** Pieces that move, by name: their rows. */
   loose?: Record<string, number>;
   /** Pieces that take turns, by name: the row that stands there at first, and the other. */
@@ -154,15 +156,16 @@ export class House {
   /** Only its walls: all one sees from far away. */
   public async wall(stack: SurfaceStack, aniso: number): Promise<this> {
     const { name, data } = this;
-    const [shell, light, sun, lamp, main, signs] = await Promise.all([
+    const [shell, light, sun, lamp, main, film, signs] = await Promise.all([
       assets.model(`${name}/shell.glb`),
       assets.texture(`${name}/light.webp`, { srgb: true, channel: 1 }),
       assets.texture(`${name}/sun.webp`, { red: true, channel: 1 }),
       data.open ? undefined : assets.texture(`${name}/lamp.webp`, { srgb: true, channel: 1 }),
       data.main ? assets.texture(`${name}/main.webp`, { srgb: true, channel: 1 }) : undefined,
+      data.film ? assets.texture(`${name}/film.webp`, { srgb: true, channel: 1 }) : undefined,
       assets.texture(`${name}/signs.webp`, { srgb: true, aniso })
     ]);
-    const baked: Baked = { light, sun, lamp, main };
+    const baked: Baked = { light, sun, lamp, main, film };
     const wall = buildingMaterial(stack, baked);
     const looks: Record<string, THREE.Material> = { decal: decalMaterial(signs, baked), iron: ironMaterial(signs, baked), water: lakeMaterial() };
     for (const m of standing(shell.scene)) {
@@ -179,7 +182,7 @@ export class House {
   /** What stands in it. */
   public async dress(stack: SurfaceStack): Promise<this> {
     const [kit, pieces] = await Promise.all([assets.model(`${this.name}/kit.glb`), assets.pixels(`${this.name}/pieces.png`)]);
-    await this.furnish(readKit(kit.scene), pieces, pieceMaterial(stack, this.data.main));
+    await this.furnish(readKit(kit.scene), pieces, pieceMaterial(stack, this.data.main, this.data.film));
     return this;
   }
 
@@ -247,7 +250,7 @@ export class House {
       return [`${large ? 'large' : 'small'}|${Math.floor(x / TOWN.piece)}|${Math.floor(z / TOWN.piece)}`, { front: far, inside: far }];
     }
     const room = rooms.findIndex(([a, b, c, d]) => x > a && x < c && z > b && z < d);
-    if (this.sight) return [zone === CREW ? `${room}|${room >= 0 ? 0 : Math.floor(x / PIECE)}` : `-1|${Math.floor(x / PIECE)}`, PARTED];
+    if (this.sight) return [zone === CREW || this.data.film ? `${room}|${room >= 0 ? 0 : Math.floor(x / PIECE)}` : `-1|${Math.floor(x / PIECE)}`, PARTED];
     const [x0, z0, nx, nz, , y0, step] = people[0];
     const floor = Math.round((y - y0 - 0.6) / step);
     const inRoom = zone > HALL && zone !== TORN && room >= 0;
@@ -405,7 +408,7 @@ export class House {
     const P = new THREE.Vector3();
     const S = new THREE.Vector3();
     const C = new THREE.Color();
-    const sum = new Float32Array(9);
+    const sum = new Float32Array(12);
     const spots: [number, Omit<Spot, 'shape' | 'corners'>][] = [];
     let v = 0;
     let t = 0;
@@ -461,6 +464,7 @@ export class House {
           glow[v * 4 + s] = 255 * Math.min(1, sum[s + 3] * open) ** (1 / 2.2);
           if (mains) mains[v * 4 + s] = 255 * Math.min(1, sum[s + 6] * open) ** (1 / 2.2);
         }
+        if (mains) mains[v * 4 + 3] = 255 * Math.min(1, sum[10] * open) ** (1 / 2.2);
         sky[v * 4 + 3] = sun;
       }
       t += ni;
@@ -541,17 +545,22 @@ export class House {
       };
       sky.setRGB(get(l.sky, 0), get(l.sky, 1), get(l.sky, 2));
       lamp.setRGB(get(l.lamp, 0), get(l.lamp, 1), get(l.lamp, 2));
-      const on = l.main ? mainsAt(at.x) : 0;
-      if (on) for (const [o, c] of (['r', 'g', 'b'] as const).entries()) lamp[c] += get(l.main!, o) * on;
-      // Under the dam no daylight mixes in, except behind its doors.
+      const { uHall, uFilm } = weatherUniforms;
+      const on = l.film ? uHall.value : l.main ? mainsAt(at.x) : 0;
+      if (on) for (const [o, c] of RGB.entries()) lamp[c] += get(l.main!, o) * on;
+      if (l.film) for (const c of RGB) lamp[c] += get(l.film, 1) * uFilm.value[c];
+      if (!this.sight?.part(at)) return Math.max(0, Math.min(1, edge));
+      // Under a thick roof no daylight mixes in, except behind the doors.
+      if (l.film) return Math.min(1, this.sight.off(at));
       const [, z1, , n, , , , w1] = this.light[0].grid;
-      return Math.max(0, Math.min(1, this.sight?.part(at) ? z1 + n * w1 - at.z : edge));
+      return Math.max(0, Math.min(1, z1 + n * w1 - at.z));
     }
     return 0;
   }
 }
 
 const P = new THREE.Vector3();
+const RGB = ['r', 'g', 'b'] as const;
 
 /** Points were measured a little inside the edges of each side. */
 const between = (s: number): number => Math.max(0, Math.min(1, (s - 0.12) / 0.76)) || 0;
@@ -568,8 +577,8 @@ function side(sum: Float32Array, lit: Float32Array, row: number, n: number, s: n
     sum[c] += lit[q] * w0 + lit[q + 3] * w1 + lit[q + 6] * w2 + lit[q + 9] * w3;
     const r = q + n * 60;
     sum[c + 3] += lit[r] * w0 + lit[r + 3] * w1 + lit[r + 6] * w2 + lit[r + 9] * w3;
-    const m = q + n * 180;
-    if (m < lit.length) sum[c + 6] += lit[m] * w0 + lit[m + 3] * w1 + lit[m + 6] * w2 + lit[m + 9] * w3;
+    // After the light of the sky, of the lamps and of the sun follows what can be switched: the mains, and a film.
+    for (let e = 0, m = q + n * 180; e < 2 && m < lit.length; e++, m += n * 60) sum[c + 6 + e * 3] += lit[m] * w0 + lit[m + 3] * w1 + lit[m + 6] * w2 + lit[m + 9] * w3;
   }
 }
 
@@ -588,10 +597,11 @@ interface Lamplight {
   sky: Float32Array;
   lamp: Float32Array;
   main: Float32Array | null;
+  film: Float32Array | null;
 }
 
-/** The picture holds the light of the sky at every place of all grids, then that of the lamps, then what hangs on the mains. Each begins with a new row. */
-function readPeople(im: ImageData, { people, main }: HouseData): Lamplight[] {
+/** The picture holds the light of the sky at every place of all grids, then that of the lamps, then what hangs on the mains, then that of a film. Each begins with a new row. */
+function readPeople(im: ImageData, { people, main, film }: HouseData): Lamplight[] {
   const all = decode(im);
   for (let i = 0; i < all.length; i++) all[i] *= LIGHT_TOP;
   const sum = people.reduce((a, g) => a + g[2] * g[3] * g[4], 0);
@@ -600,7 +610,7 @@ function readPeople(im: ImageData, { people, main }: HouseData): Lamplight[] {
   return people.map((grid) => {
     const n = grid[2] * grid[3] * grid[4];
     const cut = (k: number): Float32Array => all.subarray((k * next + from) * 3, (k * next + from + n) * 3);
-    const out = { grid, sky: cut(0), lamp: cut(1), main: main ? cut(2) : null };
+    const out = { grid, sky: cut(0), lamp: cut(1), main: main ? cut(2) : null, film: film ? cut(3) : null };
     from += n;
     return out;
   });

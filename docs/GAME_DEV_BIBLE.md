@@ -82,9 +82,9 @@ too many buttons, hangs the main switch, and a sign that says not to pull it. Wh
 **The town of Stillwater** lies behind the station, six metres lower. They were just celebrating their 87th cheese festival, NOBODY LEAVES HUNGRY, and nobody has left since. Garlands
 hang over the streets, the market stands where it stood, and on the square is the largest fondue pot in the world. One can climb into it, by a stairway, for the secret recipe.
 
-- **Ways down**: the stairs beside the station, the old ramp in the west, and the bridge in the east. Ways home: lift 5 at the far end, behind the railway, and the night train.
+- **Ways down**: the stairs beside the station, the old ramp in the west, and the bridge in the east. Ways home: lift 3, lift 5 at the far end, behind the railway, and the night train.
 - **To walk into**: the bakery LOAF & ORDER, the shoe shop SOLE SURVIVOR, the police station, whose only prisoner is a cow, the CAFÉ AU REVOIR, a toy shop, half a house, the
-  signal box, a goods shed, and a courtyard with stairs up to a flat roof. The big buildings have their shutters down. For now.
+  signal box, a goods shed, and a courtyard with stairs up to a flat roof. The big buildings have their shutters down, all but one: the cinema LUX.
 
 | Toy | What it does |
 | :--- | :--- |
@@ -103,6 +103,16 @@ hang over the streets, the market stands where it stood, and on the square is th
 | A Bulwark behind the cheese works (from level 3) | Guards the recipe |
 | Rivals on the courtyard's roof and in the goods shed | They have come for the same things as you |
 
+**The cinema LUX** has a lobby, stalls, a balcony and a projection room. An audience of machines watches HEARTS OF TIN, a love story between a robot and a toaster, and sees nothing else: walk past them, but not through the beam.
+
+| What one does | What the audience does |
+| :--- | :--- |
+| Stands in the light | One's shadow is on the screen. DOWN IN FRONT! After 6.5 seconds they get up |
+| Puts on the film about the giant magnet | Runs out, and comes back when it is over |
+| Puts on THE MAYOR'S HOLIDAY, in slides | Falls asleep |
+| Stops the film | Wants to know who that was |
+| Switches the popcorn machine off | It does not like that, and goes through the roof |
+
 Fifteen things are only found in the town, from a bag of popcorn to the one microwave that nobody had ever found.
 
 All names the player reads are in `src/config/names.ts`. Names from other games are not used. Ids inside the code and in
@@ -110,11 +120,12 @@ saves (`leaper_gyro_core`, `shani`, `arcKills`) are from the first version and s
 
 ## 3. A raid
 
-1. **Down** (about 20 s): the ride shows the valley and how the weather is. Look around, nothing can happen yet.
+1. **Down** (about 20 s): the ride shows the valley and how the weather is. Look around, nothing can happen yet. Which lift it is differs from raid to raid: 1, 2, 3 or 5. Nobody waits at the doors, and for 25 seconds nobody
+   notices who has come, unless they walk off or shoot. The first hits are weaker.
 2. **Search**: cases, supply pods and what falls out of machines. Pods are marked and hold the best things.
 3. **Trouble**: some groups are there from the start, others are sent. After a fight the director waits about 22 seconds
    before it sends the next one, and never while the player already has more than three enemies close by.
-4. **The lift**: two of the three stations in the valley take you home, a fourth on top of the dam once the main switch is on, and a fifth at the far end of the town. Pull
+4. **The lift**: every lift takes you home except the one you came with. The one on top of the dam needs the main switch. Pull
    the lever and the cabin needs 19 seconds. The siren tells everybody. It stays for 42 seconds, and its doors need 3.5 seconds to close.
 5. **Up**: 6.5 seconds after the cabin leaves the ground the raid is won. The view turns to the valley, and Cresta lets off
    fireworks over it.
