@@ -52,6 +52,7 @@ python3 -m venv venv && venv/bin/pip install bpy pyoidn numpy pillow scipy
 | `neighbors.mjs` | Photographs of the 48 rivals for Grandma's album: the face of each and what they do when nobody is looking, all on one sheet (`public/assets/people/neighbors.webp`), and from which side one sees that best (`src/config/neighbors.json`). The game takes them itself, in a browser |
 | `guns.py` | Four guns with every sight, barrel, muzzle and magazine as separate parts |
 | `arsenal.py`, `household.py`, `gunparts.py` | The ten unusual guns, one file each: six of iron, four out of things from home, and what both are made with. The game loads one only when somebody carries it |
+| `sidearms.py` | The four small guns for the hip, in the same way as `plain.py` and with its functions (`public/assets/guns/sidearms.glb`, 0.7 MB, and `sidearms.json`) |
 | `plain.py` | The six cheap guns, all in one file with one picture (`public/assets/guns/plain.glb`, 2.1 MB) and where their parts sit (`plain.json`). Built from the pieces in `gunparts.py`; the game fetches it after the title |
 | `letters.py` | The lettering on guns that belong to somebody: free fonts, cut down to the letters that are painted (52 KB for all 14). A new word there may need a new letter here. The paint itself is made by the game: `src/entities/wraps.ts` |
 | `oddities.py` | The 13 odd attachments, all in one file (`public/assets/guns/oddities.glb`), parts that move as nodes of their own, and where those turn (`oddities.json`) |

@@ -649,3 +649,12 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   worst moment. A leap at the target, because on a phone nobody can walk the last metre and aim at once. And crates that fill up every gun, in other places each raid, with a sign when one runs low.
 - **Consequences:** Rounds are no longer what ends a raid; health and time are. A blow is worth about two shots of the carbine and needs somebody to stand next to a machine, so guns stay the better choice as long as there are rounds. The places of the
   crates are a list in `src/world/ammo.ts` and need a look when walls move.
+
+## ADR-067: Three guns from home, and one of them never runs dry
+- **Status:** Accepted (26 December 2026).
+- **Context:** The second half of the same wish: the owner asked for a sidearm and a second rifle too. There was one gun from home and room for one that was found.
+- **Decision:** A place for a second main gun, which may stay empty, and one for a small gun, which never is: whoever has nothing else carries the Pea Shooter, free and with peas without end. One button goes through all
+  guns that still have something in them, because the thumb has no room for more, and FIRE changes guns by itself when the one in hand is empty. Whoever wants a certain one takes it on the bag page, which nobody has to do in a fight.
+  Each gun has parts of its own, and rounds that were bought once feed all of them, so that a second gun costs one price and not two.
+- **Consequences:** FIRE as a blow only happens to those who chose a small gun with an end to its rounds. A full kit is worth more, so it hurts more to lose; the second place is empty at first and the free kit has the pea shooter as well.
+  Peas are weak on purpose: a main gun does two to three times as much in the same time.

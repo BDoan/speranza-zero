@@ -373,7 +373,7 @@ export class RaidSheets {
         'div.half.worn',
         {},
         el('header', {}, el('h2', {}, 'ON YOU')),
-        el('div.arms', {}, ...arms),
+        el(`div.arms${arms.length > 3 ? '.many' : ''}`, {}, ...arms),
         line('heal', 'Health', p.hp, p.maxHp, 'hp'),
         line('shield', 'Shield', p.shield, p.maxShield, 'sh'),
         el('h3', {}, 'MEDICINE'),

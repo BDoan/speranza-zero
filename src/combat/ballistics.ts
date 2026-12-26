@@ -143,7 +143,7 @@ export const GUNS: Record<WeaponPlatformId, GunSpec> = {
     holds: 16, spare: Infinity, small: true, caseless: true, soft: true, tint: 0xa6ff4a, light: 1.05, noise: 30, foe: { hit: 7, burst: [2, 4], rest: 1, like: 12 }
   },
   lastword: {
-    rpm: 150, pellets: 1, damage: 118, spread: 0.012, recoil: 2.7, handling: 80, reload: 2.1, reach: 34, takes: [], fires: 'bullet', auto: 48,
+    rpm: 150, pellets: 1, damage: 106, spread: 0.012, recoil: 2.7, handling: 80, reload: 2.1, reach: 34, takes: [], fires: 'bullet', auto: 48,
     holds: 6, spare: 5, small: true, caseless: true, noise: 88, pen: 40, foe: { hit: 26, burst: [1, 1], rest: 1.4, like: 15 }
   },
   partypopper: {
