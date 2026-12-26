@@ -41,7 +41,13 @@ export const GUN_NAMES = {
   hush: 'HUSH',
   riveter: 'RIVETER',
   stoker: 'STOKER',
-  breakwater: 'BREAKWATER'
+  breakwater: 'BREAKWATER',
+  clerk9: 'CLERK 9',
+  biscuit45: 'BISCUIT TIN',
+  farmhand30: 'FARMHAND .30',
+  gatecrash12: 'GATECRASHER',
+  postman5: 'POSTMAN',
+  porter60: 'PORTER'
 } as const;
 
 /** Everybody who goes down into the valley. What they look like is written in `src/entities/look.ts`. */

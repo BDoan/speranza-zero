@@ -40,6 +40,8 @@ export interface GunSpec {
   up?: string;
   /** Speed on foot while it turns or fires. */
   walk?: number;
+  /** How much faster one is on foot with something this small in one's hands. */
+  light?: number;
   /** Metres per second it throws people back with, up close. */
   push?: number;
   /** Metres per second it throws its owner back with. */
@@ -107,6 +109,25 @@ export const GUNS: Record<WeaponPlatformId, GunSpec> = {
   breakwater: {
     rpm: 60, pellets: 1, damage: 460, spread: 0, recoil: 3, handling: 36, reload: 3.4, reach: 120, takes: ['optic'], odd: ['optic'], fires: 'beam', auto: 60,
     holds: 4, spare: 3, spinUp: 1.05, walk: 0.7, kickback: 4, noise: 100, pen: 70, shield: 1, shell: 1.2, foe: { hit: 45, burst: [1, 1], rest: 3.4, like: 24 }
+  },
+  // The plain ones. Each does one thing as well as the dear ones, and pays for it somewhere else.
+  clerk9: {
+    rpm: 400, pellets: 1, damage: 50, spread: 0.022, recoil: 1.0, handling: 92, reload: 1.15, reach: 18, takes: ALL, odd: ODD, fires: 'bullet', auto: 42,
+    holds: { mag20: 14, mag30: 21, drum45: 36 }, spare: 7, light: 1.09, foe: { hit: 13, burst: [2, 3], rest: 1, like: 13 }
+  },
+  biscuit45: { rpm: 500, pellets: 1, damage: 53, spread: 0.034, recoil: 0.7, handling: 78, reload: 1.9, reach: 16, takes: ALL, odd: ODD, fires: 'bullet', auto: 44, foe: { hit: 13, burst: [3, 5], rest: 1, like: 13 } },
+  farmhand30: {
+    rpm: 75, pellets: 1, damage: 168, spread: 0.007, recoil: 1.9, handling: 60, reload: 2.2, reach: 110, takes: ALL, odd: ODD, fires: 'bullet', auto: 62,
+    holds: { mag20: 5, mag30: 8, drum45: 14 }, spare: 6, pen: 48, foe: { hit: 36, burst: [1, 1], rest: 2, like: 28 }
+  },
+  gatecrash12: {
+    rpm: 270, pellets: 7, damage: 17, spread: 0.078, recoil: 1.7, handling: 60, reload: 1.9, reach: 8, takes: ALL, odd: ODD, fires: 'bullet', auto: 19,
+    holds: { mag20: 6, mag30: 9, drum45: 16 }, foe: { hit: 6, burst: [1, 2], rest: 1.1, like: 7 }
+  },
+  postman5: { rpm: 720, pellets: 1, damage: 36, spread: 0.013, recoil: 0.72, handling: 64, reload: 2.0, reach: 50, takes: ALL, odd: ODD, fires: 'bullet', auto: 62, foe: { hit: 11, burst: [3, 5], rest: 1.1, like: 20 } },
+  porter60: {
+    rpm: 540, pellets: 1, damage: 47, spread: 0.03, recoil: 0.95, handling: 34, reload: 4.6, reach: 42, takes: ALL, odd: ODD, fires: 'bullet', auto: 55,
+    holds: { mag20: 60, mag30: 90, drum45: 130 }, spare: 2.5, walk: 0.7, noise: 90, foe: { hit: 11, burst: [7, 12], rest: 1.6, like: 18 }
   }
 };
 

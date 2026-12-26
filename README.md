@@ -56,7 +56,7 @@ gone, but a free kit always waits at the station.
   and Bulwark. Rotors, legs, pods and tanks can be shot off.
 - **Rival lifters**, run by the computer: they search, take cover, flank, throw grenades, patch themselves up and fight
   the Wardens too. Some can be talked into a truce.
-- **Fourteen guns.** Four plain ones to build from sights, barrels, muzzles, magazines and rounds, and ten with rules of their
+- **Twenty guns.** Ten plain ones to build from sights, barrels, muzzles, magazines and rounds, six of them so cheap that losing one does not hurt, and ten with rules of their
   own: a double barrel that throws people, a rifle that rings, bouncing saw blades, canisters, lightning, turning barrels, a coat hanger
   that sends people off under a cocktail umbrella, a stapler with an alarm clock, a barbecue with a marshmallow on it, a lighthouse.
   What you pick is what you see in your hands.
@@ -69,7 +69,7 @@ gone, but a free kit always waits at the station.
 - **Three kinds of weather**: clear, frost and storm. The worse it is, the more there is to find.
 - **A base of your own**: the old top station of the cableway, high above the valley. Walk about, talk to everybody, look at the whole valley through a telescope, and bring your dog up well: six breeds,
   five tricks, one ball.
-- **A use for everything you carry home**: build up your stash, workbench, sick bay, kennel, kitchen and radio, make guns and gear from 65 recipes, or
+- **A use for everything you carry home**: build up your stash, workbench, sick bay, kennel, kitchen and radio, make guns and gear from 71 recipes, or
   let Grandma cook something before the raid. Star what you want, and what it needs is marked down in the valley.
 - **People who want things**: 42 odd requests by your neighbors and the dog, with odd rewards.
 - Three traders with jobs, a doctor and a second cable line the whole town is saving for.

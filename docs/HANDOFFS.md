@@ -5,6 +5,26 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #054: Six cheap guns
+- **Date:** 26 December 2026
+- **What it is:** a pistol, a tin submachine gun, a shotgun with a magazine, a hunting rifle, a black rifle and a machine gun, for 350 to 2,400 tokens, common in the valley and with a recipe each from the first workbench on (ADR-061).
+- **What comes next:** kinds of ammunition.
+
+### Where things are
+- `GUNS` in `src/combat/ballistics.ts` has their numbers. New there: `light`, how much faster one is on foot with a gun.
+- `src/entities/guns.ts`: `PLAIN_GUNS` share the file `plain`. `fileOf(gun)` tells which file a gun's shapes lie in; until that is here, a gun of the old four stands in.
+- Prices, jokes and how often they are found: `GEAR` and `FINDS` in `src/systems/armory.ts`. Who carries them: `gunOf` in `src/ai/rival.ts`.
+- `SOUNDS_LIKE` in `src/audio/sound.ts`: which old recording a plain gun uses, and how high.
+- The models: `tools/art/plain.py` (one minute of baking), then `tools/art/pack.mjs`.
+
+### Checked
+- **In the browser:** all six in the shop at 728 × 656, two of them at 384 × 780 and 840 × 330; in a raid at the hip, aimed, fired, reloaded and while running, with both hands where they belong.
+- **By script:** 56 raids played by the bot, four or five with each gun, so only a rough look. Pistol, tin gun, black rifle and machine gun do about as much damage per raid as carbine and Vesper, the shotgun a quarter less than the
+  Knocker. The hunting rifle did half as much as the Longhand and fires faster since then (75 instead of 58 a minute), which was not measured again; five of the seven or eight guns that lie about in the end are plain ones.
+- **Not checked:** by ear. The sounds are the old recordings at another speed. Whether running 9 % faster with the pistol can be felt.
+
+---
+
 ## Handoff #053: People who want things
 - **Date:** 26 December 2026
 - **What it is:** tasks. Three or four of the people in the base, or the dog, want something out of the valley: 42 requests, each with a note and a thank-you. They pay more than the shop does, or add a piece of

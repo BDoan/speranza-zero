@@ -20,7 +20,10 @@ export type WeaponPlatformId =
   | 'hush'
   | 'riveter'
   | 'stoker'
-  | 'breakwater';
+  | 'breakwater'
+  | PlainGun;
+/** Nothing about them is special, and they cost accordingly. */
+export type PlainGun = 'clerk9' | 'biscuit45' | 'farmhand30' | 'gatecrash12' | 'postman5' | 'porter60';
 /** The last ones in each line are the odd parts: they do something no other part does (`combat/oddities.ts`). */
 export type OpticId = 'iron' | 'holo' | 'scope4x' | OddOptic;
 export type MuzzleId = 'flash' | 'comp' | 'suppressor' | OddMuzzle;

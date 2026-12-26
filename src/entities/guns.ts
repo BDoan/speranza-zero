@@ -4,7 +4,7 @@ import { assets } from '../assets/loader';
 import { fits, fitted, isOdd, oddOn, PartKind, plainly } from '../combat/ballistics';
 import { ownGun, PROPPED } from '../config/ownguns';
 import { refine, rough, shade } from '../engine/detail';
-import { GadgetId, OddId, WeaponBuild, WeaponPlatformId } from '../types/game';
+import { GadgetId, OddId, PlainGun, WeaponBuild, WeaponPlatformId } from '../types/game';
 import { EntityLight, entityShading } from '../world/materials';
 import type { Owned } from './coat';
 import { OddMoves } from './oddParts';
@@ -53,11 +53,15 @@ export interface GunSockets {
 
 /** The unusual guns: each comes in a file of its own, loaded when somebody carries one. */
 export const UNUSUAL: readonly WeaponPlatformId[] = ['twiceshy', 'bellringer', 'sawtooth', 'cloudburst', 'livewire', 'millrace', 'hush', 'riveter', 'stoker', 'breakwater'];
+/** The plain guns lie in one file together, because somebody has one in every raid. */
+export const PLAIN_GUNS: readonly WeaponPlatformId[] = ['clerk9', 'biscuit45', 'farmhand30', 'gatecrash12', 'postman5', 'porter60'] satisfies PlainGun[];
+/** The file with the shapes of a gun, if they are not in the common one. */
+const fileOf = (g: WeaponPlatformId): GunFile | null => (PLAIN_GUNS.includes(g) ? 'plain' : UNUSUAL.includes(g) ? g : null);
 /** What is shown when that file could not be loaded. */
-const STAND_IN: Partial<Record<WeaponPlatformId, WeaponPlatformId>> = { twiceshy: 'kestrel12', bellringer: 'ferro308' };
+const STAND_IN: Partial<Record<WeaponPlatformId, WeaponPlatformId>> = { twiceshy: 'kestrel12', bellringer: 'ferro308', biscuit45: 'vesper9', farmhand30: 'ferro308', gatecrash12: 'kestrel12' };
 /** What is not always there: an unusual gun, all the odd parts together, everything that is thrown, what paints the guns that belong to somebody, or what comes along with their tricks. */
-export type GunFile = WeaponPlatformId | 'oddities' | 'gadgets' | 'paint' | 'tricks';
-const SHARED: readonly GunFile[] = ['oddities', 'gadgets', 'paint', 'tricks'];
+export type GunFile = WeaponPlatformId | 'plain' | 'oddities' | 'gadgets' | 'paint' | 'tricks';
+const SHARED: readonly GunFile[] = ['plain', 'oddities', 'gadgets', 'paint', 'tricks'];
 /** So many painted guns are kept at the same time. */
 const STRIPS = 18;
 /** The unusual guns among these files. */
@@ -65,7 +69,8 @@ export const gunsAmong = (files: readonly GunFile[]): WeaponPlatformId[] => file
 
 /** The files a gun needs besides the common one. */
 export function filesOf(b: WeaponBuild): GunFile[] {
-  return [...(UNUSUAL.includes(b.platform) ? [b.platform] : []), ...(oddOn(b).size ? (['oddities'] as const) : []), ...(fitted(b).own ? (['paint'] as const) : [])];
+  const file = fileOf(b.platform);
+  return [...(file ? [file] : []), ...(oddOn(b).size ? (['oddities'] as const) : []), ...(fitted(b).own ? (['paint'] as const) : [])];
 }
 
 /** What it needs in a raid on top of that. */
@@ -327,12 +332,13 @@ export class GunRack {
   ) {}
 
   public static async load(): Promise<GunRack> {
-    const [gltf, sockets, own] = await Promise.all([
+    const [gltf, sockets, own, plain] = await Promise.all([
       assets.model('guns/guns.glb'),
       assets.json<Record<string, SocketData>>('guns/sockets.json'),
-      assets.json<Record<string, SocketData>>('guns/arsenal.json')
+      assets.json<Record<string, SocketData>>('guns/arsenal.json'),
+      assets.json<Record<string, SocketData>>('guns/plain.json')
     ]);
-    return new GunRack(shelf(gltf.scene), { ...sockets, ...own });
+    return new GunRack(shelf(gltf.scene), { ...sockets, ...own, ...plain });
   }
 
   /** Fetches these files. Never fails: what does not come is shown as something plainer. */
@@ -372,7 +378,7 @@ export class GunRack {
 
   /** True when this file is here. The common guns need none. */
   public has(f: GunFile): boolean {
-    return f === 'paint' ? !!this.painter : this.shelves.has(f) || (!SHARED.includes(f) && !UNUSUAL.includes(f as WeaponPlatformId));
+    return f === 'paint' ? !!this.painter : this.shelves.has(f) || (!SHARED.includes(f) && !fileOf(f as WeaponPlatformId));
   }
 
   /** True when this gun can be shown as it is. */
@@ -512,7 +518,8 @@ export class GunRack {
 
   /** The files needed to show this part of a gun. */
   public filesFor(kind: PartKind, id: string, gun: WeaponPlatformId): GunFile[] {
-    return isOdd(kind, id) ? ['oddities'] : UNUSUAL.includes(gun) && (kind === 'barrel' || kind === 'mag') ? [gun] : [];
+    const file = fileOf(gun);
+    return isOdd(kind, id) ? ['oddities'] : file && (kind === 'barrel' || kind === 'mag') ? [file] : [];
   }
 
   /** One part by itself, as it looks on this gun. Null when there is no such thing, or its file is not here. */
@@ -521,15 +528,22 @@ export class GunRack {
       const s = this.shelves.get('oddities');
       return s ? this.odd(`${kind}_${id}`, this.material(light, s.base)) : null;
     }
-    const from = kind === 'barrel' || kind === 'mag' ? (this.shelves.get(gun) ?? this.common) : this.common;
+    const from = kind === 'barrel' || kind === 'mag' ? (this.shelfOf(gun) ?? this.common) : this.common;
     const name = kind === 'barrel' ? `${gun}_barrel_${id}` : kind === 'mag' ? (from.parts.has(`${gun}_${id}`) ? `${gun}_${id}` : `${gun}_mag`) : `${kind}_${id}`;
     const part = from.parts.get(name);
     return part ? new THREE.Mesh(plainGeometry(part), this.material(light, from.base)) : null;
   }
 
+  /** Where the shapes of a gun lie that has a file of its own, or shares one with the other plain guns. */
+  private shelfOf(gun: WeaponPlatformId): Shelf | undefined {
+    const file = fileOf(gun);
+    return file ? this.shelves.get(file) : undefined;
+  }
+
   /** The build as far as its files are here. */
   private loaded(b: WeaponBuild): WeaponBuild {
-    const gun = this.has(b.platform) ? b : { ...b, platform: STAND_IN[b.platform] ?? 'carbine74' };
+    const file = fileOf(b.platform);
+    const gun = !file || this.has(file) ? b : { ...b, platform: STAND_IN[b.platform] ?? 'carbine74' };
     return this.has('oddities') ? fitted(gun) : plainly(gun);
   }
 
@@ -538,7 +552,7 @@ export class GunRack {
     const b = this.loaded(build);
     const id = b.platform;
     const s = this.sockets[id];
-    const own = this.shelves.get(id);
+    const own = this.shelfOf(id);
     const from = own ?? this.common;
     const odd = oddOn(b);
     const end = vec(s.barrel).add(new THREE.Vector3(0, 0, -(s.lengths[b.barrel] ?? this.oddData.lengths[b.barrel] ?? 0)));

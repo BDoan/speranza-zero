@@ -792,6 +792,7 @@ export class Player implements Target {
     if (sprint && this.crouched) this.crouched = false;
     this.crouch += ((this.crouched ? 1 : 0) - this.crouch) * (1 - Math.exp(-11 * dt));
     let top = this.crouched ? T.crouch.v : wantAim ? T.aimWalk.v : sprint ? T.sprint.v * this.perks.sprint : T.jog.v * Math.min(1, this.perks.sprint) * (firing ? 0.86 : 1);
+    if (this.gun.light) top *= this.gun.light;
     if (this.gun.walk && (this.spun > 0.15 || firing)) top *= wantAim || this.crouched ? 0.85 : this.gun.walk;
     if (this.leg) top *= 0.66;
     if (this.task) top *= 0.55;
