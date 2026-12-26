@@ -29,7 +29,7 @@ const PLACES: Record<string, [string, string]> = {
 };
 const PARTS: string[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo'] satisfies PartKind[];
 /** These have a picture of their own in the lists; the others show their sign. */
-const PICTURED: string[] = ['optic', 'muzzle', 'barrel', 'mag', 'helmet', 'armor', 'pack', 'gadget'] satisfies GearKind[];
+const PICTURED: string[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo', 'helmet', 'armor', 'pack', 'gadget'] satisfies GearKind[];
 /** What is really on: a part that does not go on the gun in hand stays at home. */
 const wearing = (l: LifterLoadout): Record<GearKind, string> => worn({ ...l, weapon: fitted(l.weapon) });
 const label = (kind: string): [string, string] => PLACES[kind] ?? [kind.toUpperCase(), 'part'];

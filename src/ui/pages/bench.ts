@@ -17,7 +17,7 @@ const SHELVES: { id: Shelf; label: string }[] = [
   { id: 'rounds', label: 'ROUNDS' }
 ];
 /** These have a shape of their own; the others show their sign. */
-const PICTURED: GearKind[] = ['optic', 'muzzle', 'barrel', 'mag', 'helmet', 'armor', 'pack', 'gadget'];
+const PICTURED: GearKind[] = ['optic', 'muzzle', 'barrel', 'mag', 'ammo', 'helmet', 'armor', 'pack', 'gadget'];
 
 /** What can be made: at the workbench, and in the sick bay. */
 export class Bench {

@@ -5,6 +5,29 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #055: Rubber, honey, popcorn and hot rounds
+- **Date:** 26 December 2026
+- **What it is:** four kinds of rounds that do something besides hurting (ADR-062), in the shop, on the bench and in the valley. With this everything the owner asked for around the base is there.
+- **What comes next:** see the roadmap: the big buildings of the town, beginning with the cinema.
+
+### Where things are
+- `src/combat/loads.ts`: what each kind does, with all its numbers at the top. How hard the bullets themselves hit: `AMMO_SPECS`; out of the Cloudburst: `CANISTERS`, both in `src/combat/ballistics.ts`.
+- `src/combat/knacks.ts`: `load` is the trick of the rounds beside `now`, the trick of the gun. New for both: `wall()`, a bullet has met a wall.
+- `src/fx/rounds.ts`: corn, honey and the bees (one instanced mesh for all swarms). `src/combat/tint.ts`: `dye`, which paints over somebody; it came out of `own/bodies.ts`.
+- `src/ui/cartridges.ts`: the drawings of all eight kinds. They are SVG, so they cost no download.
+
+### Good to know
+- Honey, Heat Wave, Big Head and Small Business all set `Foe.slow`. Two of them on the same enemy do not add up: the last one to write it wins.
+- The bees hum with the sound of the Live Wire, played nearly twice as fast.
+
+### Checked
+- **In the browser:** each kind fired at people and a machine, seen from the side and from behind the player; shop and bench at 728 × 656, 384 × 780 and 840 × 330.
+- **By script:** 39 raids of the bot without an error: 25 with the carbine and each kind, 14 with other guns, among them two that belong to somebody. With the carbine, rubber and honey did about as much damage per raid as ball rounds, popcorn a little more. Hot ones did
+  a third less and were made stronger after that; two more raids with them came close to ball rounds. Few raids each, so only a rough look.
+- **Not checked:** by ear, and on a real phone.
+
+---
+
 ## Handoff #054: Six cheap guns
 - **Date:** 26 December 2026
 - **What it is:** a pistol, a tin submachine gun, a shotgun with a magazine, a hunting rifle, a black rifle and a machine gun, for 350 to 2,400 tokens, common in the valley and with a recipe each from the first workbench on (ADR-061).

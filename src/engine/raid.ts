@@ -717,6 +717,7 @@ export class Raid implements Arena {
       if (wall) {
         this.fx.impact(v0, n0, kind, st.pellets > 1 ? 0.55 : 1);
         this.sound.impact(v0, kind);
+        this.knacks.wall(at, dir, n0);
         // Bullets that strike close make enemies duck and look.
         for (const f of this.foes) if (f.alive && f.pos.distanceToSquared(at) < 9) f.senses.hear(p.pos, 90, p);
       }
