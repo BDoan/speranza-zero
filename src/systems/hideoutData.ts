@@ -1,6 +1,5 @@
-import { GadgetId, LootCategory, LootItem, LifterProfile, RaidResultSummary, template, TraderId, WeaponPlatformId } from '../types/game';
-import { add, gear, MED_FULL } from './armory';
-import { cells } from './stashGrid';
+import { LootCategory, LootItem, LifterProfile, RaidResultSummary, TraderId } from '../types/game';
+import { Needs, spend } from './needs';
 
 /** People in Cresta who buy things and hand out jobs. Ids are from the first version and stay for old saves. */
 export interface TraderSpec {
@@ -35,23 +34,6 @@ export interface ContractDef {
     | 'crates_searched'
     | 'crafts';
 }
-
-/** What goes into something made at home: any thing of a category, or one certain thing. */
-export type Need = LootCategory | 'servo_pair' | 'ion_battery' | 'firefly_fuel_cell' | 'leaper_gyro_core' | 'bathrobe' | 'optic_prism';
-
-export const CATEGORY_NAME: Record<Need, string> = {
-  arc_core: 'machine parts',
-  weapon_part: 'gun and vest parts',
-  medical: 'medicine',
-  intel: 'papers and radios',
-  valuable: 'valuables',
-  servo_pair: template('servo_pair').name,
-  ion_battery: template('ion_battery').name,
-  firefly_fuel_cell: template('firefly_fuel_cell').name,
-  leaper_gyro_core: template('leaper_gyro_core').name,
-  bathrobe: template('bathrobe').name,
-  optic_prism: template('optic_prism').name
-};
 
 export const TRADERS: Record<TraderId, TraderSpec> = {
   shani: {
@@ -96,131 +78,12 @@ export const CONTRACTS: ContractDef[] = [
   job('dottore_storm_runner', 'dottore', 'Bad weather', 'Come home alive in frost or storm', 1, 'storm_extract', 2600, 900, 30)
 ];
 
-/** Something that can be made at home. */
-export interface CraftRecipe {
-  id: string;
-  station: 'workbench' | 'medstation';
-  minLevel: number;
-  title: string;
-  subtitle: string;
-  /** A sign, or what comes out of it: a thing of the valley by its id, or a piece of gear by its key. */
-  icon: string;
-  costCredits: number;
-  /** Things from the stash that go into it. */
-  needs: { category: Need; n: number } | null;
-  make: (p: LifterProfile) => string;
-}
-
-/** An unusual gun, or something silly to throw, out of what the valley leaves lying around: cheaper than at Bram's. */
-const build = (id: WeaponPlatformId | GadgetId, minLevel: number, costCredits: number, category: Need, n: number, subtitle: string, kind: 'gun' | 'gadget' = 'gun'): CraftRecipe => {
-  const { key, name } = gear(`${kind}:${id}`)!;
-  return {
-    id: `craft_${id}`,
-    station: 'workbench',
-    minLevel,
-    title: name,
-    subtitle,
-    icon: kind === 'gun' ? 'gun' : key,
-    costCredits,
-    needs: { category, n },
-    make: (p) => {
-      add(p, key);
-      return kind === 'gun' ? `The ${name} is in your armory` : `${name} is in your armory`;
-    }
-  };
-};
-
-export const CRAFT_RECIPES: CraftRecipe[] = [
-  {
-    id: 'craft_emp_pack',
-    station: 'workbench',
-    minLevel: 1,
-    title: 'Spark rounds',
-    subtitle: 'Rounds that burn shields, and 2 shield cells',
-    icon: 'fire',
-    costCredits: 350,
-    needs: { category: 'arc_core', n: 1 },
-    make: (p) => {
-      add(p, 'ammo:emp_ion');
-      p.loadout.meds.shieldCell = Math.min(8, p.loadout.meds.shieldCell + 2);
-      return 'Spark rounds are in your armory';
-    }
-  },
-  {
-    id: 'craft_titan_plate',
-    station: 'workbench',
-    minLevel: 1,
-    title: 'Ceramic vest',
-    subtitle: 'Takes a quarter of every hit',
-    icon: 'armor:4',
-    costCredits: 1300,
-    needs: { category: 'weapon_part', n: 2 },
-    make: (p) => {
-      add(p, 'armor:4');
-      return 'A ceramic vest is in your armory';
-    }
-  },
-  {
-    id: 'craft_apex_rig',
-    station: 'workbench',
-    minLevel: 2,
-    title: 'Shield pack III',
-    subtitle: 'Holds 125',
-    icon: 'shield:3',
-    costCredits: 2600,
-    needs: { category: 'arc_core', n: 3 },
-    make: (p) => {
-      add(p, 'shield:3');
-      return 'A shield pack III is in your armory';
-    }
-  },
-  build('twiceshy', 1, 500, 'weapon_part', 2, 'Two barrels, one kick'),
-  build('bellringer', 1, 2600, 'weapon_part', 3, 'A lever rifle that rings on weak spots'),
-  build('sawtooth', 2, 3900, 'servo_pair', 1, 'Throws saw blades'),
-  build('cloudburst', 2, 3600, 'firefly_fuel_cell', 1, 'Lobs canisters over walls'),
-  build('livewire', 2, 4600, 'ion_battery', 2, 'Lightning that jumps'),
-  build('millrace', 3, 3400, 'leaper_gyro_core', 1, 'Six barrels round a machine heart'),
-  build('hush', 1, 1900, 'bathrobe', 1, 'A coat hanger that shoots little umbrellas'),
-  build('riveter', 2, 3300, 'weapon_part', 3, 'A desk stapler with an alarm clock'),
-  build('stoker', 2, 3900, 'firefly_fuel_cell', 1, 'A barbecue you can point at people'),
-  build('breakwater', 3, 7200, 'optic_prism', 2, 'A lighthouse, gull included'),
-  build('duck', 1, 900, 'arc_core', 1, 'A bath duck with a short fuse', 'gadget'),
-  build('disco', 2, 2500, 'optic_prism', 1, 'A mirror ball that nobody can resist', 'gadget'),
-  {
-    id: 'craft_trauma_bundle',
-    station: 'medstation',
-    minLevel: 1,
-    title: "Doctor's bag",
-    subtitle: 'Fills your medicine up',
-    icon: 'medkit',
-    costCredits: 450,
-    needs: { category: 'medical', n: 1 },
-    make: (p) => {
-      for (const k of Object.keys(MED_FULL) as (keyof typeof MED_FULL)[]) p.loadout.meds[k] = Math.max(MED_FULL[k], p.loadout.meds[k]);
-      return 'Your medicine is full';
-    }
-  },
-  {
-    id: 'craft_isotope_synth',
-    station: 'medstation',
-    minLevel: 2,
-    title: 'Isotope vial',
-    subtitle: 'Small and worth 1,450',
-    icon: 'isotope_vial',
-    costCredits: 600,
-    needs: { category: 'medical', n: 1 },
-    make: (p) => {
-      p.stash.push({ ...template('isotope_vial'), id: `craft_iso_${Date.now().toString(36)}` });
-      return 'An isotope vial is in your stash';
-    }
-  }
-];
-
 /** The second cable line: what everybody in Cresta is saving parts for. */
-export const LINE = { partCredits: 900, needs: 'weapon_part' as LootCategory, reward: 9000, xp: 450 };
+export const LINE = { partCredits: 900, needs: [['weapon_part', 1]] as Needs, reward: 9000, xp: 450 };
 
-/** Puts one part into the new line. True when that was the last one. */
-export function giveLinePart(p: LifterProfile): boolean {
+/** Puts one part into the new line. True when that was the last one, null when there is none. */
+export function giveLinePart(p: LifterProfile): boolean | null {
+  if (!spend(p, LINE.partCredits, LINE.needs)) return null;
   p.hideout.caravanParts += 1;
   p.xp += LINE.xp;
   if (p.hideout.caravanParts < p.hideout.caravanGoal) return false;
@@ -229,9 +92,6 @@ export function giveLinePart(p: LifterProfile): boolean {
   p.credits += LINE.reward;
   return true;
 }
-
-export const stationPrice = (level: number): number => level * 3200;
-export const STATION_TOP = 3;
 
 const pays = (item: LootItem, t: TraderSpec, rep: number): number => Math.round(item.value * (t.likes.includes(item.category) ? t.bonus : 0.92) * (1 + Math.min(0.25, rep / 200)));
 
@@ -244,25 +104,19 @@ export function bestOffer(p: LifterProfile, item: LootItem): { trader: TraderSpe
 
 export const offerFor = (p: LifterProfile, items: LootItem[]): number => items.reduce((a, i) => a + bestOffer(p, i).price, 0);
 
-/** Sells things out of the stash or the pocket. */
-export function sell(p: LifterProfile, ids: string[]): number {
+/** Sells things out of the stash or the pocket. `share`: how much of the price there is for them. */
+export function sell(p: LifterProfile, ids: string[], share = 1): number {
   let sum = 0;
   const go = (list: LootItem[]): LootItem[] =>
     list.filter((i) => {
       if (!ids.includes(i.id)) return true;
-      sum += bestOffer(p, i).price;
+      sum += Math.round(bestOffer(p, i).price * share);
       return false;
     });
   p.stash = go(p.stash);
   p.securePouch = go(p.securePouch);
   p.credits += sum;
   return sum;
-}
-
-/** The cheapest things in the stash that a recipe would take, or null. */
-export function takeFor(p: LifterProfile, category: Need, n: number): LootItem[] | null {
-  const fit = p.stash.filter((i) => i.category === category || i.templateId === category).sort((a, b) => a.value - b.value || cells([b]) - cells([a]));
-  return fit.length >= n ? fit.slice(0, n) : null;
 }
 
 export function getContractState(profile: LifterProfile, contractId: string): { progress: number; claimed: boolean } {

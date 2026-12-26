@@ -20,7 +20,7 @@
 }
 
 .home .page.side .doorplates:has([data-place='dog']) {
-  --plates: 6;
+  --plates: 7;
 }
 
 .home .walk .doorplates button {
@@ -270,7 +270,12 @@
 
   .home .page.side .doorplates:has([data-place='dog']) button,
   .home .page.side .doorplates:has([data-place='dog']) img {
-    height: 41px;
+    height: 34px;
+  }
+
+  .home .page.side .doorplates:has([data-place='dog']) img {
+    width: 40px;
+    object-fit: cover;
   }
 }
 

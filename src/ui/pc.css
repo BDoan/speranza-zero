@@ -624,7 +624,8 @@
   --feet: 92px;
 }
 
-.desk .home .stash .tile .ic {
+.desk .home .stash .tile > .ic,
+.desk .home .stash .tile .shot > .ic {
   width: calc(var(--cell) * 0.48);
   height: calc(var(--cell) * 0.48);
   margin-top: calc(var(--cell) * 0.13);

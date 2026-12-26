@@ -4,7 +4,10 @@ import { freeKit } from '../systems/armory';
 import { Homecoming } from '../systems/saveGame';
 import { Mail } from '../systems/mail';
 import { BOOK, calls } from '../systems/scrapbook';
-import { cells, STASH_COLS, STASH_ROWS } from '../systems/stashGrid';
+import { cells, STASH_COLS } from '../systems/stashGrid';
+import { within } from '../systems/stars';
+import { stashRows } from '../systems/works';
+import type { Part } from '../world/base';
 import { menuKey } from './caps';
 import { CloseUp, CloseUps } from './closeup';
 import { el, esc, money } from './dom';
@@ -36,14 +39,15 @@ const TURN = ['KeyQ', 'KeyE'];
 /** Moves a long list so that the chosen piece, or what can be done with a thing, is clear of its faded edges. */
 function follow(sheet: HTMLElement, behavior: ScrollBehavior): void {
   const list = sheet.querySelector<HTMLElement>('.scroll');
-  const on = list?.querySelector<HTMLElement>('.slap.on') ?? list?.querySelector<HTMLElement>('.slap') ?? list?.querySelector<HTMLElement>('.piece.on, .sticker.on, .about .acts');
+  const on = list?.querySelector<HTMLElement>('.slap.on') ?? list?.querySelector<HTMLElement>('.slap') ?? list?.querySelector<HTMLElement>('.piece.on, .plan.on, .sticker.on, .about .acts');
   if (!list || !on) return;
   const a = placeOf(list);
   const b = placeOf(on);
   const edge = Math.min(34, Math.max(0, (a.h - b.h) / 2));
   const low = b.y + b.h - (a.y + a.h - edge);
   const high = b.y - (a.y + edge);
-  if (low > 0) list.scrollBy({ top: low, behavior });
+  // Of what is taller than the list, the beginning is seen.
+  if (low > 0) list.scrollBy({ top: Math.min(low, Math.max(0, b.y - a.y)), behavior });
   else if (high < 0) list.scrollBy({ top: high, behavior });
 }
 
@@ -68,6 +72,7 @@ export class Home implements Desk {
   private raid: RaidPage;
   private gear = new GearPage(this);
   private stash = new StashPage(this);
+  private town = new TownPage(this);
   private after_: AfterPage;
   private near: CloseUps;
   private mail = new Letters(this);
@@ -85,7 +90,7 @@ export class Home implements Desk {
       this.isAfter = false;
       a.deploy(this.raid.weather, this.raid.mode);
     });
-    this.pages = { raid: this.raid, gear: this.gear, stash: this.stash, town: new TownPage(this), settings: new OptionsPage(this) };
+    this.pages = { raid: this.raid, gear: this.gear, stash: this.stash, town: this.town, settings: new OptionsPage(this) };
     this.near = new CloseUps((kind) => a.click(kind));
     this.frame();
     this.root.append(this.touch, el('div.scrim'), this.main, this.bar, this.nav, this.toastBox, this.near.root, this.mail.root);
@@ -195,6 +200,11 @@ export class Home implements Desk {
     this.stash.wants(page);
     if (this.isAfter) this.show('stash');
     else this.go('stash');
+  }
+
+  public plan(part: Part): void {
+    this.town.wants(part);
+    this.go('town');
   }
 
   public closet(): void {
@@ -343,7 +353,7 @@ export class Home implements Desk {
     this.bar.querySelector('.dials')!.classList.toggle('on', this.tab === 'settings' && !this.isAfter);
     this.nav.hidden = this.isAfter;
     if (this.isAfter) return;
-    const dots: Partial<Record<Tab, boolean>> = { stash: cells(p.stash) >= STASH_COLS * STASH_ROWS || BOOK.some((x) => calls(p, x)), town: ready(p) > 0 };
+    const dots: Partial<Record<Tab, boolean>> = { stash: cells(p.stash) >= STASH_COLS * stashRows(p) || BOOK.some((x) => calls(p, x)), town: ready(p) > 0 || within(p) };
     let to: HTMLElement | null = null;
     this.turns.forEach((t, n) => (t.innerHTML = menuKey(TURN[n])));
     for (const b of this.nav.querySelectorAll<HTMLElement>('button')) {

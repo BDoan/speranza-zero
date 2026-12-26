@@ -4,6 +4,7 @@ import type { Known } from '../../engine/guest';
 import type { FreeArea } from '../../engine/glide';
 import { LobbyView } from '../../engine/lobby';
 import { LifterLoadout, LifterProfile, RaidMode, TraderId, WeaponBuild, WeaponPlatformId, WeatherCondition } from '../../types/game';
+import type { Part } from '../../world/base';
 import { el, esc, money } from '../dom';
 import { find, showGear } from '../finds';
 import { icon } from '../icons';
@@ -45,6 +46,8 @@ export interface HomeActions extends SettingsActions {
   dress(l: LifterLoadout): void;
   /** Puts on the clothes of somebody who was caught, who then has a word to say about it, or one's own. */
   clothe(name?: string): void;
+  /** A part of the base has just been built up: everybody looks at it. */
+  built(part: Part): void;
   drag(dx: number, dy: number): void;
   portraits(): Record<TraderId, string>;
   /** Lets somebody at home say this line of theirs. Comes back when they begin, with the seconds it takes them, or with 0 when they were cut short. */
@@ -81,6 +84,8 @@ export interface Desk {
   letter(m: Mail, done: () => void): void;
   /** Opens the album, at this page. */
   album(page?: string): void;
+  /** Opens the plan of a part of the base. */
+  plan(part: Part): void;
   /** Opens the wardrobe. */
   closet(): void;
   /** The part of the screen that no plate covers: there the figure stands. */
@@ -106,7 +111,7 @@ export interface Page {
   press?(n: number): void;
 }
 
-export const coins = (n: number): string => `<span class="coin">${icon('token')}${money(n)}</span>`;
+export const coins = (n: number): string => `<span class="coin">${n ? icon('token') + money(n) : 'FREE'}</span>`;
 
 /** The title over a page. Its letters rise out of the line. */
 export function head(title: string, ...more: (HTMLElement | null)[]): HTMLElement {

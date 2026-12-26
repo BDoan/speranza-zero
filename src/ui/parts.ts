@@ -1,11 +1,14 @@
 import { isGear } from '../systems/armory';
 import { LootItem } from '../types/game';
 import { el, esc, money } from './dom';
-import { isNew, show } from './finds';
+import { isNew, isWanted, show } from './finds';
 import { icon } from './icons';
 
 /** On a thing that was never carried home before. */
 export const NEW = '<mark class="new">NEW</mark>';
+
+/** On a thing that the player has starred something for. */
+export const WANTED = `<mark class="star">${icon('star')}</mark>`;
 
 interface Tiles {
   chosen?: string | null;
@@ -13,6 +16,8 @@ interface Tiles {
   cls?: string;
   /** What was never carried home before, when the scrapbook does not know it any more. */
   fresh?: (i: LootItem) => boolean;
+  /** What gets a star: in the valley what is still missing, on the shelves what is put by. */
+  star?: (i: LootItem) => boolean;
 }
 
 /** The picture of a thing; a tap shows it from close up. */
@@ -47,6 +52,7 @@ function tile(i: LootItem, style: string, opts: Tiles): HTMLElement {
   const b = el(`button.tile.${i.rarity}${opts.chosen === i.id ? '.chosen' : ''}`, { style, 'data-item': i.id, 'data-name': i.name, 'aria-label': `${i.name}, worth ${i.value}` });
   show(b, i).append(el('small', {}, money(i.value)));
   if ((opts.fresh ?? isNew)(i)) b.insertAdjacentHTML('beforeend', NEW);
+  if ((opts.star ?? isWanted)(i)) b.insertAdjacentHTML('beforeend', WANTED);
   if (opts.onTap) b.addEventListener('click', () => opts.onTap!(i));
   return b;
 }
@@ -56,6 +62,7 @@ export function row(i: LootItem, onTap: (i: LootItem) => void): HTMLElement {
   const b = el(`button.line.${i.rarity}`, { 'data-item': i.id });
   b.append(show(el('i'), i), el('span', {}, i.name), el('b', {}, money(i.value)));
   if (isNew(i)) b.firstElementChild!.insertAdjacentHTML('beforeend', NEW);
+  if (isWanted(i)) b.firstElementChild!.insertAdjacentHTML('beforeend', WANTED);
   b.addEventListener('click', () => onTap(i));
   return b;
 }

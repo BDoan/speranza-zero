@@ -570,6 +570,35 @@ textarea.report {
   font-size: 9px;
 }
 
+/* Needed for something that the player has starred. */
+mark.star {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 0 4px;
+  background: var(--amber);
+  color: var(--ink);
+}
+
+mark.star .ic {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+
+.line mark.star,
+.card mark.star {
+  right: auto;
+  left: 0;
+  top: auto;
+  bottom: 0;
+}
+
 /* ---------------------------------------------------------------- switches, sliders, choices */
 
 .switch {

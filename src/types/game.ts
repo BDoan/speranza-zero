@@ -4,6 +4,7 @@
  * on the screen are in `config/names.ts`, `systems/armory.ts` and in the item list below.
  */
 import type { Pet } from '../config/dogs';
+import type { Part } from '../world/base';
 
 export type WeaponPlatformId =
   | 'carbine74'
@@ -148,6 +149,12 @@ export interface HideoutState {
   /** Who waits at home: `config/dogs.ts`. */
   dog?: Pet;
   scrapbook?: Scrapbook;
+  /** How far the other parts of the base are built, besides the workbench and the sick bay: `config/works.ts`. */
+  built?: Partial<Record<Part, number>>;
+  /** What the player is saving things for, by its id: a part of the base, a recipe, a meal. */
+  stars?: string[];
+  /** Dinner before the next raid: `config/meals.ts`. */
+  meal?: string;
   /** What is open for broken furniture, by who wrote: how many letters came, and what they add up to. */
   owed?: Record<string, [letters: number, sum: number]>;
 }

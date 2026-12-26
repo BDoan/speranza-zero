@@ -82,9 +82,14 @@ export function findFreePlacement(
   return null;
 }
 
+/** Rows of floor in front of the shelves. Nobody has ever needed that many. */
+const FLOOR = 40;
+/** It did not fit on the shelves and lies in front of them. */
+export const onFloor = (i: LootItem, rows: number): boolean => (i.gy ?? 0) >= rows;
+
 /**
  * Ensures every item in an array has valid non-overlapping (gx, gy, rotated) coordinates.
- * Automatically repairs legacy M1 items without grid positions.
+ * Automatically repairs legacy M1 items without grid positions. What does not fit lies on the floor: in the rows below.
  */
 export function normalizeGridItems(items: LootItem[], cols: number, rows: number): LootItem[] {
   const placed: LootItem[] = [];
@@ -105,38 +110,18 @@ export function normalizeGridItems(items: LootItem[], cols: number, rows: number
         item.rotated = slot.rotated;
         placed.push(item);
       } else {
-        // Fallback: retain item even if grid is full so loot is never silently lost
-        item.gx = 0;
-        item.gy = 0;
-        placed.push(item);
+        const floor = placed.filter((i) => onFloor(i, rows)).map((i) => ({ ...i, gy: i.gy! - rows }));
+        const free = findFreePlacement(floor, cols, FLOOR, item.w, item.h) ?? { gx: 0, gy: FLOOR, rotated: false };
+        placed.push({ ...item, ...free, gy: free.gy + rows });
       }
     }
   }
   return placed;
 }
 
-/**
- * Sorts a bag: the largest things first, then the most valuable.
- */
-export function autoSortGrid(items: LootItem[], cols: number, rows: number): LootItem[] {
-  const sorted = [...items].sort((a, b) => {
-    const areaDiff = b.w * b.h - a.w * a.h;
-    if (areaDiff !== 0) return areaDiff;
-    return b.value - a.value;
-  });
-  const packed: LootItem[] = [];
-  for (const raw of sorted) {
-    const item = { ...raw };
-    const slot = findFreePlacement(packed, cols, rows, item.w, item.h);
-    if (slot) {
-      item.gx = slot.gx;
-      item.gy = slot.gy;
-      item.rotated = slot.rotated;
-    }
-    packed.push(item);
-  }
-  return packed;
-}
+/** Puts everything on the shelves as well as it goes, the biggest and dearest first. The rest lies on the floor. */
+export const tidy = (items: LootItem[], cols: number, rows: number): LootItem[] =>
+  normalizeGridItems([...items].sort((a, b) => b.w * b.h - a.w * a.h || b.value - a.value).map((i) => ({ ...i, gx: undefined, gy: undefined, rotated: false })), cols, rows);
 
 /** Puts everything in its place, the biggest first. Null when it does not fit. */
 export function pack(items: LootItem[], cols: number, rows: number): LootItem[] | null {

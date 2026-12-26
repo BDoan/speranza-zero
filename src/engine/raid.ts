@@ -16,6 +16,7 @@ import { Gadgets } from '../combat/gadgets';
 import { Kit } from '../combat/kit';
 import { Knacks } from '../combat/knacks';
 import { Oddities } from '../combat/oddities';
+import type { Perks } from '../combat/perks';
 import { Shots, ShotSpec } from '../combat/shots';
 import { Damage, enemies, firstTarget, HitResult, Target } from '../combat/targets';
 import { Line, VOICES } from '../config/lines';
@@ -61,6 +62,8 @@ export interface RaidSetup {
   free: boolean;
   /** Whose clothes the player wears. */
   outfit?: string;
+  /** What comes along from home: dinner, and help over the radio. */
+  boons?: Partial<Perks>[];
   /** The rivals whose faces are not new to the player. */
   known?: readonly string[];
   /** Has never come home before, and is shown the way. */
@@ -232,7 +235,7 @@ export class Raid implements Arena {
     root.add(this.scene);
     this.pouch = setup.pouch.map((i) => ({ ...i }));
     this.skill = Math.min(1.45, 1 + 0.06 * (setup.rank - 1));
-    this.player = new Player(this, rack, setup.loadout, setup.outfit);
+    this.player = new Player(this, rack, setup.loadout, setup.outfit, setup.boons);
     this.player.threat = Math.min(1.6, 0.92 + 0.09 * (setup.rank - 1));
     this.metrics = { arcKills: 0, waspRotorsBroken: 0, leaperKilled: false, bastionKilled: false, bastionTurretsBroken: 0, rivalKills: 0, suppressedKills: 0, trucesFormed: 0, cratesSearched: 0, weather: setup.weather };
     this.arsenal = new Arsenal(this, {

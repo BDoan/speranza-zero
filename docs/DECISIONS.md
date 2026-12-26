@@ -588,3 +588,14 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   plate, and they are the same pages. The camera glides from the lifter's back to the page and back. The dog has no use that one could lose: it is there to be liked.
 - **Consequences:** Whatever is built later needs a spot in the house as well as a page. The base has a floor and solid things of its own (`HouseData.alone`), so nothing in it can
   change a raid. Two places that are far apart cannot be seen in one flight of the camera, so it gets dark between the station's road and the base.
+
+## ADR-059: Finds are for building and making, and a star says for what
+- **Status:** Accepted (26 December 2026; the owner asked for "a use for the items collected in raids other than selling them. Use them for upgrades, tasks, recipes to make weapons and gear" and for
+  "storage that can be expanded". The six parts, the meals, the stars and Henk's broom were our own idea).
+- **Context:** Everything carried home was sold. A list of materials can make that worse: one has to remember what is needed for what, and sells the wrong thing.
+- **Decision:** Named finds, not abstract materials: a kennel needs a bathrobe and a tin of barley, and the line under each says where such a thing lies. The player stars up to four plans, and the game does the
+  remembering: it marks what is missing in the valley and keeps back what is put by. Making a thing costs about two thirds of buying it. Nothing that is built adds damage or health; it saves money and time, or
+  tells more. Meals are the exception, and last for one raid.
+- **Consequences:** Shelves have to be able to be full. What does not fit is never lost without a word: it lies on the floor of the stash, the page after the raid, the stash and the page RAID say so, and only the
+  next ride down turns it into money, at half its price. Whoever adds a find should ask what it is good for; whoever adds a recipe checks its price against the shop.
+

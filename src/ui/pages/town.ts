@@ -3,25 +3,33 @@ import { BREEDS, DOG_NAME_LONG, DOG_NAMES, DOGS, FIRST_DOG } from '../../config/
 import type { Offer } from '../../engine/camp';
 import { LobbyView } from '../../engine/lobby';
 import type { Trick } from '../../ai/hound';
-import { gearOf } from '../../systems/armory';
-import { CATEGORY_NAME, claim, CONTRACTS, CRAFT_RECIPES, getContractState, giveLinePart, incrementContractMetric, LINE, stationPrice, STATION_TOP, takeFor, TRADERS } from '../../systems/hideoutData';
-import { normalizeGridItems, STASH_COLS, STASH_ROWS } from '../../systems/stashGrid';
-import { heard, next } from '../../systems/turns';
-import { createDefaultProfile, LifterProfile, TraderId, WeaponPlatformId } from '../../types/game';
+import { claim, CONTRACTS, getContractState, giveLinePart, LINE, TRADERS } from '../../systems/hideoutData';
+import { needName, takeFor } from '../../systems/needs';
+import { heard, next as turn } from '../../systems/turns';
+import { within } from '../../systems/stars';
+import { LifterProfile, TraderId } from '../../types/game';
+import type { Part } from '../../world/base';
 import { el, esc, money } from '../dom';
 import { icon } from '../icons';
 import { ui } from '../scale';
 import { capFor, keyed } from '../caps';
 import { button, progress } from '../parts';
-import { buyRow, coins, Desk, gunPicture, head, Page } from './desk';
+import { Bench } from './bench';
+import { buyRow, coins, Desk, head, Page } from './desk';
+import { Kitchen } from './kitchen';
 import { Talk } from './talk';
+import { next, Works } from './works';
 import './town.css';
 
-type Place = TraderId | 'bench' | 'line' | 'walk' | 'dog' | 'scope';
+type Place = TraderId | 'bench' | 'line' | 'walk' | 'dog' | 'scope' | 'kitchen' | 'build';
 
+/** The door plates: in front of the station, and in the base. */
 const PLACES: Place[] = ['shani', 'vittore', 'dottore', 'bench', 'line'];
+const ROOMS: Place[] = ['shani', 'vittore', 'dottore', 'bench', 'kitchen', 'build', 'dog'];
+/** What the camera shows while the plan of a part is open. */
+const SIGHTS: Record<Part, LobbyView> = { stash: 'stash', bench: 'bench', med: 'med', kennel: 'kennel', kitchen: 'kitchen', radio: 'radio' };
 /** What the door plates of the places say that belong to nobody, and their sign. */
-const SIGNS: Partial<Record<Place, [string, string]>> = { bench: ['WORKBENCH', 'bench'], line: ['NEW LINE', 'lift'], dog: ['DOG', 'dog'] };
+const SIGNS: Partial<Record<Place, [string, string]>> = { bench: ['BENCH', 'bench'], line: ['NEW LINE', 'lift'], kitchen: ['KITCHEN', 'fork'], build: ['BUILD', 'tool'], dog: ['DOG', 'dog'] };
 const TRICKS: [Trick, string][] = [['sit', 'SIT'], ['lie', 'DOWN'], ['roll', 'ROLL'], ['beg', 'BEG'], ['speak', 'SPEAK']];
 /** The player has walked about in the base before. */
 const WALKED = 'walked';
@@ -48,13 +56,27 @@ export class TownPage implements Page {
   /** The door plates come in with the page, not again with every person. */
   private fresh = true;
   private talk: Talk;
+  private works: Works;
+  private bench: Bench;
+  private kitchen: Kitchen;
+  /** The plan that somebody asked for from outside. */
+  private asked: Part | null = null;
 
   constructor(private d: Desk) {
     this.talk = new Talk(d);
+    this.works = new Works(d);
+    this.bench = new Bench(d);
+    this.kitchen = new Kitchen(d);
   }
 
   public view(): LobbyView {
+    if (this.at === 'build') return this.works.part ? SIGHTS[this.works.part] : 'plans';
     return this.at === 'walk' ? 'base' : this.at;
+  }
+
+  /** The next time the page opens, the plan of this part lies on it. */
+  public wants(part: Part): void {
+    this.asked = part;
   }
 
   public get walks(): boolean {
@@ -64,7 +86,9 @@ export class TownPage implements Page {
   public enter(): void {
     this.fresh = true;
     if (this.d.a.walk()) {
-      this.at = 'walk';
+      this.at = this.asked ? 'build' : 'walk';
+      this.works.pick(this.asked);
+      this.asked = null;
       this.meet();
       return;
     }
@@ -84,7 +108,7 @@ export class TownPage implements Page {
     const p = this.d.a.profile();
     if (this.at === 'scope') return this.scope();
     const { at } = this;
-    const body = at === 'walk' ? this.walk() : at === 'dog' ? this.kennel(p) : at === 'bench' ? this.bench(p) : at === 'line' ? this.line(p) : this.trader(p, at);
+    const body = at === 'walk' ? this.walk() : at === 'dog' ? this.kennel(p) : at === 'bench' ? this.workbench() : at === 'kitchen' ? this.eat() : at === 'build' ? this.build(p) : at === 'line' ? this.line(p) : this.trader(p, at);
     if (at in TRADERS) body.append(this.talk.stage(at as TraderId));
     // From everywhere it is one step back to the walk.
     if (at !== 'walk' && this.d.a.walk()) body.querySelector('.head')!.prepend(this.back());
@@ -129,7 +153,7 @@ export class TownPage implements Page {
       (this.stick.firstElementChild as HTMLElement).style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
     }
     if (this.hint && w.strolls()) {
-      next(WALKED, 2);
+      turn(WALKED, 2);
       this.hint.remove();
       this.hint = null;
     }
@@ -215,7 +239,8 @@ export class TownPage implements Page {
         el('div.tricks', {}, ...TRICKS.map(([id, label]) => button(label, () => d.a.walk()?.trick(id)))),
         el('h3', {}, 'WHICH ONE IS IT?'),
         ...list,
-        el('p.hint', {}, 'It costs nothing to change your mind. The dog will not hold it against you.')
+        el('p.hint', {}, 'It costs nothing to change your mind. The dog will not hold it against you.'),
+        next(d, 'kennel', () => this.plan('kennel'))
       )
     );
   }
@@ -226,7 +251,7 @@ export class TownPage implements Page {
   private doors(p: LifterProfile, moving: boolean): HTMLElement {
     const { a } = this.d;
     const faces = a.portraits();
-    const all: Place[] = a.walk() ? [...PLACES, 'dog'] : PLACES;
+    const all = a.walk() ? ROOMS : PLACES;
     return el(
       'div.doorplates',
       {},
@@ -238,7 +263,7 @@ export class TownPage implements Page {
           a.click();
           this.to(id, n > all.indexOf(this.at) ? 1 : -1);
         } });
-        b.innerHTML = `${who ? `<img alt="" src="${faces[id as TraderId]}">` : icon(sign)}<span>${label}</span>${who && ready(p, id as TraderId) ? '<u></u>' : ''}`;
+        b.innerHTML = `${who ? `<img alt="" src="${faces[id as TraderId]}">` : icon(sign)}<span>${label}</span>${(who && ready(p, id as TraderId)) || (id === 'build' && within(p)) ? '<u></u>' : ''}`;
         return b;
       })
     );
@@ -275,58 +300,53 @@ export class TownPage implements Page {
         el('p.bio', {}, el('b', {}, t.role), t.bio),
         el('div.trust', {}, el('span', {}, 'TRUST'), progress(Math.min(1, rep / 50)), el('b', {}, `+${Math.round(Math.min(25, rep / 2))} %`)),
         el('h3', {}, 'JOBS'),
-        ...(list.length ? list : [el('p.hint', {}, 'No more jobs for now.')])
+        ...(list.length ? list : [el('p.hint', {}, 'No more jobs for now.')]),
+        ...(id === 'dottore' ? [el('h3', {}, 'MEDICINE'), ...this.bench.list('sick'), next(this.d, 'med', () => this.plan('med'))] : []),
+        id === 'shani' ? next(this.d, 'radio', () => this.plan('radio')) : null
       )
     );
   }
 
-  private bench(p: LifterProfile): HTMLElement {
-    const list: HTMLElement[] = [];
-    for (const st of ['workbench', 'medstation'] as const) {
-      const lvl = st === 'workbench' ? p.hideout.workbenchLevel : p.hideout.medStationLevel;
-      list.push(el('h3', {}, `${st === 'workbench' ? 'GUNS AND VESTS' : 'SICK BAY'} · LEVEL ${lvl}`));
-      for (const r of CRAFT_RECIPES.filter((x) => x.station === st)) {
-        const items = r.needs ? takeFor(p, r.needs.category, r.needs.n) : [];
-        const locked = lvl < r.minLevel;
-        const gun = gearOf('gun').find((g) => r.id === `craft_${g.id}`);
-        const look = gun ? gunPicture(this.d.a, { ...createDefaultProfile().loadout.weapon, platform: gun.id as WeaponPlatformId }, false) : r.icon;
-        const b = buyRow(this.d, look, r.title, r.subtitle, r.costCredits, () => {
-          if (locked || !items) return false;
-          p.credits -= r.costCredits;
-          p.stash = p.stash.filter((i) => !items.includes(i));
-          const text = r.make(p);
-          p.stash = normalizeGridItems(p.stash, STASH_COLS, STASH_ROWS);
-          p.hideout.craftsCompleted++;
-          incrementContractMetric(p, 'crafts', 1);
-          this.d.toast(text, 'good');
-          return true;
-        });
-        if (locked || !items) b.classList.add('locked');
-        // What goes into it: how many are in the stash, of how many.
-        const need = r.needs;
-        const have = need ? p.stash.filter((i) => i.category === need.category || i.templateId === need.category).length : 0;
-        const line = el(`em.need${locked || !items ? '.lacks' : ''}`);
-        line.innerHTML = locked ? `${icon('lock')}Level ${r.minLevel}` : need ? `${icon(items ? 'check' : 'stash')}${Math.min(have, need.n)} / ${need.n} ${esc(CATEGORY_NAME[need.category])}` : '';
-        if (line.innerHTML) b.children[1].append(line);
-        list.push(b);
-      }
-      if (lvl < STATION_TOP) {
-        list.push(
-          buyRow(this.d, 'tool', `Raise to level ${lvl + 1}`, st === 'workbench' ? 'More things to make' : 'More medicine to make', stationPrice(lvl), () => {
-            p.credits -= stationPrice(lvl);
-            if (st === 'workbench') p.hideout.workbenchLevel++;
-            else p.hideout.medStationLevel++;
-            return true;
-          })
-        );
-      }
-    }
-    return el('section.page.side.town', {}, head('WORKBENCH'), el('div.scroll.stack', {}, ...list));
+  private workbench(): HTMLElement {
+    return el(
+      'section.page.side.town.plans',
+      {},
+      head('WORKBENCH'),
+      this.bench.tabs(),
+      el('div.scroll.stack', {}, next(this.d, 'bench', () => this.plan('bench')), ...this.bench.list())
+    );
+  }
+
+  private eat(): HTMLElement {
+    return el('section.page.side.town.plans', {}, head('KITCHEN'), el('div.scroll.stack', {}, ...this.kitchen.list(), next(this.d, 'kitchen', () => this.plan('kitchen'))));
+  }
+
+  /** What can be built up in the whole house, and what the whole town builds together. */
+  private build(p: LifterProfile): HTMLElement {
+    const h = p.hideout;
+    const line = button('', () => {
+      this.d.a.click();
+      this.to('line');
+    }, '.extend', 'lift');
+    line.querySelector('span')!.replaceChildren('THE NEW LINE', el('small', {}, `${h.caravanParts} of ${h.caravanGoal} parts in place`));
+    line.insertAdjacentHTML('beforeend', icon('right'));
+    return el(
+      'section.page.side.town.plans',
+      {},
+      head('BUILD'),
+      el('div.scroll.stack', {}, el('p.hint', {}, 'Bring home what is asked for here, and this place grows.'), ...this.works.list(), line)
+    );
+  }
+
+  /** Opens the plan of a part. */
+  public plan(part: Part): void {
+    this.works.pick(part);
+    this.to('build');
   }
 
   private line(p: LifterProfile): HTMLElement {
     const h = p.hideout;
-    const part = takeFor(p, LINE.needs, 1);
+    const part = takeFor(p, LINE.needs);
     const clamps = el('div.clamps');
     clamps.innerHTML = Array.from({ length: h.caravanGoal }, (_, i) => `<i class="${i < h.caravanParts ? 'on' : ''}"></i>`).join('');
     return el(
@@ -339,11 +359,9 @@ export class TownPage implements Page {
         el('p.bio', {}, `The old cable will not hold for ever. ${GAME.town} is hanging a second one, clamp by clamp. Every part you give brings it closer, and when it is done the town pays for a feast and for you.`),
         el('div.tally', {}, el('b', {}, `${h.caravanParts}`), el('span', {}, `OF ${h.caravanGoal} PARTS IN PLACE`)),
         clamps,
-        buyRow(this.d, 'cable_clamp', 'Put in one part', part ? `Uses ${part[0].name} from your stash. ${LINE.xp} experience` : `Needs something from ${CATEGORY_NAME[LINE.needs]} in your stash`, LINE.partCredits, () => {
-          if (!part) return false;
-          p.credits -= LINE.partCredits;
-          p.stash = p.stash.filter((i) => i !== part[0]);
+        buyRow(this.d, 'cable_clamp', 'Put in one part', part ? `Uses ${part[0].name} from your stash. ${LINE.xp} experience` : `Needs something from ${needName(LINE.needs[0][0])} in your stash`, LINE.partCredits, () => {
           const done = giveLinePart(p);
+          if (done === null) return false;
           this.d.toast(done ? `The line is finished! ${money(LINE.reward)} tokens` : 'One more part in place', 'good');
           return true;
         }),

@@ -2,7 +2,7 @@ import { script } from '../../config/lines';
 import { Leaf, SAYS, WHERE } from '../../config/scrapbook';
 import { LobbyView } from '../../engine/lobby';
 import { isGear } from '../../systems/armory';
-import { CATEGORY_NAME } from '../../systems/hideoutData';
+import { needName } from '../../systems/needs';
 import { ALL, BOOK, calls, found, has, lookAt, scrapbookOf, takePrize, waits } from '../../systems/scrapbook';
 import { LifterProfile, LOOT_TEMPLATES, LootItem, LootRarity } from '../../types/game';
 import { CloseUp } from '../closeup';
@@ -57,7 +57,7 @@ export function closeUp(p: LifterProfile, id: string): CloseUp {
   const n = scrapbookOf(p).had[id] ?? 0;
   const base = { w, h, quick: find(id), sharp: () => sharp(id) };
   if (!n) return { ...base, dark: true, rarity: t.rarity, kind: 'NOT FOUND YET', title: '? ? ?', text: WHERE[id] ?? '', hand: true };
-  return { ...base, rarity: t.rarity, kind: CATEGORY_NAME[t.category].toUpperCase(), title: t.name, text: t.description, facts: [['WORTH', money(t.value)], ['CARRIED HOME', `×${n}`]] };
+  return { ...base, rarity: t.rarity, kind: needName(t.category).toUpperCase(), title: t.name, text: t.description, facts: [['WORTH', money(t.value)], ['CARRIED HOME', `×${n}`]] };
 }
 
 /** Shows one of these things from close up, and the others after it. */

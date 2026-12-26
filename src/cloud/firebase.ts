@@ -17,7 +17,6 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { createDefaultProfile, DEFAULT_HIDEOUT, LifterProfile, LootItem, RaidLogEntry } from '../types/game';
-import { normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from '../systems/stashGrid';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -161,7 +160,7 @@ function serializeProfileDoc(profile: LifterProfile, uid: string) {
   };
 }
 
-/** Throws when the save cannot be read: a new game in its place would soon be written over it. */
+/** Throws when the save cannot be read: a new game in its place would soon be written over it. What is in it is put in order by `repair()`. */
 function deserializeProfileDoc(data: Record<string, unknown>, uid: string): LifterProfile {
   const fallback = createDefaultProfile(uid);
   const loadout = typeof data.loadoutJson === 'string' ? JSON.parse(data.loadoutJson) : fallback.loadout;
@@ -180,8 +179,8 @@ function deserializeProfileDoc(data: Record<string, unknown>, uid: string): Lift
     arcKills: typeof data.arcKills === 'number' ? data.arcKills : 0,
     rivalEncounters: typeof data.rivalEncounters === 'number' ? data.rivalEncounters : 0,
     loadout: { ...fallback.loadout, ...loadout },
-    stash: normalizeGridItems(rawStash, STASH_COLS, STASH_ROWS),
-    securePouch: normalizeGridItems(rawPouch, POUCH_COLS, POUCH_ROWS),
+    stash: rawStash,
+    securePouch: rawPouch,
     hideout: {
       ...DEFAULT_HIDEOUT,
       ...hideout,

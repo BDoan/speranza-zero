@@ -16,6 +16,7 @@ import { Person } from '../entities/people';
 import { Shape } from '../entities/robots';
 import { wornOf } from '../entities/worn';
 import { jet, vent } from '../fx/arsenal';
+import { toot } from '../fx/oddities';
 import { AmmoId, ComputedWeaponStats, MedPouch, LifterLoadout, WeaponBuild } from '../types/game';
 import { BLOCKS_EYES } from '../world/solids';
 
@@ -253,9 +254,11 @@ export class Player implements Target {
     rack: GunRack,
     public readonly loadout: LifterLoadout,
     /** Whose clothes these are. */
-    outfit?: string
+    outfit?: string,
+    /** What the lifter has eaten, and who watches over them from home. */
+    public readonly boons: Partial<Perks>[] = []
   ) {
-    this.perks = perksOf(loadout);
+    this.perks = perksOf(loadout, boons);
     this.person = new Person({ ...yourLook(loadout.armorClass, outfit), worn: wornOf(loadout) }, true);
     this.stats = this.weigh();
     this.gun = GUNS[loadout.weapon.platform];
@@ -1050,14 +1053,21 @@ export class Player implements Target {
     if (this.alive && up > 1.5) this.feet.toss(Math.min(up, Math.sqrt(2 * PULL * room)));
   }
 
-  /** The kettle on the back lets go. */
+  /** The kettle on the back lets go, or something else does. */
   private leap(): void {
     const A = this.arena;
     this.toss(this.perks.leap);
-    this.steam = 0.4;
-    vent(A.fx, this.person.bone('spine_01', nozzle), this.pos);
-    A.sound.play('kettle', null, 0.8, rnd(0.95, 1.08));
-    A.sound.quips.say('kettle', 0.3);
+    if (this.loadout.pack === 'kettle') {
+      this.steam = 0.4;
+      vent(A.fx, this.person.bone('spine_01', nozzle), this.pos);
+      A.sound.play('kettle', null, 0.8, rnd(0.95, 1.08));
+      A.sound.quips.say('kettle', 0.3);
+    } else {
+      // Grandma's beans.
+      const back = this.person.root.rotation.y + Math.PI;
+      toot(A.fx, this.person.bone('pelvis', nozzle), v0.set(Math.sin(back) * 0.6, -0.8, Math.cos(back) * 0.6), 0.5);
+      A.sound.play('toot', null, 0.75, rnd(0.8, 1.25));
+    }
     A.noise(this.pos, 16, this, 'steps');
     buzz(30);
   }

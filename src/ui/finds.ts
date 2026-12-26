@@ -66,6 +66,14 @@ export function collector(k: (id: string) => boolean): void {
 /** Never carried home before. */
 export const isNew = (i: LootItem): boolean => !isGear(i) && !known(i.templateId);
 
+let wishes: (i: LootItem) => boolean = () => false;
+/** Whoever knows what the player is saving things for. */
+export function wisher(w: (i: LootItem) => boolean): void {
+  wishes = w;
+}
+/** Still missing for something that the player has starred. */
+export const isWanted = (i: LootItem): boolean => !isGear(i) && wishes(i);
+
 type Camera = (key: string) => string | Promise<string>;
 let camera: Camera | null = null;
 /** Photographs of gear by its key in the armory; empty for what has no shape of its own. */

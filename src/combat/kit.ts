@@ -207,7 +207,7 @@ export class Kit {
   public dress(key: string): void {
     const p = this.me;
     put(p.loadout, key);
-    p.perks = perksOf(p.loadout);
+    p.perks = perksOf(p.loadout, p.boons);
     p.person.wear({ ...p.person.outfit, worn: wornOf(p.loadout) });
     this.look();
   }
