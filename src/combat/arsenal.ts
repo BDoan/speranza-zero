@@ -6,7 +6,7 @@ import { Loop } from '../audio/sound';
 import { T } from '../config/tuning';
 import type { Player } from '../engine/player';
 import { Person } from '../entities/people';
-import { cloudburst, lightning, lob, steam, strike, thunderclap, toll } from '../fx/arsenal';
+import { cloudburst, feathers, lightning, lob, steam, strike, thunderclap, toll } from '../fx/arsenal';
 import { WeaponPlatformId } from '../types/game';
 import { EntityLight } from '../world/materials';
 import { CANISTERS, GUNS } from './ballistics';
@@ -22,6 +22,9 @@ import { Trick } from './trick';
 const RAD = Math.PI / 180;
 /** Seconds within which the Bellringer has to ring again. */
 const RINGS_FOR = 6;
+/** How much harder the last round of a Last Word hits. */
+const LAST = 3;
+const CONFETTI = ['#ff4f8b', '#ffd23a', '#3fe0c5', '#ffffff', '#ff8a2a', '#9b6bff'];
 /** Metres a lightning jumps from one to the next, and what is left of it each time. */
 const JUMP = 7.5;
 const JUMPS = [1, 0.75, 0.6, 0.5];
@@ -77,7 +80,8 @@ export class Arsenal {
   /** Seconds since the trigger of a gun with lightning was last held, for its hum. */
   private zapped = 9;
   private rivets = new Riveter(this);
-  private tricks: Partial<Record<WeaponPlatformId, Trick>> = { hush: new Hush(this), riveter: this.rivets, stoker: new Stoker(this), breakwater: new Breakwater(this) };
+  private stoker = new Stoker(this);
+  private tricks: Partial<Record<WeaponPlatformId, Trick>> = { hush: new Hush(this), riveter: this.rivets, stoker: this.stoker, breakwater: new Breakwater(this) };
   private told = new Set<string>();
 
   constructor(
@@ -120,7 +124,14 @@ export class Arsenal {
 
   /** How much harder the next bullet hits. */
   public get boost(): number {
+    // The last word is the loudest.
+    if (this.last) return LAST;
     return this.gun === 'bellringer' ? 1 + 0.35 * this.rings : 1;
+  }
+
+  /** The round that has just left was the last one in a Last Word. */
+  private get last(): boolean {
+    return this.gun === 'lastword' && this.me.mag === 0;
   }
 
   /** What the ring round the aim shows. */
@@ -151,6 +162,15 @@ export class Arsenal {
       // Two barrels fired at the floor are a jump.
       if (dir.y < -0.8) p.toss(g.push * 0.8);
       if (this.shove(g.push) && g.rolls) p.load();
+    }
+    if (this.gun === 'partypopper') {
+      feathers(A.fx, e.copy(muzzle).addScaledVector(dir, 0.5), Math.round(34 * A.fx.much) + 8, CONFETTI, false);
+      A.sound.play('toot', null, 0.5, 1 + Math.random() * 0.4);
+    }
+    if (this.last) {
+      thunderclap(A.fx, muzzle, dir);
+      A.fx.shake += 0.3;
+      A.sound.play('ringer-big', null, 0.45, 0.7);
     }
     if (g.kickback) p.vel.addScaledVector(way.copy(dir).setY(0), -g.kickback);
     if (this.gun === 'riveter') this.rivets.fired();
@@ -339,7 +359,7 @@ export class Arsenal {
     this.lobWay(dir, eye, muzzle);
     const speed = v.length();
     this.arena.shoot({
-      from: p, gun: 'cloudburst', kind: 'canister', at: from, dir: v.divideScalar(speed), speed, damage: 0, pen: 45, shield: 1, armor: 1,
+      from: p, gun: this.gun, kind: 'canister', at: from, dir: v.divideScalar(speed), speed, damage: 0, pen: 45, shield: 1, armor: 1,
       color: load.color, size: 0.1, burst: { r: load.radius, damage: st.fleshDamage * T.damage.v }, stun: load.stun
     });
   }
@@ -348,7 +368,9 @@ export class Arsenal {
   public burst(s: ShotSpec, at: THREE.Vector3): void {
     if (s.kind !== 'canister') return;
     const A = this.arena;
-    cloudburst(A.fx, at, s.burst!.r, s.color);
+    const flare = s.gun === 'cryforhelp';
+    cloudburst(A.fx, at, s.burst!.r * (flare ? 0.5 : 1), s.color);
+    if (flare) this.kindle(s.from, at);
     if (!s.stun) return;
     A.sound.play('zap', at, 1, 0.7);
     A.fx.ring(at, s.burst!.r * 0.8, '#7fdcff', 0.4, 2.4);
@@ -362,6 +384,18 @@ export class Arsenal {
         const start = at.clone();
         this.arcs.push({ from: (o) => o.copy(start), to: (o) => t.center(o), left: 0.35, power: 1, color: '#58a6ff' });
       }
+    }
+  }
+
+  /** A flare has come down: the floor round it burns. */
+  private kindle(who: Target, at: THREE.Vector3): void {
+    const S = this.arena.solids;
+    for (let i = 0; i < 6; i++) {
+      const r = i ? 1.35 : 0;
+      q.set(at.x + Math.sin(i * 1.257) * r, at.y, at.z + Math.cos(i * 1.257) * r);
+      if (i && !S.clear(at.x, at.y + 0.3, at.z, q.x, q.y + 0.3, q.z)) continue;
+      q.y = S.height(q.x, q.z, at.y + 0.4);
+      if (at.y - q.y < 3) this.stoker.spill(who, q);
     }
   }
 

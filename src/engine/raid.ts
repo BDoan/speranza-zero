@@ -561,8 +561,8 @@ export class Raid implements Arena {
 
   public owes(name: string): boolean {
     const id = ownGun(name)?.id;
-    const { arms, loadout } = this.player;
-    return !!id && (loadout.weapon.own === id || arms.back?.own === id);
+    const { arms } = this.player;
+    return !!id && arms.all.some((g) => g.build.own === id);
   }
 
   public get guise(): string | null {
@@ -741,7 +741,10 @@ export class Raid implements Arena {
       this.hud.closeAll = true;
     };
     p.onEmpty = () => {
-      if (p.arms.backLeft && p.arms.swap()) return;
+      if (p.arms.backLeft) {
+        p.arms.swap();
+        return;
+      }
       this.events.onFeed('No rounds left. FIRE hits people now. AMMO crates have more: follow the sign.', 'bad');
       this.sound.quips.say('dry', 0.2);
     };
@@ -1522,6 +1525,7 @@ export class Raid implements Arena {
     h.stamina = p.stamina / 100;
     h.mag = p.mag;
     h.magCap = p.stats.magCapacity;
+    h.other = p.arms.backLeft > 0;
     h.reserve = p.reserve;
     h.reload = p.reloadShare;
     h.weapon = p.stats.name;

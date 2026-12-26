@@ -126,7 +126,7 @@ export class Stoker implements Trick {
     if (c.y - floor < 2.2) this.spill(who, c.setY(floor));
   }
 
-  private spill(who: Target, at: THREE.Vector3): void {
+  public spill(who: Target, at: THREE.Vector3): void {
     const old = this.patches.find((x) => x.from === who && x.at.distanceToSquared(at) < PATCH.apart ** 2);
     if (old) {
       old.left = PATCH.long;

@@ -1,6 +1,7 @@
 import { GAME } from '../../config/names';
 import { LobbyView } from '../../engine/lobby';
-import { fillPrice, freeKit, gear, insurePrice, kitWorth, MED_FULL, rebuy, rebuyPrice, worn } from '../../systems/armory';
+import { computeWeaponStats } from '../../combat/ballistics';
+import { fillPrice, freeKit, gear, gunsOf, insurePrice, kitWorth, MED_FULL, rebuy, rebuyPrice, worn } from '../../systems/armory';
 import { floorOf, mealOf, refill, refillPrice } from '../../systems/works';
 import { levelOf, levelShare } from '../../systems/saveGame';
 import { titleOf } from '../../systems/scrapbook';
@@ -128,6 +129,7 @@ export class RaidPage implements Page {
     const p = a.profile();
     const l = id === 'free' ? freeKit() : p.loadout;
     const w = worn(l);
+    const more = gunsOf(l).slice(1).map((g) => esc(computeWeaponStats(g).name)).join(', ');
     const worth = id === 'free' ? 0 : kitWorth(l);
     const b = el(`button.kit${(id === 'own') === own ? '.on' : ''}`, { 'data-kit': id, click: () => {
       p.hideout.kit = id;
@@ -135,7 +137,7 @@ export class RaidPage implements Page {
       a.changed();
       this.d.draw();
     } });
-    b.innerHTML = `<b>${id === 'free' ? 'FREE KIT' : 'MY GEAR'}</b><span>${esc(gear(w.gun)!.name)}<br>${esc(gear(w.armor)!.name)}</span><em class="${worth ? 'warn' : 'good'}">${worth ? `${money(worth)} at stake` : 'Nothing to lose'}</em>`;
+    b.innerHTML = `<b>${id === 'free' ? 'FREE KIT' : 'MY GEAR'}</b><span>${esc(gear(w.gun)!.name)}<br>+ ${more}</span><em class="${worth ? 'warn' : 'good'}">${worth ? `${money(worth)} at stake` : 'Nothing to lose'}</em>`;
     b.querySelector('b')!.after(gunPicture(a, l.weapon, true));
     return b;
   }

@@ -66,6 +66,8 @@ export class HudState {
   public stamina = 1;
   public mag = 0;
   public magCap = 0;
+  /** Another gun still has something in it. */
+  public other = false;
   public reserve = 0;
   public reload = 0;
   public weapon = '';

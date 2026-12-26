@@ -610,10 +610,11 @@ export class Player implements Target {
     this.pitch = Math.min(1.35, this.pitch + k * 0.0042);
     this.yaw += rnd(-1, 1) * k * 0.0016;
     this.bloom = Math.min(1.6, this.bloom + 0.2 * Math.sqrt(k));
-    this.flash = { bullet: 1, blade: 1, canister: 1, arc: 0.3, dart: 0, flame: 0.25, beam: 1 }[this.gun.fires];
+    this.flash = this.gun.soft ? 0 : { bullet: 1, blade: 1, canister: 1, arc: 0.3, dart: 0, flame: 0.25, beam: 1 }[this.gun.fires];
     this.person.recoil(0.6 + 0.4 * k);
     // What is not a bullet looks different: see Arsenal.fired.
-    if (this.gun.fires === 'bullet') {
+    if (this.gun.soft) A.fx.put(v2, null, { life: 0.18, size: 0.07, grow: 0.9, color: '#dfffb0', alpha: 0.4 });
+    else if (this.gun.fires === 'bullet') {
       const power = st.suppressed ? 0.6 : 0.85 + Math.min(2.2, st.recoilKick) * 0.2;
       // Over the sights the flash is close to the eye: smaller, so that it does not hide the target.
       A.fx.muzzle(v2, fwd, power, st.suppressed, power * (1 - 0.45 * this.aimK));

@@ -168,10 +168,15 @@ export class RaidHud {
   }
 
   /** The pictures of the gun in the hands and of the one on the back. */
+  /** The picture of the gun in the hands. */
+  private hand = '';
+
   public arm(url: string, other = ''): void {
     this.pads.arm(url, other);
     this.read.arm(url, other);
-    if (other) this.once('swap', ui.device === 'touch' ? 'Your own gun is on your back now. Tap its picture to change guns.' : `${capFor('swap')} takes the gun on your back.${ui.device === 'mouse' ? ' So does the wheel of the mouse.' : ''}`);
+    const changed = !!this.hand && this.hand !== url;
+    this.hand = url;
+    if (changed) this.once('swap', ui.device === 'touch' ? 'You have more than one gun. Tap the small picture to change.' : `${capFor('swap')} takes the next gun.${ui.device === 'mouse' ? ' So does the wheel of the mouse.' : ''}`);
   }
 
   /** Explains something the first time it matters. */

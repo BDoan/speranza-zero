@@ -9,7 +9,7 @@ import { cells } from '../systems/stashGrid';
 import { LootItem } from '../types/game';
 import { LootBox } from '../world/loot';
 import { capFor, keyed, press } from './caps';
-import { clock, el, esc, Live, money } from './dom';
+import { clock, el, esc, Live, money, roundsLeft } from './dom';
 import { find, show } from './finds';
 import { icon } from './icons';
 import { Chart } from './map/chart';
@@ -29,7 +29,8 @@ export interface SheetActions extends SettingsActions {
   arrow(on: boolean): void;
   giveUp(): void;
   /** The pictures of the gun in the hands and of the one on the back. */
-  guns(): [string, string];
+  /** The pictures of all the guns that the player has, in the order of `Arms.all`. */
+  guns(): string[];
   /** What the map is drawn from. */
   land(): Promise<Land>;
 }
@@ -328,13 +329,12 @@ export class RaidSheets {
 
   /** Which guns the player has, and whether their pictures are there. */
   private inHand(r: Raid): string {
-    const { arms, stats } = r.player;
-    return [stats.name, arms.backName, ...this.act.guns()].join();
+    return [...r.player.arms.all.map((g) => `${g.name}${g.held}`), ...this.act.guns()].join();
   }
 
   private bagSheet(r: Raid): HTMLElement {
     const p = r.player;
-    const [src, other] = this.act.guns();
+    const pictures = this.act.guns();
     this.seen = this.inHand(r);
     const line = (ico: string, label: string, now: number, most: number, cls: string): HTMLElement => {
       const e = el(`div.stat.${cls}`);
@@ -353,13 +353,19 @@ export class RaidSheets {
       });
       return m;
     });
-    const arm = (tag: string, src: string, name: string, ...left: (string | HTMLElement)[]): HTMLElement => el(tag, {}, src ? el('img', { src, alt: '' }) : null, el('b', {}, name), el('span', {}, ...left));
-    const back = p.arms.back ? arm('button.arm.back', other, p.arms.backName, String(p.arms.backLeft)) : null;
-    back?.insertAdjacentHTML('beforeend', capFor('swap') || icon('swap'));
-    back?.addEventListener('click', () => {
-      this.close();
-      p.arms.swap();
+    const arms = p.arms.all.map((g, i) => {
+      const left = [String(g.mag), el('i', {}, `/${roundsLeft(g.reserve)}`)];
+      const e = el(g.held ? 'div.arm' : 'button.arm.back', {}, pictures[i] ? el('img', { src: pictures[i], alt: '' }) : null, el('b', {}, g.name), el('span', {}, ...left));
+      if (g.held) return e;
+      e.insertAdjacentHTML('beforeend', g.name === p.arms.backName ? capFor('swap') || icon('swap') : icon('swap'));
+      e.addEventListener('click', () => {
+        this.close();
+        p.arms.swap(i);
+      });
+      return e;
     });
+    // The one in the hands comes first.
+    arms.sort((a, b) => Number(a.tagName === 'BUTTON') - Number(b.tagName === 'BUTTON'));
     return this.haul(
       r,
       '.bagsheet',
@@ -367,7 +373,7 @@ export class RaidSheets {
         'div.half.worn',
         {},
         el('header', {}, el('h2', {}, 'ON YOU')),
-        el('div.arms', {}, arm('div.arm', src, p.stats.name, String(p.mag), el('i', {}, `/${p.reserve}`)), back),
+        el('div.arms', {}, ...arms),
         line('heal', 'Health', p.hp, p.maxHp, 'hp'),
         line('shield', 'Shield', p.shield, p.maxShield, 'sh'),
         el('h3', {}, 'MEDICINE'),

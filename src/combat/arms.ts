@@ -1,40 +1,54 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import type { Player } from '../engine/player';
 import type { Gun, GunRack } from '../entities/guns';
-import { gearKey, put } from '../systems/armory';
-import { LootItem, WeaponPlatformId } from '../types/game';
-import { computeWeaponStats, fitted } from './ballistics';
+import { stow } from '../entities/stow';
+import { gearKey, gunIn, put } from '../systems/armory';
+import { LootItem, WeaponBuild, WeaponPlatformId } from '../types/game';
+import { computeWeaponStats, fitted, GUNS } from './ballistics';
 
 /** A gun that the player has with them, and what is left in it. */
 interface Arm {
   gun: Gun;
   mag: number;
   reserve: number;
-  /** What it was in somebody's pack. Null for the one from home. */
+  /** What it was in somebody's pack. Null for those from home. */
   item: LootItem | null;
 }
 
-/** Seconds until a gun is on the back and the other one leaves it, and until that one is ready. */
+/** How a gun looks to the outside: for buttons and lists. */
+export interface Carried {
+  build: Gun['build'];
+  name: string;
+  mag: number;
+  reserve: number;
+  held: boolean;
+}
+
+/** Seconds until a gun is away and the other one comes out, and until that one is ready. A small one is there at once. */
 const CHANGE = { over: 0.22, long: 0.5 };
+const DRAW = { over: 0.12, long: 0.26 };
 /** Seconds for which a wish to change guns waits until the hands are free. */
 const PATIENCE = 0.8;
 /** The spare rounds that come with a gun somebody else has been shooting with. */
 const SPARE = 0.5;
 
-const size = new THREE.Vector3();
+const small = (a: Arm): boolean => !!GUNS[a.gun.build.platform].small;
+const rounds = (a: Arm): number => a.mag + a.reserve;
 
 /**
- * The guns that the player has in a raid: the one from home, and one that belonged to somebody else a minute ago.
- * One is in the hands, the other on the back. The one from home always stays with the player.
+ * The guns that the player has in a raid: up to three from home (one for the hands, one for the back, a small one for the
+ * hip) and one that belonged to somebody else a minute ago. Those from home always stay with the player.
  */
 export class Arms {
   private readonly home: Arm;
+  private readonly second: Arm | null;
+  private readonly side: Arm;
   private found: Arm | null = null;
   private held: Arm;
   /** Seconds since the hands began to change guns, and the one they want. */
   private clock = 0;
   private wanted: Arm | null = null;
-  private wish = 0;
+  private wish: { to: Arm | null; left: number } = { to: null, left: 0 };
   /** What was left in those that had to go again, should they come back. */
   private left = new Map<string, { mag: number; reserve: number }>();
 
@@ -43,14 +57,37 @@ export class Arms {
     private rack: GunRack
   ) {
     this.held = this.home = { gun: p.person.gun!, mag: p.mag, reserve: p.reserve, item: null };
+    const second = gunIn(p.loadout, 'second');
+    this.second = second && this.ready(second);
+    this.side = this.ready(gunIn(p.loadout, 'side')!);
+    this.hang();
   }
 
-  /** The gun on the back. */
+  /** A gun with everything that it comes with. */
+  private ready(build: WeaponBuild): Arm {
+    const st = this.p.weigh(fitted(build));
+    return { gun: this.rack.assemble(build, this.p.person.light), mag: st.magCapacity, reserve: st.spare, item: null };
+  }
+
+  /** All of them, in the order in which the hands go through them. */
+  private get list(): Arm[] {
+    return [this.home, this.second, this.found, this.side].filter((a) => a !== null);
+  }
+
+  /** What is left in a gun. The one in the hands keeps its count with the player. */
+  private count(a: Arm): number {
+    return a === this.held ? this.p.mag + this.p.reserve : rounds(a);
+  }
+
+  /** The gun that comes next: the first one after this with something in it. */
   private get other(): Arm | null {
-    return this.held === this.home ? this.found : this.home;
+    const { list } = this;
+    const i = list.indexOf(this.held);
+    const rest = [...list.slice(i + 1), ...list.slice(0, Math.max(0, i))];
+    return rest.find((a) => rounds(a) > 0) ?? rest[0] ?? null;
   }
 
-  /** The gun on the back, as it is put together. */
+  /** The gun that comes next, as it is put together. */
   public get back(): Gun['build'] | null {
     return this.other?.gun.build ?? null;
   }
@@ -60,22 +97,33 @@ export class Arms {
     return this.other ? computeWeaponStats(this.other.gun.build).name : '';
   }
 
-  /** Rounds that are left in the gun on the back and beside it. */
+  /** Rounds that are left in all the guns that are not in the hands. */
   public get backLeft(): number {
-    return this.other ? this.other.mag + this.other.reserve : 0;
+    return this.list.reduce((a, x) => a + (x === this.held ? 0 : rounds(x)), 0);
+  }
+
+  /** Every gun that the player has. */
+  public get all(): Carried[] {
+    const { p } = this;
+    return this.list.map((a) => {
+      const held = a === this.held;
+      return { build: a.gun.build, name: computeWeaponStats(a.gun.build).name, mag: held ? p.mag : a.mag, reserve: held ? p.reserve : a.reserve, held };
+    });
   }
 
   /** No gun has room for another spare round. */
   public get full(): boolean {
-    const { p, other } = this;
-    return p.reserve >= p.stats.spare && (!other || other.reserve >= p.weigh(other.gun.build).spare);
+    const { p } = this;
+    return this.list.every((a) => (a === this.held ? p.reserve >= p.stats.spare : a.reserve >= p.weigh(a.gun.build).spare));
   }
 
-  /** Every gun has less than a fifth of what it came with. */
+  /** Every gun has less than a fifth of what it came with. One that never runs dry says nothing about that. */
   public get low(): boolean {
-    const { p, other } = this;
-    const few = (n: number, st: { magCapacity: number; spare: number }): boolean => n < (st.magCapacity + st.spare) * 0.2;
-    return few(p.mag + p.reserve, p.stats) && (!other || few(this.backLeft, p.weigh(other.gun.build)));
+    const { p } = this;
+    return this.list.every((a) => {
+      const st = p.weigh(a.gun.build);
+      return st.spare === Infinity || this.count(a) < (st.magCapacity + st.spare) * 0.2;
+    });
   }
 
   /** The gun that comes home with the player as something new. */
@@ -89,14 +137,18 @@ export class Arms {
     return p.alive && !p.car && !p.frozen && !p.rolling && !p.armful && !this.wanted;
   }
 
-  /** Takes the other gun into the hands, or does so as soon as they are free. */
-  public swap(): boolean {
-    if (!this.other) return false;
+  /** Takes another gun into the hands, or does so as soon as they are free: the next one, or number `i` of all of them. */
+  public swap(i?: number): boolean {
+    return this.take(i === undefined ? this.other : (this.list[i] ?? null));
+  }
+
+  private take(to: Arm | null): boolean {
+    if (!to || to === this.held) return false;
     if (!this.free) {
-      this.wish = PATIENCE;
+      this.wish = { to, left: PATIENCE };
       return false;
     }
-    this.begin(this.other);
+    this.begin(to);
     return true;
   }
 
@@ -108,7 +160,7 @@ export class Arms {
     const build = fitted(kit.weapon);
     const st = p.weigh(build);
     const old = this.found;
-    this.found = { gun: this.rack.assemble(build, p.person.light), mag: st.magCapacity, reserve: Math.round(st.spare * SPARE), ...this.left.get(item.id), item };
+    this.found = { gun: this.rack.assemble(build, p.person.light), mag: st.magCapacity, reserve: st.spare === Infinity ? Infinity : Math.round(st.spare * SPARE), ...this.left.get(item.id), item };
     if (old && old !== this.held) this.scrap(old);
     this.begin(this.found);
     return old?.item ?? null;
@@ -117,7 +169,7 @@ export class Arms {
   private begin(next: Arm): void {
     const { p } = this;
     this.wanted = next;
-    this.clock = this.wish = 0;
+    this.clock = this.wish.left = 0;
     p.stopTask();
     p.cancelReload();
     p.changing = true;
@@ -127,11 +179,12 @@ export class Arms {
 
   public update(dt: number): void {
     const { p } = this;
-    if (this.wish > 0 && (this.wish -= dt) > 0 && this.free) this.swap();
+    if (this.wish.left > 0 && (this.wish.left -= dt) > 0 && this.free) this.take(this.wish.to);
     if (!p.changing) return;
     this.clock += dt;
-    if (this.wanted && (this.clock >= CHANGE.over || !p.alive)) this.exchange(this.wanted);
-    if (this.clock >= CHANGE.long || !p.alive) p.changing = false;
+    const pace = small(this.wanted ?? this.held) ? DRAW : CHANGE;
+    if (this.wanted && (this.clock >= pace.over || !p.alive)) this.exchange(this.wanted);
+    if (this.clock >= pace.long || !p.alive) p.changing = false;
   }
 
   private exchange(next: Arm): void {
@@ -144,22 +197,13 @@ export class Arms {
     p.arm(next.gun, next.mag, next.reserve);
     p.person.stowed = false;
     p.arena.sound.play('rack', null, 0.5);
-    if (was === this.home || was === this.found) this.hang(was.gun);
-    else this.scrap(was);
+    if (!this.list.includes(was)) this.scrap(was);
+    this.hang();
   }
 
-  /** Onto the back, with its middle where the strap is. */
-  private hang(gun: Gun): void {
-    const { strap, behind } = this.p.person;
-    strap.clear();
-    strap.position.set(0.02, 0.02, -behind);
-    gun.body.geometry.computeBoundingBox();
-    const box = gun.body.geometry.boundingBox!;
-    box.getCenter(gun.group.position).negate();
-    // Its left side lies on the back. What sticks out far there sinks in.
-    gun.group.position.x += Math.min(0.085, box.getSize(size).x / 2);
-    gun.group.quaternion.identity();
-    strap.add(gun.group);
+  /** Puts everything away that is not in the hands. */
+  private hang(): void {
+    stow(this.p.person, this.list.filter((a) => a !== this.held).map((a) => a.gun));
   }
 
   private scrap(a: Arm): void {
@@ -171,24 +215,33 @@ export class Arms {
   /** So many rounds for this kind of gun, wherever the player has it. */
   public load(kind: WeaponPlatformId, n: number): void {
     const { p } = this;
-    const most = (a: Arm): number => {
-      const st = p.weigh(a.gun.build);
-      return st.spare + st.magCapacity;
-    };
-    if (this.held.gun.build.platform === kind) p.reserve = Math.min(p.reserve + n, most(this.held));
-    else if (this.other?.gun.build.platform === kind) this.other.reserve = Math.min(this.other.reserve + n, most(this.other));
+    const a = [this.held, ...this.list].find((x) => x.gun.build.platform === kind);
+    if (!a) return;
+    const st = p.weigh(a.gun.build);
+    const most = st.spare + st.magCapacity;
+    if (a === this.held) p.reserve = Math.min(p.reserve + n, most);
+    else a.reserve = Math.min(a.reserve + n, most);
   }
 
   /** Spare rounds for every gun, as a share of what it comes with. */
   public refill(share: number): void {
     const { p } = this;
-    p.reserve = Math.min(p.stats.spare, p.reserve + Math.ceil(p.stats.spare * share));
-    if (!this.other) return;
-    const { spare } = p.weigh(this.other.gun.build);
-    this.other.reserve = Math.min(spare, this.other.reserve + Math.ceil(spare * share));
+    for (const a of this.list) {
+      const { spare } = p.weigh(a.gun.build);
+      const now = a === this.held ? p.reserve : a.reserve;
+      // A gun that was filled up beyond that by something else keeps what it has.
+      const next = Math.max(now, Math.min(spare, now + Math.ceil(spare * share)));
+      if (a === this.held) p.reserve = next;
+      else a.reserve = next;
+    }
+  }
+
+  /** Back to a real gun as soon as there are rounds for one again, for those who had nothing left but the one that never runs dry. */
+  public better(): void {
+    if (this.p.reserve === Infinity) this.take(this.list.find((a) => a.reserve !== Infinity && rounds(a) > 0) ?? null);
   }
 
   public dispose(): void {
-    if (this.other) this.scrap(this.other);
+    for (const a of this.list) if (a !== this.held) this.scrap(a);
   }
 }

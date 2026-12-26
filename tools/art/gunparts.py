@@ -73,10 +73,11 @@ WRAPPED = []
 FONTS = '/usr/share/fonts/truetype/liberation/'
 
 
-def letters(k, text, size, at, right, up, mat, font='LiberationSans-Bold', bend=0.0, spacing=1.0, node=None):
+def letters(k, text, size, at, right, up, mat, font='LiberationSans-Bold', bend=0.0, roll=0.0, spacing=1.0, node=None):
     """Printed letters: flat faces a hair above a surface. right, up: the way the writing runs and its upper side.
 
-    bend: the radius of a pipe that they are wrapped round, with its axis along `up`. Without the font, Blender's own does."""
+    bend: the radius of a pipe that they are wrapped round, with its axis along `up`; roll: the same with its axis along `right`.
+    Without the font, Blender's own does."""
     c = bpy.data.curves.new('text', 'FONT')
     c.body, c.size, c.align_x, c.align_y = text, size, 'CENTER', 'CENTER'
     c.resolution_u, c.space_character = 2, spacing
@@ -97,12 +98,18 @@ def letters(k, text, size, at, right, up, mat, font='LiberationSans-Bold', bend=
         wide = max(abs(v.co.x) for v in bm.verts)
         for i in range(-int(wide / bend / .28), int(wide / bend / .28) + 1):
             bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(i * bend * .28, 0, 0), plane_no=(1, 0, 0))
+    if roll:
+        tall = max(abs(v.co.y) for v in bm.verts)
+        for i in range(-int(tall / roll / .2), int(tall / roll / .2) + 1):
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, i * roll * .2, 0), plane_no=(0, 1, 0))
     r, u = Vector(right).normalized(), Vector(up).normalized()
     out = r.cross(u)
     for v in bm.verts:
         x, y = v.co.x, v.co.y
         if bend:
             v.co = Vector(at) + r * (math.sin(x / bend) * bend) + u * y + out * (math.cos(x / bend) * bend - bend)
+        elif roll:
+            v.co = Vector(at) + r * x + u * (math.sin(y / roll) * roll) + out * (math.cos(y / roll) * roll - roll)
         else:
             v.co = Vector(at) + r * x + u * y
     bm.normal_update()

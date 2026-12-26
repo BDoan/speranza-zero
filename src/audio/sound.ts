@@ -41,11 +41,12 @@ const VOICE_HALF = 28;
 
 const GUN_REACH: Record<WeaponBuild['platform'], number> = {
   carbine74: 130, vesper9: 105, ferro308: 190, kestrel12: 150, twiceshy: 180, bellringer: 180, sawtooth: 90, cloudburst: 100, livewire: 70, millrace: 150,
-  hush: 30, riveter: 100, stoker: 70, breakwater: 260, clerk9: 100, biscuit45: 100, farmhand30: 200, gatecrash12: 145, postman5: 130, porter60: 160
+  hush: 30, riveter: 100, stoker: 70, breakwater: 260, clerk9: 100, biscuit45: 100, farmhand30: 200, gatecrash12: 145, postman5: 130, porter60: 160, peashooter: 34, lastword: 170, partypopper: 90, cryforhelp: 110
 };
 /** The plain guns sound like relatives of theirs, higher or deeper. */
 const SOUNDS_LIKE: Partial<Record<WeaponBuild['platform'], [gun: WeaponBuild['platform'], rate: number]>> = {
-  clerk9: ['vesper9', 1.22], biscuit45: ['vesper9', 0.74], farmhand30: ['ferro308', 1.12], gatecrash12: ['kestrel12', 1.2], postman5: ['carbine74', 1.18], porter60: ['carbine74', 0.8]
+  clerk9: ['vesper9', 1.22], biscuit45: ['vesper9', 0.74], farmhand30: ['ferro308', 1.12], gatecrash12: ['kestrel12', 1.2], postman5: ['carbine74', 1.18], porter60: ['carbine74', 0.8],
+  peashooter: ['hush', 1.7], lastword: ['bellringer', 0.84], partypopper: ['kestrel12', 1.45], cryforhelp: ['cloudburst', 1.25]
 };
 /** Written by tools/audio/mix.py: where each recorded sound begins in its file, and how long it is. Several places: several takes. */
 interface Places {

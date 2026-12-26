@@ -2,7 +2,7 @@ import { GAME } from '../../config/names';
 import { LobbyView } from '../../engine/lobby';
 import { giveBack } from '../../config/ownguns';
 import { FIRST_DOG } from '../../config/dogs';
-import { equip, Gear, isGear, rebuy, rebuyPrice } from '../../systems/armory';
+import { equip, Gear, gunsOf, isGear, rebuy, rebuyPrice } from '../../systems/armory';
 import { offerFor, sell } from '../../systems/hideoutData';
 import type { Mail } from '../../systems/mail';
 import { needName } from '../../systems/needs';
@@ -154,7 +154,7 @@ export class AfterPage implements Page {
   private trophy(g: Gear): HTMLElement {
     const { a } = this.d;
     const p = a.profile();
-    const on = p.loadout.weapon.own === g.own!.id && p.hideout.kit === 'own';
+    const on = gunsOf(p.loadout).some((w) => w.own === g.own!.id) && p.hideout.kit === 'own';
     const b = button(on ? 'IT IS ON' : 'PUT IT ON', () => {
       equip(p, g.key);
       p.hideout.kit = 'own';
