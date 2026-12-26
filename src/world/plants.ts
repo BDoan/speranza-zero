@@ -19,6 +19,8 @@ export const leafLight = {
 };
 
 const NEAR = 40;
+/** Metres above the sea of the valley from which on the small things are left out. */
+const HIGH = 48;
 const GRASS_BOX = 36;
 const STONE_BOX = 40;
 
@@ -207,13 +209,15 @@ export async function buildPlants(data: LevelData, solids: Solids, ground: Groun
   const stones = makeStones([0, 1, 2].map((i) => parts.get(`stone${i}`)!), stoneMap, near);
   group.add(grass, ...stones);
 
-  const last = { x: 1e9, z: 1e9, dx: 0, dz: 0 };
+  const last = { x: 1e9, z: 1e9, dx: 0, dz: 0, high: false };
+  let lush = true;
   const dir = new THREE.Vector3();
   return {
     group,
     setDetail(amount) {
       near.uDense.value = amount;
-      grass.visible = amount > 0.05;
+      lush = amount > 0.05;
+      grass.visible = lush && !last.high;
       (grass.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(GRASS_COUNT * Math.min(1, amount));
     },
     update(focus, camera) {
@@ -222,15 +226,20 @@ export async function buildPlants(data: LevelData, solids: Solids, ground: Groun
       const dx = dir.x / l;
       const dz = dir.z / l;
       near.uEye.value.set(camera.position.x + dx * GRASS_BOX * 0.36, camera.position.z + dz * GRASS_BOX * 0.36);
-      if (Math.hypot(focus.x - last.x, focus.z - last.z) < 1.5 && dx * last.dx + dz * last.dz > 0.985) return;
+      // From the rope and from the base nobody sees a blade of grass or a stone, and all trees are far away.
+      const high = camera.position.y > HIGH;
+      grass.visible = lush && !high;
+      for (const s of stones) s.visible = !high;
+      if (high === last.high && Math.hypot(focus.x - last.x, focus.z - last.z) < 1.5 && dx * last.dx + dz * last.dz > 0.985) return;
       last.x = focus.x;
       last.z = focus.z;
       last.dx = dx;
       last.dz = dz;
+      last.high = high;
       for (const k of kinds) {
         let a = 0;
         let b = 0;
-        const reach = k.items[0]?.r < 1.6 ? 26 : NEAR;
+        const reach = high ? 0 : k.items[0]?.r < 1.6 ? 26 : NEAR;
         for (const it of k.items) {
           const x = it.x - camera.position.x;
           const z = it.z - camera.position.z;

@@ -15,6 +15,8 @@ and the lift came ten seconds too late. Three rules follow from that.
 ## 2. The world
 
 - **Cresta**: the town on the mountain. Grey stone, warm windows, a lift station with enamel signs.
+- **The base**: the old top station of the cableway, 68 metres above the valley. A hearth, Bram's workshop, Odile's radio, the sick bay, Grandma's kitchen, a bed in the loft, and a terrace with the
+  circus and a telescope on it. A dog lives there.
 - **Stillwater Dam**: the valley. The dam, a broken road bridge, the turbine hall, the relay house, a hamlet, a container
   yard, solar panels, pines and three lift stations.
 - **The Grand Hotel Acquaferma**: seven floors on the west side of the valley, all of them open. See below.
@@ -129,7 +131,10 @@ beside it.
   what everybody has left you whom you caught (chapter 4), and a button for those who cannot make up their mind.
 - **STASH**: the grid, what a thing is worth and to whom. What you choose stands large on a plate, with who pays the most for it. Beside
   it, as a second view of the same page, lies Grandma's album.
-- **TOWN**: Odile, Bram and Dr. Seva under the station roof with their jobs, the workbench, and the new cable line.
+- **BASE**: a walk about the house. Left thumb walks, right thumb looks, and whatever one stands in front of offers a button: talk to Odile, Bram, Dr. Seva, Grandma and the circus, open the workbench,
+  the stash, the wardrobe or the album, look through the telescope, take a nap (which helps nobody). The door plates above lead to the same people and places with one tap.
+- **The dog** follows, sits down, scratches itself, falls asleep when nothing happens, and is beside itself when one comes home. It can be petted, brings back a ball, and knows SIT, DOWN, ROLL, BEG and
+  SPEAK. St. Bernard, Bernese, Golden Retriever, Husky, Corgi or Dachshund, with any name. It can not be lost, bought or hurt.
 - **Settings**: the cog in the corner.
 
 The bar below is a cable with a small cabin that rides to the page you are on. GO DOWN shuts the orange doors of the cabin

@@ -128,7 +128,7 @@ export class Camp {
   private lay(): void {
     const put = (spot: string, near: number, act: Doable, label: string, about: string, icon: string, who?: string): void => void this.spots.push({ at: this.base.spot(spot), near, act, label, about, icon, who });
     put('shani', 1.9, 'shani', 'TALK', 'ODILE', 'chat');
-    put('vittore', 2.4, 'vittore', 'TALK', 'BRAM', 'chat');
+    put('vittore', 2.9, 'vittore', 'TALK', 'BRAM', 'chat');
     put('dottore', 1.9, 'dottore', 'TALK', 'DR. SEVA', 'chat');
     put('bench', 1.3, 'bench', 'WORK', 'WORKBENCH', 'bench');
     put('stash', 1.7, 'stash', 'OPEN', 'STASH', 'stash');

@@ -580,3 +580,11 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
   only: a rival with the same gun shoots with it like anybody. A trick is worth about a quarter more damage, and some are worth none at all: a rival who dances has already helped.
 - **Consequences:** Whoever writes a new trick needs a model only if a word will not do. Whoever changes how people move, how they are drawn or how they speak has to keep those
   switches working. The numbers come from a bot that plays without humour and without fear, so a person should have the last word about them.
+
+## ADR-058: Home is a place one walks about in, and the menus stay
+- **Status:** Accepted (26 December 2026; the owner asked for "a base of operations that has people to interact" and loves dogs. Place, dogs and telescope were our own idea).
+- **Context:** Between raids there were pages with a picture behind. A base that one has to cross for every purchase would be nice twice and tiresome after that, most of all with thumbs on glass.
+- **Decision:** Both. The base is one house of its own, high above the valley, and everybody and everything has a place in it. All pages can be reached on foot and by one tap on a
+  plate, and they are the same pages. The camera glides from the lifter's back to the page and back. The dog has no use that one could lose: it is there to be liked.
+- **Consequences:** Whatever is built later needs a spot in the house as well as a page. The base has a floor and solid things of its own (`HouseData.alone`), so nothing in it can
+  change a raid. Two places that are far apart cannot be seen in one flight of the camera, so it gets dark between the station's road and the base.
