@@ -42,6 +42,8 @@ export class Input {
   /** AIM stays on after a tap, until the next tap. */
   public aimOn = false;
   public active = false;
+  /** Active, but only for a walk at home. */
+  private roams = false;
   public device: Device = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   public readonly mouse: Mouse;
   /** Esc comes to the game, not to the browser. */
@@ -97,11 +99,13 @@ export class Input {
     void readKeyboard();
   }
 
-  public setActive(on: boolean): void {
+  /** `roams`: at home, where the mouse stays free for the menus. */
+  public setActive(on: boolean, roams = false): void {
     this.active = on;
+    this.roams = on && roams;
     this.aimOn = false;
     this.release();
-    if (on) this.grab();
+    if (on && !roams) this.grab();
     else this.mouse.free();
   }
 
@@ -112,7 +116,7 @@ export class Input {
 
   /** True while the raid cannot go on because the browser still has the mouse. */
   public get away(): boolean {
-    return this.active && this.device === 'mouse' && this.mouse.away;
+    return this.active && !this.roams && this.device === 'mouse' && this.mouse.away;
   }
 
   /** On a full screen some browsers leave Esc to the game. Holding it down still leaves the full screen. */
@@ -135,7 +139,7 @@ export class Input {
 
   private lost(): void {
     this.release();
-    if (!this.active || this.device === 'touch') return;
+    if (!this.active || this.roams || this.device === 'touch') return;
     if (performance.now() < this.calmUntil) this.grab();
     else this.onLost?.();
   }

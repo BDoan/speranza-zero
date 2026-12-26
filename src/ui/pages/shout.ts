@@ -1,4 +1,5 @@
-import type { Figure, FreeArea } from '../../engine/lobby';
+import type { FreeArea } from '../../engine/glide';
+import type { Figure } from '../../engine/lobby';
 import type { Where } from '../../engine/troupe';
 import { el, esc } from '../dom';
 import { placeOf, ui } from '../scale';

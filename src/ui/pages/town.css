@@ -1,0 +1,294 @@
+/* The walk about the base: the picture has the whole screen, and only what can be done here lies on it. */
+
+.home[data-size='full']:has(.page.walk:not(.out), .page.scope:not(.out)) .scrim::after,
+.home:has(.page.walk:not(.out), .page.scope:not(.out)) .scrim::before {
+  opacity: 0;
+}
+
+.home .page.walk {
+  right: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.home .walk .doorplates {
+  grid-template-columns: none;
+  grid-auto-columns: 46px;
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: 6px;
+}
+
+.home .page.side .doorplates:has([data-place='dog']) {
+  --plates: 6;
+}
+
+.home .walk .doorplates button {
+  grid-template-columns: 46px;
+  width: 46px;
+  height: 46px;
+}
+
+.home .walk .doorplates img {
+  width: 46px;
+  height: 46px;
+}
+
+.home .walk .doorplates > button > .ic {
+  width: 25px;
+  height: 25px;
+}
+
+.home .walk .doorplates span {
+  display: none;
+}
+
+/* Under the thumb that walks. */
+.home .walk > .stick {
+  position: fixed;
+  left: -58px;
+  top: -58px;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: radial-gradient(rgba(8, 14, 17, 0.12), rgba(8, 14, 17, 0.42));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(242, 239, 230, 0.4),
+    0 0 0 1px rgba(8, 14, 17, 0.3);
+  pointer-events: none;
+}
+
+.home .walk > .stick i {
+  position: absolute;
+  inset: 33px;
+  border-radius: 50%;
+  background: rgba(242, 239, 230, 0.82);
+  box-shadow: 0 2px 9px rgba(5, 9, 10, 0.5);
+}
+
+.home .walk > .prompts {
+  position: fixed;
+  right: calc(var(--side) + 6px);
+  bottom: calc(var(--nav, 78px) + var(--safe-b, 0px) + 20px);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 9px;
+}
+
+.home .prompt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 172px;
+  height: 60px;
+  padding: 0 18px 0 14px;
+  border-radius: 9px;
+  background: var(--orange);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 5px 18px rgba(5, 9, 10, 0.4);
+  font: 800 19px/1 var(--head);
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  text-align: left;
+  animation: offered 0.18s ease-out;
+  transition: transform 0.12s;
+}
+
+.home .prompt.second {
+  min-width: 0;
+  height: 52px;
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--f2);
+  color: var(--paper);
+  font-size: 17px;
+}
+
+.home .prompt:active {
+  transform: scale(0.95);
+}
+
+.home .prompt > .ic {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.home .prompt small {
+  display: block;
+  margin-top: 4px;
+  font: 700 11.5px/1 var(--head);
+  letter-spacing: 0.08em;
+  opacity: 0.72;
+}
+
+.home .prompt .cap {
+  margin-left: auto;
+}
+
+@keyframes offered {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+/* ---------------------------------------------------------------- through the telescope */
+
+.home .page.scope {
+  right: 0;
+  padding: 0;
+}
+
+.home .scope > .lens {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 0 min(40cqw, 40cqh), rgba(3, 5, 6, 0.55) calc(min(40cqw, 40cqh) + 3px), #030506 calc(min(40cqw, 40cqh) + 26px));
+  pointer-events: none;
+}
+
+.home .scope > .back {
+  position: fixed;
+  left: var(--side);
+  top: calc(var(--bar) + var(--safe-t) + 8px);
+}
+
+.home .scope > .hint {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--nav, 78px) + var(--safe-b, 0px) + 16px);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- the dog */
+
+.home .naming {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px;
+}
+
+.home .naming input {
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--f1);
+  box-shadow: inset 0 0 0 1px var(--f2);
+  font: 800 20px/1 var(--head);
+  letter-spacing: 0.03em;
+  color: var(--paper);
+  user-select: text;
+}
+
+.home .naming input:focus {
+  outline: 2px solid var(--orange);
+  outline-offset: -1px;
+}
+
+.home .naming .btn {
+  width: 48px;
+  height: 48px;
+}
+
+.home .tricks {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.home .tricks .btn {
+  min-height: 44px;
+  padding: 0 2px;
+  font-size: 13.5px;
+}
+
+.home .breed {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 11px 44px 12px 14px;
+  border-radius: 7px;
+  background: var(--f1);
+  text-align: left;
+}
+
+.home .breed b {
+  display: block;
+  font: 800 16px/1.1 var(--head);
+  letter-spacing: 0.03em;
+}
+
+.home .breed small {
+  display: block;
+  margin-top: 5px;
+  font: 500 13.5px/1.35 var(--body);
+  color: var(--dim);
+}
+
+.home .breed > .ic {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  opacity: 0;
+}
+
+.home .breed.on {
+  box-shadow: inset 0 0 0 2px var(--orange);
+}
+
+.home .breed.on > .ic {
+  color: var(--orange);
+  opacity: 1;
+}
+
+.home .town > .head > .back {
+  margin-right: 8px;
+}
+
+/* ---------------------------------------------------------------- folded: upright, and on its side */
+
+@media (max-width: 519px) and (max-aspect-ratio: 1/1) {
+  .home .page.side .doorplates:has([data-place='dog']) button {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+
+@media (max-height: 519px) and (min-aspect-ratio: 1/1) {
+  .home .page.side .doorplates:has([data-place='dog']) {
+    gap: 4px;
+  }
+
+  .home .page.side .doorplates:has([data-place='dog']) button,
+  .home .page.side .doorplates:has([data-place='dog']) img {
+    height: 41px;
+  }
+}
+
+/* On a walk Q and E are keys of the lifter. */
+.home:has(.page.walk:not(.out)) .turn {
+  visibility: hidden;
+}
+
+.home .walk > .how {
+  position: fixed;
+  left: var(--side);
+  bottom: calc(var(--nav, 78px) + var(--safe-b, 0px) + 20px);
+  max-width: 44cqw;
+  padding: 11px 15px;
+  border-left: 4px solid var(--orange);
+  border-radius: 5px;
+  background: var(--glass);
+  font: 700 16px/1.25 var(--head);
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}

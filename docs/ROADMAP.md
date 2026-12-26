@@ -10,7 +10,13 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 - The whole loop: ride down, search, fight, call the lift, ride home, sell, buy, go again. Free kit, own gear, insurance.
 - New menus, five buttons, progress saved on the device, a picture that adjusts itself to the phone.
 
-## Now: a valley full of big buildings
+## Now: a base of one's own
+The owner wants a base with people, storage that grows and workbenches, a use for what one brings home, plain cheap guns and kinds of ammunition, and loves dogs.
+1. **A house to walk about in**: done. People, the known pages in their own corners, six dogs, a telescope.
+2. **Things to build and make**: a stash that grows, bench, sick bay, kennel, kitchen and radio with three steps each, paid with finds; jobs; recipes; plain guns that are cheap to make and buy.
+3. **Kinds of ammunition.**
+
+## After that: a valley full of big buildings
 The owner wants a full game: huge buildings, more of everything, and a lot of fun. Maps get packed with big buildings before they
 get wide (ADR-031).
 1. **The Grand Hotel**: done. Seven floors, each with its own company, see the [game bible](GAME_DEV_BIBLE.md).

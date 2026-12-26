@@ -1,5 +1,8 @@
+import type { Trick } from '../../ai/hound';
+import type { Offer } from '../../engine/camp';
 import type { Known } from '../../engine/guest';
-import { FreeArea, LobbyView } from '../../engine/lobby';
+import type { FreeArea } from '../../engine/glide';
+import { LobbyView } from '../../engine/lobby';
 import { LifterLoadout, LifterProfile, RaidMode, TraderId, WeaponBuild, WeaponPlatformId, WeatherCondition } from '../../types/game';
 import { el, esc, money } from '../dom';
 import { find, showGear } from '../finds';
@@ -18,6 +21,19 @@ export interface CloudState {
   off: boolean;
 }
 
+/** The lifter goes for a walk in the base. */
+export interface Walk {
+  /** What can be done where the lifter stands. */
+  offers(): Offer[];
+  /** Where the thumb that walks went down, and how far it has been pushed. */
+  stick: { active: boolean; ox: number; oy: number; dx: number; dy: number };
+  /** Is the lifter on the move? */
+  strolls(): boolean;
+  /** Whatever does not open a page. */
+  act(o: Offer): void;
+  trick(t: Trick): void;
+}
+
 /** What the menus ask of the game. */
 export interface HomeActions extends SettingsActions {
   profile(): LifterProfile;
@@ -29,7 +45,7 @@ export interface HomeActions extends SettingsActions {
   dress(l: LifterLoadout): void;
   /** Puts on the clothes of somebody who was caught, who then has a word to say about it, or one's own. */
   clothe(name?: string): void;
-  drag(dx: number): void;
+  drag(dx: number, dy: number): void;
   portraits(): Record<TraderId, string>;
   /** Lets somebody at home say this line of theirs. Comes back when they begin, with the seconds it takes them, or with 0 when they were cut short. */
   talk(name: string, line: string, polite?: boolean): Promise<number>;
@@ -39,6 +55,8 @@ export interface HomeActions extends SettingsActions {
   gun(b: WeaponBuild): string | Promise<string>;
   /** A picture of an attachment as it looks on this gun, a helmet, a vest or a backpack, by its key in the armory. */
   piece(key: string, gun: WeaponPlatformId): string | Promise<string>;
+  /** The base, once it is there: it comes after the title. */
+  walk(): Walk | null;
   /** How long a raid lasts, and how many lifts go home. */
   trip(): { minutes: number; lifts: number };
   cloud(): CloudState;
@@ -61,8 +79,10 @@ export interface Desk {
   look(list: CloseUp[], at: number): void;
   /** Unfolds a letter. `done`: it was torn up. */
   letter(m: Mail, done: () => void): void;
-  /** Opens the album at this page. */
-  album(page: string): void;
+  /** Opens the album, at this page. */
+  album(page?: string): void;
+  /** Opens the wardrobe. */
+  closet(): void;
   /** The part of the screen that no plate covers: there the figure stands. */
   free(): FreeArea;
 }
@@ -78,6 +98,12 @@ export interface Page {
   enter?(): void;
   /** The arrow keys. */
   arrow?(dir: 1 | -1): void;
+  /** The keys belong to the lifter, who walks about. */
+  readonly walks?: boolean;
+  /** Every frame. */
+  tick?(): void;
+  /** The key for the first or the second thing that can be done here. */
+  press?(n: number): void;
 }
 
 export const coins = (n: number): string => `<span class="coin">${icon('token')}${money(n)}</span>`;

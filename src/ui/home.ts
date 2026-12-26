@@ -1,5 +1,5 @@
 import { GAME } from '../config/names';
-import { FreeArea } from '../engine/lobby';
+import type { FreeArea } from '../engine/glide';
 import { freeKit } from '../systems/armory';
 import { Homecoming } from '../systems/saveGame';
 import { Mail } from '../systems/mail';
@@ -27,7 +27,7 @@ const TABS: [Tab, string, string][] = [
   ['raid', 'RAID', 'lift'],
   ['gear', 'GEAR', 'gun'],
   ['stash', 'STASH', 'stash'],
-  ['town', 'TOWN', 'town']
+  ['town', 'BASE', 'home']
 ];
 const ORDER: Tab[] = ['raid', 'gear', 'stash', 'town', 'settings'];
 /** The keys that turn to the tab before and after, where the left hand lies anyway. */
@@ -66,6 +66,7 @@ export class Home implements Desk {
   private shownTokens = -1;
   private pages: Record<Tab, Page>;
   private raid: RaidPage;
+  private gear = new GearPage(this);
   private stash = new StashPage(this);
   private after_: AfterPage;
   private near: CloseUps;
@@ -84,20 +85,20 @@ export class Home implements Desk {
       this.isAfter = false;
       a.deploy(this.raid.weather, this.raid.mode);
     });
-    this.pages = { raid: this.raid, gear: new GearPage(this), stash: this.stash, town: new TownPage(this), settings: new OptionsPage(this) };
+    this.pages = { raid: this.raid, gear: this.gear, stash: this.stash, town: new TownPage(this), settings: new OptionsPage(this) };
     this.near = new CloseUps((kind) => a.click(kind));
     this.frame();
     this.root.append(this.touch, el('div.scrim'), this.main, this.bar, this.nav, this.toastBox, this.near.root, this.mail.root);
     parent.append(this.root);
-    let last: number | null = null;
+    let last: [number, number] | null = null;
     this.touch.addEventListener('pointerdown', (e) => {
-      last = e.clientX;
+      last = [e.clientX, e.clientY];
       this.touch.setPointerCapture(e.pointerId);
     });
     this.touch.addEventListener('pointermove', (e) => {
       if (last === null) return;
-      this.a.drag((e.clientX - last) / ui.k);
-      last = e.clientX;
+      this.a.drag((e.clientX - last[0]) / ui.k, (e.clientY - last[1]) / ui.k);
+      last = [e.clientX, e.clientY];
     });
     const up = (): void => void (last = null);
     this.touch.addEventListener('pointerup', up);
@@ -117,6 +118,7 @@ export class Home implements Desk {
       b?.click();
       return !!b;
     };
+    if (this.walking && e.code !== 'Escape') return;
     const turn = this.isAfter ? -1 : TURN.indexOf(e.code);
     if (turn >= 0) {
       const at = TABS.findIndex((t) => t[0] === this.tab) + (turn ? 1 : -1);
@@ -131,6 +133,20 @@ export class Home implements Desk {
     } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       if (!this.isAfter) this.pages[this.tab].arrow?.(e.code === 'ArrowRight' ? 1 : -1);
     } else if (e.code === 'Enter' && document.activeElement === document.body) press('.btn.enter');
+  }
+
+  /** The lifter walks about in the base: thumbs and keys are for that. */
+  public get walking(): boolean {
+    return this.visible && !this.isAfter && !!this.pages[this.tab].walks && !this.near.isOpen && !this.mail.isOpen;
+  }
+
+  /** Every frame. */
+  public tick(): void {
+    if (this.visible && !this.isAfter) this.pages[this.tab].tick?.();
+  }
+
+  public press(n: number): void {
+    this.pages[this.tab].press?.(n);
   }
 
   /** The two bars. They stay; only what they say changes. */
@@ -174,11 +190,17 @@ export class Home implements Desk {
     this.mail.open(m, done);
   }
 
-  public album(page: string): void {
+  public album(page = ''): void {
     this.a.click();
     this.stash.wants(page);
     if (this.isAfter) this.show('stash');
     else this.go('stash');
+  }
+
+  public closet(): void {
+    this.a.click();
+    this.gear.wants('clothes');
+    this.go('gear');
   }
 
   /** Comes up over the picture. */

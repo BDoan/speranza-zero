@@ -3,6 +3,7 @@ import { assets } from '../assets/loader';
 import { detailReady, draw, refine } from '../engine/detail';
 import { LIGHT_TOP, mainsAt } from './materials';
 import { OPEN_AIR, Part, Sight, Way } from './sight';
+import type { SolidData } from './solids';
 import { Baked, buildingMaterial, decalMaterial, ironMaterial, lakeMaterial, pieceMaterial, SurfaceStack } from './surfaces';
 
 /** A grid of places where light was measured: least x and z, squares along x and z, floors, height of the lowest, from floor to floor, how wide a square is. */
@@ -42,6 +43,12 @@ export interface HouseData {
   /** A house that is cut into parts, because one never sees more than a few of them, and the openings between them. */
   parts?: Part[];
   ways?: Way[];
+  /** A house that stands apart from the valley: its own ground, all at one height, and all that is solid there. */
+  alone?: SolidData & { floor: number };
+  /** Furniture that comes and goes as somebody builds: row, the steps it is there from and to, and its solid boxes from and up to. */
+  stages?: Record<string, [number, number, number, number, number][]>;
+  /** Places with a name: x, height, z, and which way one looks there. */
+  spots?: Record<string, [number, number, number, number]>;
 }
 
 /** One kind of furniture, taken apart into plain numbers. */
@@ -82,6 +89,9 @@ const PIECE = 18;
 
 /** In a town: how large its pieces are, from which size on a thing belongs to the look of the houses, and how far one sees the smaller ones. */
 const TOWN = { piece: 34, large: 2.15, far: 52 };
+
+/** A house that stands apart is one hall: all of it shows, in pieces of so many metres. */
+const HALL_PIECE = 9;
 
 /** From here on (metres) furniture is drawn with fewer triangles. */
 const SIMPLE = [9, 20];
@@ -228,7 +238,8 @@ export class House {
 
   /** Furniture with the same answer is drawn in one go: a room, a floor, a corner of the hall, a street. And from how far. */
   private corner([kind, x, y, z, , , , , size, zone]: HouseData['rows'][number]): [string, Range] {
-    const { boxes, people, rooms, open } = this.data;
+    const { boxes, people, rooms, open, alone } = this.data;
+    if (alone) return [`${Math.floor(x / HALL_PIECE)}|${Math.floor(z / HALL_PIECE)}`, { front: [Infinity, 99], inside: [Infinity, 99] }];
     if (open) {
       const b = boxes[kind];
       const large = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) * size > TOWN.large;
@@ -282,6 +293,11 @@ export class House {
     if (!pair) return;
     this.show(pair[0], !second);
     this.show(pair[1], second);
+  }
+
+  /** Furnishes a part of the house as it is at this step of building. */
+  public furnishAs(name: string, step: number): void {
+    for (const [row, from, to] of this.data.stages?.[name] ?? []) this.show(row, step >= from && step <= to);
   }
 
   /** Shuts everything again for the next raid, and puts back what was broken. */

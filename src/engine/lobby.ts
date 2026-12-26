@@ -11,23 +11,17 @@ import { newEntityLight } from '../world/materials';
 import { ROPE, SILL } from '../world/lift';
 import { Prop, PropKind } from '../world/props';
 import { Valley } from '../world/valley';
+import { FreeArea, Glide, frame, Shot } from './glide';
 import { Guest } from './guest';
 import { Stage } from './stage';
 import { GUILTY, Troupe, Where } from './troupe';
 
 /**
  * Places the camera can be at between raids: the ride on the rope behind the title, the lifter with the valley
- * behind, the gun on its case, the people under the station roof, coming home, and whoever the album shows.
+ * behind, the gun on its case, the people under the station roof, coming home, and whoever the album shows. The first three
+ * are only in the base (`camp.ts`), which also has a place of its own for most of the others.
  */
-export type LobbyView = 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'belt' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'alive' | 'lost' | 'guest';
-
-/** The part of the screen that no plate covers, in CSS pixels. */
-export interface FreeArea {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
+export type LobbyView = 'base' | 'dog' | 'scope' | 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'belt' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'alive' | 'lost' | 'guest';
 
 /** Where the camera sees somebody, in CSS pixels: the middle of the face, and how much there is of them from the hair to the feet. */
 export interface Figure {
@@ -85,33 +79,6 @@ const v0 = new THREE.Vector3();
 const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
 
-/** A number that follows another one softly, without ever running past it. */
-class Glide {
-  public v = 0;
-  private speed = 0;
-  public to(goal: number, rate: number, dt: number): void {
-    const d = this.v - goal;
-    const k = (this.speed + rate * d) * dt;
-    const e = Math.exp(-rate * dt);
-    this.v = goal + (d + k) * e;
-    this.speed = (this.speed - rate * k) * e;
-  }
-  public set(v: number): void {
-    this.v = v;
-    this.speed = 0;
-  }
-}
-
-/** A camera place: where it stands, where it looks (turn and tilt), how wide, and how far the picture is pushed aside. */
-interface Shot {
-  at: THREE.Vector3;
-  yaw: number;
-  tilt: number;
-  fov: number;
-  sx: number;
-  sy: number;
-}
-
 const ease = (k: number): number => k * k * (3 - 2 * k);
 
 /** Everything the camera sees between raids. */
@@ -162,6 +129,8 @@ export class Lobby {
   private twirl = 0;
   private ground: number;
   private floor: number;
+  /** Everybody is somewhere else. */
+  private lent = false;
 
   constructor(
     private valley: Valley,
@@ -274,6 +243,7 @@ export class Lobby {
   public dress(l: LifterLoadout, clothes?: string): void {
     this.kit = l;
     this.clothes = clothes;
+    if (this.lent) return;
     if (this.rack.complete(l.weapon)) this.put(l);
     else void this.rack.need(filesOf(l.weapon)).then(() => this.kit === l && this.put(l));
   }
@@ -420,6 +390,43 @@ export class Lobby {
     this.valley.setWeather(w, this.root);
   }
 
+  /** Everybody goes home to this place: the lifter without gun and backpack, the people of the town, and the troupe. */
+  public lend(to: THREE.Object3D): { you: Person; folk: Map<string, Person> } {
+    this.lent = true;
+    const { person: you } = this;
+    const folk = new Map(this.troupe.lend());
+    for (const id of Object.keys(FOLK) as TraderId[]) folk.set(TOWNSFOLK[id], this.who(id));
+    for (const p of [you, ...folk.values()]) {
+      to.add(p.root);
+      p.root.visible = true;
+    }
+    if (this.kit) you.wear({ ...yourLook(this.kit.armorClass, this.clothes), worn: { ...wornOf(this.kit), pack: undefined } });
+    you.hold(null);
+    you.hip.clear();
+    return { you, folk };
+  }
+
+  /** And back again. */
+  public gather(): void {
+    const { person: you } = this;
+    for (const p of [you, ...this.folk.values(), ...this.troupe.all]) this.group.add(p.root);
+    const { x, z } = this.view === 'guest' ? GUEST.at : STAND;
+    you.speed = you.crouch = you.gaze.left = you.gaze.up = you.reach.l.w = you.reach.r.w = 0;
+    you.sprinting = false;
+    you.habit(null, true);
+    you.root.position.set(x, this.valley.solids.height(x, z), z);
+    this.valley.lightOn(you.root.position, you.light);
+    for (const [id, p] of this.folk) {
+      p.habit(FOLK[id].habit, true);
+      p.gaze.left = p.gaze.up = 0;
+      p.light.uGlow.value.setRGB(0, 0, 0);
+      this.stand(p, PLACE[id]);
+    }
+    this.lent = false;
+    this.worn = '';
+    if (this.kit) this.dress(this.kit, this.clothes);
+  }
+
   public leave(camera: THREE.PerspectiveCamera): void {
     this.group.visible = false;
     camera.clearViewOffset();
@@ -556,15 +563,8 @@ export class Lobby {
         [, tall, wide] = close;
       }
     }
-    const d = s.at.distanceTo(look);
-    // The figure from head to boots, with some air.
-    s.fov = Math.min(80, fov || THREE.MathUtils.radToDeg(2 * Math.atan(Math.max((tall * H) / free.h, (wide * H) / free.w) / 2 / d)));
-    look.sub(s.at);
-    s.yaw = Math.atan2(-look.x, -look.z);
+    frame(s, look, tall, wide, W, H, free, fov);
     if (round < 0 && s.yaw > 0.6) s.yaw -= Math.PI * 2;
-    s.tilt = Math.atan2(look.y, Math.hypot(look.x, look.z));
-    s.sx = W / 2 - (free.x + free.w / 2);
-    s.sy = H / 2 - (free.y + free.h / 2);
     return s;
   }
 

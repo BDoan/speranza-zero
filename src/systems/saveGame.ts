@@ -1,3 +1,4 @@
+import { DOG_NAME_LONG, DOGS, FIRST_DOG } from '../config/dogs';
 import { LIFTERS } from '../config/names';
 import { createDefaultProfile, DEFAULT_HIDEOUT, LootItem, LOOT_TEMPLATES, LifterProfile, RaidResultSummary } from '../types/game';
 import { scrapbookOf, stick } from './scrapbook';
@@ -42,6 +43,8 @@ export function repair(p: LifterProfile): LifterProfile {
   out.hideout.kit ??= 'free';
   for (const list of ['met', 'caught'] as const) out.hideout[list] = [...new Set(p.hideout?.[list] ?? [])].filter((n) => LIFTERS.includes(n));
   if (!out.hideout.caught!.includes(out.hideout.outfit ?? '')) delete out.hideout.outfit;
+  const pet = p.hideout?.dog;
+  out.hideout.dog = pet && Object.hasOwn(DOGS, pet.breed) ? { breed: pet.breed, name: String(pet.name).trim().slice(0, DOG_NAME_LONG) || FIRST_DOG.name } : { ...FIRST_DOG };
   scrapbookOf(out);
   owedOf(out);
   return out;

@@ -5,6 +5,39 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #051: A base to come home to
+- **Date:** 26 December 2026
+- **What it is:** the owner wants "a base of operations that has people to interact, and storage that can be expanded, workbenches", and loves dogs. This is the first of three steps: the old top
+  station of the cableway, 68 metres above the valley, where one walks about. Odile sits at the radio, Bram stands behind his counter, Dr. Seva in the sick bay, Grandma by the fire, and the circus has the
+  terrace. A dog follows wherever one goes: six breeds, a name of one's own, five tricks, a ball to throw, and it can be petted. The tab TOWN is called BASE now. All pages from before are still
+  one tap away, on the door plates above, and each has its place in the house: whoever walks up to the bench, the stash, the wardrobe or the album opens it.
+- **What comes next:** step 2: things to build with what comes home (stash, bench, sick bay, kennel, kitchen, radio), recipes, jobs, and plain cheap guns. Step 3: kinds of ammunition.
+
+### Where things are
+- `tools/art/base*.py` builds the house (`tools/art/world.sh`, place `base`), `public/assets/base/` is what comes out. `src/world/base.ts`: the finished house. `spot(name)` and `turn(name)` give a
+  place and which way one looks there. `build(part, step)` puts up the furniture of a step: `kennel`, `bench`, `stash`, `med`, `kitchen`, `radio`. The models of all steps are there already.
+- `src/engine/camp.ts`: life in the base: who stands where, what one can walk up to (`lay()`), what the buttons offer (`offers()`), the camera on each page (`aim()`).
+- `src/engine/stroll.ts`: walking without a gun. `src/ai/hound.ts`: what the dog does. `src/entities/dog.ts`: how it moves. `src/config/dogs.ts`: breeds and names. `tools/art/dog.py`: the models.
+- `src/ui/pages/town.ts`: the walk (`walk()`, `tick()`, `act()`), the page of the dog, the telescope, and the people as before.
+- `src/engine/game.ts`: `look()` and `move()` decide whether a page plays in the base or in the lobby in front of the station (`src/engine/lobby.ts`). People are the same in both: `Lobby.lend()` and `gather()`.
+- `src/controls/input.ts`: `setActive(on, roams)`. At home the mouse stays free, one drags to look about.
+
+### Good to know
+- **It comes after the title.** The files of the base (1.5 MB) and of one dog (0.2 MB) are fetched while the player is in the menus. Until then BASE looks as TOWN did.
+- RAID, GEAR and the page after a raid still play in front of the station. Between there and the base the picture goes dark for a moment.
+- A new thing to walk up to is one line in `lay()`, and a word in `Doable`.
+- Above 48 metres neither grass nor stones are drawn, and all trees are the simple ones (`HIGH` in `src/world/plants.ts`): from the base one sees the whole valley at once.
+- The dog is saved in `hideout.dog`. Whoever has none yet gets a St. Bernard called Fondue.
+- Places in the model that wait for step 2: `kitchen`, `jobs`, `trophies`, `pegs`.
+
+### Checked
+- **In the browser** at 728 × 536, 728 × 656, 656 × 608, 384 × 780 and 840 × 330 with touch, and at 1366 × 768 with keyboard and mouse: walking with a real touch and with W, looking about, every
+  page from the door plates, the telescope, petting, throwing and bringing back, all six dogs, Henk answers when he is spoken to, Esc leaves. Then down into a raid, given up, and back into the base.
+- **How much is drawn:** looked at in four directions from seven places: at most 187 calls and 875,000 triangles. The script needs 0.4 ms for a picture on the test machine.
+- **Not checked:** how fast it is on the real phone, and how the dogs sound to a person.
+
+---
+
 ## Handoff #050: What the town left lying about
 - **Date:** 25 December 2026
 - **What it is:** fifteen new things to find in the town below the station, from popcorn that is still warm to the cup of the cheese rolling. Each has a small model of its own, a

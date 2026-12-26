@@ -12,6 +12,9 @@ import { Valley } from '../world/valley';
 /** Where the troupe is seen: at work on the road behind the lifter, or in the station when somebody comes home alive. */
 export type Where = 'road' | 'station' | null;
 
+/** Where they work: the ground, and the light there. */
+export type Ground = Pick<Valley, 'solids' | 'lightOn'>;
+
 const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const SIDE = V(0, 0, 1);
@@ -110,13 +113,13 @@ const toast = (light: EntityLight): Thing =>
 // ------------------------------------------------------------------ what they do
 
 /** A day on the road. */
-abstract class Act {
+export abstract class Act {
   protected t = 0;
   /** What they use for it. */
   public readonly things = new THREE.Group();
 
   constructor(
-    protected valley: Valley,
+    protected valley: Ground,
     protected place: THREE.Vector3,
     protected turn: number,
     protected habit: Habit
@@ -155,7 +158,7 @@ function own(p: Person, bone: string, out: THREE.Vector3): THREE.Vector3 {
 }
 
 /** Turns somebody's head towards a place, as far as a neck goes. `k`: 0 = not at all, 1 = all the way. */
-function face(p: Person, at: THREE.Vector3, k: number): void {
+export function face(p: Person, at: THREE.Vector3, k: number): void {
   p.bone('Head', v0).sub(at).negate().applyQuaternion(q0.copy(p.root.quaternion).invert());
   const { gaze } = p;
   gaze.left = mix(gaze.left, clamp(Math.atan2(v0.x, v0.z), -1.25, 1.25), k);
@@ -163,7 +166,7 @@ function face(p: Person, at: THREE.Vector3, k: number): void {
 }
 
 /** The sandwich in Henk's hands. */
-class Meal {
+export class Meal {
   public readonly thing = sandwich();
   private static readonly MOUTH = V(0, -0.105, 0.165);
 
@@ -201,14 +204,14 @@ class Meal {
 }
 
 /** Eats the sandwich the lifter is looking for. When the lifter turns round, or sings about it, there is no sandwich. */
-class Snack extends Act {
+export class Snack extends Act {
   private seat = new Prop('crate');
   private hide = 0;
   private static readonly LAP = V(0, 0.8, 0.13);
   private static readonly BACK = V(0, 0.96, -0.66);
 
   constructor(
-    valley: Valley,
+    valley: Ground,
     place: THREE.Vector3,
     turn: number,
     private meal: Meal
@@ -241,7 +244,7 @@ class Snack extends Act {
 }
 
 /** Carries a crate from one side of the road to the other, and back again. Nobody has told him where to put it. */
-class Porter extends Act {
+export class Porter extends Act {
   private crate = new Prop('crate');
   private way: number;
   /** He turns in half a circle at both ends. */
@@ -249,7 +252,7 @@ class Porter extends Act {
   private static readonly PACE = 0.72;
 
   constructor(
-    valley: Valley,
+    valley: Ground,
     place: THREE.Vector3,
     /** How far it is, in metres along the road. */
     private far: number
@@ -291,7 +294,7 @@ class Porter extends Act {
 }
 
 /** Has her stage at last, and dances on it. Now and then, and whenever she speaks, she shows the world to the audience. */
-class Dancer extends Act {
+export class Dancer extends Act {
   /** Seconds from one time to the next, and when in between she does it. */
   private static readonly ROUND = 11;
   private static readonly SHOW = 7;
@@ -317,13 +320,13 @@ class Dancer extends Act {
 }
 
 /** Three bombs in the air, and a hand has never more than one of them. */
-class Juggler extends Act {
+export class Juggler extends Act {
   private bombs: Thing[];
   /** Seconds between two throws of the same hand, and how long a bomb rests in it. */
   private static readonly ROUND = 0.84;
   private static readonly REST = 0.4;
 
-  constructor(valley: Valley, place: THREE.Vector3, turn: number) {
+  constructor(valley: Ground, place: THREE.Vector3, turn: number) {
     super(valley, place, turn, 'idle');
     const light = newEntityLight();
     valley.lightOn(place, light);
@@ -384,7 +387,7 @@ class Juggler extends Act {
 }
 
 /** Repairs a toaster that is not broken. As soon as Kit has come close enough, it fires. */
-class Fixer extends Act {
+export class Fixer extends Act {
   /** Seconds from one time Kit kneels down to the next, when the first toast comes out, and until the last one is back. */
   private static readonly ROUND = 5.2;
   private static readonly FIRE = 2.9;
@@ -392,7 +395,7 @@ class Fixer extends Act {
   private toast: Thing[];
   private box: THREE.Vector3;
 
-  constructor(valley: Valley, place: THREE.Vector3, turn: number) {
+  constructor(valley: Ground, place: THREE.Vector3, turn: number) {
     super(valley, place, turn, 'kneel');
     const light = newEntityLight();
     valley.lightOn(place, light);
@@ -698,6 +701,10 @@ export class Troupe {
     this.toss.onThrow = f;
   }
 
+  public get all(): Iterable<Person> {
+    return this.folk.values();
+  }
+
   /** Everybody who can be seen, by name. */
   public get people(): ReadonlyMap<string, Person> {
     return this.where ? this.folk : NOBODY;
@@ -750,6 +757,14 @@ export class Troupe {
   public hurry(): void {
     while (!this.dress(1000));
     this.come();
+  }
+
+  /** All of them go to work somewhere else. They are back as soon as the camera looks for them here. */
+  public lend(): ReadonlyMap<string, Person> {
+    this.where = null;
+    this.hurry();
+    this.things.visible = this.meal.thing.mesh.visible = false;
+    return this.folk;
   }
 
   private place(name: string, p: Person): void {

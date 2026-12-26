@@ -9,8 +9,8 @@ plays on a computer, with keyboard and mouse or with a gamepad.
 
 | | | |
 | :---: | :---: | :---: |
-| ![Home](docs/pictures/home.jpg) | ![The armory](docs/pictures/armory.jpg) | ![Bram in the town](docs/pictures/town.jpg) |
-| Where to, and in what | The armory | People in town |
+| ![Home](docs/pictures/home.jpg) | ![The armory](docs/pictures/armory.jpg) | ![The lifter kneels and pets a St. Bernard](docs/pictures/base.jpg) |
+| Where to, and in what | The armory | Home, and who waits there |
 | ![The ride down](docs/pictures/ride.jpg) | ![A fight with a Mauler in front of the house by lift 3](docs/pictures/fight.jpg) | ![A fight in the storm](docs/pictures/storm.jpg) |
 | The lift down | A fight with a Mauler | The same place in the storm |
 | ![A case, and beside it the bag](docs/pictures/case.jpg) | ![Running to the lift while it comes](docs/pictures/lift.jpg) | ![Moving the buttons](docs/pictures/buttons.jpg) |
@@ -67,6 +67,8 @@ gone, but a free kit always waits at the station.
   a vest that goes off when your shield breaks, a kettle that turns rolls into leaps on steam. You wear what you picked.
 - **Strong aim help** and an optional auto-fire, both adjustable.
 - **Three kinds of weather**: clear, frost and storm. The worse it is, the more there is to find.
+- **A base of your own**: the old top station of the cableway, high above the valley. Walk about, talk to everybody, look at the whole valley through a telescope, and bring your dog up well: six breeds,
+  five tricks, one ball.
 - A stash, three traders with jobs, a workbench, a doctor and a second cable line the whole town is saving for.
 - **Grandma's album**: a sticker for everything you have ever carried home and for everybody you have caught, a dark shape with a hint for the
   rest, and a prize for every full page.

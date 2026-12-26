@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { assets } from '../assets/loader';
 import { detailReady, rough, shade, showShades } from '../engine/detail';
 import { WeatherCondition } from '../types/game';
+import { Base } from './base';
 import { House, standing } from './house';
 import { OPEN_AIR } from './sight';
 import { SolidData, Solids, Surface } from './solids';
@@ -56,7 +57,9 @@ export class Valley {
   public town!: House;
   /** All three: whatever has furniture. */
   public houses: House[] = [];
-  /** Fetches what nobody sees before the first raid: the furniture of the hotel, and the inside of the dam. */
+  /** The old station high above, where the player is at home. It comes later, and shows only when somebody is in it. */
+  public base: Base | null = null;
+  /** Fetches what nobody sees on the title: the base first, then the furniture of the hotel, and the inside of the dam. */
   public rest!: () => Promise<unknown>;
   /** What is in the way while a gate in the dam is shut, by its name: which of the solid boxes. */
   public gates: Record<string, number> = {};
@@ -123,6 +126,10 @@ export class Valley {
     v.houses = [house, works, town];
     v.rest = async () => {
       await stack.load(INDOORS);
+      if (!v.base) {
+        v.base = await Base.load(stack, aniso);
+        v.group.add(v.base.group);
+      }
       await Promise.all([house.dress(stack), works.build(stack, aniso)]);
     };
     for (const [name, [x, y, z, hx, hy, hz, yaw, kind, block]] of Object.entries(works.data.shut ?? {})) v.gates[name] = v.solids.addBox(x, y, z, hx, hy, hz, yaw, kind, block);
@@ -340,7 +347,8 @@ export class Valley {
     out.setRGB(mix(0), mix(1), mix(2));
     const glow = lamp ?? Valley.lamp;
     let inside = 0;
-    for (const h of this.houses) if ((inside = h.lightAt(at, Valley.sky, glow)) > 0) break;
+    if (this.base && at.y > this.base.floor - 2) inside = this.base.house.lightAt(at, Valley.sky, glow);
+    else for (const h of this.houses) if ((inside = h.lightAt(at, Valley.sky, glow)) > 0) break;
     if (inside > 0) out.lerp(Valley.sky.multiplyScalar(1 / this.probe.open), inside);
     glow.multiplyScalar(inside);
     return out;
@@ -475,7 +483,7 @@ function readProbe(im: ImageData): Probe {
   return { across: im.width, down: im.height, rgb, open };
 }
 
-function makeEnvironment(renderer: THREE.WebGLRenderer, buf: ArrayBuffer): THREE.Texture {
+export function makeEnvironment(renderer: THREE.WebGLRenderer, buf: ArrayBuffer): THREE.Texture {
   const src = new Uint16Array(buf);
   const n = 128 * 64;
   const data = new Uint16Array(n * 4);
