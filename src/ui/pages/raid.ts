@@ -1,6 +1,7 @@
 import { GAME } from '../../config/names';
 import { LobbyView } from '../../engine/lobby';
-import { fillMeds, fillPrice, freeKit, gear, insurePrice, kitWorth, MED_FULL, rebuy, rebuyPrice, worn } from '../../systems/armory';
+import { fillPrice, freeKit, gear, insurePrice, kitWorth, MED_FULL, rebuy, rebuyPrice, worn } from '../../systems/armory';
+import { floorOf, mealOf, refill, refillPrice } from '../../systems/works';
 import { levelOf, levelShare } from '../../systems/saveGame';
 import { titleOf } from '../../systems/scrapbook';
 import { RaidMode, WeatherCondition } from '../../types/game';
@@ -13,6 +14,7 @@ import clear from '../pictures/dam-clear.webp';
 import frost from '../pictures/dam-frost.webp';
 import storm from '../pictures/dam-storm.webp';
 import { buyRow, Desk, gunPicture, head, Page, poor } from './desk';
+import { dinner } from './kitchen';
 
 const NOTE: Record<WeatherCondition, string> = {
   clear: 'Clear sight and far shots.',
@@ -44,6 +46,8 @@ export class RaidPage implements Page {
     const cost = insurePrice(p.loadout);
     const fill = fillPrice(p.loadout.meds);
     const again = rebuyPrice(p);
+    const meal = mealOf(p);
+    const floor = floorOf(p).length;
     const have = Object.values(p.loadout.meds).reduce((x, y) => x + y, 0);
     const full = Object.values(MED_FULL).reduce((x, y) => x + y, 0);
     return el(
@@ -54,9 +58,11 @@ export class RaidPage implements Page {
         'div.scroll.stack',
         {},
         this.map(),
+        meal ? dinner(meal) : null,
+        floor ? el('p.news', {}, `${floor > 1 ? `${floor} things lie` : 'One thing lies'} on the floor of your stash. If you go down now, Henk sweeps up and sells it for half.`) : null,
         el('div.kits', {}, this.card('free', own), this.card('own', own)),
         el('div.half', {}, own && cost > 0 ? this.insure(cost) : null, this.peace()),
-        own && fill > 0 ? buyRow(this.d, 'medkit', 'Fill up medicine', `${have} of ${full} pieces`, fill, () => fillMeds(p)) : null,
+        own && fill > 0 ? buyRow(this.d, 'medkit', 'Fill up medicine', `${have} of ${full} pieces`, refillPrice(p), () => refill(p)) : null,
         again > 0 && again <= p.credits
           ? buyRow(this.d, 'gun', 'Buy the last kit again', 'The one you lost', again, () => {
               const ok = rebuy(p);

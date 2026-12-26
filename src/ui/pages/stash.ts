@@ -1,13 +1,17 @@
 import { LobbyView } from '../../engine/lobby';
-import { bestOffer, CATEGORY_NAME, offerFor, sell } from '../../systems/hideoutData';
+import { bestOffer, offerFor, sell } from '../../systems/hideoutData';
 import { BOOK, calls } from '../../systems/scrapbook';
-import { cells, normalizeGridItems, pack, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from '../../systems/stashGrid';
+import { needName } from '../../systems/needs';
+import { cells, onFloor, pack, POUCH_COLS, POUCH_ROWS, STASH_COLS, tidy } from '../../systems/stashGrid';
+import { spared, spareFor } from '../../systems/stars';
+import { floorOf, stashRows } from '../../systems/works';
 import { LootItem } from '../../types/game';
 import { press } from '../caps';
 import { el, esc, money } from '../dom';
 import { button, grid, picture } from '../parts';
 import { Desk, Page } from './desk';
 import { Scrapbook, share, showAll } from './scrapbook';
+import { next } from './works';
 
 /** What was carried home, on its shelves, the pocket that nobody can take, and the album of all that ever came home. */
 export class StashPage implements Page {
@@ -55,7 +59,7 @@ export class StashPage implements Page {
     const { a } = this.d;
     const p = a.profile();
     const used = cells(p.stash);
-    const room = STASH_COLS * STASH_ROWS;
+    const room = STASH_COLS * stashRows(p);
     const tab = (album: boolean, title: string, dot = false): HTMLElement => {
       const b = el(`button${album === this.inAlbum ? '.on' : ''}`, { 'data-view': album ? 'album' : 'shelves', click: () => {
         if (album === this.inAlbum) return;
@@ -89,7 +93,14 @@ export class StashPage implements Page {
       this.chosen = this.chosen === i.id ? null : i.id;
       this.d.draw();
     };
-    const all = offerFor(p, p.stash);
+    const rows = stashRows(p);
+    const floor = floorOf(p);
+    // What a star keeps back is not sold with the rest.
+    const kept = spared(p);
+    const goes = p.stash.filter((i) => !kept.has(i.id));
+    const all = offerFor(p, goes);
+    const star = (i: LootItem): boolean => kept.has(i.id);
+    const opts = { chosen: this.chosen, onTap: tap, star };
     return el(
       'section.page.full.stash',
       {},
@@ -97,12 +108,20 @@ export class StashPage implements Page {
       el(
         'div.scroll.cols',
         {},
-        grid(p.stash, STASH_COLS, STASH_ROWS, { chosen: this.chosen, onTap: tap }),
+        el(
+          'div.shelves',
+          {},
+          grid(p.stash.filter((i) => !onFloor(i, rows)), STASH_COLS, rows, opts),
+          floor.length ? el('h3', {}, 'ON THE FLOOR') : null,
+          floor.length ? el('p.hint', {}, 'No shelf is free for this. When you go down again, Henk sweeps it up and sells it for half.') : null,
+          floor.length ? grid(floor.map((i) => ({ ...i, gy: i.gy! - rows })), STASH_COLS, Math.max(...floor.map((i) => i.gy! - rows + (i.rotated ? i.w : i.h))), { ...opts, cls: '.floor' }) : null,
+          next(this.d, 'stash', () => this.d.plan('stash'))
+        ),
         el(
           `div.sidebar${item ? '.open' : ''}`,
           {},
           el('h3', {}, 'INNER POCKET'),
-          el('div.pocket', {}, grid(p.securePouch, POUCH_COLS, POUCH_ROWS, { chosen: this.chosen, onTap: tap }), item ? null : el('p.hint', {}, 'What is in here stays yours, whatever happens below.')),
+          el('div.pocket', {}, grid(p.securePouch, POUCH_COLS, POUCH_ROWS, opts), item ? null : el('p.hint', {}, 'What is in here stays yours, whatever happens below.')),
           this.about(item)
         )
       ),
@@ -110,14 +129,14 @@ export class StashPage implements Page {
         'footer',
         {},
         button('TIDY UP', () => {
-          p.stash = pack(p.stash, STASH_COLS, STASH_ROWS) ?? normalizeGridItems(p.stash, STASH_COLS, STASH_ROWS);
+          p.stash = tidy(p.stash, STASH_COLS, rows);
           a.click();
           a.changed();
           this.d.draw();
         }, '', 'broom'),
-        p.stash.length
-          ? button(`SELL ALL FOR ${money(all)}`, () => {
-              const n = sell(p, p.stash.map((i) => i.id));
+        goes.length
+          ? button(`${goes.length < p.stash.length ? 'SELL THE REST' : 'SELL ALL'} FOR ${money(all)}`, () => {
+              const n = sell(p, goes.map((i) => i.id));
               this.chosen = null;
               a.click('rare');
               a.changed();
@@ -135,8 +154,9 @@ export class StashPage implements Page {
     if (!item) return el('div.about.empty', {}, el('p.hint', {}, p.stash.length ? `${press(true)} something to see what it is worth.` : 'Nothing here yet. What you carry home goes on these shelves.'));
     const inPocket = p.securePouch.some((i) => i.id === item.id);
     const o = bestOffer(p, item);
+    const goals = spareFor(p, item);
     const box = el(`div.about.${item.rarity}`);
-    box.innerHTML = `<b>${esc(item.name)}</b><small>${esc(CATEGORY_NAME[item.category].toUpperCase())}</small><p>${esc(item.description)}</p>`;
+    box.innerHTML = `<b>${esc(item.name)}</b><small>${esc(needName(item.category).toUpperCase())}</small><p>${esc(item.description)}</p>`;
     box.prepend(picture(item, () => showAll(this.d, [...p.stash, ...p.securePouch], item)));
     box.append(
       el(
@@ -150,7 +170,7 @@ export class StashPage implements Page {
           this.d.draw();
         }, '.go'),
         button(inPocket ? 'SHELF' : 'POCKET', () => {
-          const to = inPocket ? pack([...p.stash, item], STASH_COLS, STASH_ROWS) : pack([...p.securePouch, item], POUCH_COLS, POUCH_ROWS);
+          const to = inPocket ? pack([...p.stash, item], STASH_COLS, stashRows(p)) : pack([...p.securePouch, item], POUCH_COLS, POUCH_ROWS);
           if (!to) return a.click('deny');
           if (inPocket) {
             p.securePouch = p.securePouch.filter((i) => i.id !== item.id);
@@ -164,7 +184,8 @@ export class StashPage implements Page {
           this.d.draw();
         })
       ),
-      el('p.who', {}, `${o.trader.name} pays the most.`)
+      el('p.who', {}, `${o.trader.name} pays the most.`),
+      goals.length ? el('p.who.for', {}, `You need it for: ${goals.join(', ')}.`) : ''
     );
     return box;
   }

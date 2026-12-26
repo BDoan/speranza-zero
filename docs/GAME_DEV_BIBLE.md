@@ -132,9 +132,18 @@ beside it.
 - **STASH**: the grid, what a thing is worth and to whom. What you choose stands large on a plate, with who pays the most for it. Beside
   it, as a second view of the same page, lies Grandma's album.
 - **BASE**: a walk about the house. Left thumb walks, right thumb looks, and whatever one stands in front of offers a button: talk to Odile, Bram, Dr. Seva, Grandma and the circus, open the workbench,
-  the stash, the wardrobe or the album, look through the telescope, take a nap (which helps nobody). The door plates above lead to the same people and places with one tap.
+  the stash, the wardrobe, the album or the kitchen, look at the board with what can be built, look through the telescope, take a nap (which helps nobody). The door plates above lead to the same people and places with one tap.
 - **The dog** follows, sits down, scratches itself, falls asleep when nothing happens, and is beside itself when one comes home. It can be petted, brings back a ball, and knows SIT, DOWN, ROLL, BEG and
   SPEAK. St. Bernard, Bernese, Golden Retriever, Husky, Corgi or Dachshund, with any name. It can not be lost, bought or hurt.
+- **BUILD**: six parts of the house grow with what comes home from the valley, and the furniture stands there afterwards. The stash gets
+  more shelves (48, 64, 80, 96 places), the workbench makes stranger things, the sick bay fills up medicine for half and then for nothing, a dog
+  with a kennel digs something up during every raid, Grandma's kitchen has more on the menu, and Odile's radio brings lifts sooner and
+  hears shut cases, then steps, through walls (14 m). All of it: `src/config/works.ts`.
+- **The workbench** has 65 recipes (`src/config/recipes.ts`): guns, parts, things to wear, rounds and things to throw, and Dr. Seva makes medicine.
+  What is made costs about two thirds of what the shop takes, counting what its parts would have sold for.
+- **Meals**: one dish before a raid, it lasts for that raid. Famous Beans turn rolls into leaps. Everybody hears why. Eight dishes in `src/config/meals.ts`.
+- **Stars**: up to four plans can be starred. What they still need carries a star in every case, on the ground and on the shelf, and SELL ALL leaves it alone.
+- **Full shelves**: what finds no place lies on the floor of the stash. On the way down Henk sweeps it up and sells it for half. He thinks that is generous.
 - **Settings**: the cog in the corner.
 
 The bar below is a cable with a small cabin that rides to the page you are on. GO DOWN shuts the orange doors of the cabin
@@ -312,18 +321,18 @@ stay at home and are not lost with it. Rivals carry them too, three kinds in eac
 workbench makes them cheaper out of what is found in the valley. The last four in the table are put together from things out of the
 household, like the odd attachments.
 
-| Gun | Price | At the workbench | What is special | Parts |
-| :--- | ---: | :--- | :--- | :--- |
-| Twice Shy | 1,900 | 500 and 2 gun parts | Both barrels at once: throws people and light machines, and its owner a step back. Fired at the floor it is a jump. A roll or a kill loads it | Barrel, rounds |
-| Bellringer | 4,800 | 2,600 and 3 gun parts | Hits on heads and weak spots ring and make the next one harder. The third in a row shakes everybody around off their feet | Sight, muzzle, rounds |
-| Sawtooth | 6,200 | 3,900 and a servo pair | Blades go through everybody, bounce off walls up to five times and turn to the next enemy after each bounce | Sight, magazine |
-| Cloudburst | 6,900 | 3,600 and a Cinder fuel cell | Lobs canisters, over walls when it must. Aiming shows where they land. Rounds decide how they burst: soft wide, hard narrow, spark stops machines | Sight, rounds |
-| Live Wire | 8,200 | 4,600 and 2 ion packs | Lightning up to 20 m that finds its way and jumps to three more. Eats shields, makes people twitch | Magazine |
-| Millrace | 8,900 | 3,400 and a Mauler heart | 120 rounds from turning barrels: they need a moment to start, and you walk slowly while they turn | Rounds |
-| Hush | 3,400 | 1,900 and a bathrobe from the hotel | A coat hanger that shoots cocktail umbrellas, without a sound. Whoever suspects nothing takes two and a half times as much, and whoever dies of one leaves by air. Umbrellas can be picked up and used again | Sight (odd ones too) |
-| Riveter | 5,400 | 3,300 and 3 gun parts | A stapler with an alarm clock. The rivets stay where they hit. When the shooting stops the clock rings, and all of them go off in a row, each one in the same body harder than the last | Magazine |
-| Stoker | 6,600 | 3,900 and a Cinder fuel cell | A barbecue. Flames up to 12 m over everybody at once, and fire that stays on the ground. People who catch fire run round in circles instead of shooting. A marshmallow roasts on it: let go while it is golden and it heals 15, let it burn and the flames are hotter | Magazine |
-| Breakwater | 12,500 | 7,200 and 2 optic prisms | A lighthouse. Hold until the lamp is bright, then one beam goes through walls and everybody behind them. Whoever looks into the lamp shoots wide | Sight (odd ones too) |
+| Gun | Price | What is special | Parts |
+| :--- | ---: | :--- | :--- |
+| Twice Shy | 1,900 | Both barrels at once: throws people and light machines, and its owner a step back. Fired at the floor it is a jump. A roll or a kill loads it | Barrel, rounds |
+| Bellringer | 4,800 | Hits on heads and weak spots ring and make the next one harder. The third in a row shakes everybody around off their feet | Sight, muzzle, rounds |
+| Sawtooth | 6,200 | Blades go through everybody, bounce off walls up to five times and turn to the next enemy after each bounce | Sight, magazine |
+| Cloudburst | 6,900 | Lobs canisters, over walls when it must. Aiming shows where they land. Rounds decide how they burst: soft wide, hard narrow, spark stops machines | Sight, rounds |
+| Live Wire | 8,200 | Lightning up to 20 m that finds its way and jumps to three more. Eats shields, makes people twitch | Magazine |
+| Millrace | 8,900 | 120 rounds from turning barrels: they need a moment to start, and you walk slowly while they turn | Rounds |
+| Hush | 3,400 | A coat hanger that shoots cocktail umbrellas, without a sound. Whoever suspects nothing takes two and a half times as much, and whoever dies of one leaves by air. Umbrellas can be picked up and used again | Sight (odd ones too) |
+| Riveter | 5,400 | A stapler with an alarm clock. The rivets stay where they hit. When the shooting stops the clock rings, and all of them go off in a row, each one in the same body harder than the last | Magazine |
+| Stoker | 6,600 | A barbecue. Flames up to 12 m over everybody at once, and fire that stays on the ground. People who catch fire run round in circles instead of shooting. A marshmallow roasts on it: let go while it is golden and it heals 15, let it burn and the flames are hotter | Magazine |
+| Breakwater | 12,500 | A lighthouse. Hold until the lamp is bright, then one beam goes through walls and everybody behind them. Whoever looks into the lamp shoots wide | Sight (odd ones too) |
 
 - **Against rivals with one of these:** a bright line means that a Breakwater is about to fire, step out of it. A roll shakes off
   rivets. A barbecue reaches 11 m and not one more. An umbrella flies slowly enough to step aside.

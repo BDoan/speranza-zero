@@ -1,11 +1,14 @@
 import { DOG_NAME_LONG, DOGS, FIRST_DOG } from '../config/dogs';
 import { LIFTERS } from '../config/names';
+import { WORKS } from '../config/works';
 import { createDefaultProfile, DEFAULT_HIDEOUT, LootItem, LOOT_TEMPLATES, LifterProfile, RaidResultSummary } from '../types/game';
 import { scrapbookOf, stick } from './scrapbook';
-import { add, checkWorn, Gear, gear, gearKey, giveWorn, isGear, loseKit } from './armory';
-import { applyRaidSummaryToContracts } from './hideoutData';
+import { add, checkWorn, fillMissing, Gear, gear, gearKey, giveWorn, isGear, loseKit } from './armory';
+import { applyRaidSummaryToContracts, sell } from './hideoutData';
 import { Mail, owedOf, post } from './mail';
-import { findFreePlacement, normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS, STASH_ROWS } from './stashGrid';
+import { goal, STARS } from './stars';
+import { findFreePlacement, normalizeGridItems, POUCH_COLS, POUCH_ROWS, STASH_COLS } from './stashGrid';
+import { dig, floorOf, levelOf as built, mealOf, stashRows } from './works';
 
 const KEY = 'llo_save_v1';
 
@@ -35,7 +38,12 @@ export function repair(p: LifterProfile): LifterProfile {
     hideout: { ...DEFAULT_HIDEOUT, ...p.hideout, traderRep: { ...DEFAULT_HIDEOUT.traderRep, ...p.hideout?.traderRep }, contracts: [...(p.hideout?.contracts ?? [])] }
   };
   if (!out.callsign || out.callsign === 'RAIDER-07') out.callsign = d.callsign;
-  out.stash = normalizeGridItems(cleanItems(p.stash), STASH_COLS, STASH_ROWS);
+  const had = { ...out.hideout.built };
+  out.hideout.built = {};
+  for (const w of WORKS) if (!['bench', 'med'].includes(w.id)) out.hideout.built[w.id] = Math.max(0, Math.min(w.steps.length, Math.floor(Number(had[w.id]) || 0)));
+  out.hideout.stars = [...new Set(out.hideout.stars ?? [])].filter((id) => goal(out, id)).slice(0, STARS);
+  if (!mealOf(out)) delete out.hideout.meal;
+  out.stash = normalizeGridItems(cleanItems(p.stash), STASH_COLS, stashRows(out));
   out.securePouch = normalizeGridItems(cleanItems(p.securePouch), POUCH_COLS, POUCH_ROWS);
   out.level = levelOf(out.xp);
   giveWorn(out);
@@ -108,10 +116,22 @@ export interface Homecoming {
   fresh: string[];
   /** Who was met or caught for the first time: there is a new picture of them. */
   people: string[];
+  /** What the dog has dug up in the meantime. */
+  dug: LootItem | null;
+  /** What lay on the floor of the stash, and what Henk got for it. */
+  swept: { n: number; tokens: number } | null;
+  /** Dr. Seva has filled the medicine up. */
+  refilled: boolean;
   /** What the owners of broken furniture have to say. */
   mail: Mail[];
   xpBefore: number;
   xpAfter: number;
+}
+
+/** What did not fit on the shelves is cleared away while the lifter is down there. */
+function sweep(p: LifterProfile): Homecoming['swept'] {
+  const lying = floorOf(p).map((i) => i.id);
+  return lying.length ? { n: lying.length, tokens: sell(p, lying, 0.5) } : null;
 }
 
 export function comeHome(p: LifterProfile, s: RaidResultSummary, people: string[] = []): Homecoming {
@@ -121,13 +141,18 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary, people: string[
   const xpBefore = p.xp;
   // What was in the inner pocket before does not come home a second time.
   const old = new Set(p.securePouch.map((i) => i.id));
-  const { fresh, xp } = stick(p, [...(won ? s.extractedLoot : []), ...s.securedLoot].filter((i) => !old.has(i.id)));
+  const swept = sweep(p);
+  const dug = dig(p);
+  const { fresh, xp } = stick(p, [...(dug ? [dug] : []), ...(won ? s.extractedLoot : []), ...s.securedLoot].filter((i) => !old.has(i.id)));
   p.xp += s.xpEarned + xp;
   p.level = levelOf(p.xp);
   p.arcKills += s.arcKills;
   p.rivalEncounters += s.rivalKills + s.trucesFormed;
   const loot = s.extractedLoot.filter((i) => !isGear(i));
   const found: Gear[] = [];
+  const shelve = (things: LootItem[]): void => {
+    p.stash = normalizeGridItems([...p.stash, ...things.map((i) => ({ ...i, gx: undefined, gy: undefined, rotated: false }))], STASH_COLS, stashRows(p));
+  };
   const keep = (i: LootItem): boolean => {
     if (!isGear(i)) return true;
     const g = gear(gearKey(i));
@@ -148,7 +173,7 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary, people: string[
       add(p, key);
       found.push(g);
     }
-    p.stash = normalizeGridItems([...p.stash, ...loot.map((i) => ({ ...i, gx: undefined, gy: undefined, rotated: false }))], STASH_COLS, STASH_ROWS);
+    shelve(loot);
     if (own && s.medsLeft) p.loadout.meds = { ...s.medsLeft };
   } else {
     p.raidsKia += 1;
@@ -161,11 +186,14 @@ export function comeHome(p: LifterProfile, s: RaidResultSummary, people: string[
   for (const i of s.securedLoot.filter(keep).sort((a, b) => b.value - a.value)) {
     const spot = findFreePlacement(p.securePouch, POUCH_COLS, POUCH_ROWS, i.w, i.h);
     if (spot) p.securePouch.push({ ...i, ...spot, inSecurePouch: true });
-    else p.stash = normalizeGridItems([...p.stash, { ...i, gx: undefined, gy: undefined, rotated: false, inSecurePouch: false }], STASH_COLS, STASH_ROWS);
+    else shelve([{ ...i, inSecurePouch: false }]);
   }
+  if (dug) shelve([dug]);
+  delete p.hideout.meal;
+  const refilled = built(p, 'med') >= 3 && fillMissing(p);
   const back = [...lost, ...(s.slipped ?? []).map((key) => gear(key)!)].filter((g) => g?.own);
   const jobs = applyRaidSummaryToContracts(p, s);
   checkWorn(p);
   p.updatedAt = new Date().toISOString();
-  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, fresh, people, mail: post(p, s.bill ?? [], won), xpBefore, xpAfter: p.xp };
+  return { summary: s, won, own, loot, gear: found, lost, back, insured, jobs, fresh, people, dug, swept, refilled, mail: post(p, s.bill ?? [], won), xpBefore, xpAfter: p.xp };
 }

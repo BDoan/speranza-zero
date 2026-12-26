@@ -5,6 +5,33 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #052: Building, making and cooking with what comes home
+- **Date:** 26 December 2026
+- **What it is:** the second step of the base. Things from raids are good for more than selling: six parts of the house are built up with them (stash, workbench, sick bay, kennel, kitchen, radio), the
+  workbench has 65 recipes, Grandma cooks one dish for the next raid, and up to four plans can be starred. What they still need carries a star in the valley and is not sold with the rest.
+- **What comes next:** tasks (people who want certain things), then plain cheap guns, then kinds of ammunition.
+
+### Where things are
+- `src/config/works.ts`, `recipes.ts`, `meals.ts`: what there is, what it needs, and its jokes. A need is `[what, how many]`: the id of a find, or a whole category.
+- `src/systems/needs.ts`: have I got it, take it, pay it. `stars.ts`: stars and what is put by. `works.ts`: what each step does (`stashRows`, `refillPrice`, `dig`, `boons`). `making.ts`: what a recipe gives.
+- `src/ui/pages/plans.ts`: the row that opens, the same for all three. `works.ts`, `bench.ts`, `kitchen.ts` fill it; `town.ts` has the pages, `next()` is the way from a place to its next step.
+- `src/engine/camp.ts`: `SIGHTS` is how the camera looks at a corner of the house, `hammer(part)` the dust and the noise, `furnish()` puts up what is built. The furniture itself: `furnish` in `tools/art/base.py`.
+- `src/systems/saveGame.ts`: `comeHome()` is where the dog digs, Henk sweeps, the medicine is filled up and dinner is over.
+
+### Good to know
+- Built parts are in `hideout.built`, but the bench and the sick bay keep their old fields. Always ask `levelOf(p, part)`.
+- Things on the floor are in `profile.stash` as well, in the rows below the shelves (`onFloor`). `normalizeGridItems` puts them there.
+- What the house does in a raid are ordinary perks (`src/combat/perks.ts`), handed over as `RaidSetup.boons`.
+- A plan can be opened from anywhere with `desk.plan(part)`.
+
+### Checked
+- **In the browser** at 728 × 656, 384 × 780 and 840 × 330 with touch and 1366 × 768 with a mouse: all six parts built from nothing to the end with their buttons, tabs of the bench, dinner, a full stash with things on the
+  floor, then down with a dish of beans, given up, and home: the dog had dug, Henk had swept, the medicine was full.
+- **By script:** all 65 recipes and all 15 steps can be paid with exactly what they ask for; every need exists and has a hint; made things cost 44 to 85 % of the shop; old and broken saves load.
+- **Not checked:** how long it takes a real player to build it all, and the marks on things on the ground in the valley by eye.
+
+---
+
 ## Handoff #051: A base to come home to
 - **Date:** 26 December 2026
 - **What it is:** the owner wants "a base of operations that has people to interact, and storage that can be expanded, workbenches", and loves dogs. This is the first of three steps: the old top

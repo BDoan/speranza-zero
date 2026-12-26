@@ -1,12 +1,16 @@
 import { GAME } from '../../config/names';
 import { LobbyView } from '../../engine/lobby';
 import { giveBack } from '../../config/ownguns';
+import { FIRST_DOG } from '../../config/dogs';
 import { equip, Gear, isGear, rebuy, rebuyPrice } from '../../systems/armory';
-import { CATEGORY_NAME, offerFor, sell } from '../../systems/hideoutData';
+import { offerFor, sell } from '../../systems/hideoutData';
 import type { Mail } from '../../systems/mail';
+import { needName } from '../../systems/needs';
 import { Homecoming, levelOf, levelShare } from '../../systems/saveGame';
 import { pageOf } from '../../systems/scrapbook';
 import { pack } from '../../systems/stashGrid';
+import { spared } from '../../systems/stars';
+import { floorOf } from '../../systems/works';
 import { LOOT_TEMPLATES, LootItem } from '../../types/game';
 import { keyed, menuKey } from '../caps';
 import { clock, el, esc, money } from '../dom';
@@ -69,7 +73,12 @@ export class AfterPage implements Page {
     const { a } = this.d;
     const p = a.profile();
     const s = h.summary;
-    const worth = offerFor(p, h.loot.filter((i) => p.stash.some((x) => x.id === i.id)));
+    // What is put by for something starred stays.
+    const kept = spared(p);
+    const goes = h.loot.filter((i) => !kept.has(i.id) && p.stash.some((x) => x.id === i.id));
+    const worth = offerFor(p, goes);
+    const sold = !h.loot.some((i) => p.stash.some((x) => x.id === i.id));
+    const floor = floorOf(p).length;
     const price = rebuyPrice(p);
     const safe = s.securedLoot.filter((i) => !isGear(i));
     const rare = h.gear.filter((g) => g.own);
@@ -87,9 +96,11 @@ export class AfterPage implements Page {
         'div.scroll.stack',
         {},
         ...rare.map((g) => this.trophy(g)),
-        h.won && h.loot.length ? this.haul(h.loot, worth <= 0) : null,
+        h.won && h.loot.length ? this.haul(h.loot, sold, kept) : null,
         h.fresh.length ? this.clipping(h) : null,
         h.people.length ? newcomers(p, h.people, !this.told, () => this.d.album('neighbors')) : null,
+        floor ? this.pile(floor) : null,
+        h.dug ? this.dug(h.dug) : null,
         ...h.mail.map((m, n) => this.post(m, n)),
         this.facts(h),
         this.level(h),
@@ -98,6 +109,8 @@ export class AfterPage implements Page {
         found.length ? el('h3', {}, 'NEW IN YOUR ARMORY') : null,
         found.length ? this.pieces(found, 'found') : null,
         ...h.jobs.map((j) => el('p.news', {}, `Job done: ${j}. The pay waits in ${GAME.town}.`)),
+        h.refilled ? el('p.news', {}, 'Dr. Seva has filled up your medicine. She charges nothing, and counts everything.') : null,
+        h.swept ? el('p.news', {}, `Henk swept up ${h.swept.n > 1 ? `${h.swept.n} things` : 'one thing'} from the floor of your stash and got ${money(h.swept.tokens)} tokens for it. He says that is a good price. He would.`) : null,
         h.won && !h.loot.length && !h.gear.length ? el('p.hint', {}, 'An empty bag, but you are alive.') : null,
         !h.won && h.lost.length ? el('h3', {}, 'LEFT BEHIND') : null,
         !h.won && h.lost.length ? this.pieces(h.lost, 'gone') : null,
@@ -109,8 +122,8 @@ export class AfterPage implements Page {
         'footer',
         {},
         h.won && worth > 0
-          ? button(`SELL IT ALL FOR ${money(worth)}`, () => {
-              const n = sell(p, h.loot.map((i) => i.id));
+          ? button(`${goes.length < h.loot.length ? 'SELL THE REST' : 'SELL IT ALL'} FOR ${money(worth)}`, () => {
+              const n = sell(p, goes.map((i) => i.id));
               a.click('rare');
               a.changed();
               this.d.toast(`Sold for ${money(n)} tokens`, 'good');
@@ -151,13 +164,13 @@ export class AfterPage implements Page {
   }
 
   /** The best thing large and with its story, and under it all of them. */
-  private haul(loot: LootItem[], sold: boolean): HTMLElement {
+  private haul(loot: LootItem[], sold: boolean, kept: Set<string>): HTMLElement {
     const best = loot.reduce((a, b) => (b.value > a.value ? b : a));
     const it = loot.find((i) => i.id === this.chosen) ?? best;
     const prize = el(`div.prize.${it.rarity}`);
-    prize.innerHTML = `<small>${it === best ? 'BEST FIND' : esc(CATEGORY_NAME[it.category].toUpperCase())}</small><b>${esc(it.name)}</b><p>${esc(it.description)}</p>`;
+    prize.innerHTML = `<small>${it === best ? 'BEST FIND' : esc(needName(it.category).toUpperCase())}</small><b>${esc(it.name)}</b><p>${esc(it.description)}</p>`;
     prize.prepend(picture(it, () => showAll(this.d, loot, it)));
-    return el(`div.prizes${sold ? '.sold' : ''}${this.told ? '' : '.fresh'}`, {}, prize, this.shelf(loot, it.id), sold ? el('span.sale', {}, 'SOLD') : null);
+    return el(`div.prizes${sold ? '.sold' : ''}${this.told ? '' : '.fresh'}`, {}, prize, this.shelf(loot, it.id, kept), sold ? el('span.sale', {}, 'SOLD') : null);
   }
 
   /** What got its place in the album with this raid. A tap opens it there. */
@@ -172,6 +185,25 @@ export class AfterPage implements Page {
     return b;
   }
 
+  /** The shelves at home are full, and some of it stands about. */
+  private pile(n: number): HTMLElement {
+    const b = button('', () => {
+      this.d.a.click();
+      this.leave('stash');
+    }, '.extend.warn', 'stash');
+    b.querySelector('span')!.replaceChildren('YOUR STASH IS FULL', el('small', {}, `${n > 1 ? `${n} things lie` : 'One thing lies'} on the floor. Sell or use something before you go down, or Henk sells it for half.`));
+    b.insertAdjacentHTML('beforeend', icon('right'));
+    return b;
+  }
+
+  /** The dog was busy, too. */
+  private dug(i: LootItem): HTMLElement {
+    const name = this.d.a.profile().hideout.dog?.name ?? FIRST_DOG.name;
+    const box = el('div.dinner');
+    box.innerHTML = `<i>${find(i.templateId)}</i><span>${esc(name)} dug something up<small>${esc(i.name)}, only slightly chewed. It is in your stash.</small></span>`;
+    return box;
+  }
+
   /** A letter comes in when everything else is told, and the bell of the reception rings. */
   private post(m: Mail, n: number): HTMLElement {
     const e = envelope(m, () => this.d.letter(m, () => this.d.draw()));
@@ -184,7 +216,7 @@ export class AfterPage implements Page {
   }
 
   /** Things side by side, each as large as it is in the bag. */
-  private shelf(things: LootItem[], chosen = ''): HTMLElement {
+  private shelf(things: LootItem[], chosen = '', kept?: Set<string>): HTMLElement {
     const laid = pack(things, SHELF, 20) ?? things;
     const rows = Math.max(...laid.map((i) => (i.gy ?? 0) + (i.rotated ? i.w : i.h)));
     const onTap = (i: LootItem): void => {
@@ -193,7 +225,7 @@ export class AfterPage implements Page {
       this.d.draw();
     };
     const first = this.home!.fresh.map((id) => laid.find((i) => i.templateId === id)?.id);
-    const g = grid(laid, SHELF, rows, { ...(chosen ? { chosen, onTap } : {}), fresh: (i) => first.includes(i.id) });
+    const g = grid(laid, SHELF, rows, { ...(chosen ? { chosen, onTap } : {}), fresh: (i) => first.includes(i.id), star: (i) => !!kept?.has(i.id) });
     [...g.children].forEach((t, n) => (t as HTMLElement).style.setProperty('--n', String(n)));
     return el('div.shelf', {}, g);
   }

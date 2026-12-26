@@ -8,8 +8,9 @@ import { Dog } from '../entities/dog';
 import { angleDiff, Habit, Person } from '../entities/people';
 import { Film } from '../fx/sheet';
 import { Sprites, Tile } from '../fx/sprites';
-import type { HideoutState } from '../types/game';
-import type { Base } from '../world/base';
+import type { LifterProfile } from '../types/game';
+import { levelOf } from '../systems/works';
+import type { Base, Part } from '../world/base';
 import type { Valley } from '../world/valley';
 import { frame, FreeArea, Shot } from './glide';
 import type { Figure, LobbyView } from './lobby';
@@ -18,7 +19,7 @@ import { Stroll } from './stroll';
 import { Act, Dancer, face, Fixer, Ground, Meal, Porter, Snack } from './troupe';
 
 /** Somewhere the lifter can do something. */
-export type Doable = 'shani' | 'vittore' | 'dottore' | 'bench' | 'line' | 'dog' | 'scope' | 'stash' | 'album' | 'clothes' | 'lift' | 'bed' | 'pet' | 'ball' | 'talk';
+export type Doable = 'shani' | 'vittore' | 'dottore' | 'bench' | 'line' | 'dog' | 'scope' | 'stash' | 'album' | 'clothes' | 'lift' | 'bed' | 'kitchen' | 'build' | 'pet' | 'ball' | 'talk';
 
 /** What a button offers when the lifter stands in front of something or somebody. */
 export interface Offer {
@@ -38,7 +39,24 @@ interface Spot extends Offer {
 }
 
 /** What the camera shows here, apart from the lifter on a walk. */
-const VIEWS = new Set<LobbyView>(['base', 'dog', 'scope', 'shani', 'vittore', 'dottore', 'bench', 'line', 'stash']);
+const VIEWS = new Set<LobbyView>(['base', 'dog', 'scope', 'shani', 'vittore', 'dottore', 'bench', 'line', 'stash', 'plans', 'med', 'kennel', 'kitchen', 'radio']);
+
+/** How the camera looks at a corner of the house: at what (on the map, and how high above the floor), from where, and how tall and wide a piece of it. */
+interface Sight {
+  look: [number, number, number];
+  from: [number, number, number];
+  tall: number;
+  wide: number;
+}
+
+const SIGHTS: Partial<Record<LobbyView, Sight>> = {
+  plans: { look: [-126.5, 1.3, 32], from: [-120.6, 2.9, 22.5], tall: 4.2, wide: 5.4 },
+  bench: { look: [-132.4, 1.15, 28], from: [-129.6, 1.75, 28.8], tall: 1.7, wide: 2.4 },
+  med: { look: [-127.9, 1.15, 40.4], from: [-127.4, 1.75, 36.2], tall: 1.9, wide: 2.6 },
+  kennel: { look: [-115.8, 0.6, 25.6], from: [-113.2, 1.5, 28.8], tall: 1.7, wide: 2.3 },
+  kitchen: { look: [-120.7, 1.15, 40.2], from: [-123, 1.9, 35.2], tall: 2.2, wide: 3.8 },
+  radio: { look: [-119.9, 1.3, 36.9], from: [-123.2, 1.8, 34.4], tall: 1.9, wide: 2.6 }
+};
 
 /** Who stands where, and what they do there. The others: `ACTS`. */
 const STAY: Record<string, { spot: string; habit: Habit }> = {
@@ -49,6 +67,8 @@ const STAY: Record<string, { spot: string; habit: Habit }> = {
 };
 /** Grandma sits behind her place, by the fire. */
 const CHAIR = { back: 0.62, turn: 0 };
+
+const PARTS: Part[] = ['stash', 'bench', 'med', 'kennel', 'kitchen', 'radio'];
 
 /** Seconds from one picture to the next when the camera goes somewhere else, and of a hand on a dog's head. */
 const GLIDE = 0.75;
@@ -89,6 +109,8 @@ export class Camp {
   /** Has been here since the last raid. */
   private home = false;
   private sprites = new Sprites();
+  /** Where the dog is at home: in its basket, or in a house of its own. */
+  private den = 'basket';
   private speaker = '';
   private speaks = 0;
   private heads = new Map<string, number>();
@@ -130,6 +152,8 @@ export class Camp {
     put('shani', 1.9, 'shani', 'TALK', 'ODILE', 'chat');
     put('vittore', 2.9, 'vittore', 'TALK', 'BRAM', 'chat');
     put('dottore', 1.9, 'dottore', 'TALK', 'DR. SEVA', 'chat');
+    put('kitchen', 1.5, 'kitchen', 'EAT', 'KITCHEN', 'fork');
+    put('jobs', 1.1, 'build', 'LOOK', 'WHAT TO BUILD', 'tool');
     put('bench', 1.3, 'bench', 'WORK', 'WORKBENCH', 'bench');
     put('stash', 1.7, 'stash', 'OPEN', 'STASH', 'stash');
     put('album', 1.0, 'album', 'LOOK', "GRANDMA'S ALBUM", 'album');
@@ -158,9 +182,10 @@ export class Camp {
   }
 
   /** Builds what the player has paid for, and brings the dog they have picked. */
-  public furnish(h: HideoutState): void {
-    this.base.build('bench', h.workbenchLevel);
-    this.base.build('med', h.medStationLevel);
+  public furnish(p: LifterProfile): void {
+    for (const part of PARTS) this.base.build(part, levelOf(p, part));
+    this.den = levelOf(p, 'kennel') ? 'kennel' : 'basket';
+    const h = p.hideout;
     if (h.dog && (h.dog.breed !== this.pet?.breed || h.dog.name !== this.pet.name)) void this.bring({ ...h.dog });
   }
 
@@ -234,19 +259,35 @@ export class Camp {
     p.light.uAmb.value.multiplyScalar(FACES);
   }
 
+  /** Something has just been built: hammering, drilling, a cloud of dust, and a dog who helped. */
+  public hammer(part: Part): void {
+    const { look, wide } = SIGHTS[part] ?? { look: this.base.spot(part, v0).toArray(), wide: 2 };
+    const y = this.base.floor;
+    const [x, , z] = look;
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * wide * 0.5;
+      const far = 0.3 + Math.random() * 0.5;
+      this.sprites.add(x + Math.cos(a) * r, y + 0.1 + Math.random() * 1.2, z + Math.sin(a) * r, Math.cos(a) * far, 0.25 + Math.random() * 0.3, Math.sin(a) * far, { life: 1.1 + Math.random() * 0.9, wait: Math.random() * 0.25, size: 0.7, grow: 1.6, color: '#d8c6a4', alpha: 0.75, film: Film.Puff, drag: 1.6, light: 0 });
+    }
+    const at = new THREE.Vector3(x, y + 1, z);
+    ['nail', 'drill', 'nail', 'nail'].forEach((id, n) => setTimeout(() => this.open && this.sound.play(id, at, 0.8, 0.92 + 0.08 * n), n * 260));
+    setTimeout(() => this.open && this.hound?.speak(2), 1300);
+  }
+
   /** Turns to something else. Says whether it is something new. */
   public show(view: LobbyView): boolean {
     if (view === this.view) return false;
     this.move();
     if (view === 'dog') {
       // In front of the basket: the smaller ones would vanish in it.
-      const turn = this.base.turn('basket') - 0.1;
-      this.hound?.place(this.base.spot('basket', v0).add(v1.set(Math.sin(turn) * 0.95, 0, Math.cos(turn) * 0.95)), turn);
+      const turn = this.base.turn(this.den) - 0.1;
+      this.hound?.place(this.base.spot(this.den, v0).add(v1.set(Math.sin(turn) * 0.95, 0, Math.cos(turn) * 0.95)), turn);
       this.hound?.trick('sit');
     }
     if (view === 'scope') Object.assign(this.scope, { yaw: SCOPE.yaw, tilt: SCOPE.tilt });
     // Whoever is visited from afar has the lifter with them afterwards.
-    const spot = view in TOWNSFOLK || view === 'bench' || view === 'stash' ? view : view === 'line' ? 'lift' : view === 'dog' ? 'basket' : view === 'scope' ? 'telescope' : null;
+    const spot = view in TOWNSFOLK || view === 'bench' || view === 'stash' ? view : view === 'line' ? 'lift' : view === 'dog' ? this.den : view === 'plans' ? 'jobs' : view === 'kitchen' ? view : view === 'scope' ? 'telescope' : null;
     if (spot && this.stroll.at.distanceTo(this.base.spot(spot, v0)) > 3) {
       const turn = this.base.turn(spot);
       const person = view in TOWNSFOLK;
@@ -521,22 +562,21 @@ export class Camp {
     }
     if (view === 'dog') {
       if (this.hound) look.copy(this.hound.at).y += this.hound.dog.tall * 0.55;
-      else base.spot('basket', look);
-      const turn = base.turn('basket') - 0.1;
+      else base.spot(this.den, look);
+      const turn = base.turn(this.den) - 0.1;
       s.at.set(look.x + Math.sin(turn) * 2.5 + sway, floor + 0.85, look.z + Math.cos(turn) * 2.5);
       const big = THREE.MathUtils.clamp((this.hound?.dog.tall ?? 0.6) * 2, 0.72, 1.3);
       return frame(s, look, big, big, W, H, free);
     }
-    if (view === 'bench') {
-      base.spot('bench', look);
-      s.at.set(look.x + 2.1, floor + 1.75 + sway * 0.5, look.z + 0.5);
-      look.set(look.x - 0.75, floor + 1.15, look.z);
-      return frame(s, look, 1.7, 2.3, W, H, free);
+    const sight = SIGHTS[view];
+    if (sight) {
+      s.at.set(sight.from[0] + sway, floor + sight.from[1], sight.from[2]);
+      return frame(s, look.set(sight.look[0], floor + sight.look[1], sight.look[2]), sight.tall, sight.wide, W, H, free);
     }
     if (view === 'stash') {
       base.spot('stash', look);
       s.at.set(look.x + 3.4, floor + 1.7, look.z + 0.9 + sway);
-      look.set(look.x - 1.4, floor + 1.15, look.z + 0.2);
+      look.set(look.x - 1.4, floor + 1.15, look.z - 0.6);
       return frame(s, look, 2.4, 3.4, W, H, free);
     }
     // The great wheel, and the rope that goes out over the valley.

@@ -69,7 +69,9 @@ gone, but a free kit always waits at the station.
 - **Three kinds of weather**: clear, frost and storm. The worse it is, the more there is to find.
 - **A base of your own**: the old top station of the cableway, high above the valley. Walk about, talk to everybody, look at the whole valley through a telescope, and bring your dog up well: six breeds,
   five tricks, one ball.
-- A stash, three traders with jobs, a workbench, a doctor and a second cable line the whole town is saving for.
+- **A use for everything you carry home**: build up your stash, workbench, sick bay, kennel, kitchen and radio, make guns and gear from 65 recipes, or
+  let Grandma cook something before the raid. Star what you want, and what it needs is marked down in the valley.
+- Three traders with jobs, a doctor and a second cable line the whole town is saving for.
 - **Grandma's album**: a sticker for everything you have ever carried home and for everybody you have caught, a dark shape with a hint for the
   rest, and a prize for every full page.
 - **48 outfits**: whoever you catch at their secret hobby leaves you their clothes. Rivals take you for somebody else in them, wave you over, and

@@ -2,10 +2,10 @@ import { HudState, News } from '../../engine/hud';
 import { LootItem } from '../../types/game';
 import { capFor } from '../caps';
 import { clock, el, esc, Live, money } from '../dom';
-import { isNew, show } from '../finds';
+import { isNew, isWanted, show } from '../finds';
 import { icon } from '../icons';
 import { replay } from '../motion';
-import { NEW } from '../parts';
+import { NEW, WANTED } from '../parts';
 
 /** A line of points, and the widest one, in pixels. */
 const LINE = 21;
@@ -156,7 +156,7 @@ export class Cards {
     // Several things taken at once follow each other.
     if ((this.wait -= dt) <= 0 && this.queue.length) {
       const i = this.queue.shift()!;
-      show(this.card(`.pick.${i.rarity}`, `<i></i><span>${esc(i.name)}</span><b>${money(i.value)}</b>${isNew(i) ? NEW : ''}`).querySelector('i')!, i);
+      show(this.card(`.pick.${i.rarity}`, `<i></i><span>${esc(i.name)}</span><b>${money(i.value)}</b>${isNew(i) ? NEW : ''}${isWanted(i) ? WANTED : ''}`).querySelector('i')!, i);
       this.wait = 0.09;
     }
     this.where(h);

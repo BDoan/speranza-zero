@@ -1,6 +1,7 @@
 import { computeWeaponStats, fits, fitted, PartKind, suits } from '../../combat/ballistics';
 import { LobbyView } from '../../engine/lobby';
-import { buy, equip, fillMeds, fillPrice, Gear, GEAR, gear, GearKind, gearOf, kitWorth, MED_FULL, MED_NAME, MED_PRICE, medsWorth, owned, put, worn } from '../../systems/armory';
+import { buy, equip, fillPrice, Gear, GEAR, gear, GearKind, gearOf, kitWorth, MED_FULL, MED_NAME, MED_PRICE, medsWorth, owned, put, worn } from '../../systems/armory';
+import { refill, refillPrice } from '../../systems/works';
 import { LifterLoadout, MedPouch, WeaponPlatformId } from '../../types/game';
 import { press } from '../caps';
 import { el, esc, money } from '../dom';
@@ -302,15 +303,15 @@ export class GearPage implements Page {
       b.innerHTML = `<i class="pic">${find(k, MEDS[k][0])}</i><span>${MED_NAME[k]}<small>${MEDS[k][1]}</small><s>${dots}</s></span>${coins(MED_PRICE[k])}`;
       return b;
     });
-    const fill = fillPrice(m);
+    const cost = refillPrice(p);
     return el(
       'section.page.side.gear',
       {},
       el('header.head', {}, this.back(), el('h2', {}, el('span', {}, 'MEDICINE')), el('span.worth', {}, money(medsWorth(m)))),
       el('div.scroll.stack', {}, ...rows, el('p.hint', {}, `${press(true)} to buy one more.`)),
-      fill
-        ? el('footer', { 'data-in': '' }, button(`FILL UP FOR ${money(fill)}`, () => {
-            if (!fillMeds(p)) return poor(this.d, fill);
+      fillPrice(m)
+        ? el('footer', { 'data-in': '' }, button(cost ? `FILL UP FOR ${money(cost)}` : 'FILL UP FOR FREE', () => {
+            if (!refill(p)) return poor(this.d, cost);
             a.click('equip');
             a.changed();
             this.d.draw();

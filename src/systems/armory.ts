@@ -224,10 +224,9 @@ export function fillPrice(m: MedPouch): number {
   return (Object.keys(MED_FULL) as (keyof MedPouch)[]).reduce((a, k) => a + Math.max(0, MED_FULL[k] - m[k]) * MED_PRICE[k], 0);
 }
 
-export function fillMeds(p: LifterProfile): boolean {
-  const cost = fillPrice(p.loadout.meds);
-  if (!cost || p.credits < cost) return false;
-  p.credits -= cost;
+/** Fills it up. False when nothing was missing. */
+export function fillMissing(p: LifterProfile): boolean {
+  if (!fillPrice(p.loadout.meds)) return false;
   for (const k of Object.keys(MED_FULL) as (keyof MedPouch)[]) p.loadout.meds[k] = Math.max(MED_FULL[k], p.loadout.meds[k]);
   return true;
 }

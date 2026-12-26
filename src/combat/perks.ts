@@ -75,9 +75,10 @@ export const PERKS: Record<string, Partial<Perks>> = {
   'pack:kettle': { leap: 10, fall: 0, bag: [5, 4] }
 };
 
-export function perksOf(l: LifterLoadout): Perks {
+/** `boons`: what comes along from home. Where gear does the same, the gear counts. */
+export function perksOf(l: LifterLoadout, boons: Partial<Perks>[] = []): Perks {
   const out = { ...PLAIN } as Record<string, unknown>;
-  for (const key of Object.values(worn(l)))
-    for (const [k, v] of Object.entries(PERKS[key] ?? {})) out[k] = FACTORS.has(k) ? (out[k] as number) * (v as number) : v;
+  for (const some of [...boons, ...Object.values(worn(l)).map((key) => PERKS[key] ?? {})])
+    for (const [k, v] of Object.entries(some)) out[k] = FACTORS.has(k) ? (out[k] as number) * (v as number) : v;
   return out as unknown as Perks;
 }

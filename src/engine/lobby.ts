@@ -15,13 +15,14 @@ import { FreeArea, Glide, frame, Shot } from './glide';
 import { Guest } from './guest';
 import { Stage } from './stage';
 import { GUILTY, Troupe, Where } from './troupe';
+import type { Part } from '../world/base';
 
 /**
  * Places the camera can be at between raids: the ride on the rope behind the title, the lifter with the valley
  * behind, the gun on its case, the people under the station roof, coming home, and whoever the album shows. The first three
  * are only in the base (`camp.ts`), which also has a place of its own for most of the others.
  */
-export type LobbyView = 'base' | 'dog' | 'scope' | 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'belt' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'alive' | 'lost' | 'guest';
+export type LobbyView = 'base' | 'dog' | 'scope' | 'title' | 'person' | 'helmet' | 'vest' | 'pack' | 'belt' | 'gun' | 'stash' | 'valley' | TraderId | 'bench' | 'line' | 'plans' | Part | 'alive' | 'lost' | 'guest';
 
 /** Where the camera sees somebody, in CSS pixels: the middle of the face, and how much there is of them from the hair to the feet. */
 export interface Figure {

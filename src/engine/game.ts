@@ -15,6 +15,8 @@ import { fault, faultText, watchFaults, words } from '../systems/faults';
 import { pinUp } from '../systems/scrapbook';
 import { comeHome, forgetLocal, levelOf, loadLocal, repair, storeLocal } from '../systems/saveGame';
 import { has } from '../systems/scrapbook';
+import { wanted } from '../systems/stars';
+import { boons } from '../systems/works';
 import { next } from '../systems/turns';
 import { createDefaultProfile, LifterProfile, RaidMode, RaidResultSummary, TraderId, WeaponPlatformId, WeatherCondition } from '../types/game';
 import { GAME, letPass, LIFTERS, nextNames } from '../config/names';
@@ -22,7 +24,7 @@ import { OWN_GUNS, ownGun } from '../config/ownguns';
 import { press } from '../ui/caps';
 import { el, money } from '../ui/dom';
 import { Doors } from '../ui/doors';
-import { collector, loadFinds, photographer } from '../ui/finds';
+import { collector, loadFinds, photographer, wisher } from '../ui/finds';
 import { CloudState, Home } from '../ui/home';
 import type { Walk } from '../ui/pages/desk';
 import { Shout } from '../ui/pages/shout';
@@ -187,6 +189,7 @@ export class Game {
       weather: (w) => this.lobby?.weather(w),
       dress: (l) => this.lobby?.dress(l, this.profile.hideout.outfit),
       clothe: (name) => this.clothe(name),
+      built: (part) => this.camp?.hammer(part),
       drag: (dx, dy) => this.drag(dx, dy),
       walk: () => this.camp && this.stroll,
       portraits: () => (this.faces ??= this.lobby.portraits()),
@@ -341,6 +344,7 @@ export class Game {
     this.hud.pictureOf = (key) => this.pictures.gear(key, this.profile.loadout.weapon.platform);
     // Who has never come home finds only new things, and has enough to look at.
     collector((id) => !this.profile.raidsCompleted || has(this.profile, id));
+    wisher((i) => wanted(this.profile, i));
     photographer((key) => {
       if (!key.startsWith('gun:')) return this.pictures.gear(key, this.profile.loadout.weapon.platform);
       const kit = freeKit();
@@ -366,7 +370,7 @@ export class Game {
     const { base } = this.valley;
     if (!base || this.camp) return;
     this.camp = new Camp(this.valley, base, this.scene, this.sound);
-    this.camp.furnish(this.profile.hideout);
+    this.camp.furnish(this.profile);
   }
 
   /** Draws one of everything behind the loading picture, so that the first fight does not stutter. */
@@ -528,7 +532,7 @@ export class Game {
   private move(): void {
     const camp = this.camp!;
     const there = this.mode === 'home' && camp.shows(this.view);
-    camp.furnish(this.profile.hideout);
+    camp.furnish(this.profile);
     if (there && !camp.open) camp.enter(this.lobby.lend(camp.group), this.view);
     else if (!there && camp.open) {
       camp.leave();
@@ -639,7 +643,7 @@ export class Game {
       this.sound,
       this.stage,
       this.scene,
-      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, outfit: p.hideout.outfit, known: p.hideout.met, first: !p.raidsCompleted },
+      { loadout: own ? { ...p.loadout, weapon: { ...p.loadout.weapon }, meds: { ...p.loadout.meds } } : freeKit(), pouch: p.securePouch, weather, mode, rank: p.level, free: !own, outfit: p.hideout.outfit, boons: boons(p), known: p.hideout.met, first: !p.raidsCompleted },
       {
         onOpen: (b) => this.sheets.loot(b),
         onFeed: (t, k) => rehearsal || this.hud.feed(t, k),
@@ -910,7 +914,7 @@ export class Game {
     this.profile.updatedAt = new Date().toISOString();
     this.saveWait = 0.4;
     if (this.cloudState.name) this.cloudWait = 4;
-    this.camp?.furnish(this.profile.hideout);
+    this.camp?.furnish(this.profile);
   }
 
   private save(): void {
