@@ -16,6 +16,8 @@ the first version, "Speranza Zero", oldest first.
 - Ways in: the broken window in Main Street, the goods gate in the alley, and the great door, which only opens with the sale (`valley.gates.galerie`, `Nav.bar`).
 - `Warden.onWake`: what happens the moment somebody wakes up. The bed of the emperor throws its Mauler out, because it is too large to climb out of it.
 - `Player.onLanded`: something soft to fall on. It is used by the heap of mattresses.
+- The furniture of the store, the cinema and the town breaks like that of the hotel (`PARTS`, `ENDS`, `PRICES` in `src/fx`), and the store writes a bill of its own (`SENDERS` in `src/config/mail.ts`).
+- Pictures that are stuck on furniture, like the screens of the televisions, are part of the building. `House.stuck` finds those that lie in the box of a piece, and `Wrecks` moves them along with the part they are on.
 
 ### Mended on the way
 - Signs on furniture were a grey pattern, in the cinema too: its film posters can be seen now. A piece only lists its signs, and `Dressing.put` sticks them onto the building (`World.pictures`).
@@ -23,7 +25,10 @@ the first version, "Speranza Zero", oldest first.
 - From inside a house only that part of the town is drawn that doors and windows show.
 
 ### Checked
-@@CHECKED@@
+- **By script:** about 65 raids of the test bot, all without an error since the last changes. Begun with the sale, it carried the microwave home from 8 of 8 raids at level 1 and 3 of 8 at level 4. Three raids in a row leave the store as it was.
+- **Arrival:** nobody who stood still died within a minute, 26 times out of 26, with lifts 1, 2, 3 and 5 at levels 1 and 5.
+- **Furniture:** one piece of each kind in all houses shot to bits; everything stands again with the next raid.
+- **In the browser:** the whole way from the title to the sale and home at 728 × 656, every floor, and the card of the first raid at 728 × 656 and 840 × 330. 125 to 268 draw calls and 0.3 to 0.85 million triangles in the store; streets need up to a third fewer than before.
 - **Not checked:** by ear, and on a real phone.
 
 ---

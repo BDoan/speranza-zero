@@ -3,6 +3,7 @@ import { assets } from '../assets/loader';
 import { detailReady, draw, refine } from '../engine/detail';
 import { LIGHT_TOP, mainsAt, saleAt, weatherUniforms } from './materials';
 import { OPEN_AIR, Part, Sight, Way } from './sight';
+import type { Sheet } from '../fx/wrecks';
 import type { SolidData } from './solids';
 import { Baked, buildingMaterial, decalMaterial, ironMaterial, lakeMaterial, pieceMaterial, SurfaceStack } from './surfaces';
 
@@ -100,6 +101,9 @@ const HALL_PIECE = 9;
 /** From here on (metres) furniture is drawn with fewer triangles. */
 const SIMPLE = [9, 20];
 
+/** A picture belongs to a piece of furniture if it lies in its box or no more than this (metres) in front of it. */
+const STUCK = 0.02;
+
 /** The zone of the machine hall (tools/art/powerhouse.py) that is made of small rooms. */
 const CREW = 3;
 
@@ -130,6 +134,8 @@ export class House {
   public readonly sight: Sight | null = null;
   private cells: Cell[] = [];
   private walls: { mesh: THREE.Mesh; zone: number }[] = [];
+  /** The pictures on its walls and its furniture. */
+  private sheets: Sheet[] = [];
   /** Where to find each piece of furniture, by row. */
   private spots = new Map<number, Spot>();
   /** Those that somebody has broken: back in their places with the next raid. */
@@ -174,7 +180,10 @@ export class House {
       const [kind, zone] = m.name.split('_');
       m.material = looks[kind] ?? wall;
       m.receiveShadow = true;
-      if (kind === 'decal') m.renderOrder = 1;
+      if (kind === 'decal') {
+        m.renderOrder = 1;
+        this.sheets.push(...sheetsOf(m));
+      }
       this.walls.push({ mesh: m, zone: Number(zone ?? -1) });
       this.group.add(m);
     }
@@ -360,6 +369,16 @@ export class House {
     if (!s) return null;
     this.broken.add(row);
     return { shape: s.shape, first: s.first, count: s.count, home: this.home(s) };
+  }
+
+  /** The pictures that are stuck on a piece: all that lie in its box. */
+  public stuck(row: number): Sheet[] {
+    const [kind, x, y, z, qx, qy, qz, qw, size] = this.data.rows[row];
+    const [x0, y0, z0, x1, y1, z1] = this.data.boxes[kind];
+    const box = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)).expandByScalar(STUCK / size);
+    const back = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(qx, qy, qz, qw), new THREE.Vector3().setScalar(size)).invert();
+    const v = new THREE.Vector3();
+    return this.sheets.filter(({ corners, home }) => corners.every((_, i) => box.containsPoint(v.fromArray(home, i * 3).applyMatrix4(back))));
   }
 
   /** Puts back everything that is gone or has fallen. */
@@ -638,6 +657,37 @@ export function standing(scene: THREE.Object3D): THREE.Mesh[] {
     out.push(c);
   });
   return out;
+}
+
+/** Every picture of a mesh for itself. From then on the mesh stands in the axes of the world, so that its corners can be moved. */
+function sheetsOf(m: THREE.Mesh): Sheet[] {
+  const shape = new THREE.BufferGeometry().copy(m.geometry);
+  // In the file corners are whole numbers in a box of their own, too coarse for a street.
+  for (const name of ['position', 'normal']) {
+    const a = shape.getAttribute(name);
+    shape.setAttribute(name, new THREE.Float32BufferAttribute(Array.from({ length: a.count }, (_, i) => [a.getX(i), a.getY(i), a.getZ(i)]).flat(), 3));
+  }
+  shape.applyMatrix4(m.matrix);
+  m.geometry = shape;
+  m.matrix.identity();
+  const at = shape.getAttribute('position');
+  const normal = shape.getAttribute('normal');
+  const index = shape.index!.array;
+  // What shares a triangle belongs together.
+  const up = Array.from({ length: at.count }, (_, i) => i);
+  const root = (i: number): number => (up[i] === i ? i : (up[i] = root(up[i])));
+  for (let t = 0; t < index.length; t++) up[root(index[t])] = root(index[t - (t % 3)]);
+  const lists = new Map<number, number[]>();
+  up.forEach((_, i) => {
+    const list = lists.get(root(i));
+    if (list) list.push(i);
+    else lists.set(root(i), [i]);
+  });
+  return [...lists.values()].map((corners) => ({
+    shape, corners,
+    home: new Float32Array(corners.flatMap((k) => [at.getX(k), at.getY(k), at.getZ(k)])),
+    faces: new Float32Array(corners.flatMap((k) => [normal.getX(k), normal.getY(k), normal.getZ(k)]))
+  }));
 }
 
 function readKit(scene: THREE.Object3D): Kit {

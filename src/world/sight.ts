@@ -25,13 +25,14 @@ export class Sight {
   /** Names of openings that are shut. */
   public readonly shut = new Set<string>();
   /** For every part the pieces of the screen it may show on. */
-  private panes: Pane[][] = [];
+  private panes: Pane[][];
   private readonly m = new THREE.Matrix4();
   private readonly eye = new THREE.Vector3();
   private readonly n: number;
 
   constructor(private readonly parts: Part[], private readonly ways: Way[]) {
     this.n = 1 + Math.max(0, ...parts.map((p) => p[0]));
+    this.panes = this.none();
   }
 
   /** The part a place belongs to: the first box that holds it. */
@@ -48,10 +49,14 @@ export class Sight {
     return best;
   }
 
+  private none(): Pane[][] {
+    return Array.from({ length: this.n }, () => []);
+  }
+
   public look(camera: THREE.Camera): void {
     this.eye.setFromMatrixPosition(camera.matrixWorld);
     this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    this.panes = Array.from({ length: this.n }, () => []);
+    this.panes = this.none();
     this.visit(this.part(this.eye), WHOLE, []);
   }
 
