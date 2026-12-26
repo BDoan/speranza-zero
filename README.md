@@ -64,6 +64,8 @@ gone, but a free kit always waits at the station.
   What you pick is what you see in your hands.
 - **Eight kinds of rounds**, four of them odd: rubber ones that bounce off walls, honey that brings bees, popcorn that pops a moment
   later, and hot ones that set fire to whoever stands too close.
+- **Never helpless.** HIT always works, with a frying pan, a stale baguette, a trout, a plunger, a cowbell or a garden gnome. Ammo
+  crates stand somewhere else in every raid, and a sign leads to the nearest one when you run low.
 - **Thirteen odd attachments**: a rooster that points at enemies, opera glasses that put people behind walls on a stage, a
   trombone that plays higher and hits harder with every hit, a goldfish that forgets to count your shots, a jack-in-the-box
   whose tune ends with a bang.
@@ -73,7 +75,7 @@ gone, but a free kit always waits at the station.
 - **Three kinds of weather**: clear, frost and storm. The worse it is, the more there is to find.
 - **A base of your own**: the old top station of the cableway, high above the valley. Walk about, talk to everybody, look at the whole valley through a telescope, and bring your dog up well: six breeds,
   five tricks, one ball.
-- **A use for everything you carry home**: build up your stash, workbench, sick bay, kennel, kitchen and radio, make guns and gear from 75 recipes, or
+- **A use for everything you carry home**: build up your stash, workbench, sick bay, kennel, kitchen and radio, make guns and gear from 80 recipes, or
   let Grandma cook something before the raid. Star what you want, and what it needs is marked down in the valley.
 - **People who want things**: 42 odd requests by your neighbors and the dog, with odd rewards.
 - Three traders with jobs, a doctor and a second cable line the whole town is saving for.
@@ -90,6 +92,7 @@ gone, but a free kit always waits at the station.
 | Look | Drag on the right side |
 | Aim | Tap AIM once; tap again to stop, or hold it |
 | Shoot | FIRE (drag while holding to keep aiming) |
+| Hit somebody | HIT, up to three times in a row; with an empty gun FIRE does the same |
 | Heal, open, talk, call the lift | A button appears when there is something to do |
 | Throw something | Hold THROW and slide to aim, let go to throw; the button is there when you carry something to throw |
 | Over a wall, a fence, a sofa | Sprint against it, or roll: the button turns light and shows an arrow over a block when that will take you over |
@@ -108,6 +111,7 @@ same menu puts every number behind the feel of the game on sliders, and COPY giv
 | Roll or climb over something, crouch | Space, C |
 | Look, shoot, aim | Mouse, left button, right button |
 | Reload | R |
+| Hit somebody | V; with an empty gun the left button does the same |
 | Open a case, take all of it, call a lift, get in | E |
 | Medicine | Q for what helps most, 1 to 5 for one of them |
 | Bag | Tab |
@@ -119,7 +123,8 @@ same menu puts every number behind the feel of the game on sliders, and COPY giv
 
 The raid screen shows these keys instead of buttons. CHANGE KEYS in the pause menu gives every one of them another key or
 button of the mouse, and beside it are the speed of the mouse, also while aiming, and whether aiming, sprinting and crouching
-want a key held or pressed once. A raid takes the mouse; Esc gives it back. On a gamepad the buttons are on the screen too.
+want a key held or pressed once. A raid takes the mouse; Esc gives it back. On a gamepad the buttons are on the screen too:
+press the right stick to hit, and down on the cross to crouch.
 
 ## Working on it
 

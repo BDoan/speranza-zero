@@ -21,6 +21,7 @@ export class PadLayer {
   private use = { icon: new Live(el('em')), text: new Live(el('span')) };
   private heal = { icon: new Live(el('em')), n: new Live(el('small')) };
   private toss = { icon: el('em'), thing: el('img', { alt: '', hidden: true }) as HTMLImageElement, n: new Live(el('small')) };
+  private hit = { icon: el('em'), thing: el('img', { alt: '', hidden: true }) as HTMLImageElement };
   /** There is something to throw in this raid, and there is a gun on the back. */
   private armed = false;
   private slung = false;
@@ -44,6 +45,8 @@ export class PadLayer {
     };
     pad('fire', ico('round'));
     pad('aim', ico('aim'));
+    this.hit.icon.innerHTML = icon('hit');
+    pad('hit', this.hit.icon, this.hit.thing);
     const ring = el('span.ring');
     ring.innerHTML = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29.500"/><circle class="v" cx="32" cy="32" r="29.500" pathLength="100"/></svg>';
     this.ammo.ring = new Live(ring.querySelector('.v') as unknown as HTMLElement);
@@ -78,6 +81,13 @@ export class PadLayer {
     this.toss.thing.src = url;
     this.toss.thing.hidden = !url;
     this.toss.icon.hidden = !!url;
+  }
+
+  /** The same on HIT. */
+  public wield(url: string): void {
+    this.hit.thing.src = url;
+    this.hit.thing.hidden = !url;
+    this.hit.icon.hidden = !!url;
   }
 
   /** Something went into the bag. */
@@ -236,6 +246,8 @@ export class PadLayer {
       this.heal.icon.html(icon(MED_ICON[h.med.id]));
       this.heal.n.text(String(h.med.n));
     }
+    P.hit.cls('off', !on);
+    P.hit.cls('dry', h.melee.dry);
     this.armed = !!h.gadget;
     P.toss.cls('off', !h.gadget || !on);
     P.toss.cls('none', !h.gadget?.n);

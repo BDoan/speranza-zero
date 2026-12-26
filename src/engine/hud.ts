@@ -9,7 +9,7 @@ type OnScreen = { x: number; y: number } | null;
 
 export interface Marker {
   /** `mark`: the player's own, from the map. */
-  kind: 'lift' | 'liftcoming' | 'liftopen' | 'liftgone' | 'pod' | 'mark';
+  kind: 'lift' | 'liftcoming' | 'liftopen' | 'liftgone' | 'pod' | 'ammo' | 'mark';
   name: string;
   text: string;
   dist: number;
@@ -94,6 +94,8 @@ export class HudState {
   public bag = { n: 0, cap: 0, worth: 0 };
   /** The thing to throw that was brought along, by its key in the armory, and how many are left. */
   public gadget: { key: string; n: number } | null = null;
+  /** What one hits with, and whether that is all that is left. */
+  public melee = { key: '', dry: false };
   public talk = false;
   public frost = 0;
   public shelter: string | null = null;

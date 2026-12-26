@@ -195,6 +195,17 @@ export class RaidHud {
     if (ui.device === 'touch') this.once('toss', 'THROW: hold it and slide to aim, let go to throw.');
   }
 
+  /** Shows what one hits with. */
+  private wield(key: string): void {
+    this.wielded = key;
+    void Promise.resolve(this.pictureOf?.(key) ?? '').then((url) => {
+      if (key !== this.wielded) return;
+      this.pads.wield(url);
+      this.read.wield(url);
+    });
+  }
+  private wielded = '';
+
   /** The valley waits for the mouse. */
   public wait(on: boolean): void {
     this.plate.cls('show', on);
@@ -237,6 +248,8 @@ export class RaidHud {
     }
     this.vitals.update(h, dt);
     if ((h.gadget?.key ?? '') !== this.carried) this.carry(h.gadget?.key ?? '');
+    if (h.melee.key !== this.wielded) this.wield(h.melee.key);
+    if (h.melee.dry && h.phase === 'raid') this.once('dry', ui.device === 'touch' ? 'Out of rounds: FIRE and HIT both hit people now. Beaten people have rounds on them.' : `Out of rounds: ${capFor('fire')} and ${capFor('hit')} both hit people now. Beaten people have rounds on them.`);
     const touch = ui.device === 'touch';
     if (touch) this.pads.update(h, this.input.controls.aim);
     else this.read.update(h, !!this.input.controls.toss);

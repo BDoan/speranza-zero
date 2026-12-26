@@ -3,7 +3,7 @@ import type { Raid } from '../../engine/raid';
 import { el, Live } from '../dom';
 import { icon, stamp } from '../icons';
 import { markColor, markIcon } from '../raid/compass';
-import { AMBER, CREAM, DIM, floorArrow, ORANGE, write } from '../raid/ink';
+import { AMBER, CREAM, DIM, floorArrow, GREEN, ORANGE, write } from '../raid/ink';
 import { placeOf, ui } from '../scale';
 import './map.css';
 import { House, Land, Storey, storeyAt } from './land';
@@ -247,7 +247,7 @@ export class Chart {
       r.mark = null;
       return;
     }
-    const signs = [...r.lifts.map((l) => l.center), ...[...r.found].map((b) => b.pos).filter((q) => this.sees(q))].sort((a, b) => off(a) - off(b));
+    const signs = [...r.lifts.map((l) => l.center), ...[...r.found, ...r.ammo.all].map((b) => b.pos).filter((q) => this.sees(q))].sort((a, b) => off(a) - off(b));
     if (signs[0] && off(signs[0]) < NEAR) {
       r.mark = signs[0].clone();
       return;
@@ -314,6 +314,7 @@ export class Chart {
     const signs: Sign[] = [
       ...r.lifts.map((l) => ({ at: l.center, over: 14, under: 42 })),
       ...r.boxes.filter((b) => b.kind === 'pod' && r.found.has(b)).map((b) => ({ at: b.pos, over: 14, under: 28 })),
+      ...r.ammo.all.filter((c) => this.sees(c.pos)).map((c) => ({ at: c.pos, over: 9, under: 9 })),
       ...this.fires(r).map((at) => ({ at, over: 10, under: 10 })),
       ...(r.mark ? [{ at: r.mark, over: 28, under: 18 }] : [])
     ];
@@ -343,6 +344,7 @@ export class Chart {
       b.cls('left', shut.includes(s));
     }
     for (const f of this.fires(r)) this.fire(g, ...this.on(f.x, f.z));
+    for (const c of r.ammo.all) if (this.sees(c.pos)) this.rounds(g, c, ...this.on(c.pos.x, c.pos.z));
     for (const b of r.found) if (this.sees(b.pos)) this.box(g, b, ...this.on(b.pos.x, b.pos.z));
     // The one that matters now lies on top.
     const rank = (m: Marker): number => (m.kind === 'liftgone' ? 0 : m.kind === 'lift' ? 1 : 2);
@@ -386,6 +388,14 @@ export class Chart {
     g.globalAlpha = b.empty ? 0.62 : 1;
     disc(g, x, y, r, shut ? AMBER : 'rgba(8,14,17,.86)', shut ? 'rgba(8,14,17,.7)' : b.empty ? DIM : CREAM);
     stamp(g, b.empty ? 'check' : b.kind === 'bag' ? 'pack' : 'case', x, y, r * 1.35, shut ? '#0a0f12' : b.empty ? DIM : CREAM);
+    g.globalAlpha = 1;
+  }
+
+  /** A crate with rounds. Pale as long as it is empty. */
+  private rounds(g: G, c: Raid['ammo']['all'][number], x: number, y: number): void {
+    g.globalAlpha = c.ready ? 1 : 0.5;
+    disc(g, x, y, 8, 'rgba(8,14,17,.9)', c.ready ? GREEN : DIM);
+    stamp(g, 'round', x, y, 11, c.ready ? GREEN : DIM);
     g.globalAlpha = 1;
   }
 

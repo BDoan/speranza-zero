@@ -94,6 +94,12 @@ export function bladeLight(fx: Effects, tail: THREE.Vector3, at: THREE.Vector3, 
   if (Math.random() < 0.7) fx.spark(at, 2, '#ffc56a', 3);
 }
 
+/** What a swing leaves in the air, a piece of it for every picture. */
+export function streak(fx: Effects, tail: THREE.Vector3, at: THREE.Vector3, color: string): void {
+  fx.line(tail, at, color, 0.2, 0.85, 0.3, 0.13);
+  fx.line(tail, at, '#ffffff', 0.05, 1.5, 0.5, 0.08);
+}
+
 /** A canister in the air: a little comet. */
 export function canisterLight(fx: Effects, tail: THREE.Vector3, at: THREE.Vector3, color: string): void {
   fx.line(tail, at, color, 0.36, 3, 0.6, 0);

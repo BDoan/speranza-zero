@@ -2,7 +2,7 @@ import { options, saveOptions } from '../config/tuning';
 import type { MedId } from '../engine/player';
 
 /** What a key or a button of the mouse can do in a raid. */
-export type Act = 'ahead' | 'back' | 'left' | 'right' | 'sprint' | 'crouch' | 'roll' | 'fire' | 'aim' | 'reload' | 'swap' | 'toss' | 'use' | 'talk' | 'bag' | 'map' | 'menu' | 'heal' | MedId;
+export type Act = 'ahead' | 'back' | 'left' | 'right' | 'sprint' | 'crouch' | 'roll' | 'fire' | 'aim' | 'reload' | 'swap' | 'hit' | 'toss' | 'use' | 'talk' | 'bag' | 'map' | 'menu' | 'heal' | MedId;
 
 /** The first key for something, and a second one. Keys go by their place on the keyboard, not by their letter. */
 type Pair = (string | null)[];
@@ -19,6 +19,7 @@ const KEYS: Record<Act, Pair> = {
   aim: ['Mouse2', null],
   reload: ['KeyR', null],
   swap: ['KeyX', null],
+  hit: ['KeyV', null],
   toss: ['KeyG', null],
   use: ['KeyE', 'KeyF'],
   talk: ['KeyT', null],
@@ -37,7 +38,7 @@ const ACTS = Object.keys(KEYS) as Act[];
 /** Everything that has a key, in the order of the list in the settings. */
 export const KEY_LIST: [string, [Act, string][]][] = [
   ['MOVING', [['ahead', 'Forward'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right'], ['sprint', 'Sprint'], ['crouch', 'Crouch'], ['roll', 'Roll']]],
-  ['FIGHTING', [['fire', 'Fire'], ['aim', 'Aim'], ['reload', 'Reload'], ['swap', 'Other gun'], ['toss', 'Throw']]],
+  ['FIGHTING', [['fire', 'Fire'], ['aim', 'Aim'], ['reload', 'Reload'], ['swap', 'Other gun'], ['hit', 'Hit'], ['toss', 'Throw']]],
   ['HANDS', [['use', 'Open, call a lift'], ['bag', 'Bag'], ['map', 'Map'], ['talk', 'Wave'], ['menu', 'Pause']]],
   ['MEDICINE', [['heal', 'What helps most'], ['bandage', 'Bandage'], ['tourniquet', 'Tourniquet'], ['splint', 'Splint'], ['medkit', 'Medkit'], ['shieldCell', 'Shield cell']]]
 ];

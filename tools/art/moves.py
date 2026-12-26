@@ -21,10 +21,10 @@ CLIPS = [('idle', 1, 'Idle_Loop'), ('walk', 1, 'Walk_Loop'), ('jog', 1, 'Jog_Fwd
          ('hold', 1, 'Pistol_Idle_Loop'), ('heal', 2, 'Consume'), ('use', 1, 'Interact'), ('throw', 2, 'OverhandThrow'), ('phone', 2, 'Idle_TalkingPhone_Loop'),
          ('arms', 2, 'Idle_FoldArms_Loop'), ('talk', 1, 'Idle_Talking_Loop'), ('no', 2, 'Idle_No_Loop'), ('rail', 2, 'Idle_Rail_Loop'), ('call', 2, 'Idle_Rail_Call'),
          ('sit', 1, 'Sitting_Idle_Loop'), ('sit_talk', 1, 'Sitting_Talking_Loop'), ('dance', 1, 'Dance_Loop'), ('lantern', 2, 'Idle_Lantern_Loop'),
-         ('carry', 2, 'Walk_Carry_Loop'), ('water', 2, 'Farm_Watering'), ('fall', 1, 'Jump_Loop'), ('land', 1, 'Jump_Land'), ('getup', 2, 'LayToIdle')]
+         ('carry', 2, 'Walk_Carry_Loop'), ('water', 2, 'Farm_Watering'), ('fall', 1, 'Jump_Loop'), ('land', 1, 'Jump_Land'), ('getup', 2, 'LayToIdle'), ('slap', 2, 'Sword_Regular_A'), ('back', 2, 'Sword_Regular_B'), ('smash', 1, 'Sword_Attack')]
 FINGERS = ('index', 'middle', 'ring', 'pinky', 'thumb')
 #: In all others the game curls the fingers itself.
-HANDS = ('hold', 'heal', 'use', 'throw')
+HANDS = ('hold', 'heal', 'use', 'throw', 'slap', 'back', 'smash')
 
 
 def main():

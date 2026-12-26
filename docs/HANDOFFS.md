@@ -5,6 +5,25 @@ the first version, "Speranza Zero", oldest first.
 
 ---
 
+## Handoff #058: Something to hit with, and ammo crates
+- **Date:** 26 December 2026
+- **What it is:** the first half of the owner's wish never to be helpless without ammo (ADR-066): a button HIT with six things to hit with, and crates with rounds in the valley.
+- **What comes next:** the other half: a place for a sidearm and one for a second gun of one's own. `Arms` in `src/combat/arms.ts` knows one gun from home and one that was found.
+
+### Where things are
+- `src/combat/melee.ts`: what each thing does (`CLUBS`), the three blows (`ROW`), the leap, who is hit. `src/entities/clubs.ts`: their shapes. The movements `slap`, `back` and `smash` come from `tools/art/moves.py`.
+- `Controls.hit` is the button, `Player.leapTo` the leap, `Melee.dry` says that FIRE hits now. `streak` in `src/fx/arsenal.ts` is the trail behind a swing.
+- They are gear of the kind `melee` (`src/systems/armory.ts`), with a place CLOSE UP in the armory and five recipes. Whoever has none in an old save gets the pan.
+- `src/world/ammo.ts`: the crates, their 42 places (`SPOTS`) and what is written on them. `Arms.low` decides when the sign turns up, `Arms.full` when a crate says no.
+- Old arrangements of the buttons find a free place for HIT by themselves (`squeeze` in `src/ui/layout.ts`). On a gamepad the right stick hits, and crouching has moved to the cross.
+
+### Checked
+- **By script:** ten raids of the test bot at rank 3, all without an error: 3 of 5 came home with a full gun, and 3 of 5 that began without a single round, with 16 blows and one crate each.
+- **In pictures:** all six things in play, all places of the crates (three were bad and are gone), the raid screen at 728 × 656, 384 × 780, 840 × 330 and 1366 × 768, armory and map.
+- **Not checked:** by ear, on a real phone, and with a real gamepad.
+
+---
+
 ## Handoff #057: The department store from the inside
 - **Date:** 26 December 2026
 - **What it is:** the GALERIE STILLWATER in the town can be walked into: three sales floors round a hall under a glass dome, with moving stairs, a stockroom, and the manager's office. In the office there is a switch, and it starts BLACK FRIDAY (ADR-065).

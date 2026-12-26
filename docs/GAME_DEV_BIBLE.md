@@ -164,7 +164,7 @@ beside it.
   more shelves (48, 64, 80, 96 places), the workbench makes stranger things, the sick bay fills up medicine for half and then for nothing, a dog
   with a kennel digs something up during every raid, Grandma's kitchen has more on the menu, and Odile's radio brings lifts sooner and
   hears shut cases, then steps, through walls (14 m). All of it: `src/config/works.ts`.
-- **The workbench** has 75 recipes (`src/config/recipes.ts`): guns, parts, things to wear, rounds and things to throw, and Dr. Seva makes medicine.
+- **The workbench** has 80 recipes (`src/config/recipes.ts`): guns, parts, things to wear, rounds and things to throw, and Dr. Seva makes medicine.
   What is made costs about two thirds of what the shop takes, counting what its parts would have sold for.
 - **Meals**: one dish before a raid, it lasts for that raid. Famous Beans turn rolls into leaps. Everybody hears why. Eight dishes in `src/config/meals.ts`.
 - **Stars**: up to four plans can be starred. What they still need carries a star in every case, on the ground and on the shelf, and SELL ALL leaves it alone.
@@ -458,6 +458,23 @@ wheel or LB changes them in half a second. The new one takes the parts one has b
 and half of its spare rounds. It changes guns by itself when one has nothing left to shoot. The gun from home never leaves: whoever takes a third gun puts the second
 one back where that was. Getting home with it makes it yours.
 
+**Something to hit with** is always at hand, one kind at a time. HIT swings it: a slap, a backhand and a blow from above, which hits 1.8 times as hard, as long
+as one keeps tapping. The lifter leaps at whoever stands within 4.4 m, so nobody has to walk the last steps. Whoever has not noticed anything takes
+2.6 times as much. Everybody beaten gives back 14 % of the spare rounds, and with nothing left to shoot FIRE hits too. Giants only stagger at the third blow.
+Furniture breaks. It never runs out, and no rival is safe from being killed with a fish.
+
+| Thing | Price | Damage | What it does |
+| :--- | ---: | ---: | :--- |
+| Family Pan | free | 62 | They see stars. Four generations of eggs |
+| Daily Bread | 900 | 46 | Longest and quickest. Every kill is a bite to eat |
+| Slap of the Day | 1,700 | 56 | Whoever is slapped slips as if on a banana peel |
+| Pump Action | 2,900 | 60 | Every hit pumps a few spare rounds out of them |
+| Herd Mentality | 3,700 | 64 | Every hit rings, and all who stand close hold their ears |
+| Lawn Order | 5,300 | 88 | Slow, and whoever meets the gnome leaves the ground |
+
+**Ammo crates** stand in 18 of 42 places, others each raid, one of them within 45 m of every lift. A crate fills the spare rounds of every gun and is full
+again after two and a half minutes; until then a duck lives in it. The map shows them all. Whoever has less than a fifth of their rounds left sees a green sign to the nearest.
+
 **Things to throw** hang on the belt, one kind at a time, as chosen in the armory. They are there again in every raid, and lost with the kit.
 Hold THROW and slide to aim, let go to throw; a tap throws at once. They hurt little. They make somebody harmless for a while.
 
@@ -489,10 +506,10 @@ The middle stays free, and what matters most is where the eyes are already.
   them. New faces are counted, up to 48; after that it only says YOU AGAIN. Orange shoots, green is friendly.
 - **Over their heads:** what they say, for as long as they speak.
 - **Round the aim:** hits, where a shot came from (red), who is noticing you (yellow, red when they have), grenades, RELOAD
-  before the magazine is empty, and what an unusual gun has built up. What earned you experience is told below it.
+  before the magazine is empty, OUT OF ROUNDS: FIRE HITS once nothing is left, and what an unusual gun has built up. What earned you experience is told below it.
 - **In the valley:** a dot on every case that nobody has opened, and a sign on the thing within reach.
 
-Five buttons are always there: FIRE, AIM, ROLL, CROUCH, RELOAD with your gun above its ammunition. HEAL, OPEN / CALL / GET IN
+Six buttons are always there: FIRE, AIM, HIT with a picture of what one hits with, ROLL, CROUCH, RELOAD with your gun above its ammunition. HEAL, OPEN / CALL / GET IN
 and TALK come when they make sense. THROW is there for somebody who carries something to throw: it shows the thing itself and how many are
 left, holding it and sliding aims, letting go throws, and the bag or the pause menu puts the thing away again. Whoever has a second gun
 sees it on a small button beside RELOAD, and a tap takes it off the back. ROLL turns cream and shows an arrow over a block while something stands in front that it would

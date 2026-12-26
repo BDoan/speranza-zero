@@ -98,6 +98,11 @@ export const RECIPES: Recipe[] = [
   made('rounds', 'gadget:duck', 1, 350, [['arc_core', 1], ['guest_soap', 1]]),
   made('rounds', 'gadget:globe', 1, 1100, [['perfume', 1], ['guest_soap', 1]]),
   made('rounds', 'gadget:disco', 2, 1000, [['optic_prism', 1]]),
+  made('rounds', 'melee:bread', 1, 200, [['lunch_box', 1]], 'The sandwich was fresh. That had to be fixed first.'),
+  made('rounds', 'melee:trout', 1, 500, [['lunch_box', 1], ['guest_soap', 1]], 'It has been washed. It did not help.'),
+  made('rounds', 'melee:plunger', 1, 900, [['cable_clamp', 1], ['odd_shoe', 2]], 'Two soles, one stick, no shame.'),
+  made('rounds', 'melee:bell', 1, 1200, [['hotel_bell', 1], ['copper_coil', 1]], 'The hotel has a bell. The cow has one. You have both now.'),
+  made('rounds', 'melee:gnome', 2, 1900, [['copper_bar', 1], ['seed_tin', 1]], 'There is a copper bar inside him. He calls it a backbone.'),
 
   cure('bandage', 3, 1, 0, [['field_dressing', 1]], '3 BANDAGES', 'Stop light bleeding.', 'Clean ones, for once.'),
   cure('splint', 2, 1, 20, [['cable_clamp', 1]], '2 SPLINTS', 'Mend a broken leg.', 'It was good enough for a cable car.'),
