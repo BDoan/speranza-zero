@@ -8,18 +8,19 @@ import { Dog } from '../entities/dog';
 import { angleDiff, Habit, Person } from '../entities/people';
 import { Film } from '../fx/sheet';
 import { Sprites, Tile } from '../fx/sprites';
-import type { LifterProfile } from '../types/game';
+import { errands } from '../systems/errands';
+import type { LifterProfile, TraderId } from '../types/game';
 import { levelOf } from '../systems/works';
 import type { Base, Part } from '../world/base';
 import type { Valley } from '../world/valley';
 import { frame, FreeArea, Shot } from './glide';
-import type { Figure, LobbyView } from './lobby';
+import type { Figure, LobbyView, Neighbor } from './lobby';
 import type { Controls } from './player';
 import { Stroll } from './stroll';
 import { Act, Dancer, face, Fixer, Ground, Meal, Porter, Snack } from './troupe';
 
 /** Somewhere the lifter can do something. */
-export type Doable = 'shani' | 'vittore' | 'dottore' | 'bench' | 'line' | 'dog' | 'scope' | 'stash' | 'album' | 'clothes' | 'lift' | 'bed' | 'kitchen' | 'build' | 'pet' | 'ball' | 'talk';
+export type Doable = 'shani' | 'vittore' | 'dottore' | 'bench' | 'line' | 'dog' | 'scope' | 'stash' | 'album' | 'clothes' | 'lift' | 'bed' | 'kitchen' | 'board' | 'ask' | 'pet' | 'ball' | 'talk';
 
 /** What a button offers when the lifter stands in front of something or somebody. */
 export interface Offer {
@@ -39,7 +40,7 @@ interface Spot extends Offer {
 }
 
 /** What the camera shows here, apart from the lifter on a walk. */
-const VIEWS = new Set<LobbyView>(['base', 'dog', 'scope', 'shani', 'vittore', 'dottore', 'bench', 'line', 'stash', 'plans', 'med', 'kennel', 'kitchen', 'radio']);
+const VIEWS = new Set<LobbyView>(['base', 'dog', 'scope', 'shani', 'vittore', 'dottore', 'bench', 'line', 'stash', 'plans', 'med', 'kennel', 'kitchen', 'radio', 'grandma', 'lupe', 'henk', 'kit']);
 
 /** How the camera looks at a corner of the house: at what (on the map, and how high above the floor), from where, and how tall and wide a piece of it. */
 interface Sight {
@@ -57,6 +58,9 @@ const SIGHTS: Partial<Record<LobbyView, Sight>> = {
   kitchen: { look: [-120.7, 1.15, 40.2], from: [-123, 1.9, 35.2], tall: 2.2, wide: 3.8 },
   radio: { look: [-119.9, 1.3, 36.9], from: [-123.2, 1.8, 34.4], tall: 1.9, wide: 2.6 }
 };
+
+/** Whom the camera can visit. */
+const VISITS: Partial<Record<LobbyView, string>> = { ...TOWNSFOLK, grandma: 'Grandma', lupe: 'Lupe', henk: 'Henk', kit: 'Kit' } satisfies Record<TraderId | Neighbor, string>;
 
 /** Who stands where, and what they do there. The others: `ACTS`. */
 const STAY: Record<string, { spot: string; habit: Habit }> = {
@@ -95,6 +99,8 @@ export class Camp {
   private hound: Hound | null = null;
   private pet: Pet | null = null;
   private spots: Spot[] = [];
+  /** Who wants something. */
+  private wants = new Set<string>();
   private view: LobbyView = 'base';
   private camera: THREE.PerspectiveCamera | null = null;
   /** The picture now, the one that is wanted, and the one the camera comes from. */
@@ -153,7 +159,7 @@ export class Camp {
     put('vittore', 2.9, 'vittore', 'TALK', 'BRAM', 'chat');
     put('dottore', 1.9, 'dottore', 'TALK', 'DR. SEVA', 'chat');
     put('kitchen', 1.5, 'kitchen', 'EAT', 'KITCHEN', 'fork');
-    put('jobs', 1.1, 'build', 'LOOK', 'WHAT TO BUILD', 'tool');
+    put('jobs', 1.1, 'board', 'READ', 'THE BOARD', 'paper');
     put('bench', 1.3, 'bench', 'WORK', 'WORKBENCH', 'bench');
     put('stash', 1.7, 'stash', 'OPEN', 'STASH', 'stash');
     put('album', 1.0, 'album', 'LOOK', "GRANDMA'S ALBUM", 'album');
@@ -184,6 +190,7 @@ export class Camp {
   /** Builds what the player has paid for, and brings the dog they have picked. */
   public furnish(p: LifterProfile): void {
     for (const part of PARTS) this.base.build(part, levelOf(p, part));
+    this.wants = new Set(errands(p).map((e) => e.who));
     this.den = levelOf(p, 'kennel') ? 'kennel' : 'basket';
     const h = p.hideout;
     if (h.dog && (h.dog.breed !== this.pet?.breed || h.dog.name !== this.pet.name)) void this.bring({ ...h.dog });
@@ -287,10 +294,11 @@ export class Camp {
     }
     if (view === 'scope') Object.assign(this.scope, { yaw: SCOPE.yaw, tilt: SCOPE.tilt });
     // Whoever is visited from afar has the lifter with them afterwards.
-    const spot = view in TOWNSFOLK || view === 'bench' || view === 'stash' ? view : view === 'line' ? 'lift' : view === 'dog' ? this.den : view === 'plans' ? 'jobs' : view === 'kitchen' ? view : view === 'scope' ? 'telescope' : null;
+    const guest = VISITS[view];
+    const spot = guest ? (view in TOWNSFOLK ? view : guest) : view === 'bench' || view === 'stash' ? view : view === 'line' ? 'lift' : view === 'dog' ? this.den : view === 'plans' ? 'jobs' : view === 'kitchen' ? view : view === 'scope' ? 'telescope' : null;
     if (spot && this.stroll.at.distanceTo(this.base.spot(spot, v0)) > 3) {
       const turn = this.base.turn(spot);
-      const person = view in TOWNSFOLK;
+      const person = !!guest;
       // Beside the basket, not in it.
       if (view === 'dog') v0.add(v1.set(Math.sin(turn - 1.9) * 1.15, 0, Math.cos(turn - 1.9) * 1.15));
       if (person) v0.add(v1.set(Math.sin(turn) * 1.7, 0, Math.cos(turn) * 1.7));
@@ -326,6 +334,9 @@ export class Camp {
       if (w < least) [best, least] = [s, w];
     }
     const out: Offer[] = best ? [best] : [];
+    // Whoever wants something says so first.
+    const who = best && (best.who ?? VISITS[best.act as LobbyView]);
+    if (who && this.wants.has(who)) out.push({ act: 'ask', label: 'HELP', about: who.toUpperCase(), icon: 'handshake', who });
     const { hound, pet } = this;
     if (hound && pet && hound.at.distanceTo(at) < 1.7) {
       const name = pet.name.toUpperCase();
@@ -483,7 +494,7 @@ export class Camp {
     // Whoever hides a sandwich feels it when somebody comes close.
     act?.step(p, dt, name === 'Henk' && near < 2.6 && this.walking ? 1 : 0);
     const says = this.speaks > 0 && this.speaker === name;
-    const visited = !this.walking && TOWNSFOLK[this.view as keyof typeof TOWNSFOLK] === name;
+    const visited = !this.walking && VISITS[this.view] === name;
     const k = (this.heads.get(name) ?? 0) + ((says || visited || (!act && near < 3.2) ? 1 : 0) - (this.heads.get(name) ?? 0)) * (1 - Math.exp(-5 * dt));
     this.heads.set(name, k);
     if (!act) p.gaze.left = p.gaze.up = 0;
@@ -553,10 +564,12 @@ export class Camp {
       if (wall) s.at.copy(look).addScaledVector(v1, Math.max(0.8, wall.dist - 0.2));
       return frame(s, look, 1.7, 1.7, W, H, free);
     }
-    if (view in TOWNSFOLK) {
+    const guest = VISITS[view];
+    if (guest) {
       // From the hips up: this is a talk.
-      base.spot(view, look).y += 1.27;
-      const turn = base.turn(view) + 0.16;
+      const { root } = this.folk.get(guest)!;
+      look.copy(root.position).y += guest === 'Grandma' ? 0.95 : 1.27;
+      const turn = root.rotation.y + 0.16;
       s.at.set(look.x + Math.sin(turn) * 2.45 + sway, floor + 1.5, look.z + Math.cos(turn) * 2.45);
       return frame(s, look, 1.34, 0.74, W, H, free);
     }

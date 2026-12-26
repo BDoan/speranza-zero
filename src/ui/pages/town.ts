@@ -1,5 +1,7 @@
 import { GAME } from '../../config/names';
 import { BREEDS, DOG_NAME_LONG, DOG_NAMES, DOGS, FIRST_DOG } from '../../config/dogs';
+import type { Asker } from '../../config/errands';
+import { TOWNSFOLK } from '../../config/lines';
 import type { Offer } from '../../engine/camp';
 import { LobbyView } from '../../engine/lobby';
 import type { Trick } from '../../ai/hound';
@@ -13,23 +15,26 @@ import { el, esc, money } from '../dom';
 import { icon } from '../icons';
 import { ui } from '../scale';
 import { capFor, keyed } from '../caps';
-import { button, progress } from '../parts';
+import { button, choice, progress } from '../parts';
 import { Bench } from './bench';
 import { buyRow, coins, Desk, head, Page } from './desk';
+import { Favors, wish } from './favors';
 import { Kitchen } from './kitchen';
 import { Talk } from './talk';
 import { next, Works } from './works';
 import './town.css';
 
-type Place = TraderId | 'bench' | 'line' | 'walk' | 'dog' | 'scope' | 'kitchen' | 'build';
+type Place = TraderId | 'bench' | 'line' | 'walk' | 'dog' | 'scope' | 'kitchen' | 'board';
+type Side = 'tasks' | 'build';
 
 /** The door plates: in front of the station, and in the base. */
 const PLACES: Place[] = ['shani', 'vittore', 'dottore', 'bench', 'line'];
-const ROOMS: Place[] = ['shani', 'vittore', 'dottore', 'bench', 'kitchen', 'build', 'dog'];
+const ROOMS: Place[] = ['shani', 'vittore', 'dottore', 'bench', 'kitchen', 'board', 'dog'];
+const SIDES: { id: Side; label: string }[] = [{ id: 'tasks', label: 'TASKS' }, { id: 'build', label: 'BUILD' }];
 /** What the camera shows while the plan of a part is open. */
 const SIGHTS: Record<Part, LobbyView> = { stash: 'stash', bench: 'bench', med: 'med', kennel: 'kennel', kitchen: 'kitchen', radio: 'radio' };
 /** What the door plates of the places say that belong to nobody, and their sign. */
-const SIGNS: Partial<Record<Place, [string, string]>> = { bench: ['BENCH', 'bench'], line: ['NEW LINE', 'lift'], kitchen: ['KITCHEN', 'fork'], build: ['BUILD', 'tool'], dog: ['DOG', 'dog'] };
+const SIGNS: Partial<Record<Place, [string, string]>> = { bench: ['BENCH', 'bench'], line: ['NEW LINE', 'lift'], kitchen: ['KITCHEN', 'fork'], board: ['BOARD', 'paper'], dog: ['DOG', 'dog'] };
 const TRICKS: [Trick, string][] = [['sit', 'SIT'], ['lie', 'DOWN'], ['roll', 'ROLL'], ['beg', 'BEG'], ['speak', 'SPEAK']];
 /** The player has walked about in the base before. */
 const WALKED = 'walked';
@@ -60,23 +65,27 @@ export class TownPage implements Page {
   private bench: Bench;
   private kitchen: Kitchen;
   /** The plan that somebody asked for from outside. */
-  private asked: Part | null = null;
+  private asked: Part | 'tasks' | null = null;
+  /** What hangs on the board: what people want, or what can be built. */
+  private side: Side = 'tasks';
+  private favors: Favors;
 
   constructor(private d: Desk) {
     this.talk = new Talk(d);
     this.works = new Works(d);
     this.bench = new Bench(d);
     this.kitchen = new Kitchen(d);
+    this.favors = new Favors(d);
   }
 
   public view(): LobbyView {
-    if (this.at === 'build') return this.works.part ? SIGHTS[this.works.part] : 'plans';
+    if (this.at === 'board') return this.side === 'tasks' ? this.favors.sight : this.works.part ? SIGHTS[this.works.part] : 'plans';
     return this.at === 'walk' ? 'base' : this.at;
   }
 
-  /** The next time the page opens, the plan of this part lies on it. */
-  public wants(part: Part): void {
-    this.asked = part;
+  /** The next time the page opens, the plan of this part lies on it, or what people want. */
+  public wants(what: Part | 'tasks'): void {
+    this.asked = what;
   }
 
   public get walks(): boolean {
@@ -86,8 +95,8 @@ export class TownPage implements Page {
   public enter(): void {
     this.fresh = true;
     if (this.d.a.walk()) {
-      this.at = this.asked ? 'build' : 'walk';
-      this.works.pick(this.asked);
+      this.at = this.asked ? 'board' : 'walk';
+      if (this.asked) this.pin(this.asked);
       this.asked = null;
       this.meet();
       return;
@@ -108,7 +117,7 @@ export class TownPage implements Page {
     const p = this.d.a.profile();
     if (this.at === 'scope') return this.scope();
     const { at } = this;
-    const body = at === 'walk' ? this.walk() : at === 'dog' ? this.kennel(p) : at === 'bench' ? this.workbench() : at === 'kitchen' ? this.eat() : at === 'build' ? this.build(p) : at === 'line' ? this.line(p) : this.trader(p, at);
+    const body = at === 'walk' ? this.walk() : at === 'dog' ? this.kennel(p) : at === 'bench' ? this.workbench() : at === 'kitchen' ? this.eat() : at === 'board' ? this.board(p) : at === 'line' ? this.line(p) : this.trader(p, at);
     if (at in TRADERS) body.append(this.talk.stage(at as TraderId));
     // From everywhere it is one step back to the walk.
     if (at !== 'walk' && this.d.a.walk()) body.querySelector('.head')!.prepend(this.back());
@@ -183,8 +192,12 @@ export class TownPage implements Page {
       d.a.click();
       d.go(o.act === 'lift' ? 'raid' : 'stash');
     } else if (o.act === 'pet' || o.act === 'ball' || o.act === 'talk' || o.act === 'bed') d.a.walk()?.act(o);
-    else {
+    else if (o.act === 'ask') {
       d.a.click();
+      this.ask(o.who as Asker);
+    } else {
+      d.a.click();
+      if (o.act === 'board') this.pin('tasks');
       this.to(o.act);
     }
   }
@@ -237,6 +250,7 @@ export class TownPage implements Page {
         {},
         el('div.naming', {}, name, dice),
         el('div.tricks', {}, ...TRICKS.map(([id, label]) => button(label, () => d.a.walk()?.trick(id)))),
+        wish(d, 'dog', () => this.ask('dog')),
         el('h3', {}, 'WHICH ONE IS IT?'),
         ...list,
         el('p.hint', {}, 'It costs nothing to change your mind. The dog will not hold it against you.'),
@@ -261,9 +275,10 @@ export class TownPage implements Page {
         const b = el(`button${id === this.at ? '.on' : ''}`, { 'data-place': id, ...(moving ? { 'data-in': '' } : {}), 'aria-label': label, click: () => {
           if (id === this.at) return;
           a.click();
+          if (id === 'board') this.pin('tasks');
           this.to(id, n > all.indexOf(this.at) ? 1 : -1);
         } });
-        b.innerHTML = `${who ? `<img alt="" src="${faces[id as TraderId]}">` : icon(sign)}<span>${label}</span>${(who && ready(p, id as TraderId)) || (id === 'build' && within(p)) ? '<u></u>' : ''}`;
+        b.innerHTML = `${who ? `<img alt="" src="${faces[id as TraderId]}">` : icon(sign)}<span>${label}</span>${(who && ready(p, id as TraderId)) || (id === 'board' && within(p)) ? '<u></u>' : ''}`;
         return b;
       })
     );
@@ -299,6 +314,7 @@ export class TownPage implements Page {
         {},
         el('p.bio', {}, el('b', {}, t.role), t.bio),
         el('div.trust', {}, el('span', {}, 'TRUST'), progress(Math.min(1, rep / 50)), el('b', {}, `+${Math.round(Math.min(25, rep / 2))} %`)),
+        wish(this.d, TOWNSFOLK[id] as Asker, () => this.ask(TOWNSFOLK[id] as Asker)),
         el('h3', {}, 'JOBS'),
         ...(list.length ? list : [el('p.hint', {}, 'No more jobs for now.')]),
         ...(id === 'dottore' ? [el('h3', {}, 'MEDICINE'), ...this.bench.list('sick'), next(this.d, 'med', () => this.plan('med'))] : []),
@@ -321,8 +337,18 @@ export class TownPage implements Page {
     return el('section.page.side.town.plans', {}, head('KITCHEN'), el('div.scroll.stack', {}, ...this.kitchen.list(), next(this.d, 'kitchen', () => this.plan('kitchen'))));
   }
 
+  /** What people want, and what can be built. */
+  private board(p: LifterProfile): HTMLElement {
+    const tabs = choice<Side>(SIDES, () => this.side, (v) => {
+      this.d.a.click();
+      this.pin(v);
+      this.d.step(v === 'build' ? 1 : -1);
+    }, '.tabs');
+    return el('section.page.side.town.plans', {}, head('BOARD'), tabs, el('div.scroll.stack', {}, ...(this.side === 'tasks' ? this.favors.list() : this.build(p))));
+  }
+
   /** What can be built up in the whole house, and what the whole town builds together. */
-  private build(p: LifterProfile): HTMLElement {
+  private build(p: LifterProfile): HTMLElement[] {
     const h = p.hideout;
     const line = button('', () => {
       this.d.a.click();
@@ -330,18 +356,28 @@ export class TownPage implements Page {
     }, '.extend', 'lift');
     line.querySelector('span')!.replaceChildren('THE NEW LINE', el('small', {}, `${h.caravanParts} of ${h.caravanGoal} parts in place`));
     line.insertAdjacentHTML('beforeend', icon('right'));
-    return el(
-      'section.page.side.town.plans',
-      {},
-      head('BUILD'),
-      el('div.scroll.stack', {}, el('p.hint', {}, 'Bring home what is asked for here, and this place grows.'), ...this.works.list(), line)
-    );
+    return [el('p.hint', {}, 'Bring home what is asked for here, and this place grows.'), ...this.works.list(), line];
+  }
+
+  /** Turns the board to one of its sides, or to the plan of a part. */
+  private pin(what: Part | Side): void {
+    const side = what === 'tasks' || what === 'build';
+    this.side = what === 'tasks' ? what : 'build';
+    this.works.pick(side ? null : what);
+    this.favors.pick(null);
+  }
+
+  /** Opens the note of somebody. */
+  private ask(who: Asker): void {
+    this.pin('tasks');
+    this.favors.pick(who);
+    this.to('board');
   }
 
   /** Opens the plan of a part. */
   public plan(part: Part): void {
-    this.works.pick(part);
-    this.to('build');
+    this.pin(part);
+    this.to('board');
   }
 
   private line(p: LifterProfile): HTMLElement {

@@ -599,3 +599,9 @@ first version of the game, "Speranza Zero"; the ones marked below no longer hold
 - **Consequences:** Shelves have to be able to be full. What does not fit is never lost without a word: it lies on the floor of the stash, the page after the raid, the stash and the page RAID say so, and only the
   next ride down turns it into money, at half its price. Whoever adds a find should ask what it is good for; whoever adds a recipe checks its price against the shop.
 
+## ADR-060: People ask for things again and again, and always for named ones
+- **Status:** Accepted (26 December 2026; the owner asked for "tasks" as a use for what comes home. The board, the present and the dog's notes were our own idea).
+- **Context:** The jobs of the traders are eleven, about shooting, and over some day. A list of errands that a machine makes up ("bring 5 parts") never ends, and nobody remembers one of them.
+- **Decision:** 42 requests written by hand, picked at random, three or four at a time and one per person. Each wants one or two named finds, so that it is also a hint where to go. None has a deadline, and NOT NOW
+  sends one away for free. They pay about 1.6 times what the things are worth, or half of that and a piece of gear.
+- **Consequences:** A find is worth keeping even when nobody asks for it today. After sixteen others a request can come back, so a new one is always welcome: a line in `src/config/errands.ts` is enough.

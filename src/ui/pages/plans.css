@@ -141,6 +141,18 @@
   color: var(--amber);
 }
 
+.home .plan .face > .who {
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.home .plan .face > .pay {
+  gap: 6px;
+  color: var(--teal);
+}
+
 .home .goes i,
 .home .wants i {
   display: grid;
@@ -204,6 +216,61 @@
 .home .wants b {
   color: var(--green);
   font: 800 14px/1 var(--wide);
+}
+
+.home .gets {
+  padding: 8px 14px 0;
+}
+
+.home .gets > div {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font: 600 16px/1.12 var(--head);
+}
+
+.home .gets i {
+  display: grid;
+  place-items: center;
+  color: var(--amber);
+}
+
+.home .gets .shot {
+  max-width: 42px;
+  height: 34px;
+}
+
+.home .gets .ic {
+  width: 22px;
+  height: 22px;
+}
+
+/* How long until the next present. */
+.home .round {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--dim);
+  font: 600 15px/1.2 var(--head);
+}
+
+.home .round s {
+  display: flex;
+  gap: 4px;
+}
+
+.home .round u {
+  width: 18px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--f3);
+}
+
+.home .round u.full {
+  background: var(--teal);
 }
 
 .home .wants .lacks b {

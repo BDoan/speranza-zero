@@ -202,6 +202,12 @@ export class Home implements Desk {
     else this.go('stash');
   }
 
+  public board(): void {
+    this.town.wants('tasks');
+    if (this.isAfter) this.show('town');
+    else this.go('town');
+  }
+
   public plan(part: Part): void {
     this.town.wants(part);
     this.go('town');

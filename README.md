@@ -71,6 +71,7 @@ gone, but a free kit always waits at the station.
   five tricks, one ball.
 - **A use for everything you carry home**: build up your stash, workbench, sick bay, kennel, kitchen and radio, make guns and gear from 65 recipes, or
   let Grandma cook something before the raid. Star what you want, and what it needs is marked down in the valley.
+- **People who want things**: 42 odd requests by your neighbors and the dog, with odd rewards.
 - Three traders with jobs, a doctor and a second cable line the whole town is saving for.
 - **Grandma's album**: a sticker for everything you have ever carried home and for everybody you have caught, a dark shape with a hint for the
   rest, and a prize for every full page.

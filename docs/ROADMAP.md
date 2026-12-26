@@ -14,7 +14,7 @@ Every step ends with something to play. The newest state is in [HANDOFFS.md](HAN
 The owner wants a base with people, storage that grows and workbenches, a use for what one brings home, plain cheap guns and kinds of ammunition, and loves dogs.
 1. **A house to walk about in**: done. People, the known pages in their own corners, six dogs, a telescope.
 2. **Things to build and make**: done. Six parts of the house grow with finds, 65 recipes, eight dishes, stars on what is still needed.
-3. **Tasks**: people who want certain things, again and again.
+3. **Tasks**: done. 42 requests by the people of the base and the dog, on a board, with a present for every fifth.
 4. **Plain guns** that are easy to find and cheap to make and buy.
 5. **Kinds of ammunition.**
 

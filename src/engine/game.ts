@@ -113,7 +113,7 @@ export class Game {
   private shout!: Shout;
   private last = 0;
   private opened = false;
-  private faces: Record<TraderId, string> | null = null;
+  private faces: Record<string, string> | null = null;
   private pictures!: Pictures;
   /** The gun that is carried in this raid. */
   private gunPicture = '';

@@ -49,7 +49,7 @@ export interface HomeActions extends SettingsActions {
   /** A part of the base has just been built up: everybody looks at it. */
   built(part: Part): void;
   drag(dx: number, dy: number): void;
-  portraits(): Record<TraderId, string>;
+  portraits(): Record<string, string>;
   /** Lets somebody at home say this line of theirs. Comes back when they begin, with the seconds it takes them, or with 0 when they were cut short. */
   talk(name: string, line: string, polite?: boolean): Promise<number>;
   /** Somebody of the valley stands in front of the station and shows what the player knows about them: nothing, the face, or everything. Whoever stands there already is startled. */
@@ -84,6 +84,8 @@ export interface Desk {
   letter(m: Mail, done: () => void): void;
   /** Opens the album, at this page. */
   album(page?: string): void;
+  /** Opens the board on which people of the base write what they want. */
+  board(): void;
   /** Opens the plan of a part of the base. */
   plan(part: Part): void;
   /** Opens the wardrobe. */

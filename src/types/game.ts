@@ -153,6 +153,10 @@ export interface HideoutState {
   built?: Partial<Record<Part, number>>;
   /** What the player is saving things for, by its id: a part of the base, a recipe, a meal. */
   stars?: string[];
+  /** What people in the base ask for right now, what they asked for last, and how often the player has helped: `config/errands.ts`. */
+  asks?: string[];
+  asked?: string[];
+  favors?: number;
   /** Dinner before the next raid: `config/meals.ts`. */
   meal?: string;
   /** What is open for broken furniture, by who wrote: how many letters came, and what they add up to. */

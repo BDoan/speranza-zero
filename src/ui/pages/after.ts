@@ -9,9 +9,10 @@ import { needName } from '../../systems/needs';
 import { Homecoming, levelOf, levelShare } from '../../systems/saveGame';
 import { pageOf } from '../../systems/scrapbook';
 import { pack } from '../../systems/stashGrid';
+import { errands, ready } from '../../systems/errands';
 import { spared } from '../../systems/stars';
 import { floorOf } from '../../systems/works';
-import { LOOT_TEMPLATES, LootItem } from '../../types/game';
+import { LifterProfile, LOOT_TEMPLATES, LootItem } from '../../types/game';
 import { keyed, menuKey } from '../caps';
 import { clock, el, esc, money } from '../dom';
 import { find, showGear } from '../finds';
@@ -21,6 +22,7 @@ import { count } from '../motion';
 import { howMany, only } from '../only';
 import { button, grid, picture, progress } from '../parts';
 import { Desk, Page, Tab } from './desk';
+import { callOf } from './favors';
 import { newcomers } from './neighbors';
 import { showAll } from './scrapbook';
 import { Talk } from './talk';
@@ -101,6 +103,7 @@ export class AfterPage implements Page {
         h.people.length ? newcomers(p, h.people, !this.told, () => this.d.album('neighbors')) : null,
         floor ? this.pile(floor) : null,
         h.dug ? this.dug(h.dug) : null,
+        this.asked(p),
         ...h.mail.map((m, n) => this.post(m, n)),
         this.facts(h),
         this.level(h),
@@ -192,6 +195,20 @@ export class AfterPage implements Page {
       this.leave('stash');
     }, '.extend.warn', 'stash');
     b.querySelector('span')!.replaceChildren('YOUR STASH IS FULL', el('small', {}, `${n > 1 ? `${n} things lie` : 'One thing lies'} on the floor. Sell or use something before you go down, or Henk sells it for half.`));
+    b.insertAdjacentHTML('beforeend', icon('right'));
+    return b;
+  }
+
+  /** Something that somebody at home asked for is there. */
+  private asked(p: LifterProfile): HTMLElement | null {
+    const mine = errands(p).filter((e) => ready(p, e));
+    if (!mine.length) return null;
+    const b = button('', () => {
+      this.d.a.click();
+      this.d.board();
+    }, '.extend', 'handshake');
+    const names = mine.map((e) => callOf(p, e.who));
+    b.querySelector('span')!.replaceChildren('SOMEBODY WANTS THAT', el('small', {}, `You have what ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ` : ''}${names[names.length - 1]} asked for.`));
     b.insertAdjacentHTML('beforeend', icon('right'));
     return b;
   }
